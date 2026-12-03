@@ -89,6 +89,44 @@ Units have HP and soft, hard, and air attack values and defense. Armies are stac
 units. Combat resolves every tick in contested provinces. Healing is faster in your own
 provinces and much faster with hospitals.
 
+## Terrain and environment (player directive, 2026-12-03)
+
+Terrain is a real obstacle that has to be engineered through, not a speed multiplier.
+Moving armor across the Dolomites should be an **operation**: you research the means,
+build the equipment and infrastructure, pay for it, and spend days doing it, and the
+enemy can catch you halfway. Whenever a feature touches the environment, ask "what would
+a real army actually have to do here?" and model that, not "-30% speed".
+
+- **Real terrain data per province and per border crossing.** Elevation and relief, slope,
+  rivers and their width, forest and jungle, desert, marsh, permafrost and ice, and urban
+  areas, all drawn from real geographic data. Mountain borders carry real named passes
+  (Brenner, Khyber, Simplon, Salang, Torugart and so on), each with altitude and existing
+  roads, rail, or tunnels.
+- **Hard limits by unit class.** Infantry and special forces can cross high mountains on
+  foot, slowly and with losses. Tanks, mechanized units, and artillery cannot cross where
+  there is no road, bridge, or tunnel. Without the right engineering, the route simply
+  doesn't exist for them.
+- **Crossings are operations.** Example: armor over a high pass with no road takes
+  - research: mountain engineering, cable cars and ropeways, heavy cranes, pulley and
+    winch systems, heavy-lift helicopters;
+  - built equipment: engineer battalions, crane and winch rigs, a staging depot on each
+    side;
+  - a multi-stage, multi-day operation: survey, set up staging, haul units across in
+    batches, descend, reassemble. It costs steel, oil, and money, and the units in transit
+    are exposed and can be struck, sabotaged, or trapped.
+- **Rivers.** Bridges are real assets that can be blown up. Crossing without one takes
+  pontoon bridges, amphibious vehicles, or an assault crossing under fire.
+- **Infrastructure you build lasts.** Military roads, bridges, tunnels, and railways built
+  for a crossing stay on the map, speed up later crossings and trade, and can be bombed,
+  sabotaged, or captured.
+- **Climate, weather, and seasons.** Winter closes high passes, monsoon mud stops
+  vehicles, desert heat and sand wear out equipment, and cold causes frostbite losses
+  without the right gear. These come from real latitude and climate.
+- **Supply.** Fuel, ammunition, and food have to flow along routes through this terrain.
+  Units cut off or at the end of a long mountain supply line lose strength.
+- **The AI respects it too.** AI nations plan crossings, defend passes and bridges, and
+  blow bridges when they retreat.
+
 ## Nuclear
 
 - The nine real nuclear states start with approximate real arsenals. Other nations can

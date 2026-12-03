@@ -37,6 +37,24 @@ Each item is sized for one work session (about 1–2 hours of focused building).
 - [ ] Mobile layout: bottom sheet panels, touch pan/pinch zoom, long-press for province menu
 - [ ] **CHECKPOINT:** playtest feel
 
+## Phase 1.5: Real terrain and engineering (player directive; see DESIGN.md "Terrain and environment")
+Terrain is an obstacle you engineer through, not a speed debuff. Read the DESIGN section
+before starting any item here.
+- [ ] Terrain data pipeline: per-province elevation and relief, slope, land cover (forest, jungle, desert, marsh, ice, urban), major rivers with widths, and climate zone, all from real open datasets. Store per border edge: what separates the two provinces (mountain range, river, open ground) and its severity
+- [ ] Named mountain passes and crossings: a curated table of real passes, tunnels, and major bridges (altitude, road, rail, tunnel) attached to border edges, shown on the map
+- [ ] Hard traversal rules: per unit class, which edges are passable as-is, which need infrastructure, and which need an operation. Pathfinding respects them, and route previews explain why a route is blocked ("Armor can't cross the Dolomites without a road or lift operation")
+- [ ] Engineering research branch: mountain engineering, ropeways and cable cars, heavy cranes and winch systems, pontoon bridging, tunneling, heavy-lift helicopters, cold-weather and desert equipment
+- [ ] Engineer units and equipment: engineer battalions, crane and winch rigs, bridging units, heavy-lift helicopter squadrons, built and paid for like other units
+- [ ] Crossing operations: plan an operation on a hard edge; it runs in stages (survey, staging depots, haul in batches, descend, reassemble) over real days, costs steel, oil, and money, and leaves units in transit exposed. Operations panel with progress and a timeline
+- [ ] Enemy interaction with operations: strikes on staging areas, sabotage, ambush of units mid-crossing, and units left stranded if the operation is broken
+- [ ] Rivers and bridges: bridges as map assets, blowing them, pontoon crossings, and assault crossings under fire with heavy losses
+- [ ] Persistent military infrastructure: build roads, bridges, tunnels, and rail on edges. They last, speed later moves and trade, and can be bombed, sabotaged, or captured
+- [ ] Climate and seasons: real seasons by latitude. Winter closes high passes, monsoon mud stops vehicles, and heat, cold, and sand cause attrition and equipment wear without the right gear
+- [ ] Supply lines: fuel, ammo, and food flow through terrain from depots. Out-of-supply and over-extended units weaken. Mountain and desert supply is costly
+- [ ] AI terrain doctrine: AI plans and runs crossing operations, fortifies passes and bridges, blows bridges when retreating, and avoids impossible routes
+- [ ] Terrain visuals: relief shading, pass and bridge icons, an operation overlay, and a terrain map mode
+- [ ] **CHECKPOINT:** playtest a mountain campaign (for example Italy vs Austria through the Alps)
+
 ## Phase 2: Oceans and air
 - [ ] Ocean sea-zone tiles (generated grid of sea regions) replacing coastal links. Navies move on sea zones, and transports carry armies
 - [ ] Naval combat: carrier groups project air power, submarines ambush, blockades cut trade income
