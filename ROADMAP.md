@@ -33,7 +33,7 @@ Each item is sized for one work session (about 1–2 hours of focused building).
 - [x] Map visuals: terrain shading from elevation data (Natural Earth shaded relief, downsampled), coastlines glow, city dots and names by zoom level
 - [x] Combat feedback: battle markers, damage floaters, battle report modal
 - [x] Sound design hooks (optional, muted by default)
-- [ ] Performance: offscreen cache of base map per zoom level, so 60fps while panning on laptops
+- [x] Performance: offscreen cache of base map per zoom level, so 60fps while panning on laptops
 - [ ] Mobile layout: bottom sheet panels, touch pan/pinch zoom, long-press for province menu
 - [ ] **CHECKPOINT:** playtest feel
 

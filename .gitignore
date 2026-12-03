@@ -3,3 +3,4 @@ data_dl/
 game/data/world.json
 *.log
 game/data/relief.jpg
+tests/ui/out/

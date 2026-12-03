@@ -194,3 +194,32 @@ raw.githubusercontent.com, which is reachable.
 
 **Next:** Performance: an offscreen cache of the base map per zoom level, for 60fps
 panning on laptops.
+
+## 2026-12-03: Session 7, v0.7 smooth panning
+
+**Built:**
+- The base map (land, borders, relief) renders into an offscreen buffer bigger than the
+  screen by a margin (22% of the larger screen side).
+- While the camera moves, that image is moved or scaled (`blitBase`) instead of redrawn.
+- A full redraw happens only when:
+  - the view runs past the margin;
+  - zoom drifts beyond 0.55×–1.8× of the cached scale;
+  - the camera has been still for 160 ms and the image is off-center or scaled;
+  - map data changes (`invalidate()`).
+- Camera code calls `camMoved()` instead of `invalidate()`. `map.stats.redraws` counts
+  full redraws.
+- Measured in headless Chromium at 1440×900, 2× DPR:
+  - pan frames went from about 70–90 ms to about 2–10 ms;
+  - a real mouse drag plus wheel zoom runs at a 16.7 ms median frame (60 fps);
+  - a full redraw is about 50 ms, only when settling or on data changes.
+- The relief now fades past 3× zoom, because the 4000 px image turns blotchy up close.
+- The headless checks from sessions 2–7 are now in the repo: `tests/ui/*.py` plus
+  `tests/ui/run_all.sh` (screenshots go to `tests/ui/out/`, gitignored).
+  AGENT_INSTRUCTIONS step 5 tells sessions to run them.
+
+**Known limits:** a long continuous pan still has one redraw hitch each time it passes
+the margin, and so does a deep zoom. Per-frame overlay drawing (labels, towns, units) is
+about 6–9 ms at mid zoom; caching label layout would be the next win if needed.
+
+**Next:** Mobile layout (bottom sheet panels, touch pan/pinch zoom, long-press for
+province menu).

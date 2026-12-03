@@ -19,7 +19,7 @@ export class MapView {
     this.cam = { x: 0, y: 0, k: 1 }; this.dpr = Math.min(2, window.devicePixelRatio || 1);
     this.sel = null; this.selArmy = null; this.selArmies = new Set(); this.box = null; this.mode = 'political'; this.hover = -1;
     this.onClick = () => {}; this.onRight = () => {}; this.onDragMove = () => {}; this.onBoxSelect = () => {}; this.boxMode = false; this.preview = null; this.dragArmy = null; this.dirty = true; this.cacheOk = false;
-    this.armyRects = []; this.battleRects = []; this.floats = []; this.frac = 0;
+    this.armyRects = []; this.battleRects = []; this.floats = []; this.frac = 0; this.stats = { redraws: 0 };
     // decode arcs
     const q = W.q;
     this.arcs = W.arcs.map(d => { const out = new Float32Array(d.length); let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; out[i] = x / q; out[i + 1] = y / q; } return out; });
@@ -54,7 +54,8 @@ export class MapView {
     new ResizeObserver(() => this.resize()).observe(canvas);
   }
   setG(G) { this.G = G; this.colors = G.W.codes.map(c => nationColor(c)); this.colors[G.S.player] = PLAYER_COLOR; this.rebuildBorders(); this.rebuildLabels(); this.invalidate(); }
-  invalidate() { this.cacheOk = false; this.dirty = true; }
+  invalidate() { this.cacheOk = false; this.dirty = true; } // map data or look changed: redraw the base map
+  camMoved() { this.dirty = true; this.camT = performance.now(); } // camera only: reuse the cached base map
   ownersChanged() { this.rebuildBorders(); this.rebuildLabels(); this.invalidate(); }
 
   rebuildBorders() {
@@ -81,7 +82,8 @@ export class MapView {
   resize() {
     const r = this.cv.getBoundingClientRect(); if (!r.width) return;
     this.cv.width = Math.round(r.width * this.dpr); this.cv.height = Math.round(r.height * this.dpr);
-    this.cache.width = this.cv.width; this.cache.height = this.cv.height;
+    this.M = Math.round(Math.max(r.width, r.height) * 0.22); // cache margin around the screen, CSS px
+    this.cache.width = Math.round((r.width + 2 * this.M) * this.dpr); this.cache.height = Math.round((r.height + 2 * this.M) * this.dpr);
     this.vw = r.width; this.vh = r.height;
     if (!this.inited) { this.inited = true; this.fitWorld(); }
     this.clampCam(); this.invalidate();
@@ -91,8 +93,8 @@ export class MapView {
   clampCam() { const W = this.G.W, c = this.cam; c.k = Math.max(this.minK(), Math.min(40, c.k)); const mw = W.w * c.k, mh = W.h * c.k; c.x = Math.min(this.vw * 0.6, Math.max(this.vw * 0.4 - mw, c.x)); c.y = Math.min(this.vh * 0.6, Math.max(this.vh * 0.4 - mh, c.y)); }
   toWorld(sx, sy) { return [(sx - this.cam.x) / this.cam.k, (sy - this.cam.y) / this.cam.k]; }
   toScreen(x, y) { return [x * this.cam.k + this.cam.x, y * this.cam.k + this.cam.y]; }
-  focus(p, k) { const pr = this.G.W.provinces[p]; const c = this.cam; c.k = Math.max(c.k, k || 3); c.x = this.vw / 2 - pr.x * c.k; c.y = this.vh / 2 - pr.y * c.k; this.clampCam(); this.invalidate(); }
-  zoomAt(sx, sy, f) { const c = this.cam; const [wx, wy] = this.toWorld(sx, sy); c.k *= f; this.clampCam(); c.x = sx - wx * c.k; c.y = sy - wy * c.k; this.clampCam(); this.invalidate(); }
+  focus(p, k) { const pr = this.G.W.provinces[p]; const c = this.cam; c.k = Math.max(c.k, k || 3); c.x = this.vw / 2 - pr.x * c.k; c.y = this.vh / 2 - pr.y * c.k; this.clampCam(); this.camMoved(); }
+  zoomAt(sx, sy, f) { const c = this.cam; const [wx, wy] = this.toWorld(sx, sy); c.k *= f; this.clampCam(); c.x = sx - wx * c.k; c.y = sy - wy * c.k; this.clampCam(); this.camMoved(); }
 
   pick(sx, sy) {
     for (const r of this.battleRects) if (Math.hypot(sx - r.x, sy - r.y) <= r.r) return { battle: r.p, prov: r.p };
@@ -119,7 +121,7 @@ export class MapView {
         const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 5) moved = true;
         if (moved && drag.box) { this.box = { x0: drag.x, y0: drag.y, x1: e.offsetX, y1: e.offsetY }; return; }
         if (moved && drag.army) { this.dragArmy = drag.army; const h = this.pick(e.offsetX, e.offsetY); this.setPreview(this.selArmies.has(drag.army) ? [...this.selArmies] : [drag.army], h.army ? h.army.loc : h.prov, e.shiftKey); return; }
-        if (moved) { this.cam.x = drag.cx + dx; this.cam.y = drag.cy + dy; this.clampCam(); this.invalidate(); }
+        if (moved) { this.cam.x = drag.cx + dx; this.cam.y = drag.cy + dy; this.clampCam(); this.camMoved(); }
       }
     });
     const up = e => {
@@ -155,10 +157,11 @@ export class MapView {
   }
 
   drawLand(ctx) {
-    const { S, W } = this.G; const c = this.cam, d = this.dpr; const k = c.k;
+    const { S, W } = this.G; const M = this.M; const c = { x: this.cam.x + M, y: this.cam.y + M, k: this.cam.k }, d = this.dpr; const k = c.k;
+    const VW = this.vw + 2 * M, VH = this.vh + 2 * M; this.cacheCam = { ...this.cam };
     ctx.setTransform(d, 0, 0, d, 0, 0);
-    const g = ctx.createLinearGradient(0, 0, 0, this.vh); g.addColorStop(0, '#16384a'); g.addColorStop(1, '#0c2331');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, this.vw, this.vh);
+    const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, '#16384a'); g.addColorStop(1, '#0c2331');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
     ctx.setTransform(d * k, 0, 0, d * k, d * c.x, d * c.y);
     ctx.fillStyle = '#1a4258'; ctx.fill(this.outline);
     ctx.strokeStyle = 'rgba(190,225,240,0.08)'; ctx.lineWidth = 1 / k; ctx.stroke(this.grat);
@@ -166,7 +169,7 @@ export class MapView {
     // coast glow
     ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(150,215,235,0.16)'; ctx.lineWidth = 7 / k; ctx.stroke(this.bCoast);
     ctx.strokeStyle = 'rgba(150,215,235,0.22)'; ctx.lineWidth = 3 / k; ctx.stroke(this.bCoast);
-    const [x0, y0] = this.toWorld(0, 0), [x1, y1] = this.toWorld(this.vw, this.vh);
+    const x0 = -c.x / k, y0 = -c.y / k, x1 = (VW - c.x) / k, y1 = (VH - c.y) / k;
     for (let i = 0; i < this.paths.length; i++) {
       const b = this.paths[i].bb; if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) continue;
       ctx.fillStyle = this.fillColor(i); ctx.fill(this.paths[i].path, 'evenodd');
@@ -175,7 +178,7 @@ export class MapView {
       if (occ && this.mode === 'political') { ctx.save(); ctx.clip(this.paths[i].path, 'evenodd'); ctx.strokeStyle = this.colors[W.cidx[W.provinces[i].c]]; ctx.globalAlpha = 0.55; ctx.lineWidth = 3 / k; ctx.beginPath(); for (let x = b[0] - (b[3] - b[1]); x < b[2]; x += 9 / k) { ctx.moveTo(x, b[3]); ctx.lineTo(x + (b[3] - b[1]), b[1]); } ctx.stroke(); ctx.restore(); }
     }
     if (this.relief && this.showRelief) {
-      ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = Math.min(0.9, 0.62 + 0.12 * Math.log2(Math.max(1, k)));
+      ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = k <= 3 ? 0.62 + 0.12 * Math.log2(Math.max(1, k)) : Math.max(0.3, 0.81 - 0.22 * Math.log2(k / 3)); // fade past 3x: the 4000px relief has no more detail
       ctx.imageSmoothingQuality = 'high'; ctx.drawImage(this.relief, 0, 0, W.w, W.h); ctx.restore();
     }
     if (k > 1.6) { ctx.strokeStyle = 'rgba(40,40,40,0.16)'; ctx.lineWidth = 0.7 / k; ctx.stroke(this.bProv); }
@@ -240,8 +243,7 @@ export class MapView {
 
   draw(now) {
     const ctx = this.ctx, d = this.dpr; const { S, W } = this.G; const k = this.cam.k;
-    if (!this.cacheOk) { const cc = this.cache.getContext('2d'); this.drawLand(cc); this.cacheOk = true; }
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(this.cache, 0, 0);
+    this.blitBase(ctx);
     ctx.setTransform(d * k, 0, 0, d * k, d * this.cam.x, d * this.cam.y);
     // selection
     if (this.sel != null && this.sel >= 0) { ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fill(this.paths[this.sel].path, 'evenodd'); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 / k; ctx.stroke(this.paths[this.sel].path); }
@@ -264,6 +266,26 @@ export class MapView {
     this.drawPreview(ctx);
     ctx.setTransform(d, 0, 0, d, 0, 0);
     this.drawFx(ctx);
+  }
+
+  // Base map: reuse the cached image (moved/scaled) while the camera moves; redraw it when the
+  // view runs past the cached margin, when zoom drifts too far, or once the camera settles.
+  blitBase(ctx) {
+    const M = this.M, c = this.cam, d = this.dpr; const now = performance.now();
+    let redo = !this.cacheOk || !this.cacheCam;
+    let s = 1, dx = 0, dy = 0;
+    if (!redo) {
+      const cc = this.cacheCam; s = c.k / cc.k; dx = c.x - (cc.x + M) * s; dy = c.y - (cc.y + M) * s;
+      const cw = (this.vw + 2 * M) * s, ch = (this.vh + 2 * M) * s;
+      const covered = dx <= 0.5 && dy <= 0.5 && dx + cw >= this.vw - 0.5 && dy + ch >= this.vh - 0.5;
+      const settled = now - (this.camT || 0) > 160;
+      const off = s !== 1 || Math.abs(dx + M) > M * 0.35 || Math.abs(dy + M) > M * 0.35;
+      redo = !covered || s > 1.8 || s < 0.55 || (settled && off);
+    }
+    if (redo) { this.drawLand(this.cache.getContext('2d')); this.cacheOk = true; this.stats.redraws++; s = 1; dx = -M; dy = -M; }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (s === 1) ctx.drawImage(this.cache, Math.round(dx * d), Math.round(dy * d));
+    else { ctx.imageSmoothingEnabled = true; ctx.drawImage(this.cache, dx * d, dy * d, this.cache.width * s, this.cache.height * s); }
   }
 
   drawLabels(ctx) {

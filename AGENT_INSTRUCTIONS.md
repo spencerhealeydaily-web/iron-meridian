@@ -34,6 +34,9 @@ files every session.
    - `node tests/sim.test.mjs 60 USA` and `node tests/sim.test.mjs 30 HTI` must print
      ALL OK (Haiti losing a test war is expected).
    - Add assertions for what you built.
+   - Run `bash tests/ui/run_all.sh` (headless Chromium checks for movement, counters,
+     map visuals, battles, sound, and pan/zoom frame times). Each prints `ERRORS [...]`, which
+     must be empty apart from the Google Fonts load failure in sandboxed sessions.
    - For UI changes, load the page in headless Chromium (Python Playwright). Serve with
      `cd game && python3 -m http.server 8765`, take screenshots, and check for page
      errors. `window.__im` exposes `{G, map, ui}` for debugging.
