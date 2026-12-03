@@ -46,6 +46,9 @@ files every session.
      unless you add a new capability.
    - Never break save compatibility. If the state shape changes, bump `VERSION` in
      data.js and add a migration in main.js (`readSave`).
+   - If no artifact publishing tool is available in your session, skip publishing, note
+     "publish pending" in PROGRESS.md, and say so in your report. The next session that
+     has the tool publishes every changed file.
 7. **Record progress.**
    - Mark the roadmap item `[x]`, or `[~]` with notes.
    - Append a dated entry to PROGRESS.md: what changed, what's next, and any problems.
