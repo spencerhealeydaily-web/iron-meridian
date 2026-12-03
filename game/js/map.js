@@ -1,7 +1,7 @@
 // Canvas map renderer: provinces, borders, armies, battles, missiles. Camera + input.
 import { UNITS } from './data.js';
 import { getB } from './state.js';
-import { atWar, allied, hasTreaty, op, armyDomain } from './sim.js';
+import { atWar, allied, hasTreaty, op, armyDomain, findPath, extendMove, pathDays, displayProg } from './sim.js';
 
 const TAU = Math.PI * 2;
 export const PLAYER_COLOR = '#2f6fd6';
@@ -17,7 +17,7 @@ export class MapView {
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.G = G; const W = G.W;
     this.cam = { x: 0, y: 0, k: 1 }; this.dpr = Math.min(2, window.devicePixelRatio || 1);
     this.sel = null; this.selArmy = null; this.mode = 'political'; this.hover = -1;
-    this.onClick = () => {}; this.onRight = () => {}; this.dirty = true; this.cacheOk = false;
+    this.onClick = () => {}; this.onRight = () => {}; this.onDragMove = () => {}; this.preview = null; this.dragArmy = null; this.dirty = true; this.cacheOk = false;
     this.armyRects = []; this.frac = 0;
     // decode arcs
     const q = W.q;
@@ -102,20 +102,28 @@ export class MapView {
     const cv = this.cv; const pts = new Map(); let drag = null, pinch = null, moved = false;
     cv.addEventListener('contextmenu', e => e.preventDefault());
     cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.offsetX, e.offsetY]); moved = false;
-      if (pts.size === 1) drag = { x: e.offsetX, y: e.offsetY, cx: this.cam.x, cy: this.cam.y, btn: e.button };
+      if (pts.size === 1) {
+        drag = { x: e.offsetX, y: e.offsetY, cx: this.cam.x, cy: this.cam.y, btn: e.button };
+        if (e.button === 0) { const h = this.pick(e.offsetX, e.offsetY); if (h.army && h.army.o === this.G.S.player) drag.army = h.army; }
+      }
       else if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), k: this.cam.k }; drag = null; } });
     cv.addEventListener('pointermove', e => {
       if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.offsetX, e.offsetY]);
       if (pinch && pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; this.zoomAt(mx, my, (pinch.k * d / pinch.d) / this.cam.k); moved = true; return; }
-      if (drag) { const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 5) moved = true; if (moved) { this.cam.x = drag.cx + dx; this.cam.y = drag.cy + dy; this.clampCam(); this.invalidate(); } }
+      if (drag) {
+        const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 5) moved = true;
+        if (moved && drag.army) { this.dragArmy = drag.army; const h = this.pick(e.offsetX, e.offsetY); this.setPreview(drag.army, h.army ? h.army.loc : h.prov, e.shiftKey); return; }
+        if (moved) { this.cam.x = drag.cx + dx; this.cam.y = drag.cy + dy; this.clampCam(); this.invalidate(); }
+      }
     });
     const up = e => {
       if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId);
       if (pts.size < 2) pinch = null;
-      if (drag && !moved && pts.size === 0) { const hit = this.pick(e.offsetX, e.offsetY); if (drag.btn === 2) this.onRight(hit, e); else this.onClick(hit, e); }
+      if (drag && moved && drag.army && pts.size === 0) { const pv = this.preview; this.dragArmy = null; this.preview = null; if (pv && pv.a === drag.army && pv.dest !== drag.army.loc) this.onDragMove(drag.army, pv.dest, pv.add); }
+      else if (drag && !moved && pts.size === 0) { const hit = this.pick(e.offsetX, e.offsetY); if (drag.btn === 2) this.onRight(hit, e); else this.onClick(hit, e); }
       if (pts.size === 0) drag = null;
     };
-    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); drag = null; pinch = null; });
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); drag = null; pinch = null; this.dragArmy = null; this.preview = null; });
     cv.addEventListener('wheel', e => { e.preventDefault(); this.zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
     cv.addEventListener('dblclick', e => this.zoomAt(e.offsetX, e.offsetY, 2));
   }
@@ -167,9 +175,48 @@ export class MapView {
 
   armyPos(a) {
     const W = this.G.W; const p = W.provinces[a.loc];
-    if (!a.path.length || !a.prog) return [p.x, p.y];
-    const q = W.provinces[a.path[0]]; const e = W.edges[a.loc].find(e => e.to === a.path[0]); if (!e) return [p.x, p.y];
-    const t = Math.min(1, a.prog / e.km); return [p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t];
+    if (!a.path.length) return [p.x, p.y];
+    const e = W.edges[a.loc].find(e => e.to === a.path[0]); if (!e) return [p.x, p.y];
+    const prog = displayProg(this.G, a, this.frac); if (!prog) return [p.x, p.y];
+    const q = W.provinces[a.path[0]]; const t = Math.min(1, prog / e.km); return [p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t];
+  }
+  // route preview for an army toward a province: { a, dest, path|null, days, add }
+  setPreview(a, dest, add) {
+    if (!a || dest == null || dest < 0) { this.preview = null; return; }
+    const pv = this.preview; if (pv && pv.a === a && pv.dest === dest && pv.add === !!add && pv.t === this.G.S.t) return;
+    let path = null;
+    if (dest !== a.loc) {
+      if (add && a.path.length) { const tmp = { ...a, path: a.path.slice() }; path = extendMove(this.G, tmp, dest).ok ? tmp.path : null; }
+      else path = findPath(this.G, a, dest);
+    }
+    this.preview = { a, dest, add: !!add, t: this.G.S.t, path, days: path ? pathDays(this.G, a, path) : 0 };
+  }
+  drawPreview(ctx) {
+    const pv = this.preview; if (!pv || !this.G.S.armies.includes(pv.a)) return; const { W } = this.G; const k = this.cam.k;
+    const d = W.provinces[pv.dest]; const [dx, dy] = this.toScreen(d.x, d.y);
+    if (pv.dest === pv.a.loc && !pv.add) return;
+    if (pv.path && pv.path.length) {
+      ctx.setTransform(this.dpr * k, 0, 0, this.dpr * k, this.dpr * this.cam.x, this.dpr * this.cam.y);
+      const [sx, sy] = this.armyPos(pv.a); ctx.beginPath(); ctx.moveTo(sx, sy);
+      for (const p of pv.path) ctx.lineTo(W.provinces[p].x, W.provinces[p].y);
+      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(10,30,20,0.55)'; ctx.lineWidth = 5 / k; ctx.stroke();
+      ctx.strokeStyle = '#7fe0a0'; ctx.lineWidth = 2.4 / k; ctx.stroke();
+      for (const p of pv.path.slice(0, -1)) { const q = W.provinces[p]; ctx.beginPath(); ctx.arc(q.x, q.y, 1.8 / k, 0, TAU); ctx.fillStyle = '#7fe0a0'; ctx.fill(); }
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      ctx.beginPath(); ctx.arc(dx, dy, 7, 0, TAU); ctx.fillStyle = 'rgba(127,224,160,0.25)'; ctx.fill(); ctx.strokeStyle = '#7fe0a0'; ctx.lineWidth = 2; ctx.stroke();
+      const days = pv.days; const lbl = `${days < 1 ? Math.max(1, Math.round(days * 24)) + ' h' : (days < 10 ? days.toFixed(1) : Math.round(days)) + ' days'}${pv.add ? ' total' : ''}`;
+      this.tag(ctx, dx, dy - 18, lbl, '#123222', '#c9f5d8');
+    } else {
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      ctx.strokeStyle = '#ff6b5e'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(dx - 6, dy - 6); ctx.lineTo(dx + 6, dy + 6); ctx.moveTo(dx + 6, dy - 6); ctx.lineTo(dx - 6, dy + 6); ctx.stroke();
+      this.tag(ctx, dx, dy - 18, 'No route', '#3a1210', '#ffd3cf');
+    }
+  }
+  tag(ctx, x, y, text, bg, fg) {
+    ctx.font = '600 12px "Barlow", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(text).width + 12; ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 9, w, 18, 4); ctx.fill();
+    ctx.fillStyle = fg; ctx.fillText(text, x, y + 0.5);
   }
 
   draw(now) {
@@ -194,6 +241,8 @@ export class MapView {
     this.drawLabels(ctx);
     this.drawBattles(ctx, now);
     this.drawArmies(ctx);
+    this.drawPreview(ctx);
+    ctx.setTransform(d, 0, 0, d, 0, 0);
     this.drawFx(ctx);
   }
 
@@ -240,7 +289,7 @@ export class MapView {
     const groups = new Map();
     for (const a of S.armies) {
       const far = k < 0.55; if (far && a.o !== S.player && !atWar(this.G, a.o, S.player)) continue;
-      const key = a.path.length && a.prog ? 'm' + a.id : 'p' + a.loc; let g = groups.get(key); if (!g) groups.set(key, g = []); g.push(a);
+      const key = a.path.length && displayProg(this.G, a, this.frac) > 0 ? 'm' + a.id : 'p' + a.loc; let g = groups.get(key); if (!g) groups.set(key, g = []); g.push(a);
     }
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const [, list] of groups) {

@@ -2,7 +2,7 @@
 import { UNITS, UNIT_ORDER, BUILDINGS, BLD_ORDER, TECHS, BRANCHES, TECH_BY_ID, RES_LABEL } from './data.js';
 import { getB, fmtDate } from './state.js';
 import {
-  op, atWar, allied, hasTreaty, enemiesOf, treatiesOf, nationStrength, armyDomain, armySpeed, moveArmy, build, recruit, canBuild, canRecruit,
+  op, atWar, allied, hasTreaty, enemiesOf, treatiesOf, nationStrength, armyDomain, armySpeed, moveArmy, extendMove, pathDays, build, recruit, canBuild, canRecruit,
   bCost, uCost, rush, rushCost, buyTech, splitArmy, mergeAt, declareWar, makePeace, addTreaty, cancelTreaty, gift, sanction, launchNukes,
   nukeDelivery, mdLevel, dailyIncome, hasT, nm, pn, fmtB, fmtPop, maxHP, TREATY_NAME, missing, findPath,
 } from './sim.js';
@@ -38,8 +38,15 @@ export class UI {
     $('#ticker').onclick = () => this.openTab('log');
     $('#side').addEventListener('click', e => this.onSide(e)); $('#drawer').addEventListener('click', e => this.onDrawer(e));
     $('#drawer').addEventListener('input', e => this.onDrawerInput(e));
-    map.onClick = (hit, e) => this.onMapClick(hit, e); map.onRight = (hit) => this.onMapRight(hit);
-    map.cv.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const h = map.pick(e.offsetX, e.offsetY); const p = h.prov ?? -1; if (p !== map.hover) { map.hover = p; } });
+    map.onClick = (hit, e) => this.onMapClick(hit, e); map.onRight = (hit, e) => this.onMapRight(hit, e);
+    map.onDragMove = (a, p, add) => { this.openArmy(a); this.orderMove(a, p, add); };
+    map.cv.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse' || map.dragArmy) return; const h = map.pick(e.offsetX, e.offsetY); const p = h.prov ?? -1; if (p !== map.hover) { map.hover = p; }
+      // hovering with one of your armies selected previews its route and arrival time
+      const a = this.view?.type === 'army' && this.view.a.o === this.P ? this.view.a : null;
+      if (a && e.buttons === 0) map.setPreview(a, h.army ? h.army.loc : p, e.shiftKey); else if (!map.dragArmy) map.preview = null;
+    });
+    map.cv.addEventListener('pointerleave', () => { if (!map.dragArmy) map.preview = null; map.hover = -1; });
     document.addEventListener('keydown', e => { if (e.target.closest('input,textarea')) return; if (e.key === 'Escape') { this.setMove(false); this.close(); } if (e.key === ' ') { e.preventDefault(); hooks.togglePause(); this.renderTop(); } });
   }
   setG(G) { this.G = G; this.dip = null; this.view = null; this.close(); }
@@ -86,27 +93,27 @@ export class UI {
   onMapClick(hit) {
     const S = this.G.S;
     const dest = hit.army ? hit.army.loc : hit.prov;
-    if (this.moveMode && this.view?.type === 'army' && dest != null && dest >= 0) { this.orderMove(this.view.a, dest); this.setMove(false); return; }
+    if (this.moveMode && this.view?.type === 'army' && dest != null && dest >= 0) { this.orderMove(this.view.a, dest); this.setMove(false); this.map.preview = null; return; }
     if (hit.army) { this.openArmy(hit.army); return; }
     if (hit.prov >= 0) this.openProvince(hit.prov); else this.close();
   }
-  onMapRight(hit) {
+  onMapRight(hit, e) {
     const a = this.view?.type === 'army' ? this.view.a : null; const dest = hit.army ? hit.army.loc : hit.prov;
-    if (a && a.o === this.P && dest != null && dest >= 0) this.orderMove(a, dest);
+    if (a && a.o === this.P && dest != null && dest >= 0) this.orderMove(a, dest, e?.shiftKey);
   }
-  orderMove(a, p) {
-    const r = moveArmy(this.G, a, p);
+  orderMove(a, p, add) {
+    const r = add && a.path.length ? extendMove(this.G, a, p) : moveArmy(this.G, a, p); this.map.preview = null;
     if (!r.ok) {
       const o = this.G.S.prov.o[p];
       this.toast(o !== this.P && !atWar(this.G, this.P, o) && !allied(this.G, this.P, o) ? `Can't enter ${nm(this.G, o)} — you're not at war, allied, or granted access.` : r.msg, true);
-    } else this.toast(`Moving to ${pn(this.G, p)}`);
+    } else this.toast(`${add && a.path.length ? 'Waypoint added:' : 'Moving to'} ${pn(this.G, p)}`);
     this.renderSide();
   }
 
   // ---------- side dossier ----------
-  openProvince(p) { this.view = { type: 'prov', p }; this.map.sel = p; this.map.selArmy = null; this.setMove(false); this.renderSide(); }
+  openProvince(p) { this.view = { type: 'prov', p }; this.map.sel = p; this.map.selArmy = null; this.map.preview = null; this.setMove(false); this.renderSide(); }
   openArmy(a) { this.view = { type: 'army', a, picked: new Set() }; this.map.selArmy = a; this.map.sel = a.loc; this.renderSide(); }
-  close() { this.view = null; this.map.sel = null; this.map.selArmy = null; $('#side').classList.add('hidden'); }
+  close() { this.view = null; this.map.sel = null; this.map.selArmy = null; this.map.preview = null; $('#side').classList.add('hidden'); }
   renderSide() {
     const el = $('#side'); if (!this.view) { el.classList.add('hidden'); return; }
     if (this.view.type === 'army' && !this.G.S.armies.includes(this.view.a)) { this.close(); return; }
@@ -166,7 +173,7 @@ export class UI {
   armyHTML(a) {
     const { S, W } = this.G; const mine = a.o === this.P; const n = S.nations[a.o];
     const dom = armyDomain(a); const dest = a.path.length ? a.path[a.path.length - 1] : null;
-    let eta = ''; if (dest != null) { let km = 0, cur = a.loc; for (const q of a.path) { const e = W.edges[cur].find(e => e.to === q); km += e ? e.km : 0; cur = q; } km -= a.prog; const hrs = km / (armySpeed(this.G, a, false) / 24); eta = `~${Math.max(1, Math.round(hrs))} game hours`; }
+    let eta = ''; if (dest != null) { const hrs = pathDays(this.G, a, a.path) * 24; eta = hrs < 48 ? `~${Math.max(1, Math.round(hrs))} game hours` : `~${(hrs / 24).toFixed(1)} game days`; }
     let h = `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">${dom === 'air' ? 'Air wing' : dom === 'naval' ? 'Fleet' : 'Army'} · ${esc(nm(this.G, a.o))}</div><h2 class="ttl">${a.u.length} unit${a.u.length > 1 ? 's' : ''} in ${esc(pn(this.G, a.loc))}</h2>`;
     h += `<div>${this.relPill(a.o)} <span class="pill">${this.G.btl.has(a.loc) ? 'In battle' : dest != null ? `Moving to ${esc(pn(this.G, dest))} · ${eta}` : 'Holding'}</span></div>`;
     h += `<div class="sec"><h3>Units</h3>`;
@@ -174,7 +181,7 @@ export class UI {
     h += `</div>`;
     if (mine) {
       h += `<div class="actions"><button class="btn-blue" data-act="move">Move…</button>${a.path.length ? '<button data-act="stop">Stop</button>' : ''}<button data-act="split" ${this.view.picked.size ? '' : 'disabled'}>Split selected</button><button data-act="merge">Merge armies here</button></div>`;
-      h += `<p class="note">Right-click a province to move (desktop), or press Move and tap one. Armies heal in your territory; hospitals speed it up${getB(S, a.loc, 'hospital') ? ` — this province has a level ${getB(S, a.loc, 'hospital')} hospital` : ''}.</p>`;
+      h += `<p class="note">Drag the army onto a province to move it, or right-click a province (hold Shift to add a waypoint). Hover to preview the route and arrival time. On touch, drag the marker or press Move and tap. Armies heal in your territory; hospitals speed it up${getB(S, a.loc, 'hospital') ? ` — this province has a level ${getB(S, a.loc, 'hospital')} hospital` : ''}.</p>`;
     }
     h += `<div class="actions"><button data-act="prov" data-p="${a.loc}">Open province</button></div>`;
     return h;

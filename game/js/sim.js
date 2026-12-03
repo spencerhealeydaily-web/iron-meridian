@@ -41,12 +41,12 @@ function atkMult(n, t) {
   return m;
 }
 export function armyDomain(a) { const c = new Set(a.u.map(x => UNITS[x.t].cls)); if (c.size === 1 && c.has('air')) return 'air'; if (c.size === 1 && c.has('naval')) return 'naval'; return 'land'; }
-export function armySpeed(G, a, sea) {
+export function armySpeed(G, a, sea, loc = a.loc) {
   const n = G.S.nations[a.o]; const dom = armyDomain(a);
   let s = Math.min(...a.u.map(x => UNITS[x.t].spd));
   if (dom === 'land') {
     if (sea) s = 380;
-    else { const loc = a.loc; if (G.S.prov.o[loc] === a.o || allied(G, a.o, G.S.prov.o[loc])) s *= 1 + 0.2 * getB(G.S, loc, 'infra'); if (hasT(n, 'logi1')) s *= 1.15; }
+    else { if (G.S.prov.o[loc] === a.o || allied(G, a.o, G.S.prov.o[loc])) s *= 1 + 0.2 * getB(G.S, loc, 'infra'); if (hasT(n, 'logi1')) s *= 1.15; }
   }
   return s; // km per game day
 }
@@ -54,6 +54,24 @@ export function armyStrength(a) { return a.u.reduce((s, x) => s + x.hp / UNITS[x
 export function nationStrength(G, i) { return G.S.armies.reduce((s, a) => s + (a.o === i ? armyStrength(a) : 0), 0); }
 
 // ---------- pathfinding (Dijkstra in travel-days) ----------
+class MinHeap {
+  constructor() { this.k = []; this.v = []; }
+  get size() { return this.k.length; }
+  push(key, val) {
+    const k = this.k, v = this.v; let i = k.length; k.push(key); v.push(val);
+    while (i > 0) { const p = (i - 1) >> 1; if (k[p] <= key) break; k[i] = k[p]; v[i] = v[p]; i = p; }
+    k[i] = key; v[i] = val;
+  }
+  pop() {
+    const k = this.k, v = this.v; const top = [k[0], v[0]]; const lk = k.pop(), lv = v.pop(); const n = k.length;
+    if (n) {
+      let i = 0;
+      for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && k[c + 1] < k[c]) c++; if (k[c] >= lk) break; k[i] = k[c]; v[i] = v[c]; i = c; }
+      k[i] = lk; v[i] = lv;
+    }
+    return top;
+  }
+}
 export function findPath(G, a, dest) {
   const { W, S } = G; const dom = armyDomain(a);
   if (a.loc === dest) return [];
@@ -65,11 +83,10 @@ export function findPath(G, a, dest) {
   };
   if (!okNode(dest)) return null;
   const dist = new Float64Array(W.P).fill(Infinity), prev = new Int32Array(W.P).fill(-1);
-  const heap = [[0, a.loc]]; dist[a.loc] = 0;
+  const heap = new MinHeap(); heap.push(0, a.loc); dist[a.loc] = 0;
   const landSpd = Math.min(...a.u.map(x => UNITS[x.t].spd));
-  while (heap.length) {
-    let bi = 0; for (let i = 1; i < heap.length; i++) if (heap[i][0] < heap[bi][0]) bi = i; // small graph-local search; fine for ~3k nodes
-    const [d, u] = heap[bi]; heap[bi] = heap[heap.length - 1]; heap.pop();
+  while (heap.size) {
+    const [d, u] = heap.pop();
     if (d > dist[u]) continue; if (u === dest) break;
     for (const e of W.edges[u]) {
       if (!okNode(e.to)) continue;
@@ -78,7 +95,7 @@ export function findPath(G, a, dest) {
       const spd = dom === 'land' && e.sea ? 380 : landSpd;
       let nd = d + e.km / spd;
       if (dom === 'land' && S.prov.o[e.to] !== a.o && atWar(G, a.o, S.prov.o[e.to])) nd += 0.25; // capture delay
-      if (nd < dist[e.to]) { dist[e.to] = nd; prev[e.to] = u; heap.push([nd, e.to]); }
+      if (nd < dist[e.to]) { dist[e.to] = nd; prev[e.to] = u; heap.push(nd, e.to); }
     }
   }
   if (prev[dest] === -1) return null;
@@ -91,6 +108,40 @@ export function moveArmy(G, army, dest) {
   const path = findPath(G, army, dest);
   if (!path) return { ok: false, msg: 'No route — you need war, an alliance or military access to enter that territory.' };
   army.path = path; army.prog = 0; return { ok: true, msg: `${path.length} provinces` };
+}
+// queue a waypoint: route onward from the end of the current path
+export function extendMove(G, army, dest) {
+  if (!army.path.length) return moveArmy(G, army, dest);
+  const end = army.path[army.path.length - 1]; if (end === dest) return { ok: true, msg: 'already headed there' };
+  const more = findPath(G, { ...army, loc: end }, dest);
+  if (!more) return { ok: false, msg: 'No route from the last waypoint — you need war, an alliance or military access to enter that territory.' };
+  army.path = army.path.concat(more); return { ok: true, msg: `${army.path.length} provinces` };
+}
+// estimated game days to walk a path (ignores battles; adds the capture pause in enemy land)
+export function pathDays(G, a, path) {
+  const { W, S } = G; const dom = armyDomain(a); let loc = a.loc, d = 0, first = true;
+  for (const to of path) {
+    const e = W.edges[loc].find(x => x.to === to); if (!e) return Infinity;
+    d += Math.max(0, e.km - (first ? a.prog || 0 : 0)) / armySpeed(G, a, e.sea, loc); first = false;
+    if (dom === 'land' && S.prov.o[to] !== a.o && atWar(G, a.o, S.prov.o[to])) d += 0.25;
+    loc = to;
+  }
+  return d;
+}
+// is the army standing still this tick even though it has orders? (capturing, or AI holding to fight)
+export function armyHolds(G, a) {
+  const S = G.S; const dom = armyDomain(a);
+  if (dom === 'land' && S.prov.o[a.loc] !== a.o && atWar(G, a.o, S.prov.o[a.loc])) return true;
+  if (dom === 'land' && a.o !== S.player && S.armies.some(b => b.loc === a.loc && b !== a && atWar(G, a.o, b.o) && armyDomain(b) !== 'air')) return true;
+  return false;
+}
+// progress along the current edge for drawing: the stored hourly value plus the part of the
+// next tick that has already elapsed in real time (frac 0..1), so markers glide instead of hop
+export function displayProg(G, a, frac) {
+  if (!a.path.length) return 0;
+  const e = G.W.edges[a.loc].find(x => x.to === a.path[0]); if (!e) return 0;
+  if (!frac || armyHolds(G, a)) return Math.min(e.km, a.prog);
+  return Math.min(e.km, a.prog + armySpeed(G, a, e.sea) / 24 * Math.max(0, Math.min(1, frac)));
 }
 
 export function bCost(G, nat, p, k) {
@@ -273,8 +324,7 @@ function moveArmies(G) {
     if (!a.path.length) continue;
     // hold to finish capturing an enemy province (land armies)
     const dom = armyDomain(a);
-    if (dom === 'land' && S.prov.o[a.loc] !== a.o && atWar(G, a.o, S.prov.o[a.loc])) continue;
-    if (dom === 'land' && S.armies.some(b => b.loc === a.loc && b !== a && atWar(G, a.o, b.o) && armyDomain(b) !== 'air') && a.o !== S.player) continue; // AI holds while fighting
+    if (armyHolds(G, a)) continue; // capturing, or AI holding while fighting
     const next = a.path[0]; const e = W.edges[a.loc].find(e => e.to === next);
     if (!e) { a.path = []; a.prog = 0; continue; }
     a.prog += armySpeed(G, a, e.sea) / 24;

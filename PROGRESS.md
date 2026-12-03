@@ -52,3 +52,30 @@
   are planned for Phase 2.
 - Province population distribution is approximate. Alaska and Wyoming are overstated.
 - Waiting on the Phase 0 CHECKPOINT playtest.
+
+## 2026-12-03: Session 2, v0.2 unit movement polish
+
+**Built:**
+- Smooth movement: army markers glide between hourly ticks instead of hopping. The main
+  loop passes the elapsed part of the next tick to the map (`map.frac`), and
+  `displayProg()` in sim.js projects progress along the current edge. It respects the same
+  hold rules as the sim (`armyHolds()`, now shared with `moveArmies`).
+- Drag to move: press on one of your army markers and drag onto a province. A green route
+  preview with an arrival time follows the pointer, and a red "No route" mark shows when
+  the province can't be entered. Works with touch too.
+- Hover preview: with one of your armies selected, hovering a province previews the route
+  and ETA.
+- Right-click to move (already existed) now takes Shift to add a waypoint
+  (`extendMove()`), and drag + Shift does the same.
+- One ETA estimate everywhere (`pathDays()`): counts sea legs, infrastructure, logistics
+  tech, and capture pauses. The army panel uses it too.
+- Pathfinding uses a binary heap instead of a linear scan (faster for the AI and for live
+  previews).
+- Tests: new assertions for path validity, ETA, glide vs. actual tick, waypoints, and the
+  heap pathfinder. USA 60 and HTI 30 print ALL OK. Checked in headless Chromium: drag,
+  hover, right-click and Shift waypoint all work, with no page errors.
+
+**Notes:** no save format change. `game/data/` must exist before `build_map.mjs` writes
+world.json (`mkdir -p game/data`).
+
+**Next:** Better unit counters (NATO-style symbols, stack split/merge UI, box select).

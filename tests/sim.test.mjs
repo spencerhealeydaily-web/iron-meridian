@@ -34,6 +34,20 @@ const army = S.armies.filter(a => a.o === P && a.u.every(u => UNITS[u.t].cls !==
 const target = W.provinces.find(p => p.c === nbCode && p.nb.some(q => W.provinces[q].c === player));
 const { moveArmy } = await import('../game/js/sim.js');
 console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'from', W.provinces[army.loc].n, 'to', target.n);
+// movement polish: path validity, ETA, smooth display progress, waypoints
+{
+  const { findPath, pathDays, displayProg, extendMove } = await import('../game/js/sim.js');
+  const pth = army.path.slice(); let l = army.loc, okEdges = true; for (const q of pth) { if (!W.edges[l].some(e => e.to === q)) okEdges = false; l = q; }
+  check(pth.length > 0 && okEdges, 'path follows real edges');
+  const eta = pathDays(G, army, pth); check(Number.isFinite(eta) && eta > 0, `ETA finite (${eta.toFixed(2)} days)`);
+  const e0 = W.edges[army.loc].find(e => e.to === pth[0]);
+  const d0 = displayProg(G, army, 0), dh = displayProg(G, army, 0.5), d1 = displayProg(G, army, 1);
+  check(d0 <= dh && dh <= d1 && d1 <= e0.km, 'display progress glides forward and stays on the edge');
+  const loc0 = army.loc; advance(G, 1); check(army.loc !== loc0 ? d1 === e0.km : Math.abs(army.prog - d1) < 1e-6, 'one tick lands where the glide predicted');
+  const ghost = { ...army, path: pth.slice(), prog: 0 }; const far = W.provinces.find(p => p.c === nbCode && !p.nb.some(q => W.provinces[q].c === player) && findPath(G, { ...army, loc: target.id }, p.id));
+  if (far) { const r = extendMove(G, ghost, far.id); check(r.ok && ghost.path.length > pth.length && ghost.path[ghost.path.length - 1] === far.id, 'waypoint extends the route'); }
+  const back = findPath(G, { ...army, loc: target.id, path: [] }, cap); check(back && back[back.length - 1] === cap, 'heap Dijkstra finds a route home');
+}
 const t1 = Date.now(); advance(G, 24 * 10); console.log('10 days in', Date.now() - t1, 'ms');
 console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[target.id].toFixed(2));
 

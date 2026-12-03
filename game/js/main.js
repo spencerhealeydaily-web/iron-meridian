@@ -128,6 +128,7 @@ function frame(now) {
       if (n && S.over) ui.gameOver();
     }
     S.lastReal = Date.now();
+    map.frac = S.paused || S.over ? 0 : Math.min(1, acc / (TICK_MS[S.speed] || TICK_MS[1]));
     map.draw(now);
     if (now - lastUi > 500) { lastUi = now; ui.refresh(); }
     if (Date.now() - lastSave > 90000) save();
