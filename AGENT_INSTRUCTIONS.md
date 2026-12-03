@@ -6,14 +6,23 @@ files every session.
 
 ## Every session
 
+0. **Check the lock.** Sessions start every hour, so an earlier one may still be running.
+   - If `LOCK` exists on `main` and its timestamp is less than 100 minutes old, stop
+     immediately and report "previous session still running".
+   - Otherwise write `LOCK` with the current UTC time and a one-line task name, then
+     commit and push it.
+   - Delete `LOCK` in your final commit, including when you stop early with work
+     unfinished.
 1. **Get the code.** Clone this repo (or read it through the GitHub connector). Read
    `DESIGN.md`, `ROADMAP.md`, `PROGRESS.md`, and `FEEDBACK.md`.
 2. **Pick work.**
    - Unaddressed items in FEEDBACK.md come first.
    - Otherwise take the first `[ ]` or `[~]` item in ROADMAP.md.
-   - If it's a **CHECKPOINT** that hasn't been answered in FEEDBACK.md, do not start the
-     next phase. Do bug fixes, polish, or balance from "Ongoing" instead, and say you're
-     waiting on a playtest.
+   - The player asked for continuous work until the roadmap is complete, so CHECKPOINTs
+     do not block. When you reach one: publish, add a "playtest suggested" note to
+     FEEDBACK.md, mark it `[x]`, and continue with the next item.
+   - When every item is `[x]`, write "ROADMAP COMPLETE" in PROGRESS.md and report it.
+     Ongoing items do not count toward completion.
 3. **Rebuild map data if needed.** `game/data/world.json` is generated and not committed.
    To run the sim test locally, regenerate it:
    `bash tools/fetch_data.sh && (cd tools && npm i && node build_map.mjs ../data_dl/prov.topo.json ../data_dl/a0.geojson ../data_dl/places.geojson ../game/data/world.json)`.

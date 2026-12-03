@@ -8,7 +8,7 @@ short note when they're handled.
 
 ## Open
 
-- [ ] 2026-12-03: Phase 0 CHECKPOINT. Playtest v0.1 and note what feels off (pace, balance,
-  UI, AI behavior), then write "checkpoint passed" here so Phase 1 can begin.
+- [ ] 2026-12-03: Playtest v0.1 whenever you like and note what feels off (pace, balance, UI,
+  AI behavior). Work continues hourly either way; notes here jump the queue.
 
 ## Done
