@@ -76,6 +76,13 @@ h1,h2,h3,h4{font-family:"Barlow Condensed",sans-serif;margin:0;line-height:1.05;
 .pill{display:inline-block;padding:1px 7px;border-radius:10px;font-size:12px;font-weight:600;background:var(--paper2);border:1px solid var(--rule)}
 .pill.war{background:var(--red);color:#fff;border-color:var(--red)}.pill.ally{background:var(--green);color:#fff;border-color:var(--green)}.pill.you{background:var(--blue);color:#fff;border-color:var(--blue)}
 .unit{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.urow{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.urow.nl{cursor:pointer}.urow.nl:hover{background:rgba(0,0,0,0.04)}
+img.sym{width:32px;height:24px;vertical-align:middle;flex:none}
+h3 img.sym{width:26px;height:20px;margin:-3px 2px 0 0}
+.step{display:inline-flex;align-items:center;gap:6px}.step b{min-width:16px;text-align:center}
+.step button{width:26px;height:26px;padding:0;line-height:24px;font-size:16px}
+details.ulist{margin-top:6px}details.ulist summary{cursor:pointer;font-size:13px;color:var(--muted,#666);padding:4px 0}
 .hp{height:6px;background:var(--rule);border-radius:3px;overflow:hidden;margin-top:3px}.hp i{display:block;height:100%}
 .note{font-size:13px;color:var(--mute);margin:6px 0}
 .actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
@@ -112,6 +119,7 @@ input[type=search],input[type=number]{width:100%;border:1px solid var(--rule);bo
 #ticker div{background:rgba(12,22,30,.82);color:#f1efe8;padding:5px 10px;border-radius:6px;font-size:13px;border-left:3px solid #8aa;pointer-events:auto;cursor:pointer}
 #ticker div.war,#ticker div.nuke,#ticker div.loss{border-left-color:var(--red)}#ticker div.capture,#ticker div.peace{border-left-color:#5bc27f}#ticker div.msg{border-left-color:#7fb0ff}
 #modes{position:fixed;right:12px;bottom:12px;z-index:14;display:flex;background:var(--paper);border:1px solid var(--rule);border-radius:8px;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+#modes #boxBtn{border-left:1px solid var(--rule)}#modes #boxBtn.on{background:#ffd23f;color:#1b1d20}
 #modes button{border:0;border-radius:0;font-family:"Barlow Condensed";font-weight:600;background:transparent;min-height:36px}#modes button.on{background:var(--ink);color:var(--paper)}
 #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:40;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
 #toast div{background:var(--ink);color:var(--paper);padding:9px 16px;border-radius:8px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.35);animation:tin .25s ease-out;max-width:90vw}
@@ -120,7 +128,7 @@ input[type=search],input[type=number]{width:100%;border:1px solid var(--rule);bo
 #movehint{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:30;background:#ffd23f;color:#1b1d20;padding:8px 14px;border-radius:8px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 </style>
 <div id="ticker"></div>
-<div id="modes"><button data-m="political" class="on">Political</button><button data-m="diplomatic">Diplomatic</button><button data-m="economic">Economic</button></div>
+<div id="modes"><button data-m="political" class="on">Political</button><button data-m="diplomatic">Diplomatic</button><button data-m="economic">Economic</button><button id="boxBtn" title="Drag a box to select several of your armies (or Shift-drag)" aria-pressed="false">Box select</button></div>
 <div id="toast"></div>
 <div id="movehint" class="hidden">Tap a province to send this army there <button id="moveCancel" style="margin-left:8px;min-height:28px;padding:2px 8px">Cancel</button></div>
 

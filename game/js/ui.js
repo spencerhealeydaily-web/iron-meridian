@@ -3,11 +3,12 @@ import { UNITS, UNIT_ORDER, BUILDINGS, BLD_ORDER, TECHS, BRANCHES, TECH_BY_ID, R
 import { getB, fmtDate } from './state.js';
 import {
   op, atWar, allied, hasTreaty, enemiesOf, treatiesOf, nationStrength, armyDomain, armySpeed, moveArmy, extendMove, pathDays, build, recruit, canBuild, canRecruit,
-  bCost, uCost, rush, rushCost, buyTech, splitArmy, mergeAt, declareWar, makePeace, addTreaty, cancelTreaty, gift, sanction, launchNukes,
+  bCost, uCost, rush, rushCost, buyTech, splitArmy, splitCounts, splitByType, canMerge, mergeInto, mergeAt, declareWar, makePeace, addTreaty, cancelTreaty, gift, sanction, launchNukes,
   nukeDelivery, mdLevel, dailyIncome, hasT, nm, pn, fmtB, fmtPop, maxHP, TREATY_NAME, missing, findPath,
 } from './sim.js';
 import { neighborsOf } from './ai.js';
 import { talk, consult, claudeState, PROPOSAL_LABEL } from './claude.js';
+import { symbolURL, stackType, echelon } from './symbols.js';
 import { PLAYER_COLOR } from './map.js';
 
 const $ = s => document.querySelector(s);
@@ -31,6 +32,7 @@ export class UI {
     this.G = G; this.map = map; this.hooks = hooks; this.tab = null; this.view = null; this.dip = null; this.moveMode = false; this.logFilter = 'all'; this.deltas = null; this.busy = false;
     $('#dock').innerHTML = TABS.map(([k, l]) => `<button data-tab="${k}" title="${l}" aria-label="${l}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span class="badge hidden"></span></button>`).join('');
     $('#dock').onclick = e => { const b = e.target.closest('button[data-tab]'); if (b) this.openTab(this.tab === b.dataset.tab ? null : b.dataset.tab); };
+    $('#boxBtn').onclick = () => this.setBoxMode(!map.boxMode);
     $('#modes').onclick = e => { const b = e.target.closest('button[data-m]'); if (!b) return; map.mode = b.dataset.m; map.invalidate(); for (const x of $('#modes').children) x.classList.toggle('on', x === b); };
     $('#speed').onclick = e => { const b = e.target.closest('button[data-s]'); if (b) hooks.setSpeed(+b.dataset.s); this.renderTop(); };
     $('#menuBtn').onclick = () => this.menu();
@@ -39,15 +41,16 @@ export class UI {
     $('#side').addEventListener('click', e => this.onSide(e)); $('#drawer').addEventListener('click', e => this.onDrawer(e));
     $('#drawer').addEventListener('input', e => this.onDrawerInput(e));
     map.onClick = (hit, e) => this.onMapClick(hit, e); map.onRight = (hit, e) => this.onMapRight(hit, e);
-    map.onDragMove = (a, p, add) => { this.openArmy(a); this.orderMove(a, p, add); };
+    map.onDragMove = (a, p, add) => { const g = this.groupList(); if (g && g.includes(a)) this.orderMoves(g, p, add); else { this.openArmy(a); this.orderMove(a, p, add); } };
+    map.onBoxSelect = list => { this.setBoxMode(false); this.openGroup(list); if (!list.length) this.toast('No armies of yours in that box'); };
     map.cv.addEventListener('pointermove', e => {
       if (e.pointerType !== 'mouse' || map.dragArmy) return; const h = map.pick(e.offsetX, e.offsetY); const p = h.prov ?? -1; if (p !== map.hover) { map.hover = p; }
       // hovering with one of your armies selected previews its route and arrival time
-      const a = this.view?.type === 'army' && this.view.a.o === this.P ? this.view.a : null;
-      if (a && e.buttons === 0) map.setPreview(a, h.army ? h.army.loc : p, e.shiftKey); else if (!map.dragArmy) map.preview = null;
+      const sel = this.selected();
+      if (sel.length && e.buttons === 0) map.setPreview(sel, h.army ? h.army.loc : p, e.shiftKey); else if (!map.dragArmy) map.preview = null;
     });
     map.cv.addEventListener('pointerleave', () => { if (!map.dragArmy) map.preview = null; map.hover = -1; });
-    document.addEventListener('keydown', e => { if (e.target.closest('input,textarea')) return; if (e.key === 'Escape') { this.setMove(false); this.close(); } if (e.key === ' ') { e.preventDefault(); hooks.togglePause(); this.renderTop(); } });
+    document.addEventListener('keydown', e => { if (e.target.closest('input,textarea')) return; if (e.key === 'Escape') { this.setMove(false); this.setBoxMode(false); this.close(); } if (e.key === ' ') { e.preventDefault(); hooks.togglePause(); this.renderTop(); } });
   }
   setG(G) { this.G = G; this.dip = null; this.view = null; this.close(); }
 
@@ -57,6 +60,7 @@ export class UI {
   toast(msg, bad) { const d = document.createElement('div'); d.textContent = msg; if (bad) d.className = 'bad'; $('#toast').append(d); setTimeout(() => d.remove(), 4200); }
   relPill(i) { const P = this.P; if (i === P) return '<span class="pill you">You</span>'; if (atWar(this.G, i, P)) return '<span class="pill war">At war</span>'; if (allied(this.G, i, P)) return '<span class="pill ally">Ally</span>'; const o = op(this.G, i, P); return `<span class="pill">Opinion ${o > 0 ? '+' : ''}${o}</span>`; }
   focusInside(el) { const a = document.activeElement; return a && el.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName); }
+  setBoxMode(on) { this.map.boxMode = on; const b = $('#boxBtn'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
   setMove(on) { this.moveMode = on; $('#movehint').classList.toggle('hidden', !on); }
 
   // ---------- periodic refresh ----------
@@ -93,13 +97,21 @@ export class UI {
   onMapClick(hit) {
     const S = this.G.S;
     const dest = hit.army ? hit.army.loc : hit.prov;
-    if (this.moveMode && this.view?.type === 'army' && dest != null && dest >= 0) { this.orderMove(this.view.a, dest); this.setMove(false); this.map.preview = null; return; }
+    if (this.moveMode && this.selected().length && dest != null && dest >= 0) { this.orderMoves(this.selected(), dest); this.setMove(false); this.map.preview = null; return; }
     if (hit.army) { this.openArmy(hit.army); return; }
     if (hit.prov >= 0) this.openProvince(hit.prov); else this.close();
   }
+  selected() { const g = this.groupList(); if (g) return g; return this.view?.type === 'army' && this.view.a.o === this.P ? [this.view.a] : []; }
   onMapRight(hit, e) {
-    const a = this.view?.type === 'army' ? this.view.a : null; const dest = hit.army ? hit.army.loc : hit.prov;
-    if (a && a.o === this.P && dest != null && dest >= 0) this.orderMove(a, dest, e?.shiftKey);
+    const list = this.selected(); const dest = hit.army ? hit.army.loc : hit.prov;
+    if (list.length && dest != null && dest >= 0) this.orderMoves(list, dest, e?.shiftKey);
+  }
+  orderMoves(list, p, add) {
+    if (list.length === 1) return this.orderMove(list[0], p, add);
+    let ok = 0; for (const a of list) { const r = add && a.path.length ? extendMove(this.G, a, p) : moveArmy(this.G, a, p); if (r.ok) ok++; }
+    this.map.preview = null;
+    this.toast(ok === list.length ? `${ok} armies ${add ? 'adding waypoint' : 'moving to'} ${pn(this.G, p)}` : `${ok} of ${list.length} armies can reach ${pn(this.G, p)}`, ok < list.length);
+    this.renderSide();
   }
   orderMove(a, p, add) {
     const r = add && a.path.length ? extendMove(this.G, a, p) : moveArmy(this.G, a, p); this.map.preview = null;
@@ -111,14 +123,15 @@ export class UI {
   }
 
   // ---------- side dossier ----------
-  openProvince(p) { this.view = { type: 'prov', p }; this.map.sel = p; this.map.selArmy = null; this.map.preview = null; this.setMove(false); this.renderSide(); }
-  openArmy(a) { this.view = { type: 'army', a, picked: new Set() }; this.map.selArmy = a; this.map.sel = a.loc; this.renderSide(); }
-  close() { this.view = null; this.map.sel = null; this.map.selArmy = null; this.map.preview = null; $('#side').classList.add('hidden'); }
+  openProvince(p) { this.view = { type: 'prov', p }; this.map.sel = p; this.map.selArmy = null; this.map.selArmies = new Set(); this.map.preview = null; this.setMove(false); this.renderSide(); }
+  openArmy(a) { this.view = { type: 'army', a, take: {} }; this.map.selArmies = new Set(); this.map.selArmy = a; this.map.sel = a.loc; this.renderSide(); }
+  close() { this.view = null; this.map.sel = null; this.map.selArmy = null; this.map.selArmies = new Set(); this.map.preview = null; $('#side').classList.add('hidden'); }
   renderSide() {
     const el = $('#side'); if (!this.view) { el.classList.add('hidden'); return; }
     if (this.view.type === 'army' && !this.G.S.armies.includes(this.view.a)) { this.close(); return; }
+    if (this.view.type === 'group' && this.groupList().length < 2) { const l = this.groupList(); l.length ? this.openArmy(l[0]) : this.close(); return; }
     el.classList.remove('hidden'); const st = el.scrollTop;
-    el.innerHTML = this.view.type === 'prov' ? this.provHTML(this.view.p) : this.armyHTML(this.view.a);
+    el.innerHTML = this.view.type === 'prov' ? this.provHTML(this.view.p) : this.view.type === 'group' ? this.groupHTML(this.groupList()) : this.armyHTML(this.view.a);
     el.scrollTop = st;
   }
   provHTML(p) {
@@ -176,16 +189,48 @@ export class UI {
     let eta = ''; if (dest != null) { const hrs = pathDays(this.G, a, a.path) * 24; eta = hrs < 48 ? `~${Math.max(1, Math.round(hrs))} game hours` : `~${(hrs / 24).toFixed(1)} game days`; }
     let h = `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">${dom === 'air' ? 'Air wing' : dom === 'naval' ? 'Fleet' : 'Army'} · ${esc(nm(this.G, a.o))}</div><h2 class="ttl">${a.u.length} unit${a.u.length > 1 ? 's' : ''} in ${esc(pn(this.G, a.loc))}</h2>`;
     h += `<div>${this.relPill(a.o)} <span class="pill">${this.G.btl.has(a.loc) ? 'In battle' : dest != null ? `Moving to ${esc(pn(this.G, dest))} · ${eta}` : 'Holding'}</span></div>`;
-    h += `<div class="sec"><h3>Units</h3>`;
-    a.u.forEach((u, i) => { const U = UNITS[u.t]; const f = u.hp / maxHP(n, u.t); h += `<div class="unit">${mine ? `<input type="checkbox" data-act="pick" data-i="${i}" ${this.view.picked.has(i) ? 'checked' : ''} aria-label="Select ${esc(U.name)}">` : '<span></span>'}<div><b>${esc(U.name)}</b><div class="hp"><i style="width:${Math.round(f * 100)}%;background:${f > 0.6 ? 'var(--green)' : f > 0.3 ? 'var(--amber)' : 'var(--red)'}"></i></div></div><span class="note">${Math.round(u.hp)}/${Math.round(maxHP(n, u.t))}</span></div>`; });
-    h += `</div>`;
+    const aff = this.map.affOf(a.o); const types = [...new Set(a.u.map(u => u.t))].sort((x, y) => UNIT_ORDER.indexOf(x) - UNIT_ORDER.indexOf(y));
+    const take = this.view.take || (this.view.take = {}); const nTake = Object.values(take).reduce((t, v) => t + v, 0);
+    h += `<div class="sec"><h3><span><img class="sym" src="${symbolURL(stackType(a.u), aff, 9)}" alt=""> Composition · ${echelon(a.u.length)}</span></h3>`;
+    for (const t of types) {
+      const us = a.u.filter(u => u.t === t); const f = us.reduce((q, u) => q + u.hp, 0) / us.reduce((q, u) => q + maxHP(n, u.t), 0); const k = Math.min(take[t] || 0, us.length);
+      h += `<div class="urow"><img class="sym" src="${symbolURL(t, aff)}" alt=""><div><b>${us.length} × ${esc(UNITS[t].name)}</b><div class="hp"><i style="width:${Math.round(f * 100)}%;background:${f > 0.6 ? 'var(--green)' : f > 0.3 ? 'var(--amber)' : 'var(--red)'}"></i></div></div>`;
+      h += mine && a.u.length > 1 ? `<span class="step" title="Units of this type to split off"><button data-act="take" data-t="${t}" data-d="-1" ${k ? '' : 'disabled'} aria-label="Fewer">−</button><b>${k}</b><button data-act="take" data-t="${t}" data-d="1" ${k < us.length ? '' : 'disabled'} aria-label="More">+</button></span>` : `<span class="note">${Math.round(f * 100)}%</span>`;
+      h += `</div>`;
+    }
+    h += `<details class="ulist"><summary>Individual units</summary>`;
+    a.u.forEach(u => { const f = u.hp / maxHP(n, u.t); h += `<div class="unit"><span></span><div><b>${esc(UNITS[u.t].name)}</b><div class="hp"><i style="width:${Math.round(f * 100)}%;background:${f > 0.6 ? 'var(--green)' : f > 0.3 ? 'var(--amber)' : 'var(--red)'}"></i></div></div><span class="note">${Math.round(u.hp)}/${Math.round(maxHP(n, u.t))}</span></div>`; });
+    h += `</details></div>`;
     if (mine) {
-      h += `<div class="actions"><button class="btn-blue" data-act="move">Move…</button>${a.path.length ? '<button data-act="stop">Stop</button>' : ''}<button data-act="split" ${this.view.picked.size ? '' : 'disabled'}>Split selected</button><button data-act="merge">Merge armies here</button></div>`;
-      h += `<p class="note">Drag the army onto a province to move it, or right-click a province (hold Shift to add a waypoint). Hover to preview the route and arrival time. On touch, drag the marker or press Move and tap. Armies heal in your territory; hospitals speed it up${getB(S, a.loc, 'hospital') ? ` — this province has a level ${getB(S, a.loc, 'hospital')} hospital` : ''}.</p>`;
+      h += `<div class="actions"><button class="btn-blue" data-act="move">Move…</button>${a.path.length ? '<button data-act="stop">Stop</button>' : ''}</div>`;
+      if (a.u.length > 1) h += `<div class="sec"><h3>Split</h3><div class="actions"><button data-act="split" ${nTake && nTake < a.u.length ? '' : 'disabled'}>Split off ${nTake || ''} ${nTake === 1 ? 'unit' : 'units'}</button><button data-act="half">Split in half</button>${types.length > 1 ? '<button data-act="bytype">One army per type</button>' : ''}</div>${a.path.length ? '<p class="note">Split-off units keep the current orders.</p>' : ''}</div>`;
+      const mates = S.armies.filter(b => canMerge(a, b));
+      if (mates.length) {
+        h += `<div class="sec"><h3>Merge</h3>`;
+        for (const b of mates) h += `<div class="urow"><img class="sym" src="${symbolURL(stackType(b.u), 'friend')}" alt=""><div><b>${b.u.length} unit${b.u.length > 1 ? 's' : ''}</b><div class="note">${esc(this.mix(b))}</div></div><button data-act="mergeone" data-id="${b.id}">Merge in</button></div>`;
+        h += `<div class="actions"><button data-act="merge">Merge all ${mates.length + 1} here</button></div></div>`;
+      }
+      h += `<p class="note">Drag the army onto a province to move it, or right-click a province (hold Shift to add a waypoint). Shift-drag on empty map to box-select several armies. Hover to preview the route and arrival time. On touch, drag the marker or press Move and tap. Armies heal in your territory; hospitals speed it up${getB(S, a.loc, 'hospital') ? ` — this province has a level ${getB(S, a.loc, 'hospital')} hospital` : ''}.</p>`;
     }
     h += `<div class="actions"><button data-act="prov" data-p="${a.loc}">Open province</button></div>`;
     return h;
   }
+  mix(a) { const c = {}; for (const u of a.u) c[u.t] = (c[u.t] || 0) + 1; return Object.entries(c).map(([t, n]) => `${n} ${UNITS[t].sym}`).join(' · '); }
+  groupHTML(list) {
+    const { S } = this.G; const total = list.reduce((t, a) => t + a.u.length, 0); const moving = list.filter(a => a.path.length).length;
+    let h = `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">Selection</div><h2 class="ttl">${list.length} armies · ${total} units</h2>`;
+    h += `<div><span class="pill">${moving ? `${moving} moving` : 'All holding'}</span></div><div class="sec">`;
+    for (const a of list) h += `<div class="urow nl" data-act="army" data-id="${a.id}"><img class="sym" src="${symbolURL(stackType(a.u), 'friend')}" alt=""><div><b>${a.u.length} in ${esc(pn(this.G, a.loc))}</b><div class="note">${esc(this.mix(a))}</div></div><span class="note">${a.path.length ? 'to ' + esc(pn(this.G, a.path[a.path.length - 1])) : this.G.btl.has(a.loc) ? 'fighting' : 'holding'}</span></div>`;
+    h += `</div><div class="actions"><button class="btn-blue" data-act="move">Move all…</button>${moving ? '<button data-act="gstop">Stop all</button>' : ''}<button data-act="gmerge">Merge where together</button></div>`;
+    h += `<p class="note">Right-click or drag any selected army onto a province to send the whole group; each takes its own best route. Shift adds a waypoint. Esc clears the selection.</p>`;
+    return h;
+  }
+  openGroup(list) {
+    list = list.filter(a => a.o === this.P && this.G.S.armies.includes(a));
+    if (!list.length) { this.close(); return; } if (list.length === 1) { this.map.selArmies = new Set(); this.openArmy(list[0]); return; }
+    this.view = { type: 'group', list }; this.map.selArmy = null; this.map.selArmies = new Set(list); this.map.sel = null; this.map.preview = null; this.setMove(false); this.renderSide();
+  }
+  groupList() { return this.view?.type === 'group' ? this.view.list.filter(a => this.G.S.armies.includes(a)) : null; }
   onSide(e) {
     const b = e.target.closest('[data-act]'); if (!b) return; const act = b.dataset.act; const v = this.view; const G = this.G;
     let r;
@@ -200,9 +245,14 @@ export class UI {
       case 'prov': this.openProvince(+b.dataset.p); return;
       case 'move': this.setMove(true); return;
       case 'stop': v.a.path = []; v.a.prog = 0; break;
-      case 'pick': { const i = +b.dataset.i; b.checked ? v.picked.add(i) : v.picked.delete(i); this.renderSide(); return; }
-      case 'split': { const na = splitArmy(G, v.a, [...v.picked]); v.picked = new Set(); if (na) this.openArmy(na); return; }
-      case 'merge': mergeAt(G, this.P, v.a.loc); { const a = G.S.armies.find(x => x.o === this.P && x.loc === v.a.loc && armyDomain(x) === armyDomain(v.a)); if (a) this.openArmy(a); } return;
+      case 'take': { const t = b.dataset.t; v.take ||= {}; v.take[t] = Math.max(0, (v.take[t] || 0) + +b.dataset.d); this.renderSide(); return; }
+      case 'split': { const na = splitCounts(G, v.a, v.take || {}); v.take = {}; if (na) { this.toast(`Split off ${na.u.length} unit${na.u.length > 1 ? 's' : ''}`); this.openGroup([v.a, na]); } return; }
+      case 'half': { const idx = v.a.u.map((u, i) => i).filter(i => i % 2); const na = splitArmy(G, v.a, idx); if (na) this.openGroup([v.a, na]); return; }
+      case 'bytype': { const out = splitByType(G, v.a); this.openGroup(out); return; }
+      case 'mergeone': { const o = G.S.armies.find(x => x.id === +b.dataset.id); if (o && mergeInto(G, v.a, o)) this.toast(`Merged — ${v.a.u.length} units`); this.openArmy(v.a); return; }
+      case 'merge': { for (const o of G.S.armies.filter(x => canMerge(v.a, x))) mergeInto(G, v.a, o); this.openArmy(v.a); return; }
+      case 'gstop': for (const a of this.groupList()) { a.path = []; a.prog = 0; } break;
+      case 'gmerge': { const list = this.groupList(); const keep = []; for (const a of list) { if (!G.S.armies.includes(a)) continue; for (const o of list) if (G.S.armies.includes(o) && canMerge(a, o)) mergeInto(G, a, o); keep.push(a); } this.openGroup(keep.filter(a => G.S.armies.includes(a))); return; }
     }
     if (r && !r.ok) this.toast(r.msg, true);
     this.renderSide(); this.renderTop();

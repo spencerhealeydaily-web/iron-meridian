@@ -79,3 +79,30 @@
 world.json (`mkdir -p game/data`).
 
 **Next:** Better unit counters (NATO-style symbols, stack split/merge UI, box select).
+
+## 2026-12-03: Session 3, v0.3 unit counters
+
+**Built:**
+- NATO-style counters (`game/js/symbols.js`, no DOM in the drawing code): frame shape by
+  relation (friendly or allied = blue rectangle, at war = red diamond, everyone else =
+  green square; air units get an arched frame), a function icon by the stack's main unit
+  type (infantry X, armor oval, mech X+oval, artillery dot, air defense dome, SF, F, B,
+  drone chevron, ship, sub), and an echelon mark by stack size (II, III, X, XX, XXX). Also
+  a unit-count badge, a strength bar, and a "moving" arrow. The same symbols appear as
+  small images in panels (`symbolURL`).
+- Army panel: composition by type with symbols and strength, plus a −/+ stepper per type
+  to choose what to split off (`splitCounts` takes the healthiest units). "Split in half",
+  "One army per type" (`splitByType`), and a per-army "Merge in" list for armies in the
+  same province, plus "Merge all". Split-off units keep the parent army's orders.
+- Box select: Shift+drag on empty map, or the "Box select" toggle (bottom right, for
+  touch). A group panel lists the selected armies, with Move all, Stop all, and "Merge
+  where together". Right-click or drag sends the whole group; each army takes its own
+  route. The preview draws every route and shows "reachable/total · slowest ETA".
+- Tests: new split and merge assertions. USA 60 and HTI 30 print ALL OK. Checked in
+  headless Chromium: box select, group move, split with the stepper, group merge, and the
+  toggle button, with no page errors.
+
+**Notes:** no save format change.
+
+**Next:** Map visuals (terrain shading, coastlines, city dots by zoom). That item's
+terrain shading should lay groundwork for Phase 1.5 terrain data where it can.

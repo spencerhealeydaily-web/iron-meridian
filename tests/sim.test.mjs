@@ -48,6 +48,22 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   if (far) { const r = extendMove(G, ghost, far.id); check(r.ok && ghost.path.length > pth.length && ghost.path[ghost.path.length - 1] === far.id, 'waypoint extends the route'); }
   const back = findPath(G, { ...army, loc: target.id, path: [] }, cap); check(back && back[back.length - 1] === cap, 'heap Dijkstra finds a route home');
 }
+// stack split / merge
+{
+  const { splitCounts, splitByType, canMerge, mergeInto } = await import('../game/js/sim.js');
+  const { newArmy } = await import('../game/js/state.js');
+  const st = newArmy(S, P, cap, ['infantry', 'infantry', 'infantry', 'artillery', 'artillery']); st.u[0].hp = 40;
+  const n0 = S.armies.length;
+  const sp = splitCounts(G, st, { infantry: 2, artillery: 1 });
+  check(sp && sp.u.length === 3 && st.u.length === 2 && S.armies.length === n0 + 1, 'split by counts');
+  check(sp.u.filter(u => u.t === 'infantry').every(u => u.hp === 100), 'split takes the healthiest units');
+  check(canMerge(st, sp) && mergeInto(G, st, sp) && st.u.length === 5 && !S.armies.includes(sp), 'merge one army into another');
+  const parts = splitByType(G, st); check(parts.length === 2 && parts.every(p => new Set(p.u.map(u => u.t)).size === 1), 'one army per type');
+  const away = S.armies.find(x => x.o === P && x.loc !== cap); check(!away || !canMerge(parts[0], away), 'no merge across provinces');
+  const mv = newArmy(S, P, cap, ['infantry', 'infantry']); const { moveArmy: mA } = await import('../game/js/sim.js'); mA(G, mv, W.provinces[cap].nb[0]);
+  const half = splitCounts(G, mv, { infantry: 1 }); check(half && half.path.join() === mv.path.join(), 'split-off units keep orders');
+  for (const x of [...parts, mv, half]) x.u = []; S.armies = S.armies.filter(x => x.u.length);
+}
 const t1 = Date.now(); advance(G, 24 * 10); console.log('10 days in', Date.now() - t1, 'ms');
 console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[target.id].toFixed(2));
 

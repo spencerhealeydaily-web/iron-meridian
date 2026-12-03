@@ -201,7 +201,27 @@ export function buyTech(G, nat, id) {
 export function splitArmy(G, army, idxs) {
   if (!idxs.length || idxs.length >= army.u.length) return null;
   const units = idxs.map(i => army.u[i]); army.u = army.u.filter((_, i) => !idxs.includes(i));
-  const a = newArmy(G.S, army.o, army.loc, []); a.u = units; return a;
+  const a = newArmy(G.S, army.o, army.loc, []); a.u = units; a.path = army.path.slice(); a.prog = army.prog; return a; // split-off units keep the same orders
+}
+// split off counts per unit type, e.g. { armor: 2, infantry: 3 }; healthiest units go
+export function splitCounts(G, army, counts) {
+  const idx = []; for (const [t, n] of Object.entries(counts)) {
+    const mine = army.u.map((u, i) => [u, i]).filter(([u]) => u.t === t).sort((x, y) => y[0].hp - x[0].hp).slice(0, Math.max(0, n | 0));
+    idx.push(...mine.map(([, i]) => i));
+  }
+  return splitArmy(G, army, idx);
+}
+// one army per unit type; returns every resulting army (the original keeps the first type)
+export function splitByType(G, army) {
+  const types = [...new Set(army.u.map(u => u.t))]; const out = [army];
+  for (const t of types.slice(1)) { const na = splitArmy(G, army, army.u.map((u, i) => u.t === t ? i : -1).filter(i => i >= 0)); if (na) out.push(na); }
+  return out;
+}
+// can b be folded into a? same owner, same province, same domain, neither halfway along a road
+export function canMerge(a, b) { return a !== b && a.o === b.o && a.loc === b.loc && armyDomain(a) === armyDomain(b) && !a.prog && !b.prog && a.u.length && b.u.length; }
+export function mergeInto(G, a, b) {
+  if (!canMerge(a, b)) return false;
+  a.u.push(...b.u); b.u = []; G.S.armies = G.S.armies.filter(x => x.u.length); return true;
 }
 export function mergeAt(G, nat, loc) {
   const here = G.S.armies.filter(a => a.o === nat && a.loc === loc && !a.path.length);

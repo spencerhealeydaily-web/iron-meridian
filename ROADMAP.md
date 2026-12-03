@@ -29,7 +29,7 @@ Each item is sized for one work session (about 1–2 hours of focused building).
 
 ## Phase 1: Feel and polish
 - [x] Unit movement polish: smooth interpolation, path preview while dragging, right-click to move
-- [ ] Better unit counters: NATO-style symbols, stack split and merge UI, select multiple armies with box drag
+- [x] Better unit counters: NATO-style symbols, stack split and merge UI, select multiple armies with box drag
 - [ ] Map visuals: terrain shading from elevation data (Natural Earth shaded relief, downsampled), coastlines glow, city dots and names by zoom level
 - [ ] Combat feedback: battle markers, damage floaters, battle report modal
 - [ ] Sound design hooks (optional, muted by default)

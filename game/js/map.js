@@ -1,6 +1,7 @@
 // Canvas map renderer: provinces, borders, armies, battles, missiles. Camera + input.
 import { UNITS } from './data.js';
 import { getB } from './state.js';
+import { drawSymbol, stackType, echelon } from './symbols.js';
 import { atWar, allied, hasTreaty, op, armyDomain, findPath, extendMove, pathDays, displayProg } from './sim.js';
 
 const TAU = Math.PI * 2;
@@ -16,8 +17,8 @@ export class MapView {
   constructor(canvas, G) {
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.G = G; const W = G.W;
     this.cam = { x: 0, y: 0, k: 1 }; this.dpr = Math.min(2, window.devicePixelRatio || 1);
-    this.sel = null; this.selArmy = null; this.mode = 'political'; this.hover = -1;
-    this.onClick = () => {}; this.onRight = () => {}; this.onDragMove = () => {}; this.preview = null; this.dragArmy = null; this.dirty = true; this.cacheOk = false;
+    this.sel = null; this.selArmy = null; this.selArmies = new Set(); this.box = null; this.mode = 'political'; this.hover = -1;
+    this.onClick = () => {}; this.onRight = () => {}; this.onDragMove = () => {}; this.onBoxSelect = () => {}; this.boxMode = false; this.preview = null; this.dragArmy = null; this.dirty = true; this.cacheOk = false;
     this.armyRects = []; this.frac = 0;
     // decode arcs
     const q = W.q;
@@ -104,7 +105,7 @@ export class MapView {
     cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.offsetX, e.offsetY]); moved = false;
       if (pts.size === 1) {
         drag = { x: e.offsetX, y: e.offsetY, cx: this.cam.x, cy: this.cam.y, btn: e.button };
-        if (e.button === 0) { const h = this.pick(e.offsetX, e.offsetY); if (h.army && h.army.o === this.G.S.player) drag.army = h.army; }
+        if (e.button === 0) { const h = this.pick(e.offsetX, e.offsetY); if (h.army && h.army.o === this.G.S.player) drag.army = h.army; else if (e.shiftKey || this.boxMode) drag.box = true; }
       }
       else if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), k: this.cam.k }; drag = null; } });
     cv.addEventListener('pointermove', e => {
@@ -112,18 +113,20 @@ export class MapView {
       if (pinch && pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; this.zoomAt(mx, my, (pinch.k * d / pinch.d) / this.cam.k); moved = true; return; }
       if (drag) {
         const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 5) moved = true;
-        if (moved && drag.army) { this.dragArmy = drag.army; const h = this.pick(e.offsetX, e.offsetY); this.setPreview(drag.army, h.army ? h.army.loc : h.prov, e.shiftKey); return; }
+        if (moved && drag.box) { this.box = { x0: drag.x, y0: drag.y, x1: e.offsetX, y1: e.offsetY }; return; }
+        if (moved && drag.army) { this.dragArmy = drag.army; const h = this.pick(e.offsetX, e.offsetY); this.setPreview(this.selArmies.has(drag.army) ? [...this.selArmies] : [drag.army], h.army ? h.army.loc : h.prov, e.shiftKey); return; }
         if (moved) { this.cam.x = drag.cx + dx; this.cam.y = drag.cy + dy; this.clampCam(); this.invalidate(); }
       }
     });
     const up = e => {
       if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId);
       if (pts.size < 2) pinch = null;
-      if (drag && moved && drag.army && pts.size === 0) { const pv = this.preview; this.dragArmy = null; this.preview = null; if (pv && pv.a === drag.army && pv.dest !== drag.army.loc) this.onDragMove(drag.army, pv.dest, pv.add); }
+      if (drag && moved && drag.box && pts.size === 0) { const b = this.box; this.box = null; if (b) this.onBoxSelect(this.armiesInBox(b), e); }
+      else if (drag && moved && drag.army && pts.size === 0) { const pv = this.preview; this.dragArmy = null; this.preview = null; if (pv && pv.items.some(it => it.a === drag.army) && (pv.dest !== drag.army.loc || pv.add)) this.onDragMove(drag.army, pv.dest, pv.add); }
       else if (drag && !moved && pts.size === 0) { const hit = this.pick(e.offsetX, e.offsetY); if (drag.btn === 2) this.onRight(hit, e); else this.onClick(hit, e); }
       if (pts.size === 0) drag = null;
     };
-    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); drag = null; pinch = null; this.dragArmy = null; this.preview = null; });
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); drag = null; pinch = null; this.dragArmy = null; this.preview = null; this.box = null; });
     cv.addEventListener('wheel', e => { e.preventDefault(); this.zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
     cv.addEventListener('dblclick', e => this.zoomAt(e.offsetX, e.offsetY, 2));
   }
@@ -180,35 +183,43 @@ export class MapView {
     const prog = displayProg(this.G, a, this.frac); if (!prog) return [p.x, p.y];
     const q = W.provinces[a.path[0]]; const t = Math.min(1, prog / e.km); return [p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t];
   }
-  // route preview for an army toward a province: { a, dest, path|null, days, add }
-  setPreview(a, dest, add) {
-    if (!a || dest == null || dest < 0) { this.preview = null; return; }
-    const pv = this.preview; if (pv && pv.a === a && pv.dest === dest && pv.add === !!add && pv.t === this.G.S.t) return;
-    let path = null;
-    if (dest !== a.loc) {
-      if (add && a.path.length) { const tmp = { ...a, path: a.path.slice() }; path = extendMove(this.G, tmp, dest).ok ? tmp.path : null; }
-      else path = findPath(this.G, a, dest);
-    }
-    this.preview = { a, dest, add: !!add, t: this.G.S.t, path, days: path ? pathDays(this.G, a, path) : 0 };
+  // route preview for one or more armies toward a province: { list:[{a,path|null,days}], dest, add, t }
+  setPreview(sel, dest, add) {
+    const list = (Array.isArray(sel) ? sel : [sel]).filter(Boolean);
+    if (!list.length || dest == null || dest < 0) { this.preview = null; return; }
+    const key = list.map(a => a.id).join(',') + '|' + dest + '|' + !!add + '|' + this.G.S.t;
+    if (this.preview?.key === key) return;
+    const items = list.map(a => {
+      let path = null;
+      if (dest !== a.loc || (add && a.path.length)) {
+        if (add && a.path.length) { const tmp = { ...a, path: a.path.slice() }; path = extendMove(this.G, tmp, dest).ok ? tmp.path : null; }
+        else path = findPath(this.G, a, dest);
+      } else path = [];
+      return { a, path, days: path && path.length ? pathDays(this.G, a, path) : 0 };
+    });
+    this.preview = { key, dest, add: !!add, items };
   }
   drawPreview(ctx) {
-    const pv = this.preview; if (!pv || !this.G.S.armies.includes(pv.a)) return; const { W } = this.G; const k = this.cam.k;
-    const d = W.provinces[pv.dest]; const [dx, dy] = this.toScreen(d.x, d.y);
-    if (pv.dest === pv.a.loc && !pv.add) return;
-    if (pv.path && pv.path.length) {
-      ctx.setTransform(this.dpr * k, 0, 0, this.dpr * k, this.dpr * this.cam.x, this.dpr * this.cam.y);
-      const [sx, sy] = this.armyPos(pv.a); ctx.beginPath(); ctx.moveTo(sx, sy);
-      for (const p of pv.path) ctx.lineTo(W.provinces[p].x, W.provinces[p].y);
-      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const pv = this.preview; if (!pv) return; const { W } = this.G; const k = this.cam.k; const d = this.dpr;
+    const items = pv.items.filter(it => this.G.S.armies.includes(it.a)); if (!items.length) return;
+    const go = items.filter(it => it.path && it.path.length), bad = items.filter(it => !it.path);
+    if (!go.length && !bad.length) return; // already there
+    const dp = W.provinces[pv.dest]; const [dx, dy] = this.toScreen(dp.x, dp.y);
+    ctx.setTransform(d * k, 0, 0, d * k, d * this.cam.x, d * this.cam.y); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (const it of go) {
+      const [sx, sy] = this.armyPos(it.a); ctx.beginPath(); ctx.moveTo(sx, sy);
+      for (const p of it.path) ctx.lineTo(W.provinces[p].x, W.provinces[p].y);
       ctx.strokeStyle = 'rgba(10,30,20,0.55)'; ctx.lineWidth = 5 / k; ctx.stroke();
       ctx.strokeStyle = '#7fe0a0'; ctx.lineWidth = 2.4 / k; ctx.stroke();
-      for (const p of pv.path.slice(0, -1)) { const q = W.provinces[p]; ctx.beginPath(); ctx.arc(q.x, q.y, 1.8 / k, 0, TAU); ctx.fillStyle = '#7fe0a0'; ctx.fill(); }
-      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      if (go.length === 1) for (const p of it.path.slice(0, -1)) { const q = W.provinces[p]; ctx.beginPath(); ctx.arc(q.x, q.y, 1.8 / k, 0, TAU); ctx.fillStyle = '#7fe0a0'; ctx.fill(); }
+    }
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    if (go.length) {
       ctx.beginPath(); ctx.arc(dx, dy, 7, 0, TAU); ctx.fillStyle = 'rgba(127,224,160,0.25)'; ctx.fill(); ctx.strokeStyle = '#7fe0a0'; ctx.lineWidth = 2; ctx.stroke();
-      const days = pv.days; const lbl = `${days < 1 ? Math.max(1, Math.round(days * 24)) + ' h' : (days < 10 ? days.toFixed(1) : Math.round(days)) + ' days'}${pv.add ? ' total' : ''}`;
-      this.tag(ctx, dx, dy - 18, lbl, '#123222', '#c9f5d8');
+      const days = Math.max(...go.map(it => it.days)); const t = days < 1 ? Math.max(1, Math.round(days * 24)) + ' h' : (days < 10 ? days.toFixed(1) : Math.round(days)) + ' days';
+      const lbl = `${items.length > 1 ? `${go.length}/${items.length} · ` : ''}${t}${pv.add ? ' total' : ''}`;
+      this.tag(ctx, dx, dy - 18, lbl, bad.length ? '#3a2a10' : '#123222', bad.length ? '#ffe2a8' : '#c9f5d8');
     } else {
-      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       ctx.strokeStyle = '#ff6b5e'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(dx - 6, dy - 6); ctx.lineTo(dx + 6, dy + 6); ctx.moveTo(dx + 6, dy - 6); ctx.lineTo(dx - 6, dy + 6); ctx.stroke();
       this.tag(ctx, dx, dy - 18, 'No route', '#3a1210', '#ffd3cf');
     }
@@ -230,10 +241,10 @@ export class MapView {
     // paths of player armies
     ctx.lineCap = 'round';
     for (const a of S.armies) {
-      if (!a.path.length || (a.o !== S.player && a !== this.selArmy)) continue;
+      if (!a.path.length || (a.o !== S.player && !this.isSel(a))) continue;
       const [sx, sy] = this.armyPos(a); ctx.beginPath(); ctx.moveTo(sx, sy);
       for (const p of a.path) ctx.lineTo(W.provinces[p].x, W.provinces[p].y);
-      ctx.strokeStyle = a === this.selArmy ? '#fff' : 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2 / k; ctx.setLineDash([5 / k, 4 / k]); ctx.lineDashOffset = -now / 60 / k; ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = this.isSel(a) ? '#fff' : 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2 / k; ctx.setLineDash([5 / k, 4 / k]); ctx.lineDashOffset = -now / 60 / k; ctx.stroke(); ctx.setLineDash([]);
       const last = W.provinces[a.path[a.path.length - 1]]; ctx.beginPath(); ctx.arc(last.x, last.y, 3.5 / k, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
     }
     // screen space overlays
@@ -281,43 +292,45 @@ export class MapView {
     }
   }
 
+  affOf(o) { const P = this.G.S.player; return o === P || allied(this.G, o, P) ? 'friend' : atWar(this.G, o, P) ? 'hostile' : 'neutral'; }
+  isSel(a) { return a === this.selArmy || this.selArmies.has(a); }
   drawArmies(ctx) {
     const { S, W } = this.G; const k = this.cam.k; this.armyRects = [];
-    if (k < this.minK() * 1.25 && !this.selArmy) {
-      // zoomed far out: only the player's armies and those at war with the player
-    }
     const groups = new Map();
     for (const a of S.armies) {
-      const far = k < 0.55; if (far && a.o !== S.player && !atWar(this.G, a.o, S.player)) continue;
+      const far = k < 0.55; if (far && a.o !== S.player && !atWar(this.G, a.o, S.player) && !this.isSel(a)) continue;
       const key = a.path.length && displayProg(this.G, a, this.frac) > 0 ? 'm' + a.id : 'p' + a.loc; let g = groups.get(key); if (!g) groups.set(key, g = []); g.push(a);
     }
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const s = k < 0.9 ? 7 : 9; // symbol half-height in px
     for (const [, list] of groups) {
       const [wx, wy] = this.armyPos(list[0]); const [x, y] = this.toScreen(wx, wy);
-      if (x < -40 || y < -40 || x > this.vw + 40 || y > this.vh + 40) continue;
-      list.sort((a, b) => (a.o === S.player ? -1 : 0) - (b.o === S.player ? -1 : 0));
-      list.slice(0, 4).forEach((a, i) => {
-        const w = 38, h = 20; const cx = x - w / 2 + (i % 2) * 6, cy = y - h / 2 + i * 13 - (list.length > 1 ? 6 : 0);
-        const mine = a.o === S.player; const war = atWar(this.G, a.o, S.player);
-        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(cx + 1.5, cy + 2, w, h);
-        ctx.fillStyle = mine ? '#f4f1e8' : war ? '#fbe3df' : '#ecebe6'; ctx.fillRect(cx, cy, w, h);
-        ctx.fillStyle = mine ? PLAYER_COLOR : this.colors[a.o]; ctx.fillRect(cx, cy, 6, h);
-        ctx.strokeStyle = a === this.selArmy ? '#ffd23f' : war ? '#c8322b' : 'rgba(20,20,20,0.75)'; ctx.lineWidth = a === this.selArmy ? 2.5 : 1.2; ctx.strokeRect(cx, cy, w, h);
-        const dom = armyDomain(a); ctx.strokeStyle = '#1b1d20'; ctx.lineWidth = 1.1;
-        const ix = cx + 9, iy = cy + 4, iw = 12, ih = 12; ctx.strokeRect(ix, iy, iw, ih);
-        ctx.beginPath();
-        if (dom === 'air') { ctx.moveTo(ix + 2, iy + 8); ctx.quadraticCurveTo(ix + 6, iy + 2, ix + 10, iy + 8); }
-        else if (dom === 'naval') { ctx.moveTo(ix + 2, iy + 7); ctx.lineTo(ix + 10, iy + 7); ctx.moveTo(ix + 3, iy + 9); ctx.lineTo(ix + 9, iy + 9); }
-        else if (a.u.some(u => u.t === 'armor')) { ctx.ellipse(ix + 6, iy + 6, 4, 2.5, 0, 0, TAU); }
-        else { ctx.moveTo(ix, iy); ctx.lineTo(ix + iw, iy + ih); ctx.moveTo(ix + iw, iy); ctx.lineTo(ix, iy + ih); }
-        ctx.stroke();
-        ctx.fillStyle = '#1b1d20'; ctx.font = '700 11px "Barlow Condensed", sans-serif'; ctx.fillText(String(a.u.length), cx + 29, cy + h / 2 + 0.5);
-        const hp = a.u.reduce((s, u) => s + u.hp, 0) / a.u.reduce((s, u) => s + UNITS[u.t].hp, 0);
-        ctx.fillStyle = '#2b2b2b'; ctx.fillRect(cx, cy + h, w, 3); ctx.fillStyle = hp > 0.6 ? '#4fa36a' : hp > 0.3 ? '#e0a526' : '#d2473b'; ctx.fillRect(cx, cy + h, w * Math.min(1, hp), 3);
-        this.armyRects.push({ x: cx, y: cy, w, h: h + 3, a });
+      if (x < -50 || y < -50 || x > this.vw + 50 || y > this.vh + 50) continue;
+      list.sort((a, b) => (b.o === S.player) - (a.o === S.player) || b.u.length - a.u.length);
+      const shown = list.slice(0, 4); const step = s * 2 + 9;
+      shown.forEach((a, i) => {
+        const cy = y + (i - (shown.length - 1) / 2) * step; const cx = x - 6;
+        const aff = this.affOf(a.o); const sel = this.isSel(a);
+        drawSymbol(ctx, cx, cy, { aff, type: stackType(a.u), s, echelon: k > 0.9 ? echelon(a.u.length) : null, color: a.o === S.player ? PLAYER_COLOR : this.colors[a.o], sel });
+        // unit count badge
+        const bx = cx + s * 1.5 + 2, by = cy - s; ctx.fillStyle = sel ? '#ffd23f' : '#1b1d20'; ctx.fillRect(bx, by, 14, s * 2);
+        ctx.fillStyle = sel ? '#1b1d20' : '#fff'; ctx.font = `700 ${s + 2}px "Barlow Condensed", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(a.u.length), bx + 7, cy + 0.5);
+        // strength bar
+        const hp = a.u.reduce((t, u) => t + u.hp, 0) / a.u.reduce((t, u) => t + UNITS[u.t].hp, 0); const bw = s * 3 + 16, bx0 = cx - s * 1.5;
+        ctx.fillStyle = '#2b2b2b'; ctx.fillRect(bx0, cy + s + 2, bw, 3); ctx.fillStyle = hp > 0.6 ? '#4fa36a' : hp > 0.3 ? '#e0a526' : '#d2473b'; ctx.fillRect(bx0, cy + s + 2, bw * Math.min(1, hp), 3);
+        if (a.path.length && a.o === S.player) { ctx.beginPath(); ctx.moveTo(bx0 - 7, cy - 4); ctx.lineTo(bx0 - 2, cy); ctx.lineTo(bx0 - 7, cy + 4); ctx.fillStyle = '#fff'; ctx.fill(); }
+        this.armyRects.push({ x: cx - s * 1.6, y: cy - s * 1.3, w: s * 3.2 + 16, h: s * 2.6 + 6, a, cx, cy });
       });
-      if (list.length > 4) { ctx.fillStyle = '#fff'; ctx.font = '600 10px Barlow, sans-serif'; ctx.fillText(`+${list.length - 4}`, x + 26, y + 40); }
+      if (list.length > 4) { ctx.fillStyle = '#fff'; ctx.font = '600 10px Barlow, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`+${list.length - 4} more`, x, y + (shown.length / 2) * step + 8); }
     }
+    if (this.box) { const b = this.box; ctx.fillStyle = 'rgba(255,210,63,0.12)'; ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]); ctx.fillRect(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1), Math.abs(b.x1 - b.x0), Math.abs(b.y1 - b.y0)); ctx.strokeRect(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1), Math.abs(b.x1 - b.x0), Math.abs(b.y1 - b.y0)); ctx.setLineDash([]); }
+  }
+  // player's armies whose marker centre falls inside a screen rectangle
+  armiesInBox(b) {
+    const x0 = Math.min(b.x0, b.x1), x1 = Math.max(b.x0, b.x1), y0 = Math.min(b.y0, b.y1), y1 = Math.max(b.y0, b.y1); const P = this.G.S.player;
+    const out = new Set(); for (const r of this.armyRects) if (r.a.o === P && r.cx >= x0 && r.cx <= x1 && r.cy >= y0 && r.cy <= y1) out.add(r.a);
+    // also armies hidden behind "+N more" in a province whose centre is inside the box
+    for (const a of this.G.S.armies) { if (a.o !== P || out.has(a)) continue; const [sx, sy] = this.toScreen(...this.armyPos(a)); if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) out.add(a); }
+    return [...out];
   }
 
   drawFx(ctx) {
