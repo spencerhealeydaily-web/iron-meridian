@@ -253,3 +253,60 @@ FEEDBACK.md (non-blocking, as the player asked).
 **Next:** Phase 1.5, starting with the terrain data pipeline. Read the DESIGN.md
 "Terrain and environment" section first. Relief imagery is visual only; numeric
 elevation per province or edge is still needed (see the session 4 notes for sources).
+
+## 2026-12-03: Session 9, v0.9 terrain data (Phase 1.5 begins)
+
+**Built:** `tools/build_terrain.py` writes real terrain into world.json. It runs at the end
+of `tools/build_data.sh`, takes about 5 s, and `fetch_data.sh` pulls all the sources.
+- **Sources (all reachable from cloud sessions):**
+  - NOAA ETOPO 20′ elevation (`etopo20*.gz`, from matplotlib/basemap `doc/examples` on
+    GitHub raw);
+  - NASA Blue Marble `bmng.jpg` (basemap-data wheel);
+  - Natural Earth 10m rivers (scalerank), named geography regions (222 mountain ranges,
+    deserts, wetlands, tundra), and lakes.
+- **Method:**
+  - Provinces are rasterized in map space (4000×2080, about 10 km per pixel), and every
+    pixel gets lon/lat from `lonlat.bin`.
+  - Elevation is sampled bilinearly. Slope is the grid gradient in m/km.
+  - Land cover comes from Blue Marble colour plus latitude, elevation, and the NE regions.
+    Urban comes from population density.
+- **Per province, `p.t`:**
+  - `e` mean elevation, `mx` 90th percentile, `lo` lowest, `r` relief (p90−p10);
+  - `sl` mean slope;
+  - `lc` percent per cover (jungle, forest, farmland, steppe, desert, tundra, ice, rock,
+    wetland, urban);
+  - `cz` climate (tropical, arid, temperate, continental, subarctic, polar, highland);
+  - `rg` main range.
+- **Per land border, `p.nbt[i]`, aligned with `p.nb[i]`:** `[kind, severity 0–3, pass m,
+  crest m, river rank, river, range]`.
+  - Pass is the 5th percentile of elevation sampled along the real shared border arcs;
+    crest is the 75th percentile.
+  - Severity uses crest height AND slope at the border, so high flat plateaus aren't
+    mountains.
+  - Rivers count only within about 30 km of the border, plus rivers that run along it.
+- **Game side:**
+  - `buildWorld` puts the border terrain on every land edge (`e.terr = {kind, sev, pass,
+    crest, rr, river, range}`) for the traversal rules.
+  - The province panel has a Terrain section: elevation, relief and range, climate, a
+    land-cover bar, and its hardest borders with the lowest crossing height. The old
+    "Terrain access" row is renamed "Sea access".
+- **Results:** 13,278 land borders: 5,634 open, 4,456 hills, 2,264 mountains, 924 river.
+  The validation map is in `tests/ui/out/terrain_world.png` (gitignored; regenerate as
+  needed).
+- **Tests:** `tests/terrain.test.mjs` (22 checks against real geography: Alps, Pyrenees,
+  Himalaya, Andes crossings; open plains; Oder and Mississippi; no Danube on
+  Bayern–Tirol; jungle, desert, urban, farmland; Tibet highland). Also a new UI check,
+  `tests/ui/terrain_panel.py`.
+
+**Known roughness:**
+- ETOPO 20′ cells average about 37 km, so summits read low (Everest cell is about
+  5,400 m). Fine for province or border scale.
+- The Blue Marble month is a dry season for South Asia (the Ganges plain reads as
+  steppe).
+- Parts of northern Quebec read as tundra.
+- Kansas–Colorado is "hills" (the plains rise steadily).
+- world.json grew from 1.2 MB to 1.8 MB.
+
+**Next:** Named mountain passes and crossings: a curated table of real passes, tunnels,
+and bridges attached to border edges (the `pass` heights here help sanity-check them).
+Then hard traversal rules by unit class.

@@ -21,10 +21,19 @@ EOF
 (cd ../tools && npm i --silent)
 ../tools/node_modules/.bin/mapshaper a1_slim.geojson -dissolve2 gid copy-fields=pname,adm0_a3,admin sum-fields=area_sqkm \
   -simplify 4% keep-shapes -filter-slivers min-area=50km2 -o format=topojson quantization=60000 prov.topo.json
+# Terrain sources: Natural Earth rivers, named regions (ranges, deserts, wetlands, tundra), lakes
+for f in ne_10m_rivers_lake_centerlines ne_10m_geography_regions_polys ne_10m_lakes; do
+  [ -f $f.geojson ] || curl -sSL -o $f.geojson "$NE/$f.geojson"
+done
+# NOAA ETOPO elevation at 20 arc-minutes, from matplotlib basemap's example data
+for f in etopo20data etopo20lats etopo20lons; do
+  [ -f $f.gz ] || curl -sSL -o $f.gz "https://raw.githubusercontent.com/matplotlib/basemap/develop/doc/examples/$f.gz"
+done
 # Natural Earth shaded relief (public domain), shipped inside matplotlib's basemap-data wheel
-if [ ! -f shadedrelief.jpg ]; then
+# ... and NASA Blue Marble (bmng.jpg, public domain) for land cover
+if [ ! -f shadedrelief.jpg ] || [ ! -f bmng.jpg ]; then
   python3 -m pip download --no-deps basemap-data -d wheel -q
-  python3 -c "import zipfile,glob; z=zipfile.ZipFile(glob.glob('wheel/basemap_data-*.whl')[0]); open('shadedrelief.jpg','wb').write(z.read('mpl_toolkits/basemap_data/shadedrelief.jpg'))"
+  python3 -c "import zipfile,glob; z=zipfile.ZipFile(glob.glob('wheel/basemap_data-*.whl')[0]); [open(n,'wb').write(z.read('mpl_toolkits/basemap_data/'+n)) for n in ('shadedrelief.jpg','bmng.jpg')]"
   rm -rf wheel
 fi
 echo "data ready in data_dl/"

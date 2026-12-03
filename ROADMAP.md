@@ -40,7 +40,7 @@ Each item is sized for one work session (about 1–2 hours of focused building).
 ## Phase 1.5: Real terrain and engineering (player directive; see DESIGN.md "Terrain and environment")
 Terrain is an obstacle you engineer through, not a speed debuff. Read the DESIGN section
 before starting any item here.
-- [ ] Terrain data pipeline: per-province elevation and relief, slope, land cover (forest, jungle, desert, marsh, ice, urban), major rivers with widths, and climate zone, all from real open datasets. Store per border edge: what separates the two provinces (mountain range, river, open ground) and its severity
+- [x] Terrain data pipeline: per-province elevation and relief, slope, land cover (forest, jungle, desert, marsh, ice, urban), major rivers with widths, and climate zone, all from real open datasets. Store per border edge: what separates the two provinces (mountain range, river, open ground) and its severity
 - [ ] Named mountain passes and crossings: a curated table of real passes, tunnels, and major bridges (altitude, road, rail, tunnel) attached to border edges, shown on the map
 - [ ] Hard traversal rules: per unit class, which edges are passable as-is, which need infrastructure, and which need an operation. Pathfinding respects them, and route previews explain why a route is blocked ("Armor can't cross the Dolomites without a road or lift operation")
 - [ ] Engineering research branch: mountain engineering, ropeways and cable cars, heavy cranes and winch systems, pontoon bridging, tunneling, heavy-lift helicopters, cold-weather and desert equipment

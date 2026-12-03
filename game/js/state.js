@@ -21,7 +21,7 @@ export function buildWorld(W) {
   W.P = W.provinces.length;
   W.edges = W.provinces.map(p => {
     const e = [];
-    for (const q of p.nb) e.push({ to: q, km: Math.max(30, hav(p, W.provinces[q]) * 1.15), sea: false });
+    p.nb.forEach((q, i) => { const t = p.nbt?.[i]; e.push({ to: q, km: Math.max(30, hav(p, W.provinces[q]) * 1.15), sea: false, terr: t ? { kind: t[0], sev: t[1], pass: t[2], crest: t[3], rr: t[4], river: t[5], range: t[6] } : null }); });
     for (const q of (p.sea || [])) e.push({ to: q, km: Math.max(60, hav(p, W.provinces[q]) * 1.2), sea: true });
     return e;
   });

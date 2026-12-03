@@ -198,7 +198,8 @@ export class UI {
     const bt = S.battles?.[p]; if (bt) h += `<div class="actions"><button class="btn-red" data-act="breport" data-id="${bt.id}">Battle under way — report</button></div>`;
     h += `<div class="sec"><div class="row"><span>Population</span><span>${fmtPop(S.prov.pop[p])}</span></div><div class="row"><span>GDP</span><span>$${fmtB(S.prov.gdp[p] / 1000)}/yr</span></div>`;
     if (pr.city) h += `<div class="row"><span>Main city</span><span>${esc(pr.city)}</span></div>`;
-    h += `<div class="row"><span>Terrain access</span><span>${pr.coast ? 'Coastal' : 'Inland'}</span></div>`;
+    h += this.terrainHTML(p);
+    h += `<div class="row"><span>Sea access</span><span>${pr.coast ? 'Coastal' : 'Inland'}</span></div>`;
     if (S.prov.fall[p] > 1) h += `<div class="row"><span>Fallout</span><span style="color:var(--red)">${Math.round(S.prov.fall[p])}% — output reduced</span></div>`;
     if (S.prov.occ[p] > 0) h += `<div class="row"><span>Being captured</span><span style="color:var(--red)">${Math.round(S.prov.occ[p] * 100)}% by ${esc(nm(this.G, S.prov.occBy[p]))}</span></div>`;
     h += `</div>`;
@@ -239,6 +240,26 @@ export class UI {
       h += `</div>`;
     }
     return h;
+  }
+  // terrain summary for a province: elevation, relief, climate, land cover, and its hardest borders
+  terrainHTML(p) {
+    const W = this.G.W; const pr = W.provinces[p]; const t = pr.t; const T = W.terrain; if (!t || !T) return '';
+    const COL = { jungle: '#1e6b30', forest: '#3c8a46', farmland: '#a9c46c', steppe: '#c9b47a', desert: '#e8d29c', tundra: '#a9bcbc', ice: '#f2f6fa', rock: '#8c8279', wetland: '#5a96a0', urban: '#b0449c' };
+    const lc = t.lc.map((v, i) => [v, T.cover[i]]).filter(([v]) => v >= 1).sort((a, b) => b[0] - a[0]);
+    const bar = lc.map(([v, c]) => `<i style="width:${v}%;background:${COL[c]}" title="${c} ${v}%"></i>`).join('');
+    const top = lc.slice(0, 3).map(([v, c]) => `${c} ${v}%`).join(' · ');
+    let h = `<div class="sec"><h3>Terrain</h3>`;
+    h += `<div class="row"><span>Elevation</span><span>${t.e.toLocaleString()} m avg · ${t.mx.toLocaleString()} m high</span></div>`;
+    h += `<div class="row"><span>Relief</span><span>${t.r.toLocaleString()} m${t.rg >= 0 ? ` · ${esc(T.ranges[t.rg])}` : ''}</span></div>`;
+    h += `<div class="row"><span>Climate</span><span>${T.climate[t.cz]}</span></div>`;
+    h += `<div class="lcbar">${bar}</div><p class="note">${esc(top)}</p>`;
+    const hard = (pr.nbt || []).map((e, i) => [e, pr.nb[i]]).filter(([e]) => e[0] === 2 || e[0] === 3).sort((a, b) => b[0][1] - a[0][1] || (a[0][4] - b[0][4])).slice(0, 4);
+    if (hard.length) {
+      h += `<div class="note"><b>Hard borders:</b><ul class="borders">`;
+      for (const [e, q] of hard) h += `<li>${esc(W.provinces[q].n)}: ${e[0] === 2 ? `${['', 'hills', 'mountains', 'high mountains'][e[1]]}${e[6] >= 0 ? ` (${esc(T.ranges[e[6]])})` : ''}, lowest crossing ~${e[2].toLocaleString()} m` : `river ${esc(T.rivers[e[5]] || '')}`}</li>`;
+      h += `</ul></div>`;
+    }
+    return h + `</div>`;
   }
   armyHTML(a) {
     const { S, W } = this.G; const mine = a.o === this.P; const n = S.nations[a.o];
