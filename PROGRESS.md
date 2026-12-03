@@ -310,3 +310,41 @@ of `tools/build_data.sh`, takes about 5 s, and `fetch_data.sh` pulls all the sou
 **Next:** Named mountain passes and crossings: a curated table of real passes, tunnels,
 and bridges attached to border edges (the `pass` heights here help sanity-check them).
 Then hard traversal rules by unit class.
+
+## 2026-12-03: Session 10, v0.10 named crossings
+
+**Built:**
+- `tools/crossings.json`: 106 curated real crossings (approximate coordinates and
+  highest elevation, plus road/rail flags):
+  - Alpine passes and tunnels: Brenner, Gotthard, Simplon, Mont Blanc, Fréjus, Great
+    St Bernard and more;
+  - the Pyrenees, Carpathians, Balkans, and Caucasus (Upper Lars, Roki, Mamison);
+  - Khyber, Salang, Khunjerab, Karakoram, Zoji La, Nathu La;
+  - Tibet–Nepal (Kodari, Rasuwa, and Nangpa La, a footpath);
+  - Torugart, Irkeshtam, Dzungarian Gate;
+  - Andes (Cristo Redentor, Jama, Pehuenche, Samoré, San Francisco), Rockies and
+    Cascades;
+  - major border bridges on the Danube, Oder, Rhine, Amur, Mekong, Rio Grande, and
+    others;
+  - sea links (Channel Tunnel, Øresund, Great Belt, Kerch, Seikan, HZMB,
+    Confederation, King Fahd).
+- `build_terrain.py` projects crossings with `tools/project.mjs` (d3), then attaches
+  each to the nearest shared border within about 70 km. An optional `prov` field pins
+  it to a named border where the simplified map is off (Gotthard, Fréjus, Tende,
+  Upper Lars). Sea crossings attach to, or create, the sea link between the provinces
+  at each end.
+- Results: 97 of 106 attached. The rest are internal to one province (Eisenhower,
+  Snoqualmie, Cajon, Bosphorus, Penang and others) and still show on the map.
+- Data:
+  - `W.terrain.crossings[]` (`n`, `k`, `el`, `road`, `rail`, `x`, `y`, `p`, and `ax`,
+    `ay`, `bx`, `by` for sea);
+  - land edges carry `terr.cross` (crossing indices);
+  - sea edges carry `fixed` (crossing index or −1).
+- The map draws pass triangles, tunnel arches, bridge bars, and dashed sea links from
+  1.4× zoom, with name and height from 3×. The province panel lists its crossings with
+  type, height, and road/rail.
+- Tests: crossing checks in `terrain.test.mjs` (Brenner on Trentino–Tirol, Gotthard on
+  Uri–Ticino, Tibet–Nepal roads, no road on the Everest border, Channel Tunnel). New UI
+  check `tests/ui/crossings_map.py`. Everything passes.
+
+**Next:** hard traversal rules (in the same session batch).

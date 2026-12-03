@@ -17,7 +17,7 @@ Writes terrain into game/data/world.json in place:
                  crest = 75th-percentile elevation along it (how high you must go on a typical line)
 Usage: python3 -I tools/build_terrain.py <data_dl dir> <world.json>
 """
-import sys, json, gzip, math
+import sys, json, gzip, math, os, subprocess
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -167,7 +167,7 @@ def seg_samples(x0, y0, x1, y1, step=1.5):
     n = max(2, int(math.hypot(x1 - x0, y1 - y0) / step)); t = np.linspace(0, 1, n); return x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
 
 KIND = ['open', 'hills', 'mountains', 'river']
-stats = {k: 0 for k in KIND}; bsl = []
+stats = {k: 0 for k in KIND}; bsl = []; samp_x, samp_y, samp_pair = [], [], []
 for p in P:
     nbt = []
     for qid in p['nb']:
@@ -211,9 +211,49 @@ for p in P:
         rgs = rgs[rgs >= 0]; rgi = int(np.bincount(rgs).argmax()) if len(rgs) else -1
         kind = 2 if sev >= 2 else 3 if riv >= 0 and rr <= 5 else 1 if sev == 1 else 0
         stats[KIND[kind]] += 1
-        nbt.append([kind, sev, round(pass_e), round(crest), rr, riv, rgi])
+        nbt.append([kind, sev, round(pass_e), round(crest), rr, riv, rgi, []])
+        if bx and p['id'] < qid:
+            k_ = max(1, len(bx) // 60); samp_x.extend(bx[::k_]); samp_y.extend(by[::k_]); samp_pair.extend([(p['id'], qid)] * len(bx[::k_]))
     p['nbt'] = nbt
 
-W['terrain'] = {'cover': COVER, 'climate': CLIM, 'kinds': KIND, 'ranges': ranges, 'rivers': rivers}
+# ---------- named crossings (tools/crossings.json): attach to the nearest matching border ----------
+CR = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'crossings.json')))['list']
+pts = []
+for c in CR: pts += [c['a'], c['b']] if c['k'] == 'sea' else [[c['lon'], c['lat']]]
+xy = json.loads(subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'project.mjs')], input=json.dumps({'w': w, 'pts': pts}), capture_output=True, text=True, check=True).stdout)
+SX, SY = np.array(samp_x), np.array(samp_y)
+def prov_at(x, y):  # province under a map point, or the nearest one within ~40 km
+    xi, yi = int(round(x)), int(round(y))
+    for r in range(0, 5):
+        win = PID[max(0, yi - r): yi + r + 1, max(0, xi - r): xi + r + 1]; v = win[win >= 0]
+        if len(v): return int(np.bincount(v).argmax())
+    return -1
+crossings = []; attached = 0; i_xy = 0
+for c in CR:
+    rec = {'n': c['n'], 'k': c['k'], 'el': c.get('el', 0), 'road': bool(c.get('road')), 'rail': bool(c.get('rail'))}
+    if c['k'] == 'sea':
+        (ax, ay), (bx_, by_) = xy[i_xy], xy[i_xy + 1]; i_xy += 2
+        pa, pb = prov_at(ax, ay), prov_at(bx_, by_); rec.update({'x': round((ax + bx_) / 2, 1), 'y': round((ay + by_) / 2, 1), 'ax': round(ax, 1), 'ay': round(ay, 1), 'bx': round(bx_, 1), 'by': round(by_, 1)})
+        if pa >= 0 and pb >= 0 and pa != pb:
+            for u, v in ((pa, pb), (pb, pa)):
+                if v not in P[u]['sea'] and v not in P[u]['nb']: P[u]['sea'].append(v)
+                P[u].setdefault('seax', []).append([v, len(crossings)])
+            rec['p'] = [pa, pb]; attached += 1
+        else: print('  sea crossing not attached:', c['n'], pa, pb)
+    else:
+        x, y = xy[i_xy]; i_xy += 1; rec.update({'x': round(x, 1), 'y': round(y, 1)})
+        d = np.hypot(SX - x, SY - y); j = int(np.argmin(d)); pin = None
+        if c.get('prov'):
+            A = [p_['id'] for p_ in P if p_['n'] == c['prov'][0]]; B = [p_['id'] for p_ in P if p_['n'] == c['prov'][1]]
+            pin = next(((a_, b_) for a_ in A for b_ in B if b_ in P[a_]['nb']), None)
+            if not pin: print('  pinned border not found:', c['n'], c['prov'])
+        if pin or d[j] < 7:
+            a, b = pin or samp_pair[j]; rec['p'] = [a, b]; attached += 1
+            for u, v in ((a, b), (b, a)): P[u]['nbt'][P[u]['nb'].index(v)][7].append(len(crossings))
+        else: print(f'  not attached (nearest border {d[j]*10:.0f} km):', c['n'])
+    crossings.append(rec)
+print('crossings', len(crossings), 'attached', attached)
+
+W['terrain'] = {'cover': COVER, 'climate': CLIM, 'kinds': KIND, 'ranges': ranges, 'rivers': rivers, 'crossings': crossings}
 json.dump(W, open(WORLD, 'w'), separators=(',', ':'))
 print('terrain: provinces', NP, 'land borders', sum(stats.values()), stats, 'ranges', len(ranges), 'rivers', len(rivers))

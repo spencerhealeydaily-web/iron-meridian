@@ -1,0 +1,974 @@
+{
+ "_about": "Curated real mountain passes, tunnels and major bridges. lon/lat in degrees, el = highest point of the road or rail line in metres (approximate). k: pass | tunnel | bridge | sea (sea crossings have endpoints a and b). road/rail: what the crossing carries. tools/build_terrain.py attaches each to the nearest matching border. Optional prov: [provinceA, provinceB] pins a crossing to that border when the simplified map puts the point elsewhere.",
+ "list": [
+  {
+   "n": "Brenner Pass",
+   "lon": 11.507,
+   "lat": 47.004,
+   "el": 1370,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Reschen Pass",
+   "lon": 10.517,
+   "lat": 46.836,
+   "el": 1504,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Great St Bernard Tunnel",
+   "lon": 7.17,
+   "lat": 45.86,
+   "el": 1915,
+   "k": "tunnel",
+   "road": true
+  },
+  {
+   "n": "Mont Blanc Tunnel",
+   "lon": 6.94,
+   "lat": 45.84,
+   "el": 1395,
+   "k": "tunnel",
+   "road": true
+  },
+  {
+   "n": "Simplon Pass",
+   "lon": 8.032,
+   "lat": 46.25,
+   "el": 2005,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Simplon Tunnel",
+   "lon": 8.1,
+   "lat": 46.29,
+   "el": 705,
+   "k": "tunnel",
+   "rail": true
+  },
+  {
+   "n": "Gotthard Road Tunnel",
+   "lon": 8.585,
+   "lat": 46.585,
+   "el": 1175,
+   "k": "tunnel",
+   "road": true,
+   "prov": [
+    "Uri",
+    "Ticino"
+   ]
+  },
+  {
+   "n": "Gotthard Base Tunnel",
+   "lon": 8.7,
+   "lat": 46.56,
+   "el": 550,
+   "k": "tunnel",
+   "rail": true,
+   "prov": [
+    "Uri",
+    "Ticino"
+   ]
+  },
+  {
+   "n": "San Bernardino Tunnel",
+   "lon": 9.18,
+   "lat": 46.48,
+   "el": 1644,
+   "k": "tunnel",
+   "road": true
+  },
+  {
+   "n": "Splügen Pass",
+   "lon": 9.33,
+   "lat": 46.505,
+   "el": 2113,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Maloja Pass",
+   "lon": 9.694,
+   "lat": 46.4,
+   "el": 1815,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Bernina Pass",
+   "lon": 10.02,
+   "lat": 46.41,
+   "el": 2328,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Stelvio Pass",
+   "lon": 10.453,
+   "lat": 46.529,
+   "el": 2757,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Fréjus Tunnel",
+   "lon": 6.68,
+   "lat": 45.155,
+   "el": 1298,
+   "k": "tunnel",
+   "road": true,
+   "rail": true,
+   "prov": [
+    "Piemonte",
+    "Auvergne-Rhône-Alpes"
+   ]
+  },
+  {
+   "n": "Mont Cenis Pass",
+   "lon": 6.9,
+   "lat": 45.25,
+   "el": 2083,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Montgenèvre Pass",
+   "lon": 6.722,
+   "lat": 44.932,
+   "el": 1854,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Col de Tende Tunnel",
+   "lon": 7.565,
+   "lat": 44.125,
+   "el": 1280,
+   "k": "tunnel",
+   "road": true,
+   "rail": true,
+   "prov": [
+    "Piemonte",
+    "Provence-Alpes-Côte-d'Azur"
+   ]
+  },
+  {
+   "n": "Little St Bernard Pass",
+   "lon": 6.884,
+   "lat": 45.68,
+   "el": 2188,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Arlberg Tunnel",
+   "lon": 10.21,
+   "lat": 47.13,
+   "el": 1300,
+   "k": "tunnel",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Tarvisio Saddle",
+   "lon": 13.53,
+   "lat": 46.505,
+   "el": 812,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Karawanken Tunnel",
+   "lon": 14.02,
+   "lat": 46.47,
+   "el": 680,
+   "k": "tunnel",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Loibl Pass",
+   "lon": 14.257,
+   "lat": 46.438,
+   "el": 1367,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Semmering Pass",
+   "lon": 15.83,
+   "lat": 47.637,
+   "el": 985,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Pyhrn Pass",
+   "lon": 14.3,
+   "lat": 47.62,
+   "el": 945,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Tauern Tunnel",
+   "lon": 13.5,
+   "lat": 47.15,
+   "el": 1340,
+   "k": "tunnel",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Le Perthus",
+   "lon": 2.863,
+   "lat": 42.463,
+   "el": 290,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Somport Tunnel",
+   "lon": -0.524,
+   "lat": 42.79,
+   "el": 1180,
+   "k": "tunnel",
+   "road": true
+  },
+  {
+   "n": "Puymorens Pass",
+   "lon": 1.82,
+   "lat": 42.55,
+   "el": 1920,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Roncevaux Pass",
+   "lon": -1.322,
+   "lat": 43.019,
+   "el": 1057,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Pourtalet Pass",
+   "lon": -0.4,
+   "lat": 42.8,
+   "el": 1794,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Bielsa Tunnel",
+   "lon": 0.2,
+   "lat": 42.69,
+   "el": 1830,
+   "k": "tunnel",
+   "road": true
+  },
+  {
+   "n": "Irun–Hendaye crossing",
+   "lon": -1.78,
+   "lat": 43.34,
+   "el": 10,
+   "k": "bridge",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Shipka Pass",
+   "lon": 25.32,
+   "lat": 42.75,
+   "el": 1150,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Predeal Pass",
+   "lon": 25.578,
+   "lat": 45.5,
+   "el": 1033,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Turnu Roșu Pass",
+   "lon": 24.3,
+   "lat": 45.6,
+   "el": 352,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Dukla Pass",
+   "lon": 21.684,
+   "lat": 49.4,
+   "el": 502,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Uzhok Pass",
+   "lon": 22.86,
+   "lat": 48.983,
+   "el": 889,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Verecke Pass",
+   "lon": 23.13,
+   "lat": 48.81,
+   "el": 841,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Iron Gates (Danube)",
+   "lon": 22.53,
+   "lat": 44.67,
+   "el": 70,
+   "k": "bridge",
+   "road": true
+  },
+  {
+   "n": "Friendship Bridge Ruse–Giurgiu",
+   "lon": 25.97,
+   "lat": 43.88,
+   "el": 30,
+   "k": "bridge",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Vidin–Calafat Bridge",
+   "lon": 22.95,
+   "lat": 43.98,
+   "el": 40,
+   "k": "bridge",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Frankfurt (Oder) bridges",
+   "lon": 14.55,
+   "lat": 52.345,
+   "el": 30,
+   "k": "bridge",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Kehl–Strasbourg bridges",
+   "lon": 7.8,
+   "lat": 48.57,
+   "el": 140,
+   "k": "bridge",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Jvari Pass (Georgian Military Road)",
+   "lon": 44.52,
+   "lat": 42.5,
+   "el": 2379,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Upper Lars (Darial Gorge)",
+   "lon": 44.63,
+   "lat": 42.735,
+   "el": 1200,
+   "k": "pass",
+   "road": true,
+   "prov": [
+    "North Ossetia",
+    "Mtskheta-Mtianeti"
+   ]
+  },
+  {
+   "n": "Roki Tunnel",
+   "lon": 43.99,
+   "lat": 42.57,
+   "el": 2000,
+   "k": "tunnel",
+   "road": true
+  },
+  {
+   "n": "Mamison Pass",
+   "lon": 43.77,
+   "lat": 42.72,
+   "el": 2911,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Cilician Gates",
+   "lon": 34.79,
+   "lat": 37.28,
+   "el": 1050,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Khyber Pass",
+   "lon": 71.09,
+   "lat": 34.08,
+   "el": 1070,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Bolan Pass",
+   "lon": 67.6,
+   "lat": 29.7,
+   "el": 1793,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Salang Tunnel",
+   "lon": 69.07,
+   "lat": 35.32,
+   "el": 3400,
+   "k": "tunnel",
+   "road": true
+  },
+  {
+   "n": "Shibar Pass",
+   "lon": 68.32,
+   "lat": 34.9,
+   "el": 2987,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Khunjerab Pass",
+   "lon": 75.43,
+   "lat": 36.85,
+   "el": 4693,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Karakoram Pass",
+   "lon": 77.82,
+   "lat": 35.51,
+   "el": 5540,
+   "k": "pass"
+  },
+  {
+   "n": "Zoji La",
+   "lon": 75.47,
+   "lat": 34.28,
+   "el": 3528,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Nathu La",
+   "lon": 88.83,
+   "lat": 27.39,
+   "el": 4310,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Kodari (Friendship Bridge)",
+   "lon": 85.95,
+   "lat": 27.97,
+   "el": 1760,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Rasuwa–Kerung crossing",
+   "lon": 85.38,
+   "lat": 28.27,
+   "el": 1850,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Nangpa La",
+   "lon": 86.58,
+   "lat": 28.12,
+   "el": 5716,
+   "k": "pass"
+  },
+  {
+   "n": "Torugart Pass",
+   "lon": 75.4,
+   "lat": 40.55,
+   "el": 3752,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Irkeshtam Pass",
+   "lon": 73.95,
+   "lat": 39.68,
+   "el": 2950,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Kulma Pass",
+   "lon": 75.04,
+   "lat": 38.57,
+   "el": 4362,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Dzungarian Gate",
+   "lon": 82.5,
+   "lat": 45.3,
+   "el": 470,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Khorgos crossing",
+   "lon": 80.25,
+   "lat": 44.2,
+   "el": 650,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Friendship Pass (Youyi Guan)",
+   "lon": 106.75,
+   "lat": 21.98,
+   "el": 330,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Hai Van Pass",
+   "lon": 108.2,
+   "lat": 16.19,
+   "el": 496,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Thai–Lao Friendship Bridge",
+   "lon": 102.72,
+   "lat": 17.88,
+   "el": 170,
+   "k": "bridge",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Blagoveshchensk–Heihe Bridge",
+   "lon": 127.5,
+   "lat": 50.23,
+   "el": 130,
+   "k": "bridge",
+   "road": true
+  },
+  {
+   "n": "Tongjiang–Nizhneleninskoye Bridge",
+   "lon": 132.6,
+   "lat": 47.7,
+   "el": 60,
+   "k": "bridge",
+   "rail": true
+  },
+  {
+   "n": "Sino-Korean Friendship Bridge",
+   "lon": 124.39,
+   "lat": 40.11,
+   "el": 20,
+   "k": "bridge",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Padma Bridge",
+   "lon": 90.26,
+   "lat": 23.45,
+   "el": 10,
+   "k": "bridge",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Bogibeel Bridge",
+   "lon": 94.8,
+   "lat": 27.42,
+   "el": 100,
+   "k": "bridge",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Cristo Redentor Tunnel",
+   "lon": -70.08,
+   "lat": -32.82,
+   "el": 3200,
+   "k": "tunnel",
+   "road": true
+  },
+  {
+   "n": "Paso de Jama",
+   "lon": -67.0,
+   "lat": -23.24,
+   "el": 4200,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Paso Pehuenche",
+   "lon": -70.38,
+   "lat": -35.98,
+   "el": 2553,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Paso Cardenal Samoré",
+   "lon": -71.85,
+   "lat": -40.71,
+   "el": 1314,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Paso de San Francisco",
+   "lon": -68.33,
+   "lat": -26.88,
+   "el": 4726,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Desaguadero crossing",
+   "lon": -69.04,
+   "lat": -16.57,
+   "el": 3810,
+   "k": "bridge",
+   "road": true
+  },
+  {
+   "n": "Friendship Bridge (Paraná)",
+   "lon": -54.59,
+   "lat": -25.51,
+   "el": 150,
+   "k": "bridge",
+   "road": true
+  },
+  {
+   "n": "Donner Pass",
+   "lon": -120.33,
+   "lat": 39.32,
+   "el": 2160,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Eisenhower Tunnel",
+   "lon": -105.92,
+   "lat": 39.68,
+   "el": 3401,
+   "k": "tunnel",
+   "road": true
+  },
+  {
+   "n": "Raton Pass",
+   "lon": -104.47,
+   "lat": 36.99,
+   "el": 2388,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "South Pass",
+   "lon": -108.9,
+   "lat": 42.36,
+   "el": 2286,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Snoqualmie Pass",
+   "lon": -121.41,
+   "lat": 47.42,
+   "el": 921,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Lookout Pass",
+   "lon": -115.7,
+   "lat": 47.46,
+   "el": 1435,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Monida Pass",
+   "lon": -112.31,
+   "lat": 44.56,
+   "el": 2070,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Cajon Pass",
+   "lon": -117.45,
+   "lat": 34.32,
+   "el": 1151,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Cumberland Gap",
+   "lon": -83.67,
+   "lat": 36.6,
+   "el": 500,
+   "k": "pass",
+   "road": true
+  },
+  {
+   "n": "Rogers Pass",
+   "lon": -117.52,
+   "lat": 51.3,
+   "el": 1330,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Kicking Horse Pass",
+   "lon": -116.29,
+   "lat": 51.45,
+   "el": 1627,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Crowsnest Pass",
+   "lon": -114.7,
+   "lat": 49.63,
+   "el": 1358,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Yellowhead Pass",
+   "lon": -118.45,
+   "lat": 52.88,
+   "el": 1131,
+   "k": "pass",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Ambassador Bridge",
+   "lon": -83.07,
+   "lat": 42.31,
+   "el": 180,
+   "k": "bridge",
+   "road": true
+  },
+  {
+   "n": "Peace Bridge",
+   "lon": -78.9,
+   "lat": 42.91,
+   "el": 180,
+   "k": "bridge",
+   "road": true
+  },
+  {
+   "n": "Laredo bridges",
+   "lon": -99.5,
+   "lat": 27.5,
+   "el": 130,
+   "k": "bridge",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Eads Bridge (St. Louis)",
+   "lon": -90.18,
+   "lat": 38.63,
+   "el": 130,
+   "k": "bridge",
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Channel Tunnel",
+   "k": "sea",
+   "a": [
+    1.11,
+    51.08
+   ],
+   "b": [
+    1.78,
+    50.92
+   ],
+   "el": -75,
+   "rail": true
+  },
+  {
+   "n": "Øresund Bridge",
+   "k": "sea",
+   "a": [
+    12.58,
+    55.63
+   ],
+   "b": [
+    12.98,
+    55.57
+   ],
+   "el": 0,
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Great Belt Bridge",
+   "k": "sea",
+   "a": [
+    10.9,
+    55.33
+   ],
+   "b": [
+    11.12,
+    55.35
+   ],
+   "el": 0,
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Crimean (Kerch) Bridge",
+   "k": "sea",
+   "a": [
+    36.45,
+    45.31
+   ],
+   "b": [
+    36.72,
+    45.24
+   ],
+   "el": 0,
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Bosphorus bridges",
+   "k": "sea",
+   "a": [
+    28.98,
+    41.08
+   ],
+   "b": [
+    29.08,
+    41.07
+   ],
+   "el": 0,
+   "road": true,
+   "rail": true
+  },
+  {
+   "n": "Seikan Tunnel",
+   "k": "sea",
+   "a": [
+    140.35,
+    41.15
+   ],
+   "b": [
+    140.25,
+    41.48
+   ],
+   "el": -240,
+   "rail": true
+  },
+  {
+   "n": "Hong Kong–Zhuhai–Macau Bridge",
+   "k": "sea",
+   "a": [
+    113.58,
+    22.23
+   ],
+   "b": [
+    113.94,
+    22.3
+   ],
+   "el": 0,
+   "road": true
+  },
+  {
+   "n": "Confederation Bridge",
+   "k": "sea",
+   "a": [
+    -63.77,
+    46.14
+   ],
+   "b": [
+    -63.68,
+    46.28
+   ],
+   "el": 0,
+   "road": true
+  },
+  {
+   "n": "King Fahd Causeway",
+   "k": "sea",
+   "a": [
+    50.25,
+    26.18
+   ],
+   "b": [
+    50.56,
+    26.16
+   ],
+   "el": 0,
+   "road": true
+  },
+  {
+   "n": "Penang Second Bridge",
+   "k": "sea",
+   "a": [
+    100.3,
+    5.3
+   ],
+   "b": [
+    100.42,
+    5.3
+   ],
+   "el": 0,
+   "road": true
+  }
+ ]
+}

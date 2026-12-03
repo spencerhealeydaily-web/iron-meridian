@@ -28,4 +28,12 @@ check(cover('Amazonas') === 'jungle', 'Amazonas: jungle'); check(cover('Matruh')
 check(cover('Berlin') === 'urban', 'Berlin: urban'); check(cover('Iowa') === 'farmland', 'Iowa: farmland');
 check(T.climate[prov('Xizang').t.cz] === 'highland' && prov('Xizang').t.e > 4000, 'Tibet: highland above 4000 m');
 check(prov('Bayern').t.e < 800 && prov('Tirol').t.e > 1300, 'Bavaria lower than Tyrol');
+// named crossings
+const xname = i => T.crossings[i].n;
+check(T.crossings.length > 90 && T.crossings.filter(c => c.p).length > 85, `named crossings attached (${T.crossings.filter(c => c.p).length})`);
+check(edge('Trentino-Alto Adige', 'Tirol').cross.map(xname).includes('Brenner Pass'), 'Brenner Pass on Trentino – Tirol');
+check(edge('Uri', 'Ticino').cross.map(xname).includes('Gotthard Road Tunnel'), 'Gotthard on Uri – Ticino');
+check(edge('Xizang', 'Bagmati').cross.map(xname).some(n => /Kodari|Rasuwa/.test(n)), 'Tibet – Nepal road crossings');
+check(edge('Xizang', 'Sagarmatha').cross.every(i => !T.crossings[i].road), 'Everest region border has no road (Nangpa La is a footpath)');
+{ const a = prov('South East', 'GBR'), b = prov('Hauts-de-France'); const e = W.edges[a.id].find(e => e.to === b.id); check(e && e.sea && T.crossings[e.fixed]?.n === 'Channel Tunnel', 'Channel Tunnel links Kent and Hauts-de-France'); }
 console.log(fails ? `${fails} FAILURES` : 'ALL OK'); process.exit(fails ? 1 : 0);

@@ -253,6 +253,8 @@ export class UI {
     h += `<div class="row"><span>Relief</span><span>${t.r.toLocaleString()} m${t.rg >= 0 ? ` · ${esc(T.ranges[t.rg])}` : ''}</span></div>`;
     h += `<div class="row"><span>Climate</span><span>${T.climate[t.cz]}</span></div>`;
     h += `<div class="lcbar">${bar}</div><p class="note">${esc(top)}</p>`;
+    const xs = (pr.nbt || []).flatMap((e, i) => (e[7] || []).map(ci => [T.crossings[ci], pr.nb[i]])).concat((pr.seax || []).map(([q, ci]) => [T.crossings[ci], q]));
+    if (xs.length) { h += `<div class="note"><b>Crossings:</b><ul class="borders">`; for (const [c, q] of xs) h += `<li>${esc(c.n)} → ${esc(W.provinces[q].n)} · ${c.k}${c.el > 400 ? `, ${c.el.toLocaleString()} m` : ''} · ${[c.road && 'road', c.rail && 'rail'].filter(Boolean).join(' + ') || 'footpath'}</li>`; h += `</ul></div>`; }
     const hard = (pr.nbt || []).map((e, i) => [e, pr.nb[i]]).filter(([e]) => e[0] === 2 || e[0] === 3).sort((a, b) => b[0][1] - a[0][1] || (a[0][4] - b[0][4])).slice(0, 4);
     if (hard.length) {
       h += `<div class="note"><b>Hard borders:</b><ul class="borders">`;

@@ -323,6 +323,7 @@ export class MapView {
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.fillStyle = L.i === S.player ? '#0d2a5c' : 'rgba(30,32,36,0.72)';
       ctx.letterSpacing = `${fs * 0.08}px`; ctx.strokeText(name, x, y); ctx.fillText(name, x, y); ctx.letterSpacing = '0px';
     }
+    this.drawCrossings(ctx, placed);
     this.drawTowns(ctx, placed);
     if (k > 3.2) {
       ctx.font = `500 11px "Barlow", sans-serif`; ctx.textAlign = 'center';
@@ -336,6 +337,24 @@ export class MapView {
     }
   }
 
+  // named passes, tunnels and bridges (W.terrain.crossings): icons from 1.4x zoom, names from 3x
+  drawCrossings(ctx, placed) {
+    const C = this.G.W.terrain?.crossings; const k = this.cam.k; if (!C || k < 1.4) return;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    for (const c of C) {
+      const [x, y] = this.toScreen(c.x, c.y); if (x < -20 || y < -20 || x > this.vw + 20 || y > this.vh + 20) continue;
+      if (c.k === 'sea') { const [ax, ay] = this.toScreen(c.ax, c.ay), [bx, by] = this.toScreen(c.bx, c.by); ctx.setLineDash([4, 3]); ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]); }
+      ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1b1d20'; ctx.lineWidth = 1.5;
+      if (c.k === 'pass') { ctx.beginPath(); ctx.moveTo(x - 6, y + 4); ctx.lineTo(x, y - 5); ctx.lineTo(x + 6, y + 4); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+      else if (c.k === 'tunnel') { ctx.beginPath(); ctx.moveTo(x - 6, y + 4); ctx.lineTo(x - 6, y); ctx.arc(x, y, 6, Math.PI, 0); ctx.lineTo(x + 6, y + 4); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y + 1, 3, Math.PI, 0); ctx.lineTo(x + 3, y + 4); ctx.lineTo(x - 3, y + 4); ctx.closePath(); ctx.fillStyle = '#1b1d20'; ctx.fill(); }
+      else { ctx.fillRect(x - 6, y - 3, 12, 6); ctx.strokeRect(x - 6, y - 3, 12, 6); ctx.beginPath(); ctx.moveTo(x - 6, y); ctx.lineTo(x + 6, y); ctx.stroke(); }
+      if (k > 3) {
+        const label = `${c.n}${c.el > 400 ? ' ' + c.el.toLocaleString() + ' m' : ''}`; ctx.font = 'italic 600 11px "Barlow", sans-serif'; const w = ctx.measureText(label).width;
+        const r = [x + 8, y - 7, x + 12 + w, y + 7]; if (placed.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) continue; placed.push(r);
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.strokeText(label, x + 10, y); ctx.fillStyle = '#3a2a12'; ctx.fillText(label, x + 10, y);
+      }
+    }
+  }
   // city dots and names: bigger cities appear first as you zoom in; national capitals get a ringed dot
   drawTowns(ctx, placed) {
     const T = this.G.W.towns; if (!T) return; const k = this.cam.k;

@@ -21,8 +21,8 @@ export function buildWorld(W) {
   W.P = W.provinces.length;
   W.edges = W.provinces.map(p => {
     const e = [];
-    p.nb.forEach((q, i) => { const t = p.nbt?.[i]; e.push({ to: q, km: Math.max(30, hav(p, W.provinces[q]) * 1.15), sea: false, terr: t ? { kind: t[0], sev: t[1], pass: t[2], crest: t[3], rr: t[4], river: t[5], range: t[6] } : null }); });
-    for (const q of (p.sea || [])) e.push({ to: q, km: Math.max(60, hav(p, W.provinces[q]) * 1.2), sea: true });
+    p.nb.forEach((q, i) => { const t = p.nbt?.[i]; e.push({ to: q, km: Math.max(30, hav(p, W.provinces[q]) * 1.15), sea: false, terr: t ? { kind: t[0], sev: t[1], pass: t[2], crest: t[3], rr: t[4], river: t[5], range: t[6], cross: t[7] || [] } : null }); });
+    for (const q of (p.sea || [])) { const fx = (p.seax || []).find(x => x[0] === q); e.push({ to: q, km: Math.max(60, hav(p, W.provinces[q]) * 1.2), sea: true, fixed: fx ? fx[1] : -1 }); } // fixed: a bridge or tunnel across the water
     return e;
   });
   W.dist = (a, b) => hav(W.provinces[a], W.provinces[b]);
