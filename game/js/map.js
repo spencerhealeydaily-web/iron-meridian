@@ -25,7 +25,7 @@ export class MapView {
     this.arcs = W.arcs.map(d => { const out = new Float32Array(d.length); let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; out[i] = x / q; out[i + 1] = y / q; } return out; });
     this.arcSides = new Map();
     this.paths = W.provinces.map(p => {
-      const path = new Path2D(); let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+      const path = new Path2D(); let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9; 
       for (const poly of p.g) for (const ring of poly) {
         let first = true;
         for (const ai of ring) {
@@ -47,6 +47,9 @@ export class MapView {
     this.colors[G.S.player] = PLAYER_COLOR;
     this.rebuildBorders(); this.rebuildLabels();
     this.cache = document.createElement('canvas');
+    // terrain hillshade (neutral gray = flat), blended over province colors; loads in the background
+    this.relief = null; this.showRelief = (() => { try { return localStorage.getItem('im-relief') !== '0'; } catch { return true; } })();
+    const img = new Image(); img.onload = () => { this.relief = img; this.invalidate(); }; img.onerror = () => {}; img.src = 'data/relief.jpg';
     this.bindInput(); this.resize();
     new ResizeObserver(() => this.resize()).observe(canvas);
   }
@@ -170,6 +173,10 @@ export class MapView {
       const occ = W.cidx[W.provinces[i].c] !== S.prov.o[i];
       if (occ && this.mode === 'political') { ctx.save(); ctx.clip(this.paths[i].path, 'evenodd'); ctx.strokeStyle = this.colors[W.cidx[W.provinces[i].c]]; ctx.globalAlpha = 0.55; ctx.lineWidth = 3 / k; ctx.beginPath(); for (let x = b[0] - (b[3] - b[1]); x < b[2]; x += 9 / k) { ctx.moveTo(x, b[3]); ctx.lineTo(x + (b[3] - b[1]), b[1]); } ctx.stroke(); ctx.restore(); }
     }
+    if (this.relief && this.showRelief) {
+      ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = Math.min(0.9, 0.62 + 0.12 * Math.log2(Math.max(1, k)));
+      ctx.imageSmoothingQuality = 'high'; ctx.drawImage(this.relief, 0, 0, W.w, W.h); ctx.restore();
+    }
     if (k > 1.6) { ctx.strokeStyle = 'rgba(40,40,40,0.16)'; ctx.lineWidth = 0.7 / k; ctx.stroke(this.bProv); }
     ctx.strokeStyle = 'rgba(28,30,34,0.72)'; ctx.lineWidth = 1.25 / k; ctx.stroke(this.bNat);
     ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 0.5 / k; ctx.stroke(this.bCoast);
@@ -259,7 +266,7 @@ export class MapView {
 
   drawLabels(ctx) {
     const { S, W } = this.G; const k = this.cam.k; const placed = [];
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.miterLimit = 2;
     for (const L of this.labels) {
       const px = L.size * k * 0.012; if (px < 9) continue; const fs = Math.min(30, px);
       const [x, y] = this.toScreen(L.x, L.y); if (x < -100 || y < -50 || x > this.vw + 100 || y > this.vh + 50) continue;
@@ -269,8 +276,9 @@ export class MapView {
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.fillStyle = L.i === S.player ? '#0d2a5c' : 'rgba(30,32,36,0.72)';
       ctx.letterSpacing = `${fs * 0.08}px`; ctx.strokeText(name, x, y); ctx.fillText(name, x, y); ctx.letterSpacing = '0px';
     }
+    this.drawTowns(ctx, placed);
     if (k > 3.2) {
-      ctx.font = `500 11px "Barlow", sans-serif`;
+      ctx.font = `500 11px "Barlow", sans-serif`; ctx.textAlign = 'center';
       for (const p of W.provinces) {
         const [x, y] = this.toScreen(p.x, p.y); if (x < 0 || y < 0 || x > this.vw || y > this.vh) continue;
         if (Math.sqrt(p.area) * k * 0.012 < 3.2) continue;
@@ -278,6 +286,24 @@ export class MapView {
         ctx.fillStyle = 'rgba(25,25,28,0.62)'; ctx.fillText(p.n, x, y + 20);
         if (S.nations[S.prov.o[p.id]].cap === p.id) { ctx.beginPath(); ctx.arc(x, y - 1, 4, 0, TAU); ctx.fillStyle = '#1b1d20'; ctx.fill(); ctx.beginPath(); ctx.arc(x, y - 1, 2, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill(); }
       }
+    }
+  }
+
+  // city dots and names: bigger cities appear first as you zoom in; national capitals get a ringed dot
+  drawTowns(ctx, placed) {
+    const T = this.G.W.towns; if (!T) return; const k = this.cam.k;
+    const minPop = k > 7 ? 100 : k > 4.5 ? 250 : k > 2.8 ? 700 : k > 1.7 ? 2000 : k > 1.15 ? 6000 : Infinity; const capsOn = k > 1.15;
+    if (!capsOn) return;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    for (const [n, x, y, pop, cap] of T) {
+      if (!(cap || pop >= minPop)) continue;
+      const [sx, sy] = this.toScreen(x, y); if (sx < -10 || sy < -10 || sx > this.vw + 10 || sy > this.vh + 10) continue;
+      const big = cap || pop >= 5000; const fs = big ? 12 : 11; ctx.font = `${big ? 600 : 500} ${fs}px "Barlow", sans-serif`;
+      const w = ctx.measureText(n).width; const r = [sx - 4, sy - fs / 2 - 1, sx + 7 + w, sy + fs / 2 + 1];
+      if (placed.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) continue; placed.push(r);
+      if (cap) { ctx.beginPath(); ctx.arc(sx, sy, 4, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#1b1d20'; ctx.stroke(); ctx.beginPath(); ctx.arc(sx, sy, 1.6, 0, TAU); ctx.fillStyle = '#1b1d20'; ctx.fill(); }
+      else { ctx.beginPath(); ctx.arc(sx, sy, big ? 2.6 : 2, 0, TAU); ctx.fillStyle = '#1b1d20'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.stroke(); }
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.strokeText(n, sx + 7, sy); ctx.fillStyle = '#16181b'; ctx.fillText(n, sx + 7, sy);
     }
   }
 

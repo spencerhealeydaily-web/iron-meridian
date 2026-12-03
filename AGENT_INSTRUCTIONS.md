@@ -23,11 +23,11 @@ files every session.
      FEEDBACK.md, mark it `[x]`, and continue with the next item.
    - When every item is `[x]`, write "ROADMAP COMPLETE" in PROGRESS.md and report it.
      Ongoing items do not count toward completion.
-3. **Rebuild map data if needed.** `game/data/world.json` is generated and not committed.
+3. **Rebuild map data if needed.** `game/data/world.json` and `game/data/relief.jpg` are generated and not committed.
    To run the sim test locally, regenerate it:
-   `bash tools/fetch_data.sh && (cd tools && npm i && node build_map.mjs ../data_dl/prov.topo.json ../data_dl/a0.geojson ../data_dl/places.geojson ../game/data/world.json)`.
-   The published artifact already holds world.json. Re-publish it only if you change the
-   map pipeline.
+   `bash tools/fetch_data.sh && (cd tools && npm i) && bash tools/build_data.sh`.
+   The published artifact already holds world.json and relief.jpg. Re-publish them only
+   if you change the map or relief pipeline.
 4. **Build the item.** Keep `game/js/sim.js`, `state.js`, `ai.js`, and `data.js` free of
    DOM code so they run in Node.
 5. **Test.**

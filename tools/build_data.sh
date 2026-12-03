@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Builds the generated game data from data_dl/ (run tools/fetch_data.sh first):
+#   game/data/world.json  provinces, countries, towns
+#   game/data/relief.jpg  terrain hillshade in the map projection
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p game/data
+node tools/build_map.mjs data_dl/prov.topo.json data_dl/a0.geojson data_dl/places.geojson game/data/world.json
+node tools/build_relief.mjs game/data/world.json data_dl/lonlat.bin
+read W H < <(node -e "const j=require('./game/data/world.json'); console.log(j.w, j.h)")
+python3 -I tools/build_relief.py data_dl/shadedrelief.jpg data_dl/lonlat.bin "$W" "$H" game/data/relief.jpg

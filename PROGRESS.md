@@ -106,3 +106,39 @@ world.json (`mkdir -p game/data`).
 
 **Next:** Map visuals (terrain shading, coastlines, city dots by zoom). That item's
 terrain shading should lay groundwork for Phase 1.5 terrain data where it can.
+
+## 2026-12-03: Session 4, v0.4 terrain relief and cities
+
+**Built:**
+- Terrain hillshade (`game/data/relief.jpg`, 4000×2080, about 600 KB): Natural Earth
+  shaded relief (public domain), reprojected into the game's Natural Earth projection.
+  - `tools/build_relief.mjs` writes lon/lat per map pixel with d3; `tools/build_relief.py`
+    samples the source.
+  - It removes the color tint by dividing by a land-only blur (no coastal halos),
+    neutralizes water, and soft-knees the result so plains stay calm while mountain slopes
+    stay strong.
+  - Stored as neutral gray (128 = no change) and drawn with `overlay` blending over every
+    map mode, a bit stronger when zoomed in.
+  - Menu has a "Terrain shading" on/off switch (kept in localStorage).
+- Source data: the relief image comes from the `basemap-data` wheel on PyPI, because the
+  Natural Earth raster CDN is blocked from cloud sessions. `tools/fetch_data.sh` now
+  pulls it.
+- Towns: `build_map.mjs` exports `towns` (cities of 100k+ plus national capitals;
+  name, x, y, population in thousands, capital flag, province). The map shows them by
+  zoom: capitals and 6M+ cities first, down to 100k cities when fully zoomed. Capitals
+  get a ringed dot.
+- One build command: `tools/build_data.sh` makes world.json and relief.jpg. README and
+  AGENT_INSTRUCTIONS are updated, and relief.jpg is gitignored.
+- Fixes: white spikes on map labels with M or W (miter joins on text outlines, now
+  round).
+- Coastline glow already existed from v0.1; kept.
+- Checks: USA 60 and HTI 30 print ALL OK. Every earlier headless UI check passes. A full
+  map redraw takes about 27 ms in headless Chromium.
+
+**Notes for Phase 1.5:** the relief is visual only. Real elevation numbers per province
+or edge still need a numeric DEM. `etopo1.jpg` in the same wheel is a color-ramped
+elevation image that could be inverted as a fallback if no numeric source is reachable.
+Natural Earth vector physical layers (rivers, lakes, mountain ranges, peaks) are on
+raw.githubusercontent.com, which is reachable.
+
+**Next:** Combat feedback (battle markers, damage floaters, battle report modal).

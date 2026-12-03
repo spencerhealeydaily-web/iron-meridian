@@ -69,7 +69,7 @@ for (const f of PLACES) {
   if (hit === undefined) hit = keep.find(i => inBox(bboxes.get(i), lon, lat) && d3.geoContains(features[i], [lon, lat]));
   if (hit === undefined) continue;
   cityPop.set(hit, (cityPop.get(hit) || 0) + (p.pop_max || 0));
-  const list = cities.get(hit) || []; list.push({ n: p.name, pop: p.pop_max || 0, cap: p.adm0cap === 1 }); cities.set(hit, list);
+  const pp = proj([lon, lat]); const list = cities.get(hit) || []; list.push({ n: p.name, pop: p.pop_max || 0, cap: p.adm0cap === 1, x: pp[0], y: pp[1] }); cities.set(hit, list);
 }
 
 // ---- provinces ----
@@ -138,6 +138,10 @@ const grat = [];
 for (let lon = -180; lon <= 180; lon += 15) { const pts = []; for (let lat = -85; lat <= 85; lat += 2.5) pts.push([lon, lat]); grat.push(line(pts)); }
 for (let lat = -75; lat <= 75; lat += 15) { const pts = []; for (let lon = -180; lon <= 180; lon += 2.5) pts.push([lon, lat]); grat.push(line(pts)); }
 const outline = []; for (let lat = -90; lat <= 90; lat += 2) outline.push([-180, lat]); for (let lat = 90; lat >= -90; lat -= 2) outline.push([180, lat]);
-const out = { w: W, h: H, q: Q, arcs: pArcs, provinces, countries, grat, outline: line(outline.map(([lo, la]) => [lo + (lo < 0 ? 1e-6 : -1e-6), la])) };
+// towns for map labels: [name, x, y, population in thousands, national capital 0/1, province id], biggest first
+const kOf = new Map(keep.map((i, k) => [i, k])); const towns = [];
+for (const [hit, list] of cities) for (const c of list) if (c.pop >= 100000 || c.cap) towns.push([c.n, Math.round(c.x * 2) / 2, Math.round(c.y * 2) / 2, Math.round(c.pop / 1000), c.cap ? 1 : 0, kOf.get(hit)]);
+towns.sort((a, b) => b[4] - a[4] || b[3] - a[3]);
+const out = { w: W, h: H, q: Q, arcs: pArcs, provinces, countries, grat, towns, outline: line(outline.map(([lo, la]) => [lo + (lo < 0 ? 1e-6 : -1e-6), la])) };
 fs.writeFileSync(outPath, JSON.stringify(out));
 console.log('provinces', provinces.length, 'countries', Object.keys(countries).length, 'size', fs.statSync(outPath).size, 'H', H);

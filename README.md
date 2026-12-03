@@ -15,7 +15,7 @@ answer your diplomacy with Claude.
 
 ```bash
 bash tools/fetch_data.sh                       # Natural Earth downloads into data_dl/
-(cd tools && npm i && node build_map.mjs ../data_dl/prov.topo.json ../data_dl/a0.geojson ../data_dl/places.geojson ../game/data/world.json)
+(cd tools && npm i) && bash tools/build_data.sh   # world.json + relief.jpg
 node tests/sim.test.mjs 60 USA                 # headless simulation test
 cd game && python3 -m http.server 8765         # open http://localhost:8765
 ```
