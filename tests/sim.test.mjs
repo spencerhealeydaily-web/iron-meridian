@@ -81,8 +81,21 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   const flat = W.edges.flat().find(e => !e.sea && e.mv.label === 'open' && e.mv.v === 1);
   check(!!flat, 'open ground keeps full speed');
   const att = W.edges.flat().find(e => !e.sea && e.mv.att);
-  if (att) { const from = W.edges.findIndex(es => es.includes(att)); const walkers = newArmy(S, S.prov.o[from], from, ['infantry']); walkers.path = [att.to]; walkers.prog = 1; const hp0 = walkers.u[0].hp; advance(G, 24); check(walkers.u[0].hp < hp0 || walkers.loc === att.to, 'foot troops lose strength on a high trackless crossing'); walkers.u = []; }
+  if (att) { const from = W.edges.findIndex(es => es.includes(att)); const bare = S.nations.findIndex(n => n.alive && !n.techs.includes('cold1')); const walkers = newArmy(S, bare, from, ['infantry']); walkers.path = [att.to]; walkers.prog = 1; const hp0 = walkers.u[0].hp; advance(G, 24); check(walkers.u[0].hp < hp0 || walkers.loc === att.to, 'foot troops lose strength on a high trackless crossing'); walkers.u = []; }
   tanks.u = []; foot.u = []; S.armies = S.armies.filter(a => a.u.length);
+}
+// engineering research
+{
+  const { TECHS: TT } = await import('../game/js/data.js'); const { moveMul, exposed } = await import('../game/js/terrain.js');
+  const eng = TT.filter(t => t.br === 'Engineering').map(t => t.id);
+  check(['eng1', 'mtn1', 'bridge1', 'crane1', 'rope1', 'hlift1', 'tunnel1', 'cold1', 'desert1'].every(id => eng.includes(id)), 'engineering branch has all nine techs');
+  check(S.nations[W.cidx.CHE].techs.includes('rope1') && S.nations[W.cidx.CHE].techs.includes('eng1'), 'Swiss start with ropeways (and the prerequisites)');
+  check(S.nations[W.cidx.USA].techs.includes('hlift1'), 'the US starts with heavy-lift helicopters');
+  const e = W.edges[W.provinces.find(p => p.n === 'Trentino-Alto Adige').id].find(e => e.to === W.provinces.find(p => p.n === 'Tirol').id);
+  const bare = { techs: [] }, mtn = { techs: ['mtn1'] };
+  check(moveMul(e, 'vehicle', mtn) > moveMul(e, 'vehicle', bare) * 1.25, 'Mountain Engineering: vehicles faster over the Brenner');
+  const att = W.edges.flat().find(x => !x.sea && x.mv.att);
+  check(att && exposed(att, bare, { u: [{ t: 'infantry' }] }) && !exposed(att, { techs: ['cold1'] }, { u: [{ t: 'infantry' }] }), 'Cold-Weather Equipment ends exposure losses');
 }
 const t1 = Date.now(); advance(G, 24 * 10); console.log('10 days in', Date.now() - t1, 'ms');
 console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[target.id].toFixed(2));

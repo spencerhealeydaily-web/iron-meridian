@@ -1,6 +1,6 @@
 // Game state creation, derived caches, save/load. No DOM.
 import { edgeRule } from './terrain.js';
-import { VERSION, UNITS, MIL_PCT, PPP, TECH_TIER, TECH_EXTRA, NUKES, NATO, CSTO, EU, EXTRA_ALLIANCES, EXTRA_TRADE, TENSIONS, BLD_ORDER, PERSONA } from './data.js';
+import { VERSION, UNITS, MIL_PCT, PPP, TECH_TIER, TECH_EXTRA, TECH_TERRAIN, TECH_BY_ID, NUKES, NATO, CSTO, EU, EXTRA_ALLIANCES, EXTRA_TRADE, TENSIONS, BLD_ORDER, PERSONA } from './data.js';
 
 export const START_DATE = Date.UTC(2026, 11, 3); // game day 0 = 3 Dec 2026
 
@@ -54,7 +54,8 @@ export function createGame(W, playerCode, seed = Date.now() % 1e9) {
   for (let i = 0; i < N; i++) {
     const code = W.codes[i], c = W.countries[code];
     const tier = incomeTier(c.income);
-    const techs = new Set([...TECH_TIER[tier], ...(TECH_EXTRA[code] || [])]);
+    const techs = new Set([...TECH_TIER[tier], ...(TECH_EXTRA[code] || []), ...(TECH_TERRAIN[code] || [])]);
+    for (const t of [...techs]) for (const r of TECH_BY_ID[t]?.req || []) techs.add(r); // prerequisites come with what you start with
     const provs = W.coreProvs[i];
     // capital: province with capital city, else most populous
     let cap = provs.find(id => W.provinces[id].cap) ?? provs.reduce((b, id) => (W.provinces[id].pop > (W.provinces[b]?.pop ?? -1) ? id : b), provs[0]);

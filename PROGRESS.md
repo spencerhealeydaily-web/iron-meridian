@@ -390,3 +390,38 @@ Then hard traversal rules by unit class.
 **Notes:** AI armies use the same pathfinding, so they respect terrain automatically.
 Seasons, built roads, and operations will change `e.mv` dynamically later. `moveMul` is
 the single place to apply those.
+
+## 2026-12-03: Session 12, v0.12 engineering research
+
+**Built:** a new "Engineering" research branch (`data.js`) with nine techs, each with a
+real effect now or in the next items:
+- **eng1** Combat Engineering: unlocks Engineers. Armies with engineers cross hills,
+  rivers, and mountain roads 25% faster.
+- **mtn1** Mountain Engineering: vehicles +30% on mountain roads. Gates crossing
+  operations.
+- **bridge1** Pontoon Bridging: unlocks Bridging units, which cancel river slowdown.
+- **crane1** Heavy Cranes & Winches: unlocks Crane & Winch rigs (vehicle hauling in
+  operations).
+- **rope1** Military Ropeways: unlocks Ropeway rigs. No exposure losses for armies that
+  carry one.
+- **hlift1** Heavy-Lift Helicopters: unlocks the squadrons.
+- **tunnel1** Rapid Tunneling: operations 30% faster.
+- **cold1** Cold-Weather Equipment: no exposure losses; foot troops 25% faster where
+  it's cold (ice, tundra, or a high pass).
+- **desert1** Desert Equipment: foot troops +15% in desert.
+
+**Starting tech:**
+- by tier: tier 1 gets eng1, mtn1, bridge1, hlift1, cold1, desert1; tier 2 gets eng1 and
+  bridge1; tier 3 gets eng1;
+- real specialists through `TECH_TERRAIN`: the Swiss, Italian, and Austrian Alpine
+  troops; India, Pakistan, and Nepal at altitude; China and Russia (cranes and
+  ropeways); Andean states; desert armies;
+- prerequisites are granted automatically.
+- Old saves keep their tech lists, so they can research these.
+
+**Effects:** `terrain.js` `moveMul(e, mob, nation, army)` applies tech and unit effects,
+and `exposed()` decides exposure losses. Every sim caller passes the nation and army.
+
+**Tests:** sim checks (all nine techs, Swiss/US starting grants, Mountain Engineering
+speed, Cold-Weather ends exposure) and UI check `tests/ui/research_eng.py` (branch
+shown, buying a tech works). Everything passes.

@@ -2,7 +2,7 @@
 import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL } from './data.js';
 import { rng, getB, setB, addLog, newArmy, fmtDate } from './state.js';
 import { aiDaily, aiOnWarDeclared, aiNuclearResponse } from './ai.js';
-import { armyMobility, moveMul, blockReason } from './terrain.js';
+import { armyMobility, moveMul, blockReason, exposed } from './terrain.js';
 
 export const PRICE_T = [0, 1, 0.9, 0.6, 0.4, 0.25];
 const NB = BLD_ORDER.length;
@@ -93,7 +93,7 @@ export function findPath(G, a, dest, opts = {}) {
       if (!okNode(e.to)) continue;
       if (dom === 'naval' && !e.sea && !(W.provinces[u].coast && W.provinces[e.to].coast)) continue;
       // entering enemy territory is fine, but don't path *through* enemy armies' provinces cheaply
-      const tm = mob ? moveMul(e, mob) : 1; if (tm <= 0) continue; // terrain: vehicles can't cross mountains without a road
+      const tm = mob ? moveMul(e, mob, S.nations[a.o], a) : 1; if (tm <= 0) continue; // terrain: vehicles can't cross mountains without a road
       const spd = dom === 'land' && e.sea ? 380 : landSpd * tm;
       let nd = d + e.km / spd;
       if (dom === 'land' && S.prov.o[e.to] !== a.o && atWar(G, a.o, S.prov.o[e.to])) nd += 0.25; // capture delay
@@ -130,7 +130,7 @@ export function pathDays(G, a, path) {
   const { W, S } = G; const dom = armyDomain(a); let loc = a.loc, d = 0, first = true;
   for (const to of path) {
     const e = W.edges[loc].find(x => x.to === to); if (!e) return Infinity;
-    const tm = dom === 'land' ? moveMul(e, armyMobility(a)) || 0.01 : 1;
+    const tm = dom === 'land' ? moveMul(e, armyMobility(a), S.nations[a.o], a) || 0.01 : 1;
     d += Math.max(0, e.km - (first ? a.prog || 0 : 0)) / (armySpeed(G, a, e.sea, loc) * tm); first = false;
     if (dom === 'land' && S.prov.o[to] !== a.o && atWar(G, a.o, S.prov.o[to])) d += 0.25;
     loc = to;
@@ -150,7 +150,7 @@ export function displayProg(G, a, frac) {
   if (!a.path.length) return 0;
   const e = G.W.edges[a.loc].find(x => x.to === a.path[0]); if (!e) return 0;
   if (!frac || armyHolds(G, a)) return Math.min(e.km, a.prog);
-  const tm = armyDomain(a) === 'land' ? moveMul(e, armyMobility(a)) : 1;
+  const tm = armyDomain(a) === 'land' ? moveMul(e, armyMobility(a), G.S.nations[a.o], a) : 1;
   return Math.min(e.km, a.prog + armySpeed(G, a, e.sea) * tm / 24 * Math.max(0, Math.min(1, frac)));
 }
 
@@ -357,10 +357,10 @@ function moveArmies(G) {
     if (armyHolds(G, a)) continue; // capturing, or AI holding while fighting
     const next = a.path[0]; const e = W.edges[a.loc].find(e => e.to === next);
     if (!e) { a.path = []; a.prog = 0; continue; }
-    const mob = dom === 'land' ? armyMobility(a) : null; const tm = mob ? moveMul(e, mob) : 1;
+    const mob = dom === 'land' ? armyMobility(a) : null; const tm = mob ? moveMul(e, mob, S.nations[a.o], a) : 1;
     if (mob && tm <= 0) { a.path = []; a.prog = 0; continue; } // orders made before terrain rules, or a road lost
     a.prog += armySpeed(G, a, e.sea) * tm / 24;
-    if (mob === 'foot' && e.mv?.att) for (const u of a.u) u.hp -= maxHP(S.nations[a.o], u.t) * 0.015 / 24; // exposure on a high, trackless crossing
+    if (mob === 'foot' && exposed(e, S.nations[a.o], a)) for (const u of a.u) u.hp -= maxHP(S.nations[a.o], u.t) * 0.015 / 24; // exposure on a high, trackless crossing
     if (a.prog >= e.km) {
       const owner = S.prov.o[next];
       if (dom === 'land' && !canPass(G, a.o, owner)) { a.path = []; a.prog = 0; continue; }

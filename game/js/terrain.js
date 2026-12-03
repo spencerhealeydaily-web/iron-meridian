@@ -45,12 +45,26 @@ export function edgeRule(W, from, to, terr) {
   ground(0.55, 0.75, cov('jungle')); ground(0.5, 0.7, cov('wetland')); ground(0.4, 0.6, cov('ice'));
   ground(0.8, 0.9, cov('tundra')); ground(1, 0.85, cov('desert')); ground(0.8, 0.9, cov('urban'));
   if (v > 0) v = Math.max(0.15, v); f = Math.max(0.15, f);
+  const cold = cov('ice') + cov('tundra') > 0.3 || (sev >= 2 && terr.pass > 2500), hot = cov('desert') > 0.3, river = terr.kind === 3 || terr.rr >= 0;
   const label = mountain ? (road ? (namedRoad ? namedRoad.n : 'mountain road') : 'no road') : sev === 1 ? 'hills' : terr.kind === 3 ? 'river' : 'open';
-  return { road, v: +v.toFixed(3), f: +f.toFixed(3), att, why, label };
+  return { road, v: +v.toFixed(3), f: +f.toFixed(3), att, why, label, mountain, hill: sev === 1, river: river && !namedBridge, cold, hot };
 }
 
-// Speed multiplier for an army on an edge; 0 = cannot cross. mob: 'foot' | 'vehicle'
-export function moveMul(e, mob) { if (e.sea || !e.mv) return 1; return mob === 'vehicle' ? e.mv.v : e.mv.f; }
+// Speed multiplier for an army on an edge; 0 = cannot cross. mob: 'foot' | 'vehicle'.
+// n (the owner nation) and a (the army) are optional: they add research and engineer effects.
+const has = (n, id) => !!n && n.techs.includes(id);
+const brings = (a, t) => !!a && a.u.some(u => u.t === t);
+export function moveMul(e, mob, n, a) {
+  if (e.sea || !e.mv) return 1; const m = e.mv; let x = mob === 'vehicle' ? m.v : m.f; if (x <= 0) return 0;
+  if (mob === 'vehicle' && m.mountain && m.road && has(n, 'mtn1')) x *= 1.3;               // Mountain Engineering
+  if (mob === 'foot' && m.cold && has(n, 'cold1')) x *= 1.25;                             // Cold-Weather Equipment
+  if (mob === 'foot' && m.hot && has(n, 'desert1')) x *= 1.15;                            // Desert Equipment
+  if ((m.hill || m.river || (m.mountain && m.road)) && brings(a, 'engineer')) x *= 1.25;  // engineers clear and improve the way
+  if (m.river && brings(a, 'bridging')) x /= mob === 'vehicle' ? 0.6 : 0.7;               // pontoons: the river stops mattering
+  return Math.min(1, x);
+}
+// does this army suffer exposure on this edge? (high, trackless, no cold gear, no ropeway)
+export function exposed(e, n, a) { return !!e.mv?.att && !has(n, 'cold1') && !brings(a, 'ropeway'); }
 
 // Readable reason an army can't take this edge (or null if it can)
 export function blockReason(W, a, from, e) {

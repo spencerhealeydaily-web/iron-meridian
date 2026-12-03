@@ -47,6 +47,16 @@ export const TECHS = [
   { id: 'land2',   br: 'Land', name: 'Modern Body Armor',      cost: 80,  req: ['mech1'],   eff: 'Soft units +15% HP' },
   { id: 'armor2',  br: 'Land', name: 'Active Protection',      cost: 120, req: ['armor1'],  eff: 'Armor +20% attack' },
   { id: 'land3',   br: 'Land', name: 'Networked Battlefield',  cost: 220, req: ['land2', 'armor2'], eff: 'All land units +15% attack' },
+  // Engineering: terrain is something you engineer through (DESIGN.md "Terrain and environment")
+  { id: 'eng1',    br: 'Engineering', name: 'Combat Engineering',       cost: 30,  req: [],         eff: 'Unlocks Engineer battalions. Armies with engineers cross hills, rivers and mountain roads 25% faster' },
+  { id: 'mtn1',    br: 'Engineering', name: 'Mountain Engineering',     cost: 60,  req: ['eng1'],   eff: 'Vehicles move 30% faster on mountain roads. Needed for mountain crossing operations' },
+  { id: 'bridge1', br: 'Engineering', name: 'Pontoon Bridging',         cost: 45,  req: ['eng1'],   eff: 'Unlocks Bridging units: rivers no longer slow an army that brings one' },
+  { id: 'crane1',  br: 'Engineering', name: 'Heavy Cranes & Winches',   cost: 80,  req: ['mtn1'],   eff: 'Unlocks Crane & Winch rigs, which haul vehicles over roadless mountains in a crossing operation' },
+  { id: 'rope1',   br: 'Engineering', name: 'Military Ropeways',        cost: 70,  req: ['mtn1'],   eff: 'Unlocks Ropeway rigs: move infantry, artillery and supplies over roadless mountains; no exposure losses for armies that bring one' },
+  { id: 'hlift1',  br: 'Engineering', name: 'Heavy-Lift Helicopters',   cost: 120, req: ['mtn1'],   eff: 'Unlocks Heavy-Lift Helicopter squadrons that fly vehicles over mountains in a crossing operation' },
+  { id: 'tunnel1', br: 'Engineering', name: 'Rapid Tunneling',          cost: 160, req: ['crane1'], eff: 'Crossing operations finish 30% faster' },
+  { id: 'cold1',   br: 'Engineering', name: 'Cold-Weather Equipment',   cost: 40,  req: [],         eff: 'No strength loss on high, trackless crossings; snow, ice and tundra slow foot troops less' },
+  { id: 'desert1', br: 'Engineering', name: 'Desert Equipment',         cost: 40,  req: [],         eff: 'Heat and sand no longer slow foot troops in deserts' },
   // Air
   { id: 'jet1',    br: 'Air', name: '4th-Gen Fighters',        cost: 50,  req: [],          eff: 'Unlocks Fighter Squadrons' },
   { id: 'drone1',  br: 'Air', name: 'Strike Drones',           cost: 35,  req: [],          eff: 'Unlocks Strike Drones' },
@@ -86,7 +96,7 @@ export const TECHS = [
   { id: 'dip2',    br: 'Diplomacy', name: 'Global Trade Network', cost: 90, req: ['dip1'],  eff: 'Trade agreements +50% income' },
 ];
 export const TECH_BY_ID = Object.fromEntries(TECHS.map(t => [t.id, t]));
-export const BRANCHES = ['Land', 'Air', 'Sea', 'Strategic', 'Economy', 'Medicine', 'Intel', 'Diplomacy'];
+export const BRANCHES = ['Land', 'Engineering', 'Air', 'Sea', 'Strategic', 'Economy', 'Medicine', 'Intel', 'Diplomacy'];
 
 // Military spending as % of GDP (game values, approximate). Default 1.4.
 export const MIL_PCT = { USA: 3.4, RUS: 6, CHN: 1.7, IND: 2.4, SAU: 7, ISR: 5, PRK: 22, IRN: 2.5, PAK: 3, UKR: 20, KOR: 2.8, TUR: 2, GBR: 2.3, FRA: 2.1, DEU: 2, JPN: 1.4, POL: 4, GRC: 3, EGY: 1.2, DZA: 4.5, MAR: 3.5, TWN: 2.5, VNM: 2.3, BRA: 1.1, AUS: 2, CAN: 1.4, ITA: 1.5, ESP: 1.3, IRQ: 3.5, SYR: 4, OMN: 6, ARE: 5, KWT: 5, QAT: 5, JOR: 4.5, LBN: 3, ARM: 4, AZE: 5, BLR: 2, KAZ: 1, COL: 3, MMR: 3, LTU: 3, LVA: 3, EST: 3, FIN: 2.3, SWE: 2, NOR: 2, SGP: 3, ERI: 10, ETH: 1, NGA: 0.6, CUB: 3 };
@@ -96,9 +106,9 @@ export const PRICE = { '1. High income: OECD': 1, '2. High income: nonOECD': 0.9
 
 // Starting tech by income tier, plus specific extras
 export const TECH_TIER = {
-  1: ['mech1', 'armor1', 'arty1', 'jet1', 'drone1', 'navy1', 'ad1', 'econ1', 'logi1', 'med1', 'dip1', 'cyber1', 'dev1', 'sof1'],
-  2: ['mech1', 'armor1', 'arty1', 'jet1', 'drone1', 'navy1', 'ad1', 'econ1', 'med1'],
-  3: ['mech1', 'armor1', 'arty1', 'ad1', 'jet1', 'drone1'],
+  1: ['mech1', 'armor1', 'arty1', 'jet1', 'drone1', 'navy1', 'ad1', 'econ1', 'logi1', 'med1', 'dip1', 'cyber1', 'dev1', 'sof1', 'eng1', 'mtn1', 'bridge1', 'hlift1', 'cold1', 'desert1'],
+  2: ['mech1', 'armor1', 'arty1', 'jet1', 'drone1', 'navy1', 'ad1', 'econ1', 'med1', 'eng1', 'bridge1'],
+  3: ['mech1', 'armor1', 'arty1', 'ad1', 'jet1', 'drone1', 'eng1'],
   4: ['mech1', 'arty1'],
   5: [],
 };
@@ -119,6 +129,16 @@ export const TECH_EXTRA = {
   IRN: ['drone1', 'drone2', 'nuke1', 'ad1', 'sub1', 'navy1', 'cyber1', 'cyber2'],
   TWN: ['econ2', 'econ3', 'md1', 'ad1'],
   UKR: ['drone1', 'drone2', 'ad1', 'land2'],
+};
+
+// Real mountain and high-altitude specialists (Alpine troops, Himalayan and Andean forces)
+export const TECH_TERRAIN = {
+  CHE: ['eng1', 'mtn1', 'rope1', 'cold1', 'bridge1'], AUT: ['eng1', 'mtn1', 'cold1'], ITA: ['eng1', 'mtn1', 'rope1', 'cold1', 'bridge1'],
+  FRA: ['mtn1', 'cold1'], DEU: ['mtn1'], NOR: ['eng1', 'cold1'], FIN: ['eng1', 'cold1'], SWE: ['eng1', 'cold1'],
+  IND: ['eng1', 'mtn1', 'cold1', 'hlift1', 'bridge1'], PAK: ['eng1', 'mtn1', 'cold1'], CHN: ['crane1', 'rope1'], NPL: ['eng1', 'mtn1', 'cold1'],
+  BTN: ['mtn1', 'cold1'], RUS: ['crane1'], CHL: ['eng1', 'mtn1', 'cold1'], ARG: ['eng1', 'mtn1'], PER: ['eng1', 'mtn1'], BOL: ['mtn1'],
+  GEO: ['eng1', 'mtn1'], ARM: ['eng1', 'mtn1'], AFG: ['mtn1'], IRN: ['eng1', 'mtn1'], TUR: ['eng1', 'mtn1', 'cold1'], CAN: ['cold1'],
+  ISR: ['eng1', 'desert1'], SAU: ['desert1'], EGY: ['eng1', 'desert1'], ARE: ['desert1'], DZA: ['desert1'],
 };
 
 // Approximate stockpiles (public estimates, rounded). Game uses these as available warheads.
