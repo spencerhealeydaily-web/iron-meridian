@@ -44,7 +44,7 @@ before starting any item here.
 - [x] Named mountain passes and crossings: a curated table of real passes, tunnels, and major bridges (altitude, road, rail, tunnel) attached to border edges, shown on the map
 - [x] Hard traversal rules: per unit class, which edges are passable as-is, which need infrastructure, and which need an operation. Pathfinding respects them, and route previews explain why a route is blocked ("Armor can't cross the Dolomites without a road or lift operation")
 - [x] Engineering research branch: mountain engineering, ropeways and cable cars, heavy cranes and winch systems, pontoon bridging, tunneling, heavy-lift helicopters, cold-weather and desert equipment
-- [ ] Engineer units and equipment: engineer battalions, crane and winch rigs, bridging units, heavy-lift helicopter squadrons, built and paid for like other units
+- [x] Engineer units and equipment: engineer battalions, crane and winch rigs, bridging units, heavy-lift helicopter squadrons, built and paid for like other units
 - [ ] Crossing operations: plan an operation on a hard edge; it runs in stages (survey, staging depots, haul in batches, descend, reassemble) over real days, costs steel, oil, and money, and leaves units in transit exposed. Operations panel with progress and a timeline
 - [ ] Enemy interaction with operations: strikes on staging areas, sabotage, ambush of units mid-crossing, and units left stranded if the operation is broken
 - [ ] Rivers and bridges: bridges as map assets, blowing them, pontoon crossings, and assault crossings under fire with heavy losses

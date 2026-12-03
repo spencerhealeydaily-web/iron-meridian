@@ -121,7 +121,7 @@ export function pushMsg(G, nation, who, text, tag) {
 
 function pickUnit(G, i) {
   const n = G.S.nations[i];
-  const w = { militia: n.tier >= 4 ? 2 : 0, infantry: 4, mech: 3, armor: 2.5, artillery: 1.5, airdef: 1, drone: 1.5, fighter: 1, sof: 0.5 };
+  const w = { militia: n.tier >= 4 ? 2 : 0, infantry: 4, mech: 3, armor: 2.5, artillery: 1.5, airdef: 1, drone: 1.5, fighter: 1, sof: 0.5, engineer: 0.4 };
   const avail = Object.entries(w).filter(([t, v]) => v > 0 && (!UNITS[t].tech || hasT(n, UNITS[t].tech)));
   const affordable = avail.filter(([t]) => { const c = UNITS[t].cost; return n.manpower >= c.manpower && n.steel >= (c.steel || 0) && n.oil >= (c.oil || 0); });
   if (!affordable.length) return null;

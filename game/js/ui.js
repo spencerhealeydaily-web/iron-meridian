@@ -225,7 +225,7 @@ export class UI {
         const U = UNITS[t]; const err = canRecruit(this.G, this.P, p, t); if (err && /^Needs/.test(err) && U.tech && !hasT(this.me, U.tech)) continue;
         const c = uCost(this.G, this.P, t); const miss = missing(this.me, c);
         const why = err || (miss.length ? 'Not enough ' + miss.map(m => RES_LABEL[m] || m).join(', ') : '');
-        h += `<button class="unitbtn" data-act="recruit" data-t="${t}" ${why ? `disabled title="${esc(why)}"` : `title="${esc(costStr(c))} · ${U.days} days"`}><b>${esc(U.name)}</b><small>${esc(why || costStr(c))}</small></button>`;
+        h += `<button class="unitbtn" data-act="recruit" data-t="${t}" ${why ? `disabled title="${esc(why)}"` : `title="${esc((U.desc ? U.desc + '. ' : '') + costStr(c))} · ${U.days} days"`}><b>${esc(U.name)}</b><small>${esc(why || costStr(c))}</small></button>`;
       }
       h += `</div></div>`;
     } else {
@@ -274,7 +274,7 @@ export class UI {
     h += `<div class="sec"><h3><span><img class="sym" src="${symbolURL(stackType(a.u), aff, 9)}" alt=""> Composition · ${echelon(a.u.length)}</span></h3>`;
     for (const t of types) {
       const us = a.u.filter(u => u.t === t); const f = us.reduce((q, u) => q + u.hp, 0) / us.reduce((q, u) => q + maxHP(n, u.t), 0); const k = Math.min(take[t] || 0, us.length);
-      h += `<div class="urow"><img class="sym" src="${symbolURL(t, aff)}" alt=""><div><b>${us.length} × ${esc(UNITS[t].name)}</b><div class="hp"><i style="width:${Math.round(f * 100)}%;background:${f > 0.6 ? 'var(--green)' : f > 0.3 ? 'var(--amber)' : 'var(--red)'}"></i></div></div>`;
+      h += `<div class="urow"><img class="sym" src="${symbolURL(t, aff)}" alt=""><div><b>${us.length} × ${esc(UNITS[t].name)}</b>${UNITS[t].desc ? `<div class="note">${esc(UNITS[t].desc)}</div>` : ''}<div class="hp"><i style="width:${Math.round(f * 100)}%;background:${f > 0.6 ? 'var(--green)' : f > 0.3 ? 'var(--amber)' : 'var(--red)'}"></i></div></div>`;
       h += mine && a.u.length > 1 ? `<span class="step" title="Units of this type to split off"><button data-act="take" data-t="${t}" data-d="-1" ${k ? '' : 'disabled'} aria-label="Fewer">−</button><b>${k}</b><button data-act="take" data-t="${t}" data-d="1" ${k < us.length ? '' : 'disabled'} aria-label="More">+</button></span>` : `<span class="note">${Math.round(f * 100)}%</span>`;
       h += `</div>`;
     }

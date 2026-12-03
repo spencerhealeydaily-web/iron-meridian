@@ -19,6 +19,12 @@ export const UNITS = {
   bomber:   { name: 'Bomber Wing',      cls: 'air',   hp: 110, atk: [12, 10, 0, 6],   def: 1.0,  spd: 1500,cost: { money: 4, manpower: 1, steel: 8, oil: 10 }, days: 6, upkeep: 0.02, tech: 'bomber1',  sym: 'BMB', base: 'airbase' },
   navy:     { name: 'Naval Group',      cls: 'naval', hp: 220, atk: [5, 4, 6, 10],    def: 0.7,  spd: 650, cost: { money: 3, manpower: 4, steel: 20, oil: 8 }, days: 8, upkeep: 0.02, tech: 'navy1',   sym: 'NAV', base: 'port' },
   sub:      { name: 'Submarine',        cls: 'naval', hp: 130, atk: [0, 0, 0, 16],    def: 0.6,  spd: 600, cost: { money: 2.5, manpower: 1, steel: 10, uranium: 1 }, days: 8, upkeep: 0.015, tech: 'sub1', sym: 'SUB', base: 'port' },
+  // Engineering (DESIGN.md "Terrain and environment"): mob = how they move over terrain; desc = what they're for
+  engineer: { name: 'Engineers',          cls: 'soft',  hp: 90,  atk: [3, 2, 0.3, 0],   def: 1.0,  spd: 120, cost: { money: 0.35, manpower: 6, steel: 3 }, days: 2, upkeep: 0.002, tech: 'eng1', sym: 'ENG', mob: 'foot', desc: 'Armies with engineers cross hills, rivers and mountain roads 25% faster. Needed for crossing operations' },
+  bridging: { name: 'Bridging Unit',      cls: 'hard',  hp: 90,  atk: [0.5, 0.5, 0, 0], def: 0.9,  spd: 150, cost: { money: 0.6, manpower: 3, steel: 10, oil: 3 }, days: 3, upkeep: 0.003, tech: 'bridge1', sym: 'BRG', mob: 'vehicle', desc: 'Pontoon and bridge-layer vehicles: rivers stop slowing the army' },
+  crane:    { name: 'Crane & Winch Rig',  cls: 'hard',  hp: 80,  atk: [0, 0, 0, 0],     def: 0.8,  spd: 90,  cost: { money: 0.9, manpower: 3, steel: 16, oil: 4 }, days: 4, upkeep: 0.004, tech: 'crane1', sym: 'CRN', mob: 'vehicle', desc: 'Hauls vehicles over roadless mountains in a crossing operation' },
+  ropeway:  { name: 'Ropeway Rig',        cls: 'soft',  hp: 60,  atk: [0, 0, 0, 0],     def: 0.9,  spd: 90,  cost: { money: 0.4, manpower: 3, steel: 6 }, days: 3, upkeep: 0.002, tech: 'rope1', sym: 'RPW', mob: 'foot', desc: 'Mule-portable cableway: no exposure losses on high crossings; moves light loads in operations' },
+  heli:     { name: 'Heavy-Lift Helicopters', cls: 'air', hp: 80, atk: [0, 0, 0, 0],    def: 1.0,  spd: 900, cost: { money: 2.2, manpower: 1, steel: 6, oil: 6 }, days: 5, upkeep: 0.012, tech: 'hlift1', sym: 'HLC', base: 'airbase', desc: 'Flies vehicles over mountains in a crossing operation, one or two per day' },
 };
 export const UNIT_ORDER = Object.keys(UNITS);
 const CLS_IDX = { soft: 0, hard: 1, air: 2, naval: 3 };

@@ -425,3 +425,24 @@ and `exposed()` decides exposure losses. Every sim caller passes the nation and 
 **Tests:** sim checks (all nine techs, Swiss/US starting grants, Mountain Engineering
 speed, Cold-Weather ends exposure) and UI check `tests/ui/research_eng.py` (branch
 shown, buying a tech works). Everything passes.
+
+## 2026-12-03: Session 13, v0.13 engineer units
+
+**Built:** five units in `data.js` UNITS, with new fields `mob` (foot or vehicle) and
+`desc` (their role, shown in recruit tooltips and the army panel):
+- **Engineers** (eng1, foot): army +25% over hills, rivers, and mountain roads.
+- **Bridging Unit** (bridge1, vehicle): cancels river slowdown.
+- **Crane & Winch Rig** (crane1, heavy vehicle): hauls vehicles in crossing operations.
+- **Ropeway Rig** (rope1, foot and mule-portable): no exposure losses; light loads in
+  operations.
+- **Heavy-Lift Helicopters** (hlift1, air, needs an air base): fly vehicles in
+  operations.
+
+Other details:
+- Movement effects live in `terrain.js` (`moveMul`, `exposed`).
+- Each unit has an APP-6-style symbol in `symbols.js` (the engineer mark, a bridge
+  arch, a crane jib, a cableway, a rotor).
+- The AI sometimes recruits engineers (weight 0.4).
+- Tests: sim checks (tech gating, air base for helicopters, each unit's effect,
+  mobility of ropeways vs cranes) and UI check `tests/ui/eng_units.py` (recruit list,
+  queueing engineers, army panel roles). Everything passes.

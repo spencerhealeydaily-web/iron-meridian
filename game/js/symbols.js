@@ -15,7 +15,7 @@ export const AFF = {
 export function echelon(n) { return n >= 13 ? 'XXX' : n >= 7 ? 'XX' : n >= 4 ? 'X' : n >= 2 ? 'III' : 'II'; }
 
 // The type that best represents a stack: the most numerous, ties broken by combat weight.
-const WEIGHT = { armor: 9, mech: 8, artillery: 7, sof: 6, infantry: 5, airdef: 4, militia: 3, bomber: 9, fighter: 8, drone: 7, navy: 9, sub: 8 };
+const WEIGHT = { armor: 9, mech: 8, artillery: 7, sof: 6, infantry: 5, airdef: 4, militia: 3, engineer: 2, bridging: 1.5, crane: 1, ropeway: 1, bomber: 9, fighter: 8, drone: 7, heli: 3, navy: 9, sub: 8 };
 export function stackType(units) {
   const c = {}; for (const u of units) c[u.t] = (c[u.t] || 0) + 1;
   return Object.keys(c).sort((a, b) => c[b] - c[a] || (WEIGHT[b] || 0) - (WEIGHT[a] || 0))[0] || 'infantry';
@@ -53,6 +53,11 @@ function icon(ctx, t, cx, cy, w, h, col) {
     case 'drone': { ctx.beginPath(); ctx.moveTo(cx - w * 0.8, cy - h * 0.35); ctx.lineTo(cx, cy + h * 0.35); ctx.lineTo(cx + w * 0.8, cy - h * 0.35); ctx.stroke(); break; }
     case 'navy': { ctx.beginPath(); ctx.moveTo(cx - w * 0.75, cy - h * 0.1); ctx.lineTo(cx + w * 0.75, cy - h * 0.1); ctx.lineTo(cx + w * 0.5, cy + h * 0.55); ctx.lineTo(cx - w * 0.5, cy + h * 0.55); ctx.closePath(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx, cy - h * 0.1); ctx.lineTo(cx, cy - h * 0.75); ctx.stroke(); break; }
     case 'sub': { ctx.beginPath(); ctx.ellipse(cx, cy + h * 0.15, w * 0.8, h * 0.32, 0, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx - w * 0.1, cy - h * 0.15); ctx.lineTo(cx - w * 0.1, cy - h * 0.55); ctx.lineTo(cx + w * 0.25, cy - h * 0.55); ctx.lineTo(cx + w * 0.25, cy - h * 0.15); ctx.stroke(); break; }
+    case 'engineer': { ctx.beginPath(); ctx.moveTo(cx - w * 0.7, cy + h * 0.35); ctx.lineTo(cx - w * 0.7, cy - h * 0.35); ctx.lineTo(cx + w * 0.7, cy - h * 0.35); ctx.lineTo(cx + w * 0.7, cy + h * 0.35); ctx.moveTo(cx, cy - h * 0.35); ctx.lineTo(cx, cy + h * 0.35); ctx.stroke(); break; } // APP-6 engineer
+    case 'bridging': { ctx.beginPath(); ctx.moveTo(cx - w * 0.8, cy + h * 0.3); ctx.quadraticCurveTo(cx, cy - h * 0.6, cx + w * 0.8, cy + h * 0.3); ctx.moveTo(cx - w * 0.8, cy - h * 0.1); ctx.lineTo(cx + w * 0.8, cy - h * 0.1); ctx.stroke(); break; }
+    case 'crane': { ctx.beginPath(); ctx.moveTo(cx - w * 0.5, cy + h * 0.5); ctx.lineTo(cx - w * 0.5, cy - h * 0.55); ctx.lineTo(cx + w * 0.7, cy - h * 0.55); ctx.moveTo(cx + w * 0.5, cy - h * 0.55); ctx.lineTo(cx + w * 0.5, cy + h * 0.05); ctx.stroke(); ctx.fillRect(cx + w * 0.38, cy + h * 0.05, w * 0.24, h * 0.22); break; }
+    case 'ropeway': { ctx.beginPath(); ctx.moveTo(cx - w * 0.85, cy + h * 0.35); ctx.lineTo(cx + w * 0.85, cy - h * 0.45); ctx.stroke(); ctx.fillRect(cx - w * 0.12, cy - h * 0.02, w * 0.26, h * 0.32); break; }
+    case 'heli': { ctx.beginPath(); ctx.moveTo(cx - w * 0.85, cy - h * 0.45); ctx.lineTo(cx + w * 0.85, cy - h * 0.45); ctx.moveTo(cx, cy - h * 0.45); ctx.lineTo(cx, cy - h * 0.1); ctx.stroke(); ctx.beginPath(); ctx.ellipse(cx, cy + h * 0.15, w * 0.45, h * 0.28, 0, 0, Math.PI * 2); ctx.stroke(); break; }
     default: X();
   }
 }

@@ -97,6 +97,21 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   const att = W.edges.flat().find(x => !x.sea && x.mv.att);
   check(att && exposed(att, bare, { u: [{ t: 'infantry' }] }) && !exposed(att, { techs: ['cold1'] }, { u: [{ t: 'infantry' }] }), 'Cold-Weather Equipment ends exposure losses');
 }
+// engineering units
+{
+  const { newArmy } = await import('../game/js/state.js'); const { moveMul, exposed } = await import('../game/js/terrain.js'); const { canRecruit: cr } = await import('../game/js/sim.js');
+  check(pn.techs.includes('eng1') ? !cr(G, P, cap, 'engineer') : /Needs Combat Engineering/.test(cr(G, P, cap, 'engineer')), 'engineers need Combat Engineering');
+  check(/Needs Heavy Cranes/.test(cr(G, P, cap, 'crane') || '') || pn.techs.includes('crane1'), 'crane rigs need Heavy Cranes & Winches');
+  check(/Air Base|Needs/.test(cr(G, P, W.provinces.find(p => p.c === player && !S.prov.b?.[p.id]?.airbase && p.id !== cap)?.id ?? cap, 'heli') || 'x'), 'heavy-lift helicopters need an air base');
+  const nat = S.nations[P]; const hill = W.edges.flat().find(e => !e.sea && e.mv.hill && e.mv.v === 0.8 && !e.mv.river);
+  check(moveMul(hill, 'vehicle', nat, { u: [{ t: 'armor' }, { t: 'engineer' }] }) > moveMul(hill, 'vehicle', nat, { u: [{ t: 'armor' }] }), 'engineers speed an army over hills');
+  const riv = W.edges.flat().find(e => !e.sea && e.mv.river && e.mv.v > 0 && e.mv.v < 0.7);
+  check(riv && moveMul(riv, 'vehicle', nat, { u: [{ t: 'armor' }, { t: 'bridging' }] }) > moveMul(riv, 'vehicle', nat, { u: [{ t: 'armor' }] }), 'bridging units cancel river slowdown');
+  const att = W.edges.flat().find(e => !e.sea && e.mv.att); const bare = { techs: [] };
+  check(exposed(att, bare, { u: [{ t: 'infantry' }] }) && !exposed(att, bare, { u: [{ t: 'infantry' }, { t: 'ropeway' }] }), 'a ropeway rig prevents exposure losses');
+  const { armyMobility } = await import('../game/js/terrain.js');
+  check(armyMobility({ u: [{ t: 'infantry' }, { t: 'ropeway' }, { t: 'engineer' }] }) === 'foot' && armyMobility({ u: [{ t: 'infantry' }, { t: 'crane' }] }) === 'vehicle', 'ropeways and engineers climb on foot; cranes are vehicles');
+}
 const t1 = Date.now(); advance(G, 24 * 10); console.log('10 days in', Date.now() - t1, 'ms');
 console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[target.id].toFixed(2));
 // battle records: stage a fight in an enemy province and see it recorded and resolved
