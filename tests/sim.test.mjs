@@ -64,6 +64,26 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   const half = splitCounts(G, mv, { infantry: 1 }); check(half && half.path.join() === mv.path.join(), 'split-off units keep orders');
   for (const x of [...parts, mv, half]) x.u = []; S.armies = S.armies.filter(x => x.u.length);
 }
+// terrain traversal rules
+{
+  const { newArmy } = await import('../game/js/state.js'); const { findPath, moveArmy: mv, pathDays: pd } = await import('../game/js/sim.js');
+  const pv = n => W.provinces.find(p => p.n === n); const chn = W.cidx.CHN;
+  const xj = pv('Xinjiang'), xz = pv('Xizang');
+  const tanks = newArmy(S, chn, xj.id, ['armor', 'armor']); const foot = newArmy(S, chn, xj.id, ['infantry']);
+  const direct = W.edges[xj.id].find(e => e.to === xz.id);
+  check(direct && direct.mv.v === 0 && direct.mv.f > 0, 'Xinjiang – Tibet border: closed to vehicles, open on foot');
+  const rt = mv(G, tanks, xz.id);
+  check(rt.ok ? !tanks.path.includes(xz.id) || tanks.path[0] !== xz.id : /can't cross/.test(rt.msg), `armor can't drive straight from Xinjiang into Tibet (${rt.ok ? 'detours ' + tanks.path.length + ' provinces' : rt.msg.slice(0, 60) + '…'})`);
+  check(mv(G, foot, xz.id).ok && foot.path[0] === xz.id, 'infantry can walk straight over');
+  const tr = pv('Trentino-Alto Adige'), ti = pv('Tirol'); const e = W.edges[tr.id].find(e => e.to === ti.id);
+  check(e.mv.v > 0 && e.mv.road && e.mv.label === 'Brenner Pass', 'armor may use the Brenner Pass road');
+  check(e.mv.v < 0.6 && e.mv.f < 1, 'mountain roads are slow');
+  const flat = W.edges.flat().find(e => !e.sea && e.mv.label === 'open' && e.mv.v === 1);
+  check(!!flat, 'open ground keeps full speed');
+  const att = W.edges.flat().find(e => !e.sea && e.mv.att);
+  if (att) { const from = W.edges.findIndex(es => es.includes(att)); const walkers = newArmy(S, S.prov.o[from], from, ['infantry']); walkers.path = [att.to]; walkers.prog = 1; const hp0 = walkers.u[0].hp; advance(G, 24); check(walkers.u[0].hp < hp0 || walkers.loc === att.to, 'foot troops lose strength on a high trackless crossing'); walkers.u = []; }
+  tanks.u = []; foot.u = []; S.armies = S.armies.filter(a => a.u.length);
+}
 const t1 = Date.now(); advance(G, 24 * 10); console.log('10 days in', Date.now() - t1, 'ms');
 console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[target.id].toFixed(2));
 // battle records: stage a fight in an enemy province and see it recorded and resolved

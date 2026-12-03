@@ -1,4 +1,5 @@
 // Game state creation, derived caches, save/load. No DOM.
+import { edgeRule } from './terrain.js';
 import { VERSION, UNITS, MIL_PCT, PPP, TECH_TIER, TECH_EXTRA, NUKES, NATO, CSTO, EU, EXTRA_ALLIANCES, EXTRA_TRADE, TENSIONS, BLD_ORDER, PERSONA } from './data.js';
 
 export const START_DATE = Date.UTC(2026, 11, 3); // game day 0 = 3 Dec 2026
@@ -25,6 +26,7 @@ export function buildWorld(W) {
     for (const q of (p.sea || [])) { const fx = (p.seax || []).find(x => x[0] === q); e.push({ to: q, km: Math.max(60, hav(p, W.provinces[q]) * 1.2), sea: true, fixed: fx ? fx[1] : -1 }); } // fixed: a bridge or tunnel across the water
     return e;
   });
+  if (W.terrain) W.edges.forEach((es, from) => { for (const e of es) if (!e.sea) e.mv = edgeRule(W, from, e.to, e.terr); });
   W.dist = (a, b) => hav(W.provinces[a], W.provinces[b]);
   W.coreProvs = W.codes.map(c => W.provinces.filter(p => p.c === c).map(p => p.id));
   return W;

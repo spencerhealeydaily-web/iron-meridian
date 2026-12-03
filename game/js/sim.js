@@ -2,6 +2,7 @@
 import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL } from './data.js';
 import { rng, getB, setB, addLog, newArmy, fmtDate } from './state.js';
 import { aiDaily, aiOnWarDeclared, aiNuclearResponse } from './ai.js';
+import { armyMobility, moveMul, blockReason } from './terrain.js';
 
 export const PRICE_T = [0, 1, 0.9, 0.6, 0.4, 0.25];
 const NB = BLD_ORDER.length;
@@ -72,8 +73,8 @@ class MinHeap {
     return top;
   }
 }
-export function findPath(G, a, dest) {
-  const { W, S } = G; const dom = armyDomain(a);
+export function findPath(G, a, dest, opts = {}) {
+  const { W, S } = G; const dom = armyDomain(a); const mob = dom === 'land' && !opts.ignoreTerrain ? armyMobility(a) : null;
   if (a.loc === dest) return [];
   const okNode = p => {
     if (dom === 'air') return true;
@@ -92,7 +93,8 @@ export function findPath(G, a, dest) {
       if (!okNode(e.to)) continue;
       if (dom === 'naval' && !e.sea && !(W.provinces[u].coast && W.provinces[e.to].coast)) continue;
       // entering enemy territory is fine, but don't path *through* enemy armies' provinces cheaply
-      const spd = dom === 'land' && e.sea ? 380 : landSpd;
+      const tm = mob ? moveMul(e, mob) : 1; if (tm <= 0) continue; // terrain: vehicles can't cross mountains without a road
+      const spd = dom === 'land' && e.sea ? 380 : landSpd * tm;
       let nd = d + e.km / spd;
       if (dom === 'land' && S.prov.o[e.to] !== a.o && atWar(G, a.o, S.prov.o[e.to])) nd += 0.25; // capture delay
       if (nd < dist[e.to]) { dist[e.to] = nd; prev[e.to] = u; heap.push(nd, e.to); }
@@ -104,9 +106,15 @@ export function findPath(G, a, dest) {
 }
 
 // ---------- actions ----------
+// why there is no route: terrain (with the blocking border) or politics
+export function routeBlock(G, a, dest) {
+  const free = findPath(G, a, dest, { ignoreTerrain: true }); if (!free) return null;
+  let loc = a.loc; for (const q of free) { const e = G.W.edges[loc].find(x => x.to === q); const r = e && blockReason(G.W, a, loc, e); if (r) return r; loc = q; }
+  return null;
+}
 export function moveArmy(G, army, dest) {
   const path = findPath(G, army, dest);
-  if (!path) return { ok: false, msg: 'No route — you need war, an alliance or military access to enter that territory.' };
+  if (!path) { const tb = routeBlock(G, army, dest); return tb ? { ok: false, terrain: tb, msg: tb.msg } : { ok: false, msg: 'No route — you need war, an alliance or military access to enter that territory.' }; }
   army.path = path; army.prog = 0; return { ok: true, msg: `${path.length} provinces` };
 }
 // queue a waypoint: route onward from the end of the current path
@@ -114,7 +122,7 @@ export function extendMove(G, army, dest) {
   if (!army.path.length) return moveArmy(G, army, dest);
   const end = army.path[army.path.length - 1]; if (end === dest) return { ok: true, msg: 'already headed there' };
   const more = findPath(G, { ...army, loc: end }, dest);
-  if (!more) return { ok: false, msg: 'No route from the last waypoint — you need war, an alliance or military access to enter that territory.' };
+  if (!more) { const tb = routeBlock(G, { ...army, loc: end }, dest); return tb ? { ok: false, terrain: tb, msg: tb.msg } : { ok: false, msg: 'No route from the last waypoint — you need war, an alliance or military access to enter that territory.' }; }
   army.path = army.path.concat(more); return { ok: true, msg: `${army.path.length} provinces` };
 }
 // estimated game days to walk a path (ignores battles; adds the capture pause in enemy land)
@@ -122,7 +130,8 @@ export function pathDays(G, a, path) {
   const { W, S } = G; const dom = armyDomain(a); let loc = a.loc, d = 0, first = true;
   for (const to of path) {
     const e = W.edges[loc].find(x => x.to === to); if (!e) return Infinity;
-    d += Math.max(0, e.km - (first ? a.prog || 0 : 0)) / armySpeed(G, a, e.sea, loc); first = false;
+    const tm = dom === 'land' ? moveMul(e, armyMobility(a)) || 0.01 : 1;
+    d += Math.max(0, e.km - (first ? a.prog || 0 : 0)) / (armySpeed(G, a, e.sea, loc) * tm); first = false;
     if (dom === 'land' && S.prov.o[to] !== a.o && atWar(G, a.o, S.prov.o[to])) d += 0.25;
     loc = to;
   }
@@ -141,7 +150,8 @@ export function displayProg(G, a, frac) {
   if (!a.path.length) return 0;
   const e = G.W.edges[a.loc].find(x => x.to === a.path[0]); if (!e) return 0;
   if (!frac || armyHolds(G, a)) return Math.min(e.km, a.prog);
-  return Math.min(e.km, a.prog + armySpeed(G, a, e.sea) / 24 * Math.max(0, Math.min(1, frac)));
+  const tm = armyDomain(a) === 'land' ? moveMul(e, armyMobility(a)) : 1;
+  return Math.min(e.km, a.prog + armySpeed(G, a, e.sea) * tm / 24 * Math.max(0, Math.min(1, frac)));
 }
 
 export function bCost(G, nat, p, k) {
@@ -347,7 +357,10 @@ function moveArmies(G) {
     if (armyHolds(G, a)) continue; // capturing, or AI holding while fighting
     const next = a.path[0]; const e = W.edges[a.loc].find(e => e.to === next);
     if (!e) { a.path = []; a.prog = 0; continue; }
-    a.prog += armySpeed(G, a, e.sea) / 24;
+    const mob = dom === 'land' ? armyMobility(a) : null; const tm = mob ? moveMul(e, mob) : 1;
+    if (mob && tm <= 0) { a.path = []; a.prog = 0; continue; } // orders made before terrain rules, or a road lost
+    a.prog += armySpeed(G, a, e.sea) * tm / 24;
+    if (mob === 'foot' && e.mv?.att) for (const u of a.u) u.hp -= maxHP(S.nations[a.o], u.t) * 0.015 / 24; // exposure on a high, trackless crossing
     if (a.prog >= e.km) {
       const owner = S.prov.o[next];
       if (dom === 'land' && !canPass(G, a.o, owner)) { a.path = []; a.prog = 0; continue; }

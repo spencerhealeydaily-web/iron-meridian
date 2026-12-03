@@ -348,3 +348,45 @@ Then hard traversal rules by unit class.
   check `tests/ui/crossings_map.py`. Everything passes.
 
 **Next:** hard traversal rules (in the same session batch).
+
+## 2026-12-03: Session 11, v0.11 terrain traversal rules
+
+**Built:** `game/js/terrain.js` (no DOM).
+- **Mobility:** militia, infantry, and SOF are foot troops; mech, armor, artillery, and
+  air defense are vehicles. An army moves like its most restricted unit. Air and naval
+  units are unaffected.
+- **`edgeRule()`**, worked out once per land border in `buildWorld` (`e.mv`):
+  - **Where roads exist:** a named road crossing; hills; any border whose lowest point is
+    under 1,800 m; domestic borders up to 4,600 m (national highways); high
+    international borders only at named road crossings.
+  - **Mountain borders:** vehicles need a road (otherwise `v = 0`, with a plain-language
+    reason). A mountain road runs vehicles at 0.45×, a high road at 0.3×. Foot troops go
+    at 0.3–0.6× and lose 1.5% strength per day on high trackless crossings (`att`).
+  - **Other borders:** hills 0.8× (vehicles) and 0.85× (foot). Rivers without a named
+    bridge: 0.6–0.8×.
+  - **Destination ground,** weighted by share: jungle, wetland, ice, tundra, desert
+    (foot only), and urban.
+- **In the sim:**
+  - `findPath` skips edges closed to the army's mobility and weights cost by the
+    multiplier. `findPath(..., {ignoreTerrain})` plus `routeBlock()` find the blocking
+    border.
+  - `moveArmy`/`extendMove` return `{terrain, msg}`.
+  - `moveArmies`, `displayProg`, and `pathDays` apply the multiplier. `moveArmies`
+    drops orders that cross a now-closed edge and applies exposure attrition.
+- **Results:** 114 land borders are closed to vehicles: the high Andes, Himalaya,
+  Bhutan, Karakoram, Caucasus, Pamir and Tian Shan, Lesotho, and similar. None in the
+  Alps or Pyrenees (named roads or low saddles), as in reality.
+- **UI:**
+  - the route preview shows the reason ("No road: Caucasus Mountains") with a red X on
+    the blocking border;
+  - order errors show the full reason;
+  - previews and ETAs include terrain (armor Xinjiang→Tibet: a 73-day detour via
+    Qinghai; infantry: 34 days direct).
+- **Tests:** traversal checks in `sim.test.mjs` (closed to vehicles but open on foot,
+  armor can't go direct, infantry can, the Brenner road works, mountain roads are slow,
+  open ground is full speed, exposure attrition). New UI check
+  `tests/ui/traversal.py`. Everything passes.
+
+**Notes:** AI armies use the same pathfinding, so they respect terrain automatically.
+Seasons, built roads, and operations will change `e.mv` dynamically later. `moveMul` is
+the single place to apply those.

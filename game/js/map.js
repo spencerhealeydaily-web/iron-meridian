@@ -2,7 +2,7 @@
 import { UNITS } from './data.js';
 import { getB } from './state.js';
 import { drawSymbol, stackType, echelon } from './symbols.js';
-import { atWar, allied, hasTreaty, op, armyDomain, findPath, extendMove, pathDays, displayProg, armyStrength } from './sim.js';
+import { atWar, allied, hasTreaty, op, armyDomain, findPath, extendMove, pathDays, displayProg, armyStrength, routeBlock } from './sim.js';
 
 const TAU = Math.PI * 2;
 export const PLAYER_COLOR = '#2f6fd6';
@@ -228,7 +228,8 @@ export class MapView {
         if (add && a.path.length) { const tmp = { ...a, path: a.path.slice() }; path = extendMove(this.G, tmp, dest).ok ? tmp.path : null; }
         else path = findPath(this.G, a, dest);
       } else path = [];
-      return { a, path, days: path && path.length ? pathDays(this.G, a, path) : 0 };
+      const why = path ? null : routeBlock(this.G, add && a.path.length ? { ...a, loc: a.path[a.path.length - 1] } : a, dest);
+      return { a, path, why, days: path && path.length ? pathDays(this.G, a, path) : 0 };
     });
     this.preview = { key, dest, add: !!add, items };
   }
@@ -254,7 +255,8 @@ export class MapView {
       this.tag(ctx, dx, dy - 18, lbl, bad.length ? '#3a2a10' : '#123222', bad.length ? '#ffe2a8' : '#c9f5d8');
     } else {
       ctx.strokeStyle = '#ff6b5e'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(dx - 6, dy - 6); ctx.lineTo(dx + 6, dy + 6); ctx.moveTo(dx + 6, dy - 6); ctx.lineTo(dx - 6, dy + 6); ctx.stroke();
-      this.tag(ctx, dx, dy - 18, 'No route', '#3a1210', '#ffd3cf');
+      const why = bad.find(it => it.why)?.why; this.tag(ctx, dx, dy - 18, why ? why.short : 'No route', '#3a1210', '#ffd3cf');
+      if (why) { const q = this.G.W.provinces[why.to], f0 = this.G.W.provinces[why.from]; const [mx, my] = this.toScreen((q.x + f0.x) / 2, (q.y + f0.y) / 2); ctx.strokeStyle = '#ff6b5e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(mx - 7, my - 7); ctx.lineTo(mx + 7, my + 7); ctx.moveTo(mx + 7, my - 7); ctx.lineTo(mx - 7, my + 7); ctx.stroke(); }
     }
   }
   tag(ctx, x, y, text, bg, fg) {

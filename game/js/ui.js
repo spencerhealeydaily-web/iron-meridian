@@ -124,7 +124,7 @@ export class UI {
     const r = add && a.path.length ? extendMove(this.G, a, p) : moveArmy(this.G, a, p); this.map.preview = null;
     if (!r.ok) {
       const o = this.G.S.prov.o[p];
-      sfx('error'); this.toast(o !== this.P && !atWar(this.G, this.P, o) && !allied(this.G, this.P, o) ? `Can't enter ${nm(this.G, o)} — you're not at war, allied, or granted access.` : r.msg, true);
+      sfx('error'); this.toast(r.terrain ? r.msg : o !== this.P && !atWar(this.G, this.P, o) && !allied(this.G, this.P, o) ? `Can't enter ${nm(this.G, o)} — you're not at war, allied, or granted access.` : r.msg, true);
     } else { sfx('order'); this.toast(`${add && a.path.length ? 'Waypoint added:' : 'Moving to'} ${pn(this.G, p)}`); }
     this.renderSide();
   }
