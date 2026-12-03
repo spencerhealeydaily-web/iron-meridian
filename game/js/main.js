@@ -10,7 +10,7 @@ const TICK_MS = { 1: 150000, 6: 25000, 24: 6250, 120: 1250 };
 const AWAY_MS = TICK_MS[1];            // time away always runs at 1x
 const MAX_CATCHUP_H = 24 * 400;        // up to 400 game days
 const CHUNK = 190000;                  // chars per db document (limit 256 KiB)
-let W, G, map, ui, last = performance.now(), acc = 0, lastUi = 0, lastSave = Date.now(), saving = false, savedAt = null;
+let catchingUp = false, W, G, map, ui, last = performance.now(), acc = 0, lastUi = 0, lastSave = Date.now(), saving = false, savedAt = null;
 const store = { db: null, uid: null, mode: 'browser' };
 
 function loadMsg(t) { $('#loadMsg').textContent = t; }
@@ -70,6 +70,8 @@ function attach(S) {
     if (ev.type === 'owner') map?.ownersChanged();
     if (ev.type === 'nuke-launch' && ev.to === P) ui?.toast(`Incoming nuclear missiles from ${nm(G, ev.a)}!`, true);
     if (ev.type === 'nuke-impact') map?.invalidate();
+    if (ev.type === 'hits') map?.addHits(ev.hits);
+    if (ev.type === 'battle-end' && !catchingUp) ui?.toast(ev.msg + ' Tap for the report.', ev.b.res === 'lost', () => ui.battleReport(ev.b.id));
   });
   if (!map) map = new MapView($('#map'), G); else map.setG(G);
   if (!ui) ui = new UI(G, map, hooks); else ui.setG(G);
@@ -85,13 +87,13 @@ function catchUp(S0) {
     let hours = Math.floor(away / AWAY_MS); S.carry = away - hours * AWAY_MS; hours = Math.min(hours, MAX_CATCHUP_H);
     if (hours < 1) { S.lastReal = Date.now(); return resolve(null); }
     const P = S.player; const before = { money: S.nations[P].money, rp: S.nations[P].rp, provs: S.prov.o.filter(o => o === P).length, t: S.t };
-    let done = 0; $('#loading').classList.remove('hidden');
+    let done = 0; $('#loading').classList.remove('hidden'); catchingUp = true;
     const step = () => {
       const t0 = performance.now();
       while (done < hours && performance.now() - t0 < 60) { tick(G); done++; }
       loadMsg(`The world moved on while you were away… day ${Math.floor(done / 24)} of ${Math.floor(hours / 24)}`);
       if (done < hours) return setTimeout(step, 0);
-      $('#loading').classList.add('hidden'); S.lastReal = Date.now();
+      $('#loading').classList.add('hidden'); S.lastReal = Date.now(); catchingUp = false;
       const n = S.nations[P]; const ms = away;
       const realLabel = ms > 864e5 ? `${(ms / 864e5).toFixed(1)} days` : ms > 36e5 ? `${(ms / 36e5).toFixed(1)} hours` : `${Math.round(ms / 6e4)} minutes`;
       resolve({ fromT: before.t, days: Math.floor(hours / 24), realLabel, delta: { money: n.money - before.money, rp: n.rp - before.rp, provs: S.prov.o.filter(o => o === P).length - before.provs } });

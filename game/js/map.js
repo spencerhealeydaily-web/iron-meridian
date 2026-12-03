@@ -2,7 +2,7 @@
 import { UNITS } from './data.js';
 import { getB } from './state.js';
 import { drawSymbol, stackType, echelon } from './symbols.js';
-import { atWar, allied, hasTreaty, op, armyDomain, findPath, extendMove, pathDays, displayProg } from './sim.js';
+import { atWar, allied, hasTreaty, op, armyDomain, findPath, extendMove, pathDays, displayProg, armyStrength } from './sim.js';
 
 const TAU = Math.PI * 2;
 export const PLAYER_COLOR = '#2f6fd6';
@@ -19,7 +19,7 @@ export class MapView {
     this.cam = { x: 0, y: 0, k: 1 }; this.dpr = Math.min(2, window.devicePixelRatio || 1);
     this.sel = null; this.selArmy = null; this.selArmies = new Set(); this.box = null; this.mode = 'political'; this.hover = -1;
     this.onClick = () => {}; this.onRight = () => {}; this.onDragMove = () => {}; this.onBoxSelect = () => {}; this.boxMode = false; this.preview = null; this.dragArmy = null; this.dirty = true; this.cacheOk = false;
-    this.armyRects = []; this.frac = 0;
+    this.armyRects = []; this.battleRects = []; this.floats = []; this.frac = 0;
     // decode arcs
     const q = W.q;
     this.arcs = W.arcs.map(d => { const out = new Float32Array(d.length); let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; out[i] = x / q; out[i + 1] = y / q; } return out; });
@@ -95,6 +95,7 @@ export class MapView {
   zoomAt(sx, sy, f) { const c = this.cam; const [wx, wy] = this.toWorld(sx, sy); c.k *= f; this.clampCam(); c.x = sx - wx * c.k; c.y = sy - wy * c.k; this.clampCam(); this.invalidate(); }
 
   pick(sx, sy) {
+    for (const r of this.battleRects) if (Math.hypot(sx - r.x, sy - r.y) <= r.r) return { battle: r.p, prov: r.p };
     for (const r of this.armyRects) if (sx >= r.x && sx <= r.x + r.w && sy >= r.y && sy <= r.y + r.h) return { army: r.a };
     const [x, y] = this.toWorld(sx, sy); const ctx = this.ctx; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     let hit = -1;
@@ -257,8 +258,9 @@ export class MapView {
     // screen space overlays
     ctx.setTransform(d, 0, 0, d, 0, 0);
     this.drawLabels(ctx);
-    this.drawBattles(ctx, now);
     this.drawArmies(ctx);
+    this.drawBattles(ctx, now);
+    this.drawFloats(ctx, now);
     this.drawPreview(ctx);
     ctx.setTransform(d, 0, 0, d, 0, 0);
     this.drawFx(ctx);
@@ -308,14 +310,51 @@ export class MapView {
   }
 
   drawBattles(ctx, now) {
-    const W = this.G.W;
+    const { S, W } = this.G; const P = S.player; this.battleRects = [];
     for (const p of this.G.btl) {
-      const [x, y] = this.toScreen(W.provinces[p].x, W.provinces[p].y - 0); if (x < -20 || y < -20 || x > this.vw + 20 || y > this.vh + 20) continue;
-      const pulse = 0.5 + 0.5 * Math.sin(now / 220);
-      ctx.beginPath(); ctx.arc(x, y - 22, 11 + pulse * 3, 0, TAU); ctx.fillStyle = `rgba(226,71,58,${0.25 + pulse * 0.2})`; ctx.fill();
-      ctx.beginPath(); ctx.arc(x, y - 22, 9, 0, TAU); ctx.fillStyle = '#c8322b'; ctx.fill();
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 4, y - 26); ctx.lineTo(x + 4, y - 18); ctx.moveTo(x + 4, y - 26); ctx.lineTo(x - 4, y - 18); ctx.stroke();
+      const [x0, y] = this.toScreen(W.provinces[p].x, W.provinces[p].y); const x = x0 - 44; // left of the unit stack
+      if (x < -30 || y < -30 || x > this.vw + 30 || y > this.vh + 30) continue;
+      const here = S.armies.filter(a => a.loc === p); const mineIn = here.some(a => a.o === P);
+      const far = this.cam.k < 0.8; if (far && !mineIn) continue;
+      const pulse = 0.5 + 0.5 * Math.sin(now / 220); const R = mineIn ? 12 : 9;
+      ctx.beginPath(); ctx.arc(x, y, R + 2 + pulse * 3, 0, TAU); ctx.fillStyle = `rgba(226,71,58,${0.22 + pulse * 0.2})`; ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fillStyle = mineIn ? '#c8322b' : '#8f3a34'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+      // crossed swords
+      const s = R * 0.55; ctx.lineCap = 'round'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x - s, y + s); ctx.lineTo(x + s, y - s); ctx.moveTo(x + s, y + s); ctx.lineTo(x - s, y - s); ctx.stroke();
+      ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x - s * 0.95, y + s * 0.3); ctx.lineTo(x - s * 0.3, y + s * 0.95); ctx.moveTo(x + s * 0.95, y + s * 0.3); ctx.lineTo(x + s * 0.3, y + s * 0.95); ctx.stroke();
+      if (mineIn) { // balance of forces: your side (with allies) vs everyone at war with you
+        let us = 0, them = 0; for (const a of here) { const v = armyStrength(a); if (a.o === P || allied(this.G, a.o, P)) us += v; else if (atWar(this.G, a.o, P)) them += v; }
+        const f = us + them ? us / (us + them) : 0.5; const bw = 34, bx = x - bw / 2, by = y + R + 4;
+        ctx.fillStyle = '#c8322b'; ctx.fillRect(bx, by, bw, 4); ctx.fillStyle = '#2f6fd6'; ctx.fillRect(bx, by, bw * f, 4); ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1; ctx.strokeRect(bx, by, bw, 4);
+      }
+      this.battleRects.push({ x, y, r: R + 4, p });
     }
+  }
+  // floating damage numbers: hits = [{loc, o, d}] from the sim, merged per province and side
+  addHits(hits) {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    const now = performance.now(); const P = this.G.S.player;
+    for (const h of hits) {
+      const side = h.o === P ? 'me' : allied(this.G, h.o, P) ? 'ally' : atWar(this.G, h.o, P) ? 'foe' : 'other'; if (side === 'other' && this.cam.k < 1.5) continue;
+      const f = this.floats.find(q => q.loc === h.loc && q.side === side && now - q.t0 < 450);
+      if (f) f.d += h.d; else this.floats.push({ loc: h.loc, side, d: h.d, t0: now, j: (Math.random() - 0.5) * 18 });
+    }
+    if (this.floats.length > 80) this.floats.splice(0, this.floats.length - 80);
+  }
+  drawFloats(ctx, now) {
+    const W = this.G.W; this.floats = this.floats.filter(f => now - f.t0 < 1600);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    for (const f of this.floats) {
+      const t = (now - f.t0) / 1600; const p = W.provinces[f.loc]; const [x, y] = this.toScreen(p.x, p.y);
+      if (x < -40 || y < -40 || x > this.vw + 40 || y > this.vh + 40) continue;
+      const v = Math.round(f.d); if (v < 1) continue;
+      const fs = Math.min(18, 11 + Math.log2(1 + v) * 1.4); const dy = -26 - t * 34; const dx = -44 + (f.side === 'me' || f.side === 'ally' ? -22 : 22) + f.j * 0.4;
+      ctx.globalAlpha = t < 0.15 ? t / 0.15 : 1 - Math.max(0, (t - 0.55) / 0.45);
+      ctx.font = `700 ${fs}px "Barlow Condensed", sans-serif`; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText('−' + v, x + dx, y + dy);
+      ctx.fillStyle = f.side === 'me' ? '#ff6b5e' : f.side === 'ally' ? '#ffb0a8' : f.side === 'foe' ? '#ffe28a' : '#ddd'; ctx.fillText('−' + v, x + dx, y + dy);
+    }
+    ctx.globalAlpha = 1;
   }
 
   affOf(o) { const P = this.G.S.player; return o === P || allied(this.G, o, P) ? 'friend' : atWar(this.G, o, P) ? 'hostile' : 'neutral'; }

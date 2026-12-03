@@ -57,7 +57,7 @@ export class UI {
   // ---------- helpers ----------
   get P() { return this.G.S.player; }
   get me() { return this.G.S.nations[this.P]; }
-  toast(msg, bad) { const d = document.createElement('div'); d.textContent = msg; if (bad) d.className = 'bad'; $('#toast').append(d); setTimeout(() => d.remove(), 4200); }
+  toast(msg, bad, onClick) { const d = document.createElement('div'); d.textContent = msg; if (bad) d.className = 'bad'; if (onClick) { d.classList.add('link'); d.onclick = () => { d.remove(); onClick(); }; } $('#toast').append(d); setTimeout(() => d.remove(), onClick ? 7000 : 4200); }
   relPill(i) { const P = this.P; if (i === P) return '<span class="pill you">You</span>'; if (atWar(this.G, i, P)) return '<span class="pill war">At war</span>'; if (allied(this.G, i, P)) return '<span class="pill ally">Ally</span>'; const o = op(this.G, i, P); return `<span class="pill">Opinion ${o > 0 ? '+' : ''}${o}</span>`; }
   focusInside(el) { const a = document.activeElement; return a && el.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName); }
   setBoxMode(on) { this.map.boxMode = on; const b = $('#boxBtn'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
@@ -96,6 +96,7 @@ export class UI {
   // ---------- map interaction ----------
   onMapClick(hit) {
     const S = this.G.S;
+    if (hit.battle != null && !this.moveMode) { const b = S.battles?.[hit.battle]; if (b) { this.battleReport(b.id); return; } }
     const dest = hit.army ? hit.army.loc : hit.prov;
     if (this.moveMode && this.selected().length && dest != null && dest >= 0) { this.orderMoves(this.selected(), dest); this.setMove(false); this.map.preview = null; return; }
     if (hit.army) { this.openArmy(hit.army); return; }
@@ -139,6 +140,7 @@ export class UI {
     const occ = core !== o; const n = S.nations[o];
     let h = `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">Province · ${esc(nm(this.G, o))}</div><h2 class="ttl">${esc(pr.n)}</h2>`;
     h += `<div>${this.relPill(o)} ${occ ? `<span class="pill">Occupied — core of ${esc(nm(this.G, core))}</span>` : ''} ${n.cap === p ? '<span class="pill">Capital</span>' : ''}</div>`;
+    const bt = S.battles?.[p]; if (bt) h += `<div class="actions"><button class="btn-red" data-act="breport" data-id="${bt.id}">Battle under way — report</button></div>`;
     h += `<div class="sec"><div class="row"><span>Population</span><span>${fmtPop(S.prov.pop[p])}</span></div><div class="row"><span>GDP</span><span>$${fmtB(S.prov.gdp[p] / 1000)}/yr</span></div>`;
     if (pr.city) h += `<div class="row"><span>Main city</span><span>${esc(pr.city)}</span></div>`;
     h += `<div class="row"><span>Terrain access</span><span>${pr.coast ? 'Coastal' : 'Inland'}</span></div>`;
@@ -236,6 +238,7 @@ export class UI {
     let r;
     switch (act) {
       case 'close': this.close(); return;
+      case 'breport': this.battleReport(+b.dataset.id); return;
       case 'build': r = build(G, this.P, v.p, b.dataset.k); break;
       case 'recruit': r = recruit(G, this.P, v.p, b.dataset.t); break;
       case 'rush': r = rush(G, this.P, v.p); break;
@@ -365,7 +368,7 @@ export class UI {
     const S = this.G.S; const P = this.P; const f = this.logFilter;
     const ok = l => f === 'all' ? true : f === 'mine' ? (l.a === P || l.b === P || ['build', 'loss', 'capture', 'battle', 'msg'].includes(l.kind)) : f === 'war' ? ['war', 'nuke', 'battle', 'loss', 'capture', 'peace'].includes(l.kind) : ['diplo', 'peace', 'msg'].includes(l.kind);
     let h = `<div class="kick">Event log</div><h2 class="ttl">World events</h2><div class="actions">${[['all', 'All'], ['mine', 'Yours'], ['war', 'War'], ['diplo', 'Diplomacy']].map(([k, l]) => `<button data-act="lf" data-f="${k}" class="${f === k ? 'btn-blue' : ''}">${l}</button>`).join('')}</div>`;
-    for (const l of S.log.filter(ok).slice(-120).reverse()) h += `<div class="log ${l.kind}"><time>${esc(fmtDate(l.t))}</time><b>${esc(l.msg)}</b></div>`;
+    for (const l of S.log.filter(ok).slice(-120).reverse()) h += `<div class="log ${l.kind}"><time>${esc(fmtDate(l.t))}</time><b>${esc(l.msg)}</b>${l.bid && this.findBattle(l.bid) ? ` <button class="mini" data-act="breport" data-id="${l.bid}">Report</button>` : ''}</div>`;
     return h;
   }
   onDrawerInput(e) {
@@ -379,6 +382,7 @@ export class UI {
     let r;
     switch (act) {
       case 'closeTab': this.openTab(null); return;
+      case 'breport': this.battleReport(+b.dataset.id); return;
       case 'tech': r = buyTech(G, P, b.dataset.id); if (r.ok) this.toast(`Researched ${TECH_BY_ID[b.dataset.id].name}`); break;
       case 'nukeprod': this.me.nukeProd = b.checked; return;
       case 'nat': this.openDiplo(+b.dataset.n); return;
@@ -440,6 +444,31 @@ export class UI {
       this.closeModal(); this.renderTop();
     });
     $('#nw').oninput = e => { $('#nwv').textContent = e.target.value; };
+  }
+  findBattle(id) { const S = this.G.S; return Object.values(S.battles || {}).find(b => b.id === id) || (S.battleLog || []).find(b => b.id === id) || null; }
+  battleReport(id) {
+    const b = this.findBattle(id); if (!b) { this.toast('That battle report is no longer kept', true); return; }
+    const { S } = this.G; const P = this.P; const G = this.G;
+    const sum = o => Object.values(o || {}).reduce((t, v) => t + v, 0);
+    const hrs = (b.t1 ?? S.t) - b.t0; const dur = hrs < 48 ? `${hrs} hour${hrs === 1 ? '' : 's'}` : `${(hrs / 24).toFixed(1)} days`;
+    const side = o => o === P || allied(G, o, P) ? 'friend' : atWar(G, o, P) ? 'hostile' : 'neutral';
+    const order = Object.keys(b.sides).map(Number).sort((x, y) => (side(x) === 'friend' ? 0 : 1) - (side(y) === 'friend' ? 0 : 1) || (y === P) - (x === P));
+    const status = b.res ? { won: 'Victory', lost: 'Defeat', ended: 'Ended' }[b.res] : 'Ongoing';
+    let h = `<div class="kick">Battle report · ${esc(fmtDate(b.t0))}</div><h2 class="ttl">Battle of ${esc(pn(G, b.loc))}</h2>`;
+    h += `<div><span class="pill ${b.res === 'won' ? 'ally' : b.res === 'lost' ? 'war' : ''}">${status}</span> <span class="pill">${dur}</span></div>`;
+    h += `<table class="btab"><thead><tr><th>Side</th><th>Forces</th><th>Lost</th><th>Damage dealt</th></tr></thead><tbody>`;
+    for (const o of order) {
+      const sd = b.sides[o]; const aff = side(o);
+      const forces = Object.entries(sd.peak).sort((x, y) => UNIT_ORDER.indexOf(x[0]) - UNIT_ORDER.indexOf(y[0])).map(([t, n]) => `<span class="uc" title="${esc(UNITS[t].name)}"><img class="sym" src="${symbolURL(t, aff)}" alt="${esc(UNITS[t].name)}">${n}</span>`).join('');
+      const lost = Object.entries(sd.lost).map(([t, n]) => `${n} ${esc(UNITS[t].sym)}`).join(', ');
+      h += `<tr class="${aff}"><td><b>${esc(nm(G, o))}</b>${o === P ? ' (you)' : ''}</td><td>${forces}</td><td>${sum(sd.lost) ? `<b>${sum(sd.lost)}</b> <small>${lost}</small>` : '0'}</td><td>${Math.round(sd.dealt)}</td></tr>`;
+    }
+    h += `</tbody></table>`;
+    const me = b.sides[P]; const foes = order.filter(o => side(o) === 'hostile');
+    const kd = foes.reduce((t, o) => t + sum(b.sides[o].lost), 0);
+    h += `<p class="note">${b.res ? '' : 'The battle is still going. '}You${me ? ` lost ${sum(me.lost)} of ${sum(me.peak)} units and dealt ${Math.round(me.dealt)} damage` : ' took no direct part'}; the enemy lost ${kd} unit${kd === 1 ? '' : 's'}. Forces show the most units of each type that took part, including reinforcements.</p>`;
+    h += `<div class="actions"><button data-m="go">Show on map</button><button data-m="no">Close</button></div>`;
+    this.modal(h, k => { if (k === 'go') { this.closeModal(); this.map.focus(b.loc, 4); this.openProvince(b.loc); } if (k === 'no') this.closeModal(); });
   }
   menu() {
     const S = this.G.S;

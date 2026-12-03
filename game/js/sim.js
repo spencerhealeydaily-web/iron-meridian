@@ -360,7 +360,7 @@ function moveArmies(G) {
 function combat(G) {
   const { S, W } = G; const byLoc = new Map();
   for (const a of S.armies) { let l = byLoc.get(a.loc); if (!l) byLoc.set(a.loc, l = []); l.push(a); }
-  const newBtl = new Set(); const dmg = new Map();
+  const newBtl = new Set(); const dmg = new Map(); const dealt = new Map(); // dealt: 'loc|owner' -> damage done
   for (const [loc, list] of byLoc) {
     if (list.length < 2) continue;
     const owners = [...new Set(list.map(a => a.o))]; if (owners.length < 2) continue;
@@ -379,7 +379,7 @@ function combat(G) {
         const owner = S.prov.o[loc];
         if (B.o === owner || allied(G, B.o, owner)) d /= 1.1 + 0.15 * getB(S, loc, 'fort');
         if (UNITS[u.t].cls === 'air' && hasT(S.nations[B.o], 'jet2')) d *= 0.8;
-        dmg.set(u, (dmg.get(u) || 0) + d);
+        dmg.set(u, (dmg.get(u) || 0) + d); const key = loc + '|' + A.o; dealt.set(key, (dealt.get(key) || 0) + d);
       }
     }
     if (any) newBtl.add(loc);
@@ -390,11 +390,48 @@ function combat(G) {
     if (sides.includes(S.player)) addLog(S, 'battle', `Battle in ${pn(G, loc)}: ${sides.map(o => nm(G, o)).join(' vs ')}.`, { p: loc });
     S.stats.battles++;
   }
+  trackBattles(G, byLoc, newBtl, dealt, dmg);
   let lost = 0;
   for (const a of S.armies) { const before = a.u.length; a.u = a.u.filter(u => u.hp > 0.5); if (a.o === S.player) lost += before - a.u.length; }
   if (lost) addLog(S, 'loss', `${lost} of your unit${lost > 1 ? 's were' : ' was'} destroyed.`);
   S.armies = S.armies.filter(a => a.u.length);
   G.btl = newBtl; S.btl = [...newBtl];
+}
+
+// Battle records for fights the player is in: forces (peak per unit type), losses, damage.
+// Active ones live in S.battles keyed by province; finished ones go to S.battleLog (last 30).
+function trackBattles(G, byLoc, newBtl, dealt, dmg) {
+  const S = G.S; const P = S.player; S.battles ||= {}; S.battleLog ||= [];
+  const hits = [];
+  for (const loc of newBtl) {
+    const list = byLoc.get(loc); const taken = {};
+    for (const a of list) for (const u of a.u) { const d = dmg.get(u); if (d) taken[a.o] = (taken[a.o] || 0) + d; }
+    for (const [o, d] of Object.entries(taken)) hits.push({ loc, o: +o, d });
+    if (!list.some(a => a.o === P)) continue;
+    const b = S.battles[loc] ||= { id: S.stats.battles, loc, t0: S.t, t1: null, res: null, sides: {} };
+    const alive = {};
+    for (const a of list) {
+      const sd = b.sides[a.o] ||= { peak: {}, lost: {}, dealt: 0, taken: 0 }; const al = alive[a.o] ||= {};
+      for (const u of a.u) { if (u.hp > 0.5) al[u.t] = (al[u.t] || 0) + 1; else sd.lost[u.t] = (sd.lost[u.t] || 0) + 1; }
+    }
+    for (const [o, sd] of Object.entries(b.sides)) {
+      sd.dealt += dealt.get(loc + '|' + o) || 0; sd.taken += taken[o] || 0; const al = alive[o] || {};
+      for (const t of new Set([...Object.keys(al), ...Object.keys(sd.lost)])) sd.peak[t] = Math.max(sd.peak[t] || 0, (al[t] || 0) + (sd.lost[t] || 0));
+    }
+  }
+  if (hits.length) emit(G, { type: 'hits', hits });
+  for (const key of Object.keys(S.battles)) {
+    const loc = +key; if (newBtl.has(loc)) continue;
+    const b = S.battles[key]; delete S.battles[key]; b.t1 = S.t;
+    const here = S.armies.filter(a => a.loc === loc && a.u.some(u => u.hp > 0.5));
+    const mine = here.some(a => a.o === P || allied(G, a.o, P)); const foe = here.some(a => atWar(G, a.o, P));
+    b.res = mine && !foe ? 'won' : foe && !mine ? 'lost' : 'ended';
+    const sum = o => Object.values(o || {}).reduce((t, v) => t + v, 0); const me = b.sides[P] || {};
+    const theirs = Object.entries(b.sides).filter(([o]) => atWar(G, +o, P)).reduce((t, [, sd]) => t + sum(sd.lost), 0);
+    const msg = `${b.res === 'won' ? 'Victory' : b.res === 'lost' ? 'Defeat' : 'Battle over'} in ${pn(G, loc)}: you lost ${sum(me.lost)} unit${sum(me.lost) === 1 ? '' : 's'}, the enemy lost ${theirs}.`;
+    addLog(S, 'battle', msg, { p: loc, bid: b.id }); S.battleLog.push(b); if (S.battleLog.length > 30) S.battleLog.shift();
+    emit(G, { type: 'battle-end', b, msg });
+  }
 }
 
 function occupation(G) {

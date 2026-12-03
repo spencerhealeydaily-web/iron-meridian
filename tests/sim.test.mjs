@@ -66,6 +66,21 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
 }
 const t1 = Date.now(); advance(G, 24 * 10); console.log('10 days in', Date.now() - t1, 'ms');
 console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[target.id].toFixed(2));
+// battle records: stage a fight in an enemy province and see it recorded and resolved
+{
+  const { newArmy } = await import('../game/js/state.js');
+  const spot = W.provinces.find(p => p.c === nbCode && !S.armies.some(a => a.loc === p.id)) || target;
+  const mine = newArmy(S, P, spot.id, ['infantry', 'infantry', 'artillery']); const foe = newArmy(S, nb, spot.id, ['infantry']);
+  advance(G, 3);
+  const b = S.battles?.[spot.id]; const sd = b && b.sides[P];
+  check(b && sd && sd.peak.infantry >= 2 && sd.dealt > 0 && b.sides[nb]?.taken > 0, 'battle recorded with forces and damage');
+  for (const u of foe.u) u.hp = 0.1; for (const a of S.armies) if (a.loc === spot.id && a.o !== P) for (const u of a.u) u.hp = 0.1;
+  advance(G, 2);
+  const done = (S.battleLog || []).find(x => x.id === b?.id);
+  check(done && done.res === 'won' && done.t1 >= done.t0 && done.sides[nb].lost.infantry >= 1, `battle resolved as ${done?.res}`);
+  check(S.log.some(l => l.bid === b?.id && /Victory/.test(l.msg)), 'victory logged with report link');
+  mine.u = []; S.armies = S.armies.filter(a => a.u.length);
+}
 
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;

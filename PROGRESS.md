@@ -142,3 +142,30 @@ Natural Earth vector physical layers (rivers, lakes, mountain ranges, peaks) are
 raw.githubusercontent.com, which is reachable.
 
 **Next:** Combat feedback (battle markers, damage floaters, battle report modal).
+
+## 2026-12-03: Session 5, v0.5 combat feedback
+
+**Built:**
+- Battle records (`trackBattles` in sim.js) for every fight with the player's units:
+  - per side: most units of each type present (counts reinforcements), losses by type,
+    damage dealt, and damage taken;
+  - active battles in `S.battles` (keyed by province); finished ones in `S.battleLog`
+    (last 30) with a result: won, lost, or ended;
+  - new save fields are created on demand, so old saves load unchanged.
+- The sim emits `hits` events each tick (damage taken per province and nation) and
+  `battle-end`.
+- Battle markers: a crossed-swords badge left of the unit stack, pulsing. Battles you're
+  in are larger and show a blue/red balance-of-forces bar. They're clickable (`pick`
+  returns `{battle}`).
+- Damage floaters: red numbers for damage your side takes, yellow for damage the enemy
+  takes. They're merged per province per side and drift up and fade. Skipped while the
+  tab is hidden, capped at 80.
+- Battle report modal: status, duration, a table per side (NATO symbols for forces,
+  losses by type, damage), a summary, and "Show on map". It opens from the battle
+  marker, a province panel's "Battle under way" button, "Report" buttons in the event
+  log, and a clickable toast when a battle ends. No toasts during catch-up.
+- Tests: a staged US vs. neighbour battle checks that the record, damage, result, and
+  log entry are all there. USA 60 and HTI 30 print ALL OK. All headless UI checks pass,
+  including a full battle with marker, floaters, report, and the victory toast.
+
+**Next:** Sound design hooks (optional, muted by default).
