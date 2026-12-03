@@ -1,0 +1,455 @@
+// Pure simulation: hourly ticks, daily economy, player/AI actions. No DOM.
+import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL } from './data.js';
+import { rng, getB, setB, addLog, newArmy, fmtDate } from './state.js';
+import { aiDaily, aiOnWarDeclared, aiNuclearResponse } from './ai.js';
+
+export const PRICE_T = [0, 1, 0.9, 0.6, 0.4, 0.25];
+const NB = BLD_ORDER.length;
+
+// G = { W, S, rnd, warSet, notify(fn) }
+export function makeG(W, S) {
+  const G = { W, S, rnd: rng(S), warSet: new Set(), listeners: [], btl: new Set() };
+  if (!S.op0) S.op0 = S.op.slice();
+  refreshWars(G);
+  return G;
+}
+export function emit(G, ev) { for (const f of G.listeners) try { f(ev); } catch (e) { console.error(e); } }
+
+// ---------- relations ----------
+export const op = (G, a, b) => G.S.op[a * G.W.N + b];
+export function addOp(G, a, b, d) { const k = a * G.W.N + b; G.S.op[k] = Math.max(-100, Math.min(100, Math.round(G.S.op[k] + d))); }
+export function refreshWars(G) { G.warSet = new Set(); for (const [a, b] of G.S.wars) { G.warSet.add(a * G.W.N + b); G.warSet.add(b * G.W.N + a); } }
+export const atWar = (G, a, b) => G.warSet.has(a * G.W.N + b);
+export const hasTreaty = (G, a, b, type) => G.S.treaties.some(t => t.type === type && ((t.a === a && t.b === b) || (t.a === b && t.b === a)));
+export const allied = (G, a, b) => a === b || hasTreaty(G, a, b, 'alliance');
+export const canPass = (G, o, owner) => o === owner || atWar(G, o, owner) || allied(G, o, owner) || hasTreaty(G, o, owner, 'access');
+export const enemiesOf = (G, a) => G.S.wars.filter(w => w[0] === a || w[1] === a).map(w => (w[0] === a ? w[1] : w[0]));
+export const treatiesOf = (G, a) => G.S.treaties.filter(t => t.a === a || t.b === a);
+export const hasT = (n, id) => n.techs.includes(id);
+export const nm = (G, i) => G.W.countries[G.W.codes[i]].name;
+export const pn = (G, p) => G.W.provinces[p].n;
+
+// ---------- unit helpers ----------
+export function maxHP(n, t) { const u = UNITS[t]; return u.hp * (u.cls === 'soft' && hasT(n, 'land2') ? 1.15 : 1); }
+function atkMult(n, t) {
+  const u = UNITS[t]; let m = 1;
+  if ((u.cls === 'soft' || u.cls === 'hard') && hasT(n, 'land3')) m *= 1.15;
+  if (t === 'armor' && hasT(n, 'armor2')) m *= 1.2;
+  if (u.cls === 'air' && hasT(n, 'jet2')) m *= 1.25;
+  if (t === 'drone' && hasT(n, 'drone2')) m *= 1.3;
+  if (t === 'navy' && hasT(n, 'navy2')) m *= 1.25;
+  return m;
+}
+export function armyDomain(a) { const c = new Set(a.u.map(x => UNITS[x.t].cls)); if (c.size === 1 && c.has('air')) return 'air'; if (c.size === 1 && c.has('naval')) return 'naval'; return 'land'; }
+export function armySpeed(G, a, sea) {
+  const n = G.S.nations[a.o]; const dom = armyDomain(a);
+  let s = Math.min(...a.u.map(x => UNITS[x.t].spd));
+  if (dom === 'land') {
+    if (sea) s = 380;
+    else { const loc = a.loc; if (G.S.prov.o[loc] === a.o || allied(G, a.o, G.S.prov.o[loc])) s *= 1 + 0.2 * getB(G.S, loc, 'infra'); if (hasT(n, 'logi1')) s *= 1.15; }
+  }
+  return s; // km per game day
+}
+export function armyStrength(a) { return a.u.reduce((s, x) => s + x.hp / UNITS[x.t].hp * (UNITS[x.t].atk[0] + UNITS[x.t].atk[1]) * 0.5 + x.hp / 40, 0); }
+export function nationStrength(G, i) { return G.S.armies.reduce((s, a) => s + (a.o === i ? armyStrength(a) : 0), 0); }
+
+// ---------- pathfinding (Dijkstra in travel-days) ----------
+export function findPath(G, a, dest) {
+  const { W, S } = G; const dom = armyDomain(a);
+  if (a.loc === dest) return [];
+  const okNode = p => {
+    if (dom === 'air') return true;
+    if (dom === 'naval' && !W.provinces[p].coast) return false;
+    if (dom === 'naval') return true; // navies sail anywhere along coasts
+    return canPass(G, a.o, S.prov.o[p]);
+  };
+  if (!okNode(dest)) return null;
+  const dist = new Float64Array(W.P).fill(Infinity), prev = new Int32Array(W.P).fill(-1);
+  const heap = [[0, a.loc]]; dist[a.loc] = 0;
+  const landSpd = Math.min(...a.u.map(x => UNITS[x.t].spd));
+  while (heap.length) {
+    let bi = 0; for (let i = 1; i < heap.length; i++) if (heap[i][0] < heap[bi][0]) bi = i; // small graph-local search; fine for ~3k nodes
+    const [d, u] = heap[bi]; heap[bi] = heap[heap.length - 1]; heap.pop();
+    if (d > dist[u]) continue; if (u === dest) break;
+    for (const e of W.edges[u]) {
+      if (!okNode(e.to)) continue;
+      if (dom === 'naval' && !e.sea && !(W.provinces[u].coast && W.provinces[e.to].coast)) continue;
+      // entering enemy territory is fine, but don't path *through* enemy armies' provinces cheaply
+      const spd = dom === 'land' && e.sea ? 380 : landSpd;
+      let nd = d + e.km / spd;
+      if (dom === 'land' && S.prov.o[e.to] !== a.o && atWar(G, a.o, S.prov.o[e.to])) nd += 0.25; // capture delay
+      if (nd < dist[e.to]) { dist[e.to] = nd; prev[e.to] = u; heap.push([nd, e.to]); }
+    }
+  }
+  if (prev[dest] === -1) return null;
+  const path = []; for (let p = dest; p !== a.loc; p = prev[p]) path.push(p);
+  return path.reverse();
+}
+
+// ---------- actions ----------
+export function moveArmy(G, army, dest) {
+  const path = findPath(G, army, dest);
+  if (!path) return { ok: false, msg: 'No route — you need war, an alliance or military access to enter that territory.' };
+  army.path = path; army.prog = 0; return { ok: true, msg: `${path.length} provinces` };
+}
+
+export function bCost(G, nat, p, k) {
+  const n = G.S.nations[nat]; const lvl = getB(G.S, p, k);
+  return { money: BUILDINGS[k].cost * (lvl + 1) * PRICE_T[n.tier] * (1 + lvl * 0.5), steel: 4 * (lvl + 1) };
+}
+export function uCost(G, nat, t) { const n = G.S.nations[nat]; const c = { ...UNITS[t].cost }; c.money *= Math.sqrt(PRICE_T[n.tier]); return c; }
+function canPay(n, c) { return Object.entries(c).every(([k, v]) => (n[k] || 0) >= v - 1e-9); }
+function pay(n, c) { for (const [k, v] of Object.entries(c)) n[k] -= v; }
+export function missing(n, c) { return Object.entries(c).filter(([k, v]) => (n[k] || 0) < v - 1e-9).map(([k]) => k); }
+
+export function canBuild(G, nat, p, k) {
+  const { S, W } = G; const n = S.nations[nat]; const b = BUILDINGS[k];
+  if (S.prov.o[p] !== nat) return 'Not your province';
+  if (getB(S, p, k) + S.prov.q[p].filter(q => q.k === 'b' && q.id === k).length >= 3) return 'Max level';
+  if (b.coast && !W.provinces[p].coast) return 'Needs coastline';
+  if (b.tech && !hasT(n, b.tech)) return `Needs ${TECH_BY_ID[b.tech].name}`;
+  return null;
+}
+export function build(G, nat, p, k) {
+  const err = canBuild(G, nat, p, k); if (err) return { ok: false, msg: err };
+  const n = G.S.nations[nat]; const c = bCost(G, nat, p, k);
+  if (!canPay(n, c)) return { ok: false, msg: 'Not enough ' + missing(n, c).join(', ') };
+  pay(n, c); G.S.prov.q[p].push({ k: 'b', id: k, left: BUILDINGS[k].days * 24, tot: BUILDINGS[k].days * 24 });
+  return { ok: true };
+}
+export function canRecruit(G, nat, p, t) {
+  const { S } = G; const n = S.nations[nat]; const u = UNITS[t];
+  if (S.prov.o[p] !== nat) return 'Not your province';
+  if (u.tech && !hasT(n, u.tech)) return `Needs ${TECH_BY_ID[u.tech].name}`;
+  if (u.base && getB(S, p, u.base) < 1) return `Needs ${BUILDINGS[u.base].name}`;
+  if (S.prov.occBy[p] >= 0 && S.prov.occ[p] > 0) return 'Province under attack';
+  if (S.prov.q[p].length >= 6) return 'Queue full';
+  return null;
+}
+export function recruit(G, nat, p, t) {
+  const err = canRecruit(G, nat, p, t); if (err) return { ok: false, msg: err };
+  const n = G.S.nations[nat]; const c = uCost(G, nat, t);
+  if (!canPay(n, c)) return { ok: false, msg: 'Not enough ' + missing(n, c).join(', ') };
+  pay(n, c); const h = UNITS[t].days * 24 / (1 + 0.15 * getB(G.S, p, 'industry'));
+  G.S.prov.q[p].push({ k: 'u', id: t, left: h, tot: h });
+  return { ok: true };
+}
+export function rushCost(G, nat, p) { const q = G.S.prov.q[p][0]; if (!q) return 0; return Math.max(0.01, (q.k === 'b' ? bCost(G, nat, p, q.id).money : uCost(G, nat, q.id).money) * 0.6 * q.left / q.tot); }
+export function rush(G, nat, p) { const c = rushCost(G, nat, p); const n = G.S.nations[nat]; if (!c || n.money < c) return { ok: false, msg: 'Not enough money' }; n.money -= c; G.S.prov.q[p][0].left = 0; processQueue(G, p); return { ok: true }; }
+
+export function buyTech(G, nat, id) {
+  const n = G.S.nations[nat]; const t = TECH_BY_ID[id];
+  if (hasT(n, id)) return { ok: false, msg: 'Already researched' };
+  if (!t.req.every(r => hasT(n, r))) return { ok: false, msg: 'Prerequisites missing' };
+  if (n.rp < t.cost) return { ok: false, msg: `Need ${t.cost} RP` };
+  n.rp -= t.cost; n.techs.push(id);
+  if (id === 'nuke1') { for (let j = 0; j < G.W.N; j++) if (j !== nat && G.S.nations[j].tier <= 2) addOp(G, j, nat, -15); if (nat === G.S.player) addLog(G.S, 'diplo', 'World powers condemn your nuclear program.'); }
+  return { ok: true };
+}
+
+export function splitArmy(G, army, idxs) {
+  if (!idxs.length || idxs.length >= army.u.length) return null;
+  const units = idxs.map(i => army.u[i]); army.u = army.u.filter((_, i) => !idxs.includes(i));
+  const a = newArmy(G.S, army.o, army.loc, []); a.u = units; return a;
+}
+export function mergeAt(G, nat, loc) {
+  const here = G.S.armies.filter(a => a.o === nat && a.loc === loc && !a.path.length);
+  const byDom = {}; for (const a of here) (byDom[armyDomain(a)] ||= []).push(a);
+  for (const list of Object.values(byDom)) { const [f, ...rest] = list; for (const r of rest) { f.u.push(...r.u); r.u = []; } }
+  G.S.armies = G.S.armies.filter(a => a.u.length);
+}
+
+// ---------- diplomacy actions ----------
+export function declareWar(G, a, b, reason) {
+  const { S, W } = G; if (a === b || atWar(G, a, b) || !S.nations[b].alive) return;
+  const brokeNap = hasTreaty(G, a, b, 'nap');
+  S.treaties = S.treaties.filter(t => !((t.a === a && t.b === b) || (t.a === b && t.b === a)));
+  S.wars.push([a, b, S.t]); refreshWars(G);
+  addOp(G, b, a, -60);
+  for (let j = 0; j < W.N; j++) if (j !== a && j !== b) addOp(G, j, a, brokeNap ? -20 : -8);
+  addLog(S, 'war', `${nm(G, a)} declared war on ${nm(G, b)}${reason ? ` — ${reason}` : ''}.`, { a, b });
+  emit(G, { type: 'war', a, b });
+  // defensive alliances
+  for (const t of treatiesOf(G, b)) {
+    if (t.type !== 'alliance') continue; const c = t.a === b ? t.b : t.a;
+    if (c === a || atWar(G, c, a) || allied(G, c, a) || !S.nations[c].alive) continue;
+    if (c === S.player || op(G, c, b) > 15) { S.wars.push([c, a, S.t]); refreshWars(G); addLog(S, 'war', `${nm(G, c)} joins the war against ${nm(G, a)} to defend its ally ${nm(G, b)}.`, { a: c, b: a }); }
+  }
+  aiOnWarDeclared(G, a, b);
+}
+export function makePeace(G, a, b) {
+  const { S } = G; const before = S.wars.length;
+  S.wars = S.wars.filter(w => !((w[0] === a && w[1] === b) || (w[0] === b && w[1] === a))); refreshWars(G);
+  if (S.wars.length !== before) { addOp(G, a, b, 15); addOp(G, b, a, 15); addLog(S, 'peace', `${nm(G, a)} and ${nm(G, b)} signed a peace agreement.`, { a, b }); expel(G, a, b); expel(G, b, a); }
+}
+// armies standing in territory they may no longer enter go home
+function expel(G, a, b) { for (const ar of G.S.armies) if (ar.o === a && G.S.prov.o[ar.loc] === b) { const home = G.S.nations[a].cap; ar.path = []; if (!moveArmy(G, ar, home).ok) { ar.loc = home; ar.path = []; } } }
+export function addTreaty(G, a, b, type) {
+  if (hasTreaty(G, a, b, type) || atWar(G, a, b)) return false;
+  G.S.treaties.push({ a, b, type, t: G.S.t }); addOp(G, a, b, 8); addOp(G, b, a, 8);
+  addLog(G.S, 'diplo', `${nm(G, a)} and ${nm(G, b)} signed: ${TREATY_NAME[type]}.`, { a, b }); return true;
+}
+export function cancelTreaty(G, a, b, type) {
+  const n0 = G.S.treaties.length; G.S.treaties = G.S.treaties.filter(t => !(t.type === type && ((t.a === a && t.b === b) || (t.a === b && t.b === a))));
+  if (G.S.treaties.length < n0) { addOp(G, b, a, -15); addLog(G.S, 'diplo', `${nm(G, a)} cancelled the ${TREATY_NAME[type]} with ${nm(G, b)}.`, { a, b }); }
+}
+export function gift(G, a, b, amt) { const n = G.S.nations[a]; amt = Math.min(amt, n.money); if (amt <= 0) return 0; n.money -= amt; G.S.nations[b].money += amt; const inc = dailyIncome(G, b) || 0.01; addOp(G, b, a, Math.min(30, 4 + 10 * Math.sqrt(amt / inc))); addLog(G.S, 'diplo', `${nm(G, a)} sent $${fmtB(amt)} in aid to ${nm(G, b)}.`, { a, b }); return amt; }
+export function sanction(G, a, b) { cancelTreaty(G, a, b, 'trade'); addOp(G, b, a, -20); G.S.sanctions = G.S.sanctions || []; if (!G.S.sanctions.some(s => s[0] === a && s[1] === b)) G.S.sanctions.push([a, b]); addLog(G.S, 'diplo', `${nm(G, a)} imposed sanctions on ${nm(G, b)}.`, { a, b }); }
+export const TREATY_NAME = { nap: 'Non-Aggression Pact', trade: 'Trade Agreement', access: 'Military Access', alliance: 'Defensive Alliance' };
+
+// ---------- nuclear ----------
+export function nukeDelivery(G, a) { const n = G.S.nations[a]; return hasT(n, 'icbm') || hasT(n, 'slbm') || G.S.armies.some(x => x.o === a && x.u.some(u => u.t === 'bomber')); }
+export function mdLevel(n) { return ['md1', 'md2', 'md3'].filter(t => hasT(n, t)).length; }
+export function launchNukes(G, a, target, w) {
+  const { S } = G; const n = S.nations[a]; const to = S.prov.o[target];
+  if (!atWar(G, a, to)) return { ok: false, msg: 'You can only strike a nation you are at war with.' };
+  if (!nukeDelivery(G, a)) return { ok: false, msg: 'No delivery system (needs Ballistic Missiles, SLBMs or bombers).' };
+  w = Math.max(1, Math.min(w, n.warheads)); if (!w) return { ok: false, msg: 'No warheads.' };
+  n.warheads -= w;
+  const m = { a, from: n.cap, to: target, w, t1: S.t + 1 };
+  S.fx.push({ type: 'launch', from: n.cap, to: target, at: Date.now() });
+  // detection & world reaction at launch
+  for (let j = 0; j < G.W.N; j++) if (j !== a) addOp(G, j, a, j === to ? -80 : allied(G, j, to) ? -50 : -30);
+  for (const t of [...S.treaties]) if ((t.a === a || t.b === a) && t.type === 'trade') { const o = t.a === a ? t.b : t.a; if (op(G, o, a) < -40) cancelTreaty(G, o, a, 'trade'); }
+  addLog(S, 'nuke', `☢ ${nm(G, a)} launched ${w} nuclear warhead${w > 1 ? 's' : ''} at ${pn(G, target)} (${nm(G, to)}).`, { a, b: to, p: target });
+  emit(G, { type: 'nuke-launch', a, to, target, w });
+  // the player's own strikes land right away (the animation shows the flight); AI launches arrive next hour
+  if (a === S.player) nukeImpact(G, m, 2600); else S.missiles.push(m);
+  return { ok: true };
+}
+function nukeImpact(G, m, fxDelay = 0) {
+  const { S, W } = G; const p = m.to; const to = S.prov.o[p]; const tn = S.nations[to];
+  const pInt = Math.min(0.6, 0.15 * mdLevel(tn)); let hits = 0;
+  for (let i = 0; i < m.w; i++) if (G.rnd() >= pInt) hits++;
+  const intercepted = m.w - hits;
+  if (hits > 0) {
+    const s = Math.sqrt(hits);
+    const dead = Math.round(S.prov.pop[p] * Math.min(0.7, 0.15 * s));
+    S.prov.pop[p] -= dead; S.prov.gdp[p] *= 1 - Math.min(0.85, 0.22 * s);
+    for (let k = 0; k < NB; k++) S.prov.b[p * NB + k] = Math.max(0, S.prov.b[p * NB + k] - Math.min(3, hits));
+    S.prov.fall[p] = Math.min(100, S.prov.fall[p] + 40 * s);
+    for (const q of W.provinces[p].nb) { S.prov.fall[q] = Math.min(100, S.prov.fall[q] + 8 * s); S.prov.pop[q] = Math.round(S.prov.pop[q] * 0.98); }
+    for (const ar of S.armies) if (ar.loc === p) for (const u of ar.u) u.hp *= Math.max(0, 1 - 0.7 * s);
+    S.armies = S.armies.filter(ar => (ar.u = ar.u.filter(u => u.hp > 1)).length);
+    S.prov.q[p] = [];
+    tn.stab = Math.max(0, tn.stab - 15);
+    S.casualties = (S.casualties || 0) + dead;
+    addLog(S, 'nuke', `☢ Detonation over ${pn(G, p)}: ${fmtPop(dead)} killed${intercepted ? `, ${intercepted} warhead${intercepted > 1 ? 's' : ''} intercepted` : ''}.`, { a: m.a, b: to, p });
+    S.fx.push({ type: 'nuke', p, at: Date.now() + fxDelay, hits });
+  } else addLog(S, 'nuke', `All ${m.w} warheads aimed at ${pn(G, p)} were intercepted.`, { a: m.a, b: to, p });
+  emit(G, { type: 'nuke-impact', a: m.a, to, p, hits });
+  aiNuclearResponse(G, m.a, to, hits);
+}
+
+// ---------- simulation ----------
+export function tick(G) {
+  const { S } = G; S.t++;
+  moveArmies(G); combat(G); occupation(G);
+  for (let p = 0; p < G.W.P; p++) if (S.prov.q[p].length) processQueue(G, p, 1);
+  for (const m of S.missiles.filter(m => m.t1 <= S.t)) nukeImpact(G, m);
+  S.missiles = S.missiles.filter(m => m.t1 > S.t);
+  if (S.t % 24 === 0) daily(G);
+  const h = S.t % 24;
+  for (let i = h; i < G.W.N; i += 24) if (S.nations[i].alive && i !== S.player) aiDaily(G, i);
+}
+
+function processQueue(G, p, dt = 0) {
+  const { S } = G; const q = S.prov.q[p][0]; if (!q) return;
+  q.left -= dt; if (q.left > 0) return;
+  S.prov.q[p].shift(); const o = S.prov.o[p];
+  if (q.k === 'b') { setB(S, p, q.id, Math.min(3, getB(S, p, q.id) + 1)); if (o === S.player) addLog(S, 'build', `${BUILDINGS[q.id].name} level ${getB(S, p, q.id)} completed in ${pn(G, p)}.`, { p }); }
+  else {
+    const dom = UNITS[q.id].cls === 'air' ? 'air' : UNITS[q.id].cls === 'naval' ? 'naval' : 'land';
+    let ar = S.armies.find(a => a.o === o && a.loc === p && !a.path.length && armyDomain(a) === dom && a.u.length < 12);
+    if (!ar) ar = newArmy(S, o, p, []);
+    ar.u.push({ t: q.id, hp: maxHP(S.nations[o], q.id) });
+    if (o === S.player) addLog(S, 'build', `${UNITS[q.id].name} ready in ${pn(G, p)}.`, { p });
+  }
+}
+
+function moveArmies(G) {
+  const { S, W } = G;
+  for (const a of S.armies) {
+    if (!a.path.length) continue;
+    // hold to finish capturing an enemy province (land armies)
+    const dom = armyDomain(a);
+    if (dom === 'land' && S.prov.o[a.loc] !== a.o && atWar(G, a.o, S.prov.o[a.loc])) continue;
+    if (dom === 'land' && S.armies.some(b => b.loc === a.loc && b !== a && atWar(G, a.o, b.o) && armyDomain(b) !== 'air') && a.o !== S.player) continue; // AI holds while fighting
+    const next = a.path[0]; const e = W.edges[a.loc].find(e => e.to === next);
+    if (!e) { a.path = []; a.prog = 0; continue; }
+    a.prog += armySpeed(G, a, e.sea) / 24;
+    if (a.prog >= e.km) {
+      const owner = S.prov.o[next];
+      if (dom === 'land' && !canPass(G, a.o, owner)) { a.path = []; a.prog = 0; continue; }
+      a.loc = next; a.path.shift(); a.prog = 0;
+      if (S.armies.some(b => b.loc === next && atWar(G, a.o, b.o))) a.path = []; // stop to fight
+    }
+  }
+}
+
+function combat(G) {
+  const { S, W } = G; const byLoc = new Map();
+  for (const a of S.armies) { let l = byLoc.get(a.loc); if (!l) byLoc.set(a.loc, l = []); l.push(a); }
+  const newBtl = new Set(); const dmg = new Map();
+  for (const [loc, list] of byLoc) {
+    if (list.length < 2) continue;
+    const owners = [...new Set(list.map(a => a.o))]; if (owners.length < 2) continue;
+    let any = false;
+    for (const A of list) {
+      const foes = list.filter(B => atWar(G, A.o, B.o)); if (!foes.length) continue; any = true;
+      const targets = foes.flatMap(B => B.u.map(u => [B, u]));
+      const nA = S.nations[A.o]; const r = 0.85 + G.rnd() * 0.3;
+      // fire per class
+      const fire = [0, 0, 0, 0];
+      for (const u of A.u) { const U = UNITS[u.t]; const eff = (0.5 + 0.5 * u.hp / maxHP(nA, u.t)) * atkMult(nA, u.t) * r; for (let c = 0; c < 4; c++) fire[c] += U.atk[c] * eff; }
+      const cnt = [0, 0, 0, 0]; for (const [, u] of targets) cnt[['soft', 'hard', 'air', 'naval'].indexOf(UNITS[u.t].cls)]++;
+      for (const [B, u] of targets) {
+        const c = ['soft', 'hard', 'air', 'naval'].indexOf(UNITS[u.t].cls);
+        let d = fire[c] / cnt[c] * UNITS[u.t].def;
+        const owner = S.prov.o[loc];
+        if (B.o === owner || allied(G, B.o, owner)) d /= 1.1 + 0.15 * getB(S, loc, 'fort');
+        if (UNITS[u.t].cls === 'air' && hasT(S.nations[B.o], 'jet2')) d *= 0.8;
+        dmg.set(u, (dmg.get(u) || 0) + d);
+      }
+    }
+    if (any) newBtl.add(loc);
+  }
+  for (const [u, d] of dmg) u.hp -= d;
+  for (const loc of newBtl) if (!G.btl.has(loc)) {
+    const sides = [...new Set(byLoc.get(loc).map(a => a.o))];
+    if (sides.includes(S.player)) addLog(S, 'battle', `Battle in ${pn(G, loc)}: ${sides.map(o => nm(G, o)).join(' vs ')}.`, { p: loc });
+    S.stats.battles++;
+  }
+  let lost = 0;
+  for (const a of S.armies) { const before = a.u.length; a.u = a.u.filter(u => u.hp > 0.5); if (a.o === S.player) lost += before - a.u.length; }
+  if (lost) addLog(S, 'loss', `${lost} of your unit${lost > 1 ? 's were' : ' was'} destroyed.`);
+  S.armies = S.armies.filter(a => a.u.length);
+  G.btl = newBtl; S.btl = [...newBtl];
+}
+
+function occupation(G) {
+  const { S, W } = G; const present = new Map();
+  for (const a of S.armies) if (armyDomain(a) === 'land') { let l = present.get(a.loc); if (!l) present.set(a.loc, l = []); l.push(a); }
+  const touched = new Set();
+  for (const [p, list] of present) {
+    const owner = S.prov.o[p];
+    const hostile = list.filter(a => a.o !== owner && atWar(G, a.o, owner));
+    if (!hostile.length) continue;
+    const defenders = list.filter(a => a.o === owner || (atWar(G, a.o, hostile[0].o) && !atWar(G, a.o, owner)));
+    if (defenders.length) continue;
+    touched.add(p);
+    const occ = hostile[0].o; S.prov.occBy[p] = occ;
+    const rate = 1 / (6 + 4 * getB(S, p, 'fort') + Math.min(12, S.prov.pop[p] / 2e6));
+    S.prov.occ[p] += rate;
+    if (S.prov.occ[p] >= 1) transfer(G, p, occ);
+  }
+  for (let p = 0; p < W.P; p++) if (S.prov.occ[p] > 0 && !touched.has(p)) { S.prov.occ[p] = Math.max(0, S.prov.occ[p] - 0.05); if (!S.prov.occ[p]) S.prov.occBy[p] = -1; }
+}
+
+export function transfer(G, p, to) {
+  const { S, W } = G; const from = S.prov.o[p];
+  // liberation: if the core owner is fighting the occupier, return it to them
+  const core = G.W.cidx[W.provinces[p].c];
+  if (core !== to && S.nations[core].alive && from !== core && (allied(G, to, core)) && atWar(G, core, from)) to = core;
+  S.prov.o[p] = to; S.prov.occ[p] = 0; S.prov.occBy[p] = -1; S.prov.q[p] = [];
+  S.prov.gdp[p] *= 0.95;
+  const fn = S.nations[from];
+  if (from === S.player || to === S.player) addLog(S, from === S.player ? 'loss' : 'capture', `${nm(G, to)} captured ${pn(G, p)} from ${nm(G, from)}.`, { p, a: to, b: from });
+  if (fn.cap === p) {
+    fn.stab = Math.max(0, fn.stab - 20);
+    const rest = W.provinces.filter(q => S.prov.o[q.id] === from);
+    if (rest.length) { fn.cap = rest.sort((x, y) => S.prov.pop[y.id] - S.prov.pop[x.id])[0].id; addLog(S, 'war', `${nm(G, from)}'s capital fell. The government relocated to ${pn(G, fn.cap)}.`, { a: to, b: from }); }
+  }
+  if (!S.prov.o.includes(from)) eliminate(G, from, to);
+  emit(G, { type: 'owner', p, from, to });
+}
+function eliminate(G, i, by) {
+  const { S } = G; const n = S.nations[i]; n.alive = false;
+  S.armies = S.armies.filter(a => a.o !== i); S.wars = S.wars.filter(w => w[0] !== i && w[1] !== i); refreshWars(G);
+  S.treaties = S.treaties.filter(t => t.a !== i && t.b !== i);
+  addLog(S, 'war', `${nm(G, i)} has been conquered by ${nm(G, by)}.`, { a: by, b: i });
+  if (i === S.player) S.over = true;
+}
+
+// ---------- daily economy ----------
+export function dailyIncome(G, i) { return G._inc ? G._inc[i] : 0; }
+
+function daily(G) {
+  const { S, W } = G; const N = W.N;
+  const agg = Array.from({ length: N }, () => ({ money: 0, steel: 0, oil: 0, uranium: 0, mp: 0, labs: 0, pop: 0, provs: 0, gdp: 0, mpCap: 0 }));
+  for (let p = 0; p < W.P; p++) {
+    const o = S.prov.o[p]; const A = agg[o]; const n = S.nations[o];
+    const code = W.codes[o]; const core = W.provinces[p].c === code;
+    const occF = core ? 1 : 0.35; const fallF = 1 - S.prov.fall[p] * 0.009; const stabF = 0.6 + 0.4 * n.stab / 100;
+    const ind = getB(S, p, 'industry'); const gdp = S.prov.gdp[p];
+    const f = occF * fallF * stabF;
+    A.money += gdp / 1000 * 0.3 / 365 * (1 + 0.25 * ind) * f;
+    const sg = Math.sqrt(Math.max(0, gdp)) * f;
+    A.steel += 0.004 * sg * (STEEL[code] || 1) * (1 + 0.5 * ind);
+    A.oil += 0.004 * sg * (OIL[code] || 0.4) * (hasT(n, 'energy1') ? 1.3 : 1);
+    A.uranium += URANIUM[code] ? 0.0015 * sg * URANIUM[code] : 0;
+    A.mp += S.prov.pop[p] * 4.5e-5 / 1000 * f; A.mpCap += S.prov.pop[p] * 0.02 / 1000 * (core ? 1 : 0.3);
+    A.labs += getB(S, p, 'lab') * (fallF > 0.5 ? 1 : 0.3); A.pop += S.prov.pop[p]; A.provs++; A.gdp += gdp;
+    // recovery
+    if (S.prov.fall[p] > 0) S.prov.fall[p] = Math.max(0, S.prov.fall[p] * 0.996 - 0.02);
+  }
+  // upkeep
+  const upk = new Array(N).fill(0), oilUse = new Array(N).fill(0);
+  for (const a of S.armies) for (const u of a.u) { const U = UNITS[u.t]; upk[a.o] += U.upkeep * Math.sqrt(PRICE_T[S.nations[a.o].tier]); oilUse[a.o] += (U.cost.oil || 0) * 0.03; }
+  G._inc = new Array(N).fill(0);
+  for (let i = 0; i < N; i++) {
+    const n = S.nations[i]; if (!n.alive) continue; const A = agg[i];
+    let mult = 1 + (hasT(n, 'econ1') ? 0.1 : 0) + (hasT(n, 'econ2') ? 0.1 : 0) + (hasT(n, 'econ3') ? 0.15 : 0);
+    const trades = G.S.treaties.filter(t => t.type === 'trade' && (t.a === i || t.b === i)).length;
+    mult += Math.min(0.3, trades * 0.03) * (hasT(n, 'dip2') ? 1.5 : 1);
+    const sanc = (S.sanctions || []).filter(s => s[1] === i).length; mult -= Math.min(0.4, sanc * 0.04);
+    for (const e of enemiesOf(G, i)) if (hasT(S.nations[e], 'cyber2')) mult -= 0.1;
+    const gross = Math.max(0, A.money * mult); G._inc[i] = gross;
+    const b = n.budget; const free = Math.max(0, 1 - b.res - b.dev - b.wel);
+    n.money += gross * free - upk[i];
+    n.steel += A.steel; n.oil += A.oil - oilUse[i] * (hasT(n, 'energy1') ? 0.7 : 1); n.uranium += A.uranium;
+    n.manpower = Math.min(Math.max(n.manpower, A.mpCap), n.manpower + A.mp);
+    const rpMult = 1 + (hasT(n, 'econ2') ? 0.1 : 0) + (hasT(n, 'econ3') ? 0.2 : 0);
+    const rpGain = (8 * Math.sqrt(gross * b.res) + A.labs * 1.5 + 0.3) * rpMult;
+    n.rp += rpGain;
+    (S.flow ||= [])[i] = { money: gross * free - upk[i], manpower: A.mp, steel: A.steel, oil: A.oil - oilUse[i] * (hasT(n, 'energy1') ? 0.7 : 1), uranium: A.uranium, rp: rpGain };
+    // development: convergence growth for poorer nations
+    const perCap = A.pop ? A.gdp * 1e6 / A.pop : 0;
+    const conv = 1 + 2.5 * Math.max(0, 1 - perCap / 25000);
+    const invest = gross * b.dev * (hasT(n, 'dev1') ? 1.4 : 1);
+    const dGdp = invest * 1.5 * Math.pow(conv, 1.5) * 1000; // $M of annual GDP added
+    if (A.provs) { const ps = W.provinces.filter(q => S.prov.o[q.id] === i); const wsum = ps.reduce((s, q) => s + 1 + getB(S, q.id, 'infra'), 0); for (const q of ps) S.prov.gdp[q.id] = S.prov.gdp[q.id] * (1 + 0.02 / 365) + dGdp * (1 + getB(S, q.id, 'infra')) / wsum; }
+    // stability
+    const wars = enemiesOf(G, i).length;
+    const target = Math.max(5, Math.min(100, 42 + b.wel * 160 + (hasT(n, 'cyber1') ? 5 : 0) + (hasT(n, 'med3') ? 5 : 0) - wars * 4 - sanc * 3 - (n.money < 0 ? 15 : 0)));
+    n.stab += Math.sign(target - n.stab) * Math.min(1.2, Math.abs(target - n.stab));
+    if (n.oil < 0) { n.oil = 0; n.stab -= 0.5; }
+    if (n.money < 0) { for (const a of S.armies) if (a.o === i) for (const u of a.u) u.hp -= 2; }
+    // warheads
+    if (hasT(n, 'nuke2') && n.nukeProd && n.uranium >= 5) { n.uranium -= 5; n.warheads++; }
+  }
+  // healing
+  for (const a of S.armies) {
+    const n = S.nations[a.o]; if (G.btl.has(a.loc)) continue;
+    const owner = S.prov.o[a.loc]; const friendly = owner === a.o || allied(G, a.o, owner);
+    let h = friendly ? 3 : 1; if (hasT(n, 'med1')) h += 2; if (hasT(n, 'med3')) h += 3;
+    if (friendly) h += getB(S, a.loc, 'hospital') * 4 * (hasT(n, 'med2') ? 1.5 : 1);
+    for (const u of a.u) u.hp = Math.min(maxHP(n, u.t), u.hp + maxHP(n, u.t) * h / 100);
+  }
+  // opinion drift toward baseline; soft power
+  const op0 = S.op0;
+  for (let k = 0; k < S.op.length; k++) { const d = op0[k] - S.op[k]; if (d) S.op[k] += Math.abs(d) < 1 ? d : Math.round(d * 0.02) || Math.sign(d); }
+  if (hasT(S.nations[S.player], 'dip1')) for (let j = 0; j < N; j++) if (j !== S.player && S.op[j * N + S.player] < 50 && !atWar(G, j, S.player) && G.rnd() < 0.3) S.op[j * N + S.player]++;
+  S.lastDaily = agg.map(A => ({ money: A.money, pop: A.pop, gdp: A.gdp, provs: A.provs }));
+}
+
+// Run `hours` of simulation. Returns ticks run.
+export function advance(G, hours, budgetMs = 1e9) {
+  const t0 = Date.now(); let n = 0;
+  while (n < hours && Date.now() - t0 < budgetMs) { tick(G); n++; }
+  return n;
+}
+
+export const fmtB = v => { v = +v || 0; const a = Math.abs(v); return a >= 1000 ? (v / 1000).toFixed(1) + 'T' : a >= 1 ? v.toFixed(1) + 'B' : (v * 1000).toFixed(0) + 'M'; };
+export const fmtPop = v => v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? Math.round(v / 1e3) + 'K' : String(Math.round(v));
+export { fmtDate };

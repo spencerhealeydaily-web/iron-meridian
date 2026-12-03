@@ -1,0 +1,203 @@
+// Rule-based AI for all computer nations. Claude-driven reasoning lives in claude.js
+// and layers on top of this for nations engaged with the player.
+import { UNITS, BUILDINGS, NUKES } from './data.js';
+import { getB, addLog } from './state.js';
+import {
+  op, addOp, atWar, allied, hasTreaty, enemiesOf, nationStrength, armyDomain, moveArmy, recruit, build, canRecruit, canBuild,
+  declareWar, makePeace, addTreaty, launchNukes, nukeDelivery, dailyIncome, hasT, nm, mergeAt,
+} from './sim.js';
+
+const AGGRESSIVE = new Set(['RUS', 'PRK', 'IRN', 'ISR', 'TUR', 'PAK', 'AZE', 'ERI', 'VEN']);
+
+export function neighborsOf(G, i) {
+  const { W, S } = G; const set = new Set();
+  for (let p = 0; p < W.P; p++) if (S.prov.o[p] === i) for (const q of W.provinces[p].nb) { const o = S.prov.o[q]; if (o !== i) set.add(o); }
+  return [...set];
+}
+
+export function aiDaily(G, i) {
+  const { S, W } = G; const n = S.nations[i]; if (!n.alive) return;
+  const enemies = enemiesOf(G, i); const war = enemies.length > 0;
+  const income = dailyIncome(G, i) || 0.001;
+  n.budget = war ? { res: 0.08, dev: 0.05, wel: 0.08 } : { res: 0.12, dev: 0.15, wel: 0.08 };
+  const myStr = nationStrength(G, i);
+  const myProvs = []; for (let p = 0; p < W.P; p++) if (S.prov.o[p] === i) myProvs.push(p);
+  if (!myProvs.length) return;
+
+  // --- spending ---
+  let upkeepShare = 0; for (const a of S.armies) if (a.o === i) for (const u of a.u) upkeepShare += UNITS[u.t].upkeep; upkeepShare /= income;
+  const hostileNb = neighborsOf(G, i).filter(j => op(G, i, j) < -40 || op(G, j, i) < -40);
+  const threat = hostileNb.reduce((m, j) => Math.max(m, nationStrength(G, j) / (myStr + 1)), 0);
+  const wantArmy = war || threat > 0.9;
+  const reserve = income * (war ? 2 : 6);
+  let guard = 0;
+  while (n.money > reserve && guard++ < 6) {
+    if (wantArmy && upkeepShare < (war ? 0.35 : 0.15)) {
+      const t = pickUnit(G, i); if (!t) break;
+      const p = pickRecruitProv(G, i, t, myProvs); if (p == null) break;
+      if (!recruit(G, i, p, t).ok) break; upkeepShare += UNITS[t].upkeep / income;
+    } else {
+      const choice = pickBuilding(G, i, myProvs); if (!choice) break;
+      if (!build(G, i, choice[0], choice[1]).ok) break;
+    }
+  }
+
+  // --- armies ---
+  const mine = S.armies.filter(a => a.o === i);
+  if (war) {
+    for (const a of mine) {
+      if (a.path.length) continue; if (G.btl.has(a.loc)) continue;
+      const dom = armyDomain(a);
+      if (dom === 'naval') continue;
+      if (dom === 'air') { const b = nearestBattle(G, a, i); if (b != null) moveArmy(G, a, b); continue; }
+      if (a.loc === n.cap && mine.filter(x => x.loc === n.cap && armyDomain(x) === 'land').length === 1 && mine.length > 2) continue; // keep a capital garrison
+      const target = nearestEnemyProv(G, a, enemies);
+      if (target != null) moveArmy(G, a, target);
+    }
+    // peace with other AIs
+    for (const e of enemies) {
+      const w = S.wars.find(w => (w[0] === i && w[1] === e) || (w[0] === e && w[1] === i)); const days = (S.t - w[2]) / 24;
+      if (e === S.player) continue; // handled through diplomacy with the player
+      const ratio = myStr / (nationStrength(G, e) + 1);
+      if (days > 12 && (ratio < 0.5 || (ratio < 2 && days > 40)) && G.rnd() < 0.08) makePeace(G, i, e);
+    }
+    // desperate nuclear use
+    if (n.warheads > 0 && nukeDelivery(G, i)) {
+      const core = W.coreProvs[i]; const lost = core.filter(p => S.prov.o[p] !== i).length / core.length;
+      if (lost > 0.4 && G.rnd() < 0.03 * (AGGRESSIVE.has(W.codes[i]) ? 2 : 1)) {
+        const e = enemies.find(e => S.nations[e].alive);
+        const targets = S.armies.filter(a => a.o === e && W.provinces[a.loc].c === W.codes[i] && S.prov.o[a.loc] !== i).sort((x, y) => y.u.length - x.u.length); // invaders holding our land
+        const tp = targets[0]?.loc ?? S.nations[e].cap;
+        if (atWar(G, i, S.prov.o[tp])) launchNukes(G, i, tp, Math.min(n.warheads, 1 + Math.floor(G.rnd() * 3)));
+      }
+    }
+  } else {
+    // bring armies home, merge
+    for (const a of mine) if (!a.path.length && S.prov.o[a.loc] !== i && armyDomain(a) === 'land') moveArmy(G, a, n.cap);
+    if (G.rnd() < 0.2) for (const p of new Set(mine.map(a => a.loc))) mergeAt(G, i, p);
+  }
+
+  // --- diplomacy among AIs ---
+  if (G.rnd() < 0.5) aiDiplomacy(G, i, myStr);
+}
+
+function aiDiplomacy(G, i, myStr) {
+  const { S, W } = G; const n = S.nations[i]; const code = W.codes[i];
+  const nb = neighborsOf(G, i);
+  const aggr = (S.aggr ?? 1) * (AGGRESSIVE.has(code) ? 1.8 : 1);
+  for (const j of nb) {
+    if (atWar(G, i, j) || !S.nations[j].alive) continue;
+    const o = op(G, i, j);
+    if (o < -65) {
+      let jStr = nationStrength(G, j);
+      for (const t of S.treaties) if (t.type === 'alliance' && (t.a === j || t.b === j)) { const k = t.a === j ? t.b : t.a; jStr += nationStrength(G, k) * 0.6; }
+      const ratio = myStr / (jStr + 1);
+      const deterred = S.nations[j].warheads > 0 && n.warheads === 0;
+      const p = 0.003 * aggr * (j === S.player ? (S.aggr ?? 1) : 1);
+      if (ratio > 1.8 && !deterred && !hasTreaty(G, i, j, 'nap') && G.rnd() < p) { declareWar(G, i, j, 'after months of rising tension'); return; }
+    }
+    if (j !== S.player) {
+      if (o > 35 && !hasTreaty(G, i, j, 'trade') && G.rnd() < 0.02) addTreaty(G, i, j, 'trade');
+      if (o > 10 && o < 40 && !hasTreaty(G, i, j, 'nap') && G.rnd() < 0.005) addTreaty(G, i, j, 'nap');
+    }
+  }
+  // rule-based outreach to the player (Claude replaces these when enabled)
+  const P = S.player; if (i === P || !S.nations[P].alive) return;
+  const o = op(G, i, P);
+  if (!S.ai.enabled && o > 45 && !hasTreaty(G, i, P, 'trade') && !atWar(G, i, P) && G.rnd() < 0.01) offer(G, i, 'trade', `${nm(G, i)} would welcome closer economic ties. We propose a trade agreement.`);
+}
+
+export function offer(G, from, type, text) {
+  const S = G.S; S.offers = S.offers || [];
+  if (S.offers.some(o => o.from === from && o.type === type)) return;
+  S.offers.push({ id: (S.nextOffer = (S.nextOffer || 0) + 1), from, type, text, t: S.t });
+  pushMsg(G, from, 'them', text, type);
+}
+export function pushMsg(G, nation, who, text, tag) {
+  const S = G.S; const k = G.W.codes[nation];
+  (S.msgs[k] ||= []).push({ who, text, t: S.t, tag }); if (S.msgs[k].length > 60) S.msgs[k].splice(0, S.msgs[k].length - 60);
+  if (who === 'them') { S.unread = S.unread || {}; S.unread[k] = (S.unread[k] || 0) + 1; addLog(S, 'msg', `Message from ${nm(G, nation)}: “${text.length > 90 ? text.slice(0, 88) + '…' : text}”`, { a: nation }); }
+}
+
+function pickUnit(G, i) {
+  const n = G.S.nations[i];
+  const w = { militia: n.tier >= 4 ? 2 : 0, infantry: 4, mech: 3, armor: 2.5, artillery: 1.5, airdef: 1, drone: 1.5, fighter: 1, sof: 0.5 };
+  const avail = Object.entries(w).filter(([t, v]) => v > 0 && (!UNITS[t].tech || hasT(n, UNITS[t].tech)));
+  const affordable = avail.filter(([t]) => { const c = UNITS[t].cost; return n.manpower >= c.manpower && n.steel >= (c.steel || 0) && n.oil >= (c.oil || 0); });
+  if (!affordable.length) return null;
+  const tot = affordable.reduce((s, [, v]) => s + v, 0); let r = G.rnd() * tot;
+  for (const [t, v] of affordable) if ((r -= v) <= 0) return t; return affordable[0][0];
+}
+function pickRecruitProv(G, i, t, provs) {
+  const { S } = G; const ok = provs.filter(p => !canRecruit(G, i, p, t) && S.prov.q[p].length < 2);
+  if (!ok.length) return null;
+  const front = ok.filter(p => G.W.provinces[p].nb.some(q => atWar(G, i, S.prov.o[q])));
+  const list = front.length ? front : ok; return list.sort((a, b) => S.prov.pop[b] - S.prov.pop[a])[0];
+}
+function pickBuilding(G, i, provs) {
+  const { S } = G; const n = S.nations[i];
+  const top = provs.filter(p => G.W.provinces[p].c === G.W.codes[i]).sort((a, b) => S.prov.gdp[b] - S.prov.gdp[a]).slice(0, 6);
+  const r = G.rnd();
+  const order = r < 0.45 ? ['industry', 'infra', 'lab', 'hospital'] : r < 0.75 ? ['infra', 'industry', 'hospital'] : r < 0.9 ? ['lab', 'industry'] : ['hospital', 'fort'];
+  for (const k of order) for (const p of top) if (!canBuild(G, i, p, k) && S.prov.q[p].length < 1) return [p, k];
+  return null;
+}
+function nearestEnemyProv(G, a, enemies) {
+  const { S, W } = G; const seen = new Set([a.loc]); let frontier = [a.loc];
+  for (let d = 0; d < 14 && frontier.length; d++) {
+    const next = []; const hits = [];
+    for (const u of frontier) for (const e of W.edges[u]) {
+      if (seen.has(e.to)) continue; seen.add(e.to);
+      const o = S.prov.o[e.to];
+      if (enemies.includes(o)) hits.push(e.to);
+      else if (o === a.o || allied(G, a.o, o) || hasTreaty(G, a.o, o, 'access')) next.push(e.to);
+    }
+    if (hits.length) {
+      // prefer lightly defended, then capitals
+      const score = p => S.armies.filter(x => x.loc === p && atWar(G, a.o, x.o)).reduce((s, x) => s + x.u.length, 0) - (S.nations[S.prov.o[p]].cap === p ? 2 : 0) + G.rnd();
+      return hits.sort((x, y) => score(x) - score(y))[0];
+    }
+    frontier = next;
+  }
+  return null;
+}
+function nearestBattle(G, a, i) {
+  let best = null, bd = Infinity;
+  for (const p of G.btl) if (G.S.armies.some(x => x.loc === p && x.o === i)) { const d = G.W.dist(a.loc, p); if (d < bd && d < 2500) { bd = d; best = p; } }
+  return best;
+}
+
+export function aiOnWarDeclared(G, a, b) { /* armies react on their next daily turn */ }
+
+export function aiNuclearResponse(G, attacker, victim, hits) {
+  const { S, W } = G;
+  S.nukeResp = S.nukeResp || {};
+  const respond = (who, chance, scale) => {
+    const n = S.nations[who]; if (!n.alive || who === S.player || n.warheads <= 0 || !nukeDelivery(G, who)) return;
+    const key = who + '>' + attacker; const prev = S.nukeResp[key] || { t: -1e9, k: 0 };
+    if (S.t - prev.t < 48) return; // one retaliation per attacker per 2 days
+    if (G.rnd() > chance * Math.pow(0.55, prev.k)) return; // each round makes leaders more likely to stop
+    S.nukeResp[key] = { t: S.t, k: prev.k + 1 };
+    if (!atWar(G, who, attacker)) declareWar(G, who, attacker, 'in response to nuclear aggression');
+    const targets = W.provinces.filter(p => S.prov.o[p.id] === attacker).sort((x, y) => S.prov.pop[y.id] - S.prov.pop[x.id]);
+    const tp = (G.rnd() < 0.5 ? S.nations[attacker].cap : targets[Math.floor(G.rnd() * Math.min(5, targets.length))]?.id) ?? S.nations[attacker].cap;
+    launchNukes(G, who, tp, Math.max(1, Math.min(n.warheads, 20, Math.round((hits + 1) * scale))));
+    addLog(S, 'nuke', `${nm(G, who)} has ordered nuclear retaliation against ${nm(G, attacker)}.`, { a: who, b: attacker });
+  };
+  respond(victim, hits > 0 ? 0.9 : 0.4, 2);
+  for (const t of S.treaties) if (t.type === 'alliance' && (t.a === victim || t.b === victim)) { const c = t.a === victim ? t.b : t.a; if (c !== attacker && op(G, c, victim) > 30) respond(c, hits > 0 ? 0.5 : 0.15, 1); }
+}
+
+// Rule-based judgement of a player's proposal (fallback when Claude is off)
+export function ruleEvaluate(G, ai, type) {
+  const { S } = G; const P = S.player; const o = op(G, ai, P);
+  const ratio = nationStrength(G, P) / (nationStrength(G, ai) + 1);
+  switch (type) {
+    case 'nap': return o > -15 || ratio > 2.5;
+    case 'trade': return o > 5 && !(S.sanctions || []).some(s => s[0] === P && s[1] === ai);
+    case 'access': return o > 40;
+    case 'alliance': return o > 55 && !enemiesOf(G, P).some(e => allied(G, ai, e));
+    case 'peace': { const w = S.wars.find(w => (w[0] === ai && w[1] === P) || (w[0] === P && w[1] === ai)); const days = w ? (S.t - w[2]) / 24 : 0; return ratio > 1.3 || (days > 15 && o > -70) || (days > 40); }
+    default: return o > 30;
+  }
+}

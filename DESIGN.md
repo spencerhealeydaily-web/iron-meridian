@@ -1,0 +1,139 @@
+# Iron Meridian — Design
+
+A Call of War-style grand strategy game set in the present day. Single player against AI
+nations on a real world map. It never ends: there is no "conquer the world" win
+condition, and peace that holds for years of game time is a valid way to play.
+
+## Pillars
+
+1. **Feels like Call of War.** Click provinces on a big map, build, recruit, drag armies
+   across borders, and watch them move in real time.
+2. **Modern depth.** Drones, cyber, satellites, missile defense, carrier groups, and nuclear
+   weapons with real deterrence logic.
+3. **Diplomacy first.** Every AI nation is a character. You can write to any nation in your
+   own words, and Claude decides how that nation responds: accept, counter, ignore,
+   threaten, or attack. It weighs the situation, the nation's personality, and its memory
+   of you.
+4. **No time gates.** Research is bought with research points produced by your economy and
+   budget, so you unlock techs as soon as you can afford them. Construction and recruitment
+   take short real times and can be rushed with money. There is no premium currency.
+5. **Endless world.** Real-time clock with catch-up. When you come back, the world has
+   moved on, and you get a "while you were away" briefing.
+
+## Starting options
+
+Any real sovereign nation (about 186) is playable. Two are featured:
+- **United States:** a realistic superpower with a huge economy, global alliances, a
+  nuclear triad, and many commitments.
+- **Haiti:** start from almost nothing (tiny economy, no real army). Grow through
+  development, trade, and diplomacy.
+
+## Map
+
+- Natural Earth admin-1 provinces (about 2,800), with tiny ones merged into regions. The
+  projection is Natural Earth.
+- Province stats: population and GDP are split from the country's real totals, weighted
+  by real city populations and area.
+- Land adjacency comes from shared borders. Sea routes link coastal provinces up to about
+  1,100 km apart, and remote islands always get at least two routes.
+- Built by `tools/build_map.mjs` → `game/data/world.json`.
+
+## Time
+
+- 1 real hour = 1 game day at 1x speed. Speeds: 1x, 4x, 24x, plus a pause.
+- The sim ticks every game hour. Catch-up runs the missed ticks on load. During catch-up
+  the AI uses rule-based decisions. Claude-driven decisions resume once the player is
+  back.
+
+## Economy
+
+Resources: **Money** ($B), **Manpower**, **Steel**, **Oil**, **Uranium**, and **Research
+Points (RP)**.
+- Province output scales with GDP, population, buildings, stability, and occupation
+  status. Steel, oil, and uranium come from real producer countries.
+- Budget sliders: Military / Research / Development / Welfare.
+  - Research → RP.
+  - Development → GDP growth (this is how Haiti grows).
+  - Welfare → stability.
+
+## Buildings (per province, levels 1–3)
+
+| Building | Effect |
+|---|---|
+| Industry | more money and steel |
+| Infrastructure | faster movement, higher GDP growth |
+| Hospital | troops heal faster here |
+| Fortifications | defense bonus |
+| Research Lab | more RP |
+| Air Base | needed to base and launch aircraft and drones |
+| Naval Port | needed to build naval groups |
+| Missile Silo | stores and launches missiles |
+
+## Units
+
+| Unit | Notes |
+|---|---|
+| Infantry | |
+| Mechanized | |
+| Armor | |
+| Artillery | |
+| Air Defense | |
+| Special Forces | |
+| Fighter Squadron | |
+| Strike Drones | |
+| Bomber Wing | |
+| Naval Group | |
+| Submarine | |
+
+Units have HP and soft, hard, and air attack values and defense. Armies are stacks of
+units. Combat resolves every tick in contested provinces. Healing is faster in your own
+provinces and much faster with hospitals.
+
+## Nuclear
+
+- The nine real nuclear states start with approximate real arsenals. Other nations can
+  research a nuclear program, but that has diplomatic costs.
+- Delivery systems: silo ICBMs, SLBMs (survivable second strike), and bombers.
+- Missile defense tech gives an interception chance.
+- An impact causes population loss, destroyed buildings, wrecked units, and long-lasting
+  fallout. Every nation's opinion of the attacker drops sharply, and sanctions follow.
+- The AI weighs deterrence: nuclear-armed targets are far less likely to be attacked, and
+  a nuclear strike against a nuclear power usually draws retaliation.
+
+## Diplomacy
+
+- Opinion runs from -100 to 100 between every pair of nations.
+- Treaties: Non-aggression pact, Trade agreement (income bonus for both), Military access,
+  Defensive alliance, Ceasefire, and Peace.
+- Actions: Declare war, Sanctions, Aid (gift money), Demand (provinces or money), and
+  Ultimatum.
+- Initial world: real blocs (NATO, CSTO, etc.) and approximate real tensions.
+- **Claude AI** (artifact `sample` capability) does three things:
+  - reads player messages and proposals and returns a reply in the nation's voice plus
+    structured decisions (accept or reject, opinion change, counter-offer, war);
+  - runs periodic strategic reviews for nations engaged with the player;
+  - writes unprompted messages (warnings, offers, threats).
+
+  If Claude is unavailable, a rule-based fallback takes over.
+
+## Saving
+
+Saves use the artifact `db` capability under the player's private path, with
+gzip+base64 state. The browser's localStorage is the fallback. The game autosaves every
+few minutes and on tab hide.
+
+## Code layout
+
+```
+game/index.html      UI shell and styles
+game/js/data.js      static tables: units, buildings, techs, blocs, nukes, resources
+game/js/state.js     new game, save and load
+game/js/sim.js       pure simulation (no DOM; runs in Node for tests)
+game/js/ai.js        rule AI and Claude-driven diplomacy
+game/js/map.js       canvas renderer, camera, picking
+game/js/ui.js        panels, modals, start screen
+game/js/main.js      bootstrap, loop, catch-up
+game/data/world.json map and country data
+tests/sim.test.mjs   headless simulation test
+tools/               data build scripts
+```

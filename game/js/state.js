@@ -1,0 +1,161 @@
+// Game state creation, derived caches, save/load. No DOM.
+import { VERSION, UNITS, MIL_PCT, PPP, TECH_TIER, TECH_EXTRA, NUKES, NATO, CSTO, EU, EXTRA_ALLIANCES, EXTRA_TRADE, TENSIONS, BLD_ORDER, PERSONA } from './data.js';
+
+export const START_DATE = Date.UTC(2026, 11, 3); // game day 0 = 3 Dec 2026
+
+// Deterministic RNG (mulberry32)
+export function rng(state) {
+  let a = state.seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); state.seed = a; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+export function incomeTier(income) { return ({ '1. High income: OECD': 1, '2. High income: nonOECD': 2, '3. Upper middle income': 3, '4. Lower middle income': 4, '5. Low income': 5 })[income] || 4; }
+
+// Build derived, static caches from world.json
+export function buildWorld(W) {
+  const R = 6371, rad = Math.PI / 180;
+  const hav = (a, b) => { const dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad; const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2; return 2 * R * Math.asin(Math.min(1, Math.sqrt(h))); };
+  W.codes = Object.keys(W.countries).sort();
+  W.cidx = Object.fromEntries(W.codes.map((c, i) => [c, i]));
+  W.N = W.codes.length;
+  W.P = W.provinces.length;
+  W.edges = W.provinces.map(p => {
+    const e = [];
+    for (const q of p.nb) e.push({ to: q, km: Math.max(30, hav(p, W.provinces[q]) * 1.15), sea: false });
+    for (const q of (p.sea || [])) e.push({ to: q, km: Math.max(60, hav(p, W.provinces[q]) * 1.2), sea: true });
+    return e;
+  });
+  W.dist = (a, b) => hav(W.provinces[a], W.provinces[b]);
+  W.coreProvs = W.codes.map(c => W.provinces.filter(p => p.c === c).map(p => p.id));
+  return W;
+}
+
+let armyId = 1;
+export function newArmy(S, owner, loc, units) {
+  const id = S.nextArmy++;
+  const a = { id, o: owner, loc, u: units.map(t => ({ t, hp: UNITS[t].hp })), path: [], prog: 0 };
+  S.armies.push(a);
+  return a;
+}
+
+export function createGame(W, playerCode, seed = Date.now() % 1e9) {
+  const N = W.N, P = W.P;
+  const S = {
+    v: VERSION, seed, t: 0, speed: 1, paused: false, player: W.cidx[playerCode], lastReal: Date.now(),
+    nations: [], prov: { o: new Array(P), b: new Array(P * BLD_ORDER.length).fill(0), pop: [], gdp: [], fall: new Array(P).fill(0), occ: new Array(P).fill(0), occBy: new Array(P).fill(-1), q: Array.from({ length: P }, () => []) },
+    armies: [], nextArmy: 1, wars: [], treaties: [], op: new Array(N * N).fill(0),
+    log: [], msgs: {}, missiles: [], fx: [], stats: { battles: 0 }, ai: { enabled: false, lastCall: 0, calls: 0 },
+  };
+  const rnd = rng(S);
+  W.provinces.forEach((p, i) => { S.prov.o[i] = W.cidx[p.c]; S.prov.pop[i] = p.pop; S.prov.gdp[i] = p.gdp; });
+
+  for (let i = 0; i < N; i++) {
+    const code = W.codes[i], c = W.countries[code];
+    const tier = incomeTier(c.income);
+    const techs = new Set([...TECH_TIER[tier], ...(TECH_EXTRA[code] || [])]);
+    const provs = W.coreProvs[i];
+    // capital: province with capital city, else most populous
+    let cap = provs.find(id => W.provinces[id].cap) ?? provs.reduce((b, id) => (W.provinces[id].pop > (W.provinces[b]?.pop ?? -1) ? id : b), provs[0]);
+    const gdpB = (c.gdp || 50) / 1000;
+    S.nations.push({
+      money: Math.max(0.05, gdpB * 0.3 / 365 * 40), manpower: (c.pop || 1e5) * 0.004 / 1000, steel: 20 + gdpB * 0.05, oil: 20 + gdpB * 0.05, uranium: NUKES[code] ? 50 : 0, rp: 10,
+      techs: [...techs], budget: { res: 0.12, dev: 0.12, wel: 0.08 }, stab: tier <= 2 ? 75 : tier === 3 ? 62 : tier === 4 ? 52 : 40,
+      warheads: NUKES[code] || 0, cap, alive: true, tier, lastAI: 0, lastClaude: 0, persona: PERSONA[code] || null, mood: 0,
+    });
+  }
+
+  // starting buildings: scale with development
+  for (let i = 0; i < N; i++) {
+    const n = S.nations[i]; const provs = W.coreProvs[i];
+    const tier = n.tier;
+    for (const id of provs) {
+      const p = W.provinces[id]; const rich = p.gdp / ((W.countries[W.codes[i]].gdp || 1) / provs.length);
+      const base = tier <= 2 ? 1 : tier === 3 ? 1 : 0;
+      setB(S, id, 'industry', Math.min(3, base + (rich > 1.5 ? 1 : 0) + (rich > 4 ? 1 : 0)));
+      setB(S, id, 'infra', Math.min(3, (tier <= 2 ? 2 : tier === 3 ? 1 : 0) + (rich > 3 ? 1 : 0)));
+      if (tier <= 3 && rich > 1) setB(S, id, 'hospital', tier <= 2 ? 2 : 1);
+      if (tier <= 2 && rich > 2) setB(S, id, 'lab', 1);
+    }
+    const cap = n.cap;
+    setB(S, cap, 'fort', tier <= 3 ? 2 : 1);
+    setB(S, cap, 'hospital', Math.max(getB(S, cap, 'hospital'), 1));
+    if (n.techs.includes('jet1') || n.techs.includes('drone1')) setB(S, cap, 'airbase', 1);
+    const coastCap = provs.filter(id => W.provinces[id].coast).sort((a, b) => W.provinces[b].pop - W.provinces[a].pop)[0];
+    if (coastCap != null && n.techs.includes('navy1')) setB(S, coastCap, 'port', 1);
+    if (n.warheads) setB(S, cap, 'silo', 1);
+  }
+
+  // starting militaries
+  for (let i = 0; i < N; i++) {
+    const code = W.codes[i], c = W.countries[code], n = S.nations[i];
+    const gdpB = (c.gdp || 50) / 1000;
+    const mil = gdpB * (MIL_PCT[code] ?? 1.4) / 100 * (PPP[c.income] || 2);
+    let count = Math.max(1, Math.min(70, Math.round(Math.sqrt(mil) * 2.4)));
+    const pool = [];
+    const has = t => !UNITS[t].tech || n.techs.includes(UNITS[t].tech);
+    const coastal = W.coreProvs[i].some(id => W.provinces[id].coast);
+    const mix = n.tier <= 2 ? { infantry: 4, mech: 3, armor: 2, artillery: 2, airdef: 1.5, fighter: 1.5, drone: 1, navy: coastal ? 1.2 : 0, sub: coastal ? 0.5 : 0, sof: 0.5, bomber: 0.3 }
+      : n.tier === 3 ? { infantry: 6, mech: 2, armor: 2, artillery: 2, airdef: 1, fighter: 1, drone: 1, navy: coastal ? 0.6 : 0 }
+      : { militia: 3, infantry: 5, artillery: 1, mech: 0.6 };
+    const keys = Object.keys(mix).filter(has).filter(k => mix[k] > 0);
+    const tot = keys.reduce((s, k) => s + mix[k], 0);
+    for (const k of keys) { const m = Math.round(count * mix[k] / tot); for (let j = 0; j < m; j++) pool.push(k); }
+    if (!pool.length) pool.push(has('infantry') && mil > 0.2 ? 'infantry' : 'militia');
+    // place: capital army + border armies
+    const provs = W.coreProvs[i];
+    const border = provs.filter(id => W.provinces[id].nb.some(q => W.provinces[q].c !== code));
+    const spots = [n.cap, ...border.sort((a, b) => W.provinces[b].pop - W.provinces[a].pop).slice(0, 5)];
+    const air = pool.filter(t => UNITS[t].cls === 'air'), sea = pool.filter(t => UNITS[t].cls === 'naval'), land = pool.filter(t => UNITS[t].cls !== 'air' && UNITS[t].cls !== 'naval');
+    const groups = Math.min(spots.length, Math.max(1, Math.ceil(land.length / 6)));
+    for (let g = 0; g < groups; g++) { const part = land.filter((_, k) => k % groups === g); if (part.length) newArmy(S, i, spots[g], part); }
+    if (air.length) newArmy(S, i, n.cap, air);
+    if (sea.length) { const port = provs.find(id => getB(S, id, 'port') > 0) ?? provs.find(id => W.provinces[id].coast); if (port != null) newArmy(S, i, port, sea); }
+  }
+  // Haiti: from scratch — a small national police force
+  const hti = W.cidx.HTI; if (hti != null) { S.armies = S.armies.filter(a => a.o !== hti); newArmy(S, hti, S.nations[hti].cap, ['militia', 'militia']); }
+
+  // diplomacy
+  const ix = c => W.cidx[c];
+  const setOp = (a, b, v) => { if (a == null || b == null) return; S.op[a * N + b] = v; S.op[b * N + a] = v; };
+  const addT = (a, b, type) => { if (a == null || b == null || a === b) return; if (!S.treaties.some(t => t.type === type && ((t.a === a && t.b === b) || (t.a === b && t.b === a)))) S.treaties.push({ a, b, type, t: 0 }); };
+  const bloc = (list, type, op) => { const l = list.map(ix).filter(x => x != null); for (const a of l) for (const b of l) if (a < b) { addT(a, b, type); if (op) setOp(a, b, Math.max(S.op[a * N + b], op)); } };
+  bloc(NATO, 'alliance', 45); bloc(CSTO, 'alliance', 35); bloc(EU, 'trade', 40);
+  for (const [a, b] of EXTRA_ALLIANCES) { addT(ix(a), ix(b), 'alliance'); setOp(ix(a), ix(b), 40); }
+  for (const [a, b] of EXTRA_TRADE) addT(ix(a), ix(b), 'trade');
+  // neighbors: mild positive or neutral, regional flavor
+  for (let i = 0; i < N; i++) for (const id of W.coreProvs[i]) for (const q of W.provinces[id].nb) { const j = W.cidx[W.provinces[q].c]; if (j !== i && S.op[i * N + j] === 0) setOp(i, j, 10); }
+  for (const [a, b, v] of TENSIONS) setOp(ix(a), ix(b), v);
+  // NATO vs CSTO coolness
+  for (const a of NATO.map(ix)) for (const b of CSTO.map(ix)) if (a != null && b != null && S.op[a * N + b] > -30) setOp(a, b, -30);
+
+  S.lastReal = Date.now();
+  addLog(S, 'start', `Game begins on ${fmtDate(0)}. You lead ${W.countries[playerCode].name}.`);
+  return S;
+}
+
+export function getB(S, p, k) { return S.prov.b[p * BLD_ORDER.length + BLD_ORDER.indexOf(k)]; }
+export function setB(S, p, k, v) { S.prov.b[p * BLD_ORDER.length + BLD_ORDER.indexOf(k)] = v; }
+
+export function fmtDate(t) {
+  const d = new Date(START_DATE + Math.floor(t / 24) * 86400000);
+  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }) + ` ${String(t % 24).padStart(2, '0')}:00`;
+}
+export function addLog(S, kind, msg, extra) { S.log.push({ t: S.t, kind, msg, ...(extra || {}) }); if (S.log.length > 400) S.log.splice(0, S.log.length - 400); }
+
+// ---- Save format: JSON -> gzip -> base64 ----
+export async function packState(S) {
+  const json = JSON.stringify({ ...S, fx: [] });
+  if (typeof CompressionStream === 'undefined') return 'J' + json;
+  const cs = new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'));
+  const buf = new Uint8Array(await new Response(cs).arrayBuffer());
+  let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  return 'G' + btoa(bin);
+}
+export async function unpackState(str) {
+  if (!str) return null;
+  if (str[0] === 'J') return JSON.parse(str.slice(1));
+  const bin = atob(str.slice(1)); const buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  const ds = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const S = JSON.parse(await new Response(ds).text());
+  S.fx = []; return S;
+}

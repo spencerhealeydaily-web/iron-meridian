@@ -1,0 +1,1 @@
+{ "name": "iron-meridian", "private": true, "type": "module", "scripts": { "test": "node tests/sim.test.mjs" } }

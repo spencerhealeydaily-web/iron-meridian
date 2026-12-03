@@ -1,0 +1,438 @@
+// DOM UI: top bar, dossier panels, drawer tabs, modals.
+import { UNITS, UNIT_ORDER, BUILDINGS, BLD_ORDER, TECHS, BRANCHES, TECH_BY_ID, RES_LABEL } from './data.js';
+import { getB, fmtDate } from './state.js';
+import {
+  op, atWar, allied, hasTreaty, enemiesOf, treatiesOf, nationStrength, armyDomain, armySpeed, moveArmy, build, recruit, canBuild, canRecruit,
+  bCost, uCost, rush, rushCost, buyTech, splitArmy, mergeAt, declareWar, makePeace, addTreaty, cancelTreaty, gift, sanction, launchNukes,
+  nukeDelivery, mdLevel, dailyIncome, hasT, nm, pn, fmtB, fmtPop, maxHP, TREATY_NAME, missing, findPath,
+} from './sim.js';
+import { neighborsOf } from './ai.js';
+import { talk, consult, claudeState, PROPOSAL_LABEL } from './claude.js';
+import { PLAYER_COLOR } from './map.js';
+
+const $ = s => document.querySelector(s);
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const fmtN = v => (Math.abs(v) >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1));
+const costStr = c => [c.money ? '$' + fmtB(c.money) : '', c.manpower ? fmtN(c.manpower) + 'k troops' : '', c.steel ? fmtN(c.steel) + ' steel' : '', c.oil ? fmtN(c.oil) + ' oil' : '', c.uranium ? c.uranium + ' U' : ''].filter(Boolean).join(' · ');
+const TICK_MS = { 1: 150000, 6: 25000, 24: 6250, 120: 1250 };
+
+const ICONS = {
+  nation: '<path d="M4 21V4m0 0h12l-2 4 2 4H4"/>',
+  research: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/>',
+  diplo: '<path d="M3 12h4l3-3 4 4 3-3h4M7 12l3 3m4-2l-2 2"/>',
+  military: '<path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/>',
+  nuclear: '<circle cx="12" cy="12" r="2"/><path d="M12 10l-3-6a9 9 0 0 1 6 0zm1.7 3l6.4.6a9 9 0 0 1-3 5.2zm-3.4 0l-3.4 5.8a9 9 0 0 1-3-5.2z"/>',
+  log: '<path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/>',
+};
+const TABS = [['nation', 'Nation'], ['research', 'Research'], ['diplo', 'Diplomacy'], ['military', 'Military'], ['nuclear', 'Nuclear'], ['log', 'Log']];
+
+export class UI {
+  constructor(G, map, hooks) {
+    this.G = G; this.map = map; this.hooks = hooks; this.tab = null; this.view = null; this.dip = null; this.moveMode = false; this.logFilter = 'all'; this.deltas = null; this.busy = false;
+    $('#dock').innerHTML = TABS.map(([k, l]) => `<button data-tab="${k}" title="${l}" aria-label="${l}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span class="badge hidden"></span></button>`).join('');
+    $('#dock').onclick = e => { const b = e.target.closest('button[data-tab]'); if (b) this.openTab(this.tab === b.dataset.tab ? null : b.dataset.tab); };
+    $('#modes').onclick = e => { const b = e.target.closest('button[data-m]'); if (!b) return; map.mode = b.dataset.m; map.invalidate(); for (const x of $('#modes').children) x.classList.toggle('on', x === b); };
+    $('#speed').onclick = e => { const b = e.target.closest('button[data-s]'); if (b) hooks.setSpeed(+b.dataset.s); this.renderTop(); };
+    $('#menuBtn').onclick = () => this.menu();
+    $('#moveCancel').onclick = () => this.setMove(false);
+    $('#ticker').onclick = () => this.openTab('log');
+    $('#side').addEventListener('click', e => this.onSide(e)); $('#drawer').addEventListener('click', e => this.onDrawer(e));
+    $('#drawer').addEventListener('input', e => this.onDrawerInput(e));
+    map.onClick = (hit, e) => this.onMapClick(hit, e); map.onRight = (hit) => this.onMapRight(hit);
+    map.cv.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const h = map.pick(e.offsetX, e.offsetY); const p = h.prov ?? -1; if (p !== map.hover) { map.hover = p; } });
+    document.addEventListener('keydown', e => { if (e.target.closest('input,textarea')) return; if (e.key === 'Escape') { this.setMove(false); this.close(); } if (e.key === ' ') { e.preventDefault(); hooks.togglePause(); this.renderTop(); } });
+  }
+  setG(G) { this.G = G; this.dip = null; this.view = null; this.close(); }
+
+  // ---------- helpers ----------
+  get P() { return this.G.S.player; }
+  get me() { return this.G.S.nations[this.P]; }
+  toast(msg, bad) { const d = document.createElement('div'); d.textContent = msg; if (bad) d.className = 'bad'; $('#toast').append(d); setTimeout(() => d.remove(), 4200); }
+  relPill(i) { const P = this.P; if (i === P) return '<span class="pill you">You</span>'; if (atWar(this.G, i, P)) return '<span class="pill war">At war</span>'; if (allied(this.G, i, P)) return '<span class="pill ally">Ally</span>'; const o = op(this.G, i, P); return `<span class="pill">Opinion ${o > 0 ? '+' : ''}${o}</span>`; }
+  focusInside(el) { const a = document.activeElement; return a && el.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName); }
+  setMove(on) { this.moveMode = on; $('#movehint').classList.toggle('hidden', !on); }
+
+  // ---------- periodic refresh ----------
+  refresh() {
+    this.renderTop(); this.renderTicker(); this.renderBadges();
+    if (this.view && !this.focusInside($('#side'))) this.renderSide();
+    if (this.tab && !this.focusInside($('#drawer')) && !this.busy) this.renderDrawer();
+  }
+  renderTop() {
+    const { S, W } = this.G; const n = this.me; const d = this.deltas || {};
+    $('#natName').textContent = W.countries[W.codes[this.P]].name; $('#natChip').style.background = PLAYER_COLOR;
+    const dl = (k, f = fmtN) => d[k] == null ? '' : `<em class="${d[k] < 0 ? 'neg' : ''}">${d[k] >= 0 ? '+' : ''}${f(d[k])}/day</em>`;
+    const chips = [
+      ['Treasury', '$' + fmtB(n.money), dl('money', fmtB)], ['Troops', fmtPop(n.manpower * 1000), dl('manpower', v => fmtPop(v * 1000))], ['Steel', fmtN(n.steel), dl('steel')], ['Oil', fmtN(n.oil), dl('oil')],
+      ['Uranium', fmtN(n.uranium), ''], ['Research', fmtN(n.rp) + ' RP', dl('rp')], ['Stability', Math.round(n.stab) + '%', ''], ...(n.warheads ? [['Warheads', String(n.warheads), '']] : []),
+    ];
+    $('#res').innerHTML = chips.map(([l, v, x]) => `<div class="rc"><b>${v}</b><small>${l} ${x}</small></div>`).join('');
+    $('#date').textContent = fmtDate(S.t);
+    const sp = S.paused ? 0 : S.speed; for (const b of $('#speed').children) b.classList.toggle('on', +b.dataset.s === sp);
+  }
+  renderTicker() {
+    const S = this.G.S; const P = this.P;
+    const rel = S.log.filter(l => l.kind !== 'build' || true).filter(l => l.a === P || l.b === P || ['nuke', 'msg', 'start', 'loss', 'capture', 'build'].includes(l.kind) || (l.kind === 'war' && (l.a === P || l.b === P))).slice(-3);
+    const key = rel.map(l => l.t + l.msg).join('|'); if (key === this._tk) return; this._tk = key;
+    $('#ticker').innerHTML = rel.map(l => `<div class="${l.kind}">${esc(l.msg)}</div>`).join('');
+  }
+  renderBadges() {
+    const S = this.G.S; const unread = Object.values(S.unread || {}).reduce((a, b) => a + b, 0) + (S.offers || []).length + (S.demands || []).length;
+    const b = $('#dock [data-tab=diplo] .badge'); b.textContent = unread; b.classList.toggle('hidden', !unread);
+    for (const x of $('#dock').children) x.classList.toggle('on', x.dataset.tab === this.tab);
+  }
+
+  // ---------- map interaction ----------
+  onMapClick(hit) {
+    const S = this.G.S;
+    const dest = hit.army ? hit.army.loc : hit.prov;
+    if (this.moveMode && this.view?.type === 'army' && dest != null && dest >= 0) { this.orderMove(this.view.a, dest); this.setMove(false); return; }
+    if (hit.army) { this.openArmy(hit.army); return; }
+    if (hit.prov >= 0) this.openProvince(hit.prov); else this.close();
+  }
+  onMapRight(hit) {
+    const a = this.view?.type === 'army' ? this.view.a : null; const dest = hit.army ? hit.army.loc : hit.prov;
+    if (a && a.o === this.P && dest != null && dest >= 0) this.orderMove(a, dest);
+  }
+  orderMove(a, p) {
+    const r = moveArmy(this.G, a, p);
+    if (!r.ok) {
+      const o = this.G.S.prov.o[p];
+      this.toast(o !== this.P && !atWar(this.G, this.P, o) && !allied(this.G, this.P, o) ? `Can't enter ${nm(this.G, o)} — you're not at war, allied, or granted access.` : r.msg, true);
+    } else this.toast(`Moving to ${pn(this.G, p)}`);
+    this.renderSide();
+  }
+
+  // ---------- side dossier ----------
+  openProvince(p) { this.view = { type: 'prov', p }; this.map.sel = p; this.map.selArmy = null; this.setMove(false); this.renderSide(); }
+  openArmy(a) { this.view = { type: 'army', a, picked: new Set() }; this.map.selArmy = a; this.map.sel = a.loc; this.renderSide(); }
+  close() { this.view = null; this.map.sel = null; this.map.selArmy = null; $('#side').classList.add('hidden'); }
+  renderSide() {
+    const el = $('#side'); if (!this.view) { el.classList.add('hidden'); return; }
+    if (this.view.type === 'army' && !this.G.S.armies.includes(this.view.a)) { this.close(); return; }
+    el.classList.remove('hidden'); const st = el.scrollTop;
+    el.innerHTML = this.view.type === 'prov' ? this.provHTML(this.view.p) : this.armyHTML(this.view.a);
+    el.scrollTop = st;
+  }
+  provHTML(p) {
+    const { S, W } = this.G; const pr = W.provinces[p]; const o = S.prov.o[p]; const mine = o === this.P; const core = W.cidx[pr.c];
+    const occ = core !== o; const n = S.nations[o];
+    let h = `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">Province · ${esc(nm(this.G, o))}</div><h2 class="ttl">${esc(pr.n)}</h2>`;
+    h += `<div>${this.relPill(o)} ${occ ? `<span class="pill">Occupied — core of ${esc(nm(this.G, core))}</span>` : ''} ${n.cap === p ? '<span class="pill">Capital</span>' : ''}</div>`;
+    h += `<div class="sec"><div class="row"><span>Population</span><span>${fmtPop(S.prov.pop[p])}</span></div><div class="row"><span>GDP</span><span>$${fmtB(S.prov.gdp[p] / 1000)}/yr</span></div>`;
+    if (pr.city) h += `<div class="row"><span>Main city</span><span>${esc(pr.city)}</span></div>`;
+    h += `<div class="row"><span>Terrain access</span><span>${pr.coast ? 'Coastal' : 'Inland'}</span></div>`;
+    if (S.prov.fall[p] > 1) h += `<div class="row"><span>Fallout</span><span style="color:var(--red)">${Math.round(S.prov.fall[p])}% — output reduced</span></div>`;
+    if (S.prov.occ[p] > 0) h += `<div class="row"><span>Being captured</span><span style="color:var(--red)">${Math.round(S.prov.occ[p] * 100)}% by ${esc(nm(this.G, S.prov.occBy[p]))}</span></div>`;
+    h += `</div>`;
+    // buildings
+    h += `<div class="sec"><h3>Buildings</h3>`;
+    for (const k of BLD_ORDER) {
+      const lvl = getB(S, p, k); const B = BUILDINGS[k];
+      if (!mine && !lvl) continue;
+      const err = mine ? canBuild(this.G, this.P, p, k) : 'x'; const c = bCost(this.G, this.P, p, k);
+      const btn = mine ? (err ? `<button disabled title="${esc(err)}">${esc(err === 'Max level' ? 'Max' : '—')}</button>` : `<button data-act="build" data-k="${k}" title="${esc(B.desc)} · ${esc(costStr(c))}">+ $${fmtB(c.money)}</button>`) : '';
+      h += `<div class="bld"><span title="${esc(B.desc)}">${esc(B.name)}${mine && !lvl && err && err !== 'Max level' ? ` <small class="note">(${esc(err)})</small>` : ''}</span><span class="dots">${[1, 2, 3].map(i => `<i class="${lvl >= i ? 'on' : ''}"></i>`).join('')}</span>${btn}</div>`;
+    }
+    h += `</div>`;
+    if (mine) {
+      const q = S.prov.q[p];
+      if (q.length) {
+        h += `<div class="sec"><h3>In production <button data-act="rush" title="Finish the first item now">Rush $${fmtB(rushCost(this.G, this.P, p))}</button></h3>`;
+        for (const it of q) { const name = it.k === 'b' ? BUILDINGS[it.id].name + ' (building)' : UNITS[it.id].name; h += `<div class="q"><span>${esc(name)}</span><span class="note">${Math.ceil(it.left)}h</span><div class="bar"><i style="width:${Math.round((1 - it.left / it.tot) * 100)}%"></i></div></div>`; }
+        h += `</div>`;
+      }
+      h += `<div class="sec"><h3>Recruit</h3><div class="grid2">`;
+      for (const t of UNIT_ORDER) {
+        const U = UNITS[t]; const err = canRecruit(this.G, this.P, p, t); if (err && /^Needs/.test(err) && U.tech && !hasT(this.me, U.tech)) continue;
+        const c = uCost(this.G, this.P, t); const miss = missing(this.me, c);
+        const why = err || (miss.length ? 'Not enough ' + miss.map(m => RES_LABEL[m] || m).join(', ') : '');
+        h += `<button class="unitbtn" data-act="recruit" data-t="${t}" ${why ? `disabled title="${esc(why)}"` : `title="${esc(costStr(c))} · ${U.days} days"`}><b>${esc(U.name)}</b><small>${esc(why || costStr(c))}</small></button>`;
+      }
+      h += `</div></div>`;
+    } else {
+      h += `<div class="actions"><button data-act="diplo" data-n="${o}">Diplomacy with ${esc(nm(this.G, o))}</button>`;
+      if (atWar(this.G, this.P, o) && this.me.warheads > 0) h += `<button class="btn-red" data-act="nuke" data-p="${p}">Nuclear strike…</button>`;
+      h += `</div>`;
+    }
+    const here = S.armies.filter(a => a.loc === p);
+    if (here.length) {
+      h += `<div class="sec"><h3>Forces here</h3>`;
+      for (const a of here) h += `<div class="nl" data-act="army" data-id="${a.id}"><i style="background:${a.o === this.P ? PLAYER_COLOR : this.map.colors[a.o]}"></i><span>${esc(nm(this.G, a.o))} · ${a.u.length} ${armyDomain(a)} unit${a.u.length > 1 ? 's' : ''}</span><span class="note">${a.path.length ? 'moving' : this.G.btl.has(p) ? 'fighting' : 'holding'}</span></div>`;
+      h += `</div>`;
+    }
+    return h;
+  }
+  armyHTML(a) {
+    const { S, W } = this.G; const mine = a.o === this.P; const n = S.nations[a.o];
+    const dom = armyDomain(a); const dest = a.path.length ? a.path[a.path.length - 1] : null;
+    let eta = ''; if (dest != null) { let km = 0, cur = a.loc; for (const q of a.path) { const e = W.edges[cur].find(e => e.to === q); km += e ? e.km : 0; cur = q; } km -= a.prog; const hrs = km / (armySpeed(this.G, a, false) / 24); eta = `~${Math.max(1, Math.round(hrs))} game hours`; }
+    let h = `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">${dom === 'air' ? 'Air wing' : dom === 'naval' ? 'Fleet' : 'Army'} · ${esc(nm(this.G, a.o))}</div><h2 class="ttl">${a.u.length} unit${a.u.length > 1 ? 's' : ''} in ${esc(pn(this.G, a.loc))}</h2>`;
+    h += `<div>${this.relPill(a.o)} <span class="pill">${this.G.btl.has(a.loc) ? 'In battle' : dest != null ? `Moving to ${esc(pn(this.G, dest))} · ${eta}` : 'Holding'}</span></div>`;
+    h += `<div class="sec"><h3>Units</h3>`;
+    a.u.forEach((u, i) => { const U = UNITS[u.t]; const f = u.hp / maxHP(n, u.t); h += `<div class="unit">${mine ? `<input type="checkbox" data-act="pick" data-i="${i}" ${this.view.picked.has(i) ? 'checked' : ''} aria-label="Select ${esc(U.name)}">` : '<span></span>'}<div><b>${esc(U.name)}</b><div class="hp"><i style="width:${Math.round(f * 100)}%;background:${f > 0.6 ? 'var(--green)' : f > 0.3 ? 'var(--amber)' : 'var(--red)'}"></i></div></div><span class="note">${Math.round(u.hp)}/${Math.round(maxHP(n, u.t))}</span></div>`; });
+    h += `</div>`;
+    if (mine) {
+      h += `<div class="actions"><button class="btn-blue" data-act="move">Move…</button>${a.path.length ? '<button data-act="stop">Stop</button>' : ''}<button data-act="split" ${this.view.picked.size ? '' : 'disabled'}>Split selected</button><button data-act="merge">Merge armies here</button></div>`;
+      h += `<p class="note">Right-click a province to move (desktop), or press Move and tap one. Armies heal in your territory; hospitals speed it up${getB(S, a.loc, 'hospital') ? ` — this province has a level ${getB(S, a.loc, 'hospital')} hospital` : ''}.</p>`;
+    }
+    h += `<div class="actions"><button data-act="prov" data-p="${a.loc}">Open province</button></div>`;
+    return h;
+  }
+  onSide(e) {
+    const b = e.target.closest('[data-act]'); if (!b) return; const act = b.dataset.act; const v = this.view; const G = this.G;
+    let r;
+    switch (act) {
+      case 'close': this.close(); return;
+      case 'build': r = build(G, this.P, v.p, b.dataset.k); break;
+      case 'recruit': r = recruit(G, this.P, v.p, b.dataset.t); break;
+      case 'rush': r = rush(G, this.P, v.p); break;
+      case 'diplo': this.openDiplo(+b.dataset.n); return;
+      case 'nuke': this.nukeModal(+b.dataset.p); return;
+      case 'army': { const a = G.S.armies.find(x => x.id === +b.dataset.id); if (a) this.openArmy(a); return; }
+      case 'prov': this.openProvince(+b.dataset.p); return;
+      case 'move': this.setMove(true); return;
+      case 'stop': v.a.path = []; v.a.prog = 0; break;
+      case 'pick': { const i = +b.dataset.i; b.checked ? v.picked.add(i) : v.picked.delete(i); this.renderSide(); return; }
+      case 'split': { const na = splitArmy(G, v.a, [...v.picked]); v.picked = new Set(); if (na) this.openArmy(na); return; }
+      case 'merge': mergeAt(G, this.P, v.a.loc); { const a = G.S.armies.find(x => x.o === this.P && x.loc === v.a.loc && armyDomain(x) === armyDomain(v.a)); if (a) this.openArmy(a); } return;
+    }
+    if (r && !r.ok) this.toast(r.msg, true);
+    this.renderSide(); this.renderTop();
+  }
+
+  // ---------- drawer ----------
+  openTab(t) { this.tab = t; $('#drawer').classList.toggle('hidden', !t); if (t) { $('#drawer').scrollTop = 0; this.renderDrawer(); } this.renderBadges(); }
+  openDiplo(i) { this.dip = i; const k = this.G.W.codes[i]; if (this.G.S.unread) delete this.G.S.unread[k]; this.openTab('diplo'); }
+  renderDrawer() {
+    const el = $('#drawer'); const st = el.scrollTop; const f = { nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, log: this.logHTML }[this.tab];
+    if (!f) return; const html = `<button class="x" data-act="closeTab" aria-label="Close">×</button>` + f.call(this);
+    if (html !== this._dh) { el.innerHTML = html; this._dh = html; el.scrollTop = st; const th = el.querySelector('.thread'); if (th && this._scrollThread) { th.scrollTop = th.scrollHeight; this._scrollThread = false; } }
+  }
+  nationHTML() {
+    const { S, W } = this.G; const n = this.me; const d = S.lastDaily?.[this.P] || {}; const b = n.budget;
+    const inc = dailyIncome(this.G, this.P);
+    let h = `<div class="kick">Your nation</div><h2 class="ttl">${esc(nm(this.G, this.P))}</h2>`;
+    h += `<div class="row"><span>GDP</span><span>$${fmtB((d.gdp || 0) / 1000)}/yr</span></div><div class="row"><span>Population</span><span>${fmtPop(d.pop || 0)}</span></div><div class="row"><span>Provinces</span><span>${d.provs || 0}</span></div>`;
+    h += `<div class="row"><span>Gross income</span><span>$${fmtB(inc)}/day</span></div><div class="row"><span>Military strength</span><span>${Math.round(nationStrength(this.G, this.P))}</span></div><div class="row"><span>Stability</span><span>${Math.round(n.stab)}%</span></div>`;
+    h += `<div class="sec"><h3>National budget</h3><p class="note">Shares of gross income. What's left goes to the treasury for construction, recruitment and upkeep.</p>`;
+    const sl = (k, label, help) => `<div class="slider"><label for="b_${k}"><span>${label}</span><span>${Math.round(b[k] * 100)}%</span></label><input id="b_${k}" type="range" min="0" max="50" value="${Math.round(b[k] * 100)}" data-bud="${k}"><small>${help}</small></div>`;
+    h += sl('res', 'Research', `≈ ${(8 * Math.sqrt(inc * b.res)).toFixed(1)} RP/day from funding, plus research labs`);
+    h += sl('dev', 'Development', 'Grows GDP permanently. Poorer nations grow much faster per dollar.');
+    h += sl('wel', 'Welfare', 'Raises stability, which boosts all output and resists war weariness.');
+    h += `<div class="row"><span>To treasury</span><span>${Math.round(Math.max(0, 1 - b.res - b.dev - b.wel) * 100)}%</span></div></div>`;
+    if (hasT(n, 'nuke2')) h += `<div class="sec"><h3>Warhead production</h3><label class="row"><span>Build 1 warhead/day (5 uranium)</span><input type="checkbox" data-act="nukeprod" ${n.nukeProd ? 'checked' : ''}></label></div>`;
+    h += `<div class="sec"><h3>Claude leaders</h3><p class="note">${claudeState() === 'ready' ? 'On. Foreign leaders answer your messages and proposals with Claude, using your Claude usage.' : 'Off in this view. Leaders reply with simple rules.'}</p></div>`;
+    return h;
+  }
+  researchHTML() {
+    const n = this.me; const S = this.G.S; const rpd = this.deltas?.rp;
+    let h = `<div class="kick">Research</div><h2 class="ttl">${fmtN(n.rp)} RP available</h2><p class="note">No timers: unlock any tech the moment you can afford it. ${rpd != null ? `You earn about ${rpd.toFixed(1)} RP/day.` : ''} Raise the Research budget or build Research Labs to earn faster.</p>`;
+    for (const br of BRANCHES) {
+      h += `<div class="branch"><h4>${br}</h4>`;
+      for (const t of TECHS.filter(t => t.br === br)) {
+        const own = hasT(n, t.id); const ok = t.req.every(r => hasT(n, r));
+        const why = own ? '' : !ok ? 'Needs ' + t.req.filter(r => !hasT(n, r)).map(r => TECH_BY_ID[r].name).join(', ') : n.rp < t.cost ? `${t.cost} RP` : '';
+        h += `<div class="tech ${own ? 'own' : ok ? '' : 'lock'}"><b>${esc(t.name)}</b><small>${esc(t.eff)}${!own && !ok ? ` · ${esc(why)}` : ''}</small>${own ? '' : `<button data-act="tech" data-id="${t.id}" ${ok && n.rp >= t.cost ? 'class="btn-blue"' : 'disabled'}>${t.cost} RP</button>`}</div>`;
+      }
+      h += `</div>`;
+    }
+    return h;
+  }
+  diploHTML() { return this.dip != null ? this.nationDetailHTML(this.dip) : this.diploListHTML(); }
+  diploListHTML() {
+    const { S, W } = this.G; const P = this.P;
+    let h = `<div class="kick">Diplomacy</div><h2 class="ttl">Foreign affairs</h2>`;
+    h += `<div class="actions"><button class="btn-blue" data-act="consult" ${this.busy ? 'disabled' : ''}>${this.busy ? 'Leaders are deliberating…' : 'Consult world leaders'}</button></div><p class="note">${claudeState() === 'ready' ? 'Asks Claude to play the governments most engaged with you. Each may message you, make offers, protest, sanction, or act.' : 'Claude is off in this view: leaders respond with simple rules.'}</p>`;
+    const offers = S.offers || [], demands = S.demands || [];
+    if (offers.length || demands.length) {
+      h += `<div class="sec"><h3>Inbox</h3>`;
+      for (const o of offers) h += `<div class="offer"><b>${esc(nm(this.G, o.from))}</b> proposes a ${esc(PROPOSAL_LABEL[o.type] || o.type)}.<div class="actions"><button class="btn-green" data-act="offerYes" data-id="${o.id}">Accept</button><button data-act="offerNo" data-id="${o.id}">Decline</button><button data-act="nat" data-n="${o.from}">Open</button></div></div>`;
+      demands.forEach((d, k) => { h += `<div class="offer"><b>${esc(nm(this.G, d.from))}</b> demands $${fmtB(d.amt)}.<div class="actions"><button data-act="payDemand" data-k="${k}">Pay</button><button class="btn-red" data-act="refuseDemand" data-k="${k}">Refuse</button></div></div>`; });
+      h += `</div>`;
+    }
+    const unread = S.unread || {};
+    const nb = new Set(neighborsOf(this.G, P)); const enemies = new Set(enemiesOf(this.G, P));
+    const score = i => (enemies.has(i) ? 1e6 : 0) + (unread[W.codes[i]] ? 5e5 : 0) + (nb.has(i) ? 1e5 : 0) + (allied(this.G, i, P) ? 5e4 : 0) + nationStrength(this.G, i);
+    const q = (this._dq || '').toLowerCase();
+    const list = W.codes.map((c, i) => i).filter(i => i !== P && S.nations[i].alive && (!q || nm(this.G, i).toLowerCase().includes(q))).sort((a, b) => score(b) - score(a)).slice(0, q ? 60 : 40);
+    h += `<div class="sec"><h3>Nations</h3><input type="search" placeholder="Search nations" value="${esc(this._dq || '')}" data-in="dq" aria-label="Search nations">`;
+    for (const i of list) {
+      const o = op(this.G, i, P); const tag = enemies.has(i) ? '<span class="pill war">War</span>' : allied(this.G, i, P) ? '<span class="pill ally">Ally</span>' : nb.has(i) ? '<span class="pill">Neighbor</span>' : '';
+      h += `<div class="nl" data-act="nat" data-n="${i}"><i style="background:${this.map.colors[i]}"></i><span>${esc(nm(this.G, i))} ${tag} ${unread[W.codes[i]] ? `<span class="pill war">${unread[W.codes[i]]} new</span>` : ''}</span><span class="opbar" title="Opinion of you: ${o}"><i style="left:${o < 0 ? 50 + o / 2 : 50}%;width:${Math.abs(o) / 2}%;background:${o < 0 ? 'var(--red)' : 'var(--green)'}"></i></span></div>`;
+    }
+    return h + `</div>`;
+  }
+  nationDetailHTML(i) {
+    const { S, W } = this.G; const P = this.P; const n = S.nations[i]; const d = S.lastDaily?.[i] || {}; const war = atWar(this.G, i, P);
+    let h = `<button data-act="back" style="min-height:30px;padding:2px 10px">← All nations</button><div class="kick" style="margin-top:8px">${esc(W.countries[W.codes[i]].sub || W.countries[W.codes[i]].cont)}</div><h2 class="ttl">${esc(nm(this.G, i))}</h2><div>${this.relPill(i)} ${n.warheads ? `<span class="pill">Nuclear power</span>` : ''}</div>`;
+    const me = S.lastDaily?.[P] || {};
+    h += `<div class="sec cmp"><span></span><b>Them</b><b>You</b><span>GDP</span><span>$${fmtB((d.gdp || 0) / 1000)}</span><span>$${fmtB((me.gdp || 0) / 1000)}</span><span>Military</span><span>${Math.round(nationStrength(this.G, i))}</span><span>${Math.round(nationStrength(this.G, P))}</span><span>Warheads</span><span>${n.warheads}</span><span>${this.me.warheads}</span><span>Stability</span><span>${Math.round(n.stab)}%</span><span>${Math.round(this.me.stab)}%</span></div>`;
+    const tr = treatiesOf(this.G, i).filter(t => t.a === P || t.b === P);
+    h += `<div class="sec"><h3>With you</h3><div class="row"><span>Their opinion of you</span><span>${op(this.G, i, P)}</span></div>${tr.map(t => `<div class="row"><span>${TREATY_NAME[t.type]}</span><span><button data-act="cancelT" data-t="${t.type}" style="min-height:26px;padding:1px 8px;font-size:12px">Cancel</button></span></div>`).join('')}`;
+    const allies = treatiesOf(this.G, i).filter(t => t.type === 'alliance').map(t => nm(this.G, t.a === i ? t.b : t.a));
+    if (allies.length) h += `<p class="note">Allied with: ${esc(allies.slice(0, 12).join(', '))}${allies.length > 12 ? '…' : ''}</p>`;
+    const theirWars = enemiesOf(this.G, i).map(j => nm(this.G, j)); if (theirWars.length) h += `<p class="note">At war with: ${esc(theirWars.join(', '))}</p>`;
+    h += `</div><div class="sec"><h3>Propose</h3><div class="actions">`;
+    for (const t of (war ? ['peace'] : ['nap', 'trade', 'access', 'alliance'])) h += `<button data-act="propose" data-t="${t}" ${(!war && hasTreaty(this.G, i, P, t)) || this.busy ? 'disabled' : ''}>${PROPOSAL_LABEL[t]}</button>`;
+    h += `</div></div><div class="sec"><h3>Message <span class="ai-tag">${claudeState() === 'ready' ? 'Replies by Claude' : 'Rule-based replies'}</span></h3><div class="thread">`;
+    for (const m of (S.msgs[W.codes[i]] || [])) h += `<div class="msg ${m.who}">${esc(m.text)}<time>${esc(fmtDate(m.t))}</time></div>`;
+    if (this.busy) h += `<div class="msg them">…</div>`;
+    h += `</div><textarea id="msgBox" placeholder="Write to the government of ${esc(nm(this.G, i))}. Offer, warn, negotiate…" aria-label="Message">${esc(this._draft || '')}</textarea><div class="actions"><button class="btn-blue" data-act="send" ${this.busy ? 'disabled' : ''}>Send</button></div></div>`;
+    h += `<div class="sec"><h3>Actions</h3><div class="actions"><button data-act="aid">Send aid…</button>${(S.sanctions || []).some(s => s[0] === P && s[1] === i) ? '' : '<button data-act="sanction">Sanction</button>'}${war ? '' : '<button class="btn-red" data-act="war">Declare war</button>'}<button data-act="focus">Show on map</button></div></div>`;
+    return h;
+  }
+  militaryHTML() {
+    const { S, W } = this.G; const mine = S.armies.filter(a => a.o === this.P);
+    let h = `<div class="kick">Military</div><h2 class="ttl">${mine.reduce((s, a) => s + a.u.length, 0)} units in ${mine.length} formations</h2>`;
+    const en = enemiesOf(this.G, this.P);
+    h += `<div class="row"><span>Your strength</span><span>${Math.round(nationStrength(this.G, this.P))}</span></div>`;
+    for (const e of en) h += `<div class="row"><span>vs ${esc(nm(this.G, e))}</span><span style="color:var(--red)">${Math.round(nationStrength(this.G, e))}</span></div>`;
+    h += `<div class="sec"><h3>Formations</h3>`;
+    for (const a of mine) h += `<div class="nl" data-act="armyF" data-id="${a.id}"><i style="background:${PLAYER_COLOR}"></i><span>${a.u.length} ${armyDomain(a)} · ${esc(pn(this.G, a.loc))}</span><span class="note">${this.G.btl.has(a.loc) ? 'battle' : a.path.length ? '→ ' + esc(pn(this.G, a.path[a.path.length - 1])) : 'idle'}</span></div>`;
+    if (!mine.length) h += `<p class="note">No forces. Open one of your provinces to recruit.</p>`;
+    return h + `</div>`;
+  }
+  nuclearHTML() {
+    const { S, W } = this.G; const n = this.me;
+    let h = `<div class="kick">Strategic forces</div><h2 class="ttl">${n.warheads ? n.warheads + ' warheads' : 'No nuclear arsenal'}</h2>`;
+    h += `<div class="row"><span>Delivery systems</span><span>${[hasT(n, 'icbm') && 'ICBMs', hasT(n, 'slbm') && 'SLBMs', S.armies.some(a => a.o === this.P && a.u.some(u => u.t === 'bomber')) && 'Bombers'].filter(Boolean).join(', ') || 'None'}</span></div>`;
+    h += `<div class="row"><span>Missile defense</span><span>${mdLevel(n) ? `Level ${mdLevel(n)} · ${15 * mdLevel(n)}% intercept` : 'None'}</span></div>`;
+    h += `<p class="note">To strike, select a province of a nation you are at war with and choose Nuclear strike. Launches are detected worldwide: every nation's opinion of you collapses, trade partners may sanction you, and nuclear-armed targets or their allies are likely to retaliate.</p>`;
+    if (!n.warheads) h += `<p class="note">Non-nuclear path: Research → Strategic → Nuclear Program, Warhead Production and Ballistic Missiles, then enable warhead production in the Nation tab. Expect international condemnation.</p>`;
+    h += `<div class="sec"><h3>Nuclear powers</h3>`;
+    for (const i of W.codes.map((c, i) => i).filter(i => S.nations[i].warheads > 0).sort((a, b) => S.nations[b].warheads - S.nations[a].warheads)) h += `<div class="row"><span>${esc(nm(this.G, i))} ${i === this.P ? '(you)' : ''}</span><span>${S.nations[i].warheads}</span></div>`;
+    return h + `</div>`;
+  }
+  logHTML() {
+    const S = this.G.S; const P = this.P; const f = this.logFilter;
+    const ok = l => f === 'all' ? true : f === 'mine' ? (l.a === P || l.b === P || ['build', 'loss', 'capture', 'battle', 'msg'].includes(l.kind)) : f === 'war' ? ['war', 'nuke', 'battle', 'loss', 'capture', 'peace'].includes(l.kind) : ['diplo', 'peace', 'msg'].includes(l.kind);
+    let h = `<div class="kick">Event log</div><h2 class="ttl">World events</h2><div class="actions">${[['all', 'All'], ['mine', 'Yours'], ['war', 'War'], ['diplo', 'Diplomacy']].map(([k, l]) => `<button data-act="lf" data-f="${k}" class="${f === k ? 'btn-blue' : ''}">${l}</button>`).join('')}</div>`;
+    for (const l of S.log.filter(ok).slice(-120).reverse()) h += `<div class="log ${l.kind}"><time>${esc(fmtDate(l.t))}</time><b>${esc(l.msg)}</b></div>`;
+    return h;
+  }
+  onDrawerInput(e) {
+    const t = e.target;
+    if (t.dataset.bud) { const n = this.me; const k = t.dataset.bud; let v = +t.value / 100; const others = ['res', 'dev', 'wel'].filter(x => x !== k).reduce((s, x) => s + n.budget[x], 0); v = Math.min(v, 0.9 - others); n.budget[k] = Math.max(0, v); const lab = t.previousElementSibling?.lastElementChild; if (lab) lab.textContent = Math.round(n.budget[k] * 100) + '%'; }
+    if (t.dataset.in === 'dq') { this._dq = t.value; const pos = t.selectionStart; this._dh = null; this.renderDrawer(); const inp = $('#drawer input[data-in=dq]'); if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); } }
+    if (t.id === 'msgBox') this._draft = t.value;
+  }
+  async onDrawer(e) {
+    const b = e.target.closest('[data-act]'); if (!b) return; const act = b.dataset.act; const G = this.G; const S = G.S; const P = this.P; const i = this.dip;
+    let r;
+    switch (act) {
+      case 'closeTab': this.openTab(null); return;
+      case 'tech': r = buyTech(G, P, b.dataset.id); if (r.ok) this.toast(`Researched ${TECH_BY_ID[b.dataset.id].name}`); break;
+      case 'nukeprod': this.me.nukeProd = b.checked; return;
+      case 'nat': this.openDiplo(+b.dataset.n); return;
+      case 'back': this.dip = null; break;
+      case 'focus': this.map.focus(S.nations[i].cap, 2.5); return;
+      case 'armyF': { const a = S.armies.find(x => x.id === +b.dataset.id); if (a) { this.openArmy(a); this.map.focus(a.loc); } return; }
+      case 'lf': this.logFilter = b.dataset.f; break;
+      case 'cancelT': cancelTreaty(G, P, i, b.dataset.t); break;
+      case 'sanction': sanction(G, P, i); break;
+      case 'war': this.confirm(`Declare war on ${nm(G, i)}?`, `Their allies may join them, and every nation will think a little less of you.${hasTreaty(G, P, i, 'nap') ? ' Breaking your non-aggression pact will be seen as betrayal.' : ''}`, 'Declare war', () => { declareWar(G, P, i); this.map.ownersChanged(); this.renderDrawer(); }); return;
+      case 'aid': this.aidModal(i); return;
+      case 'offerYes': case 'offerNo': {
+        const o = (S.offers || []).find(x => x.id === +b.dataset.id); if (!o) return; S.offers = S.offers.filter(x => x !== o);
+        if (act === 'offerYes') { if (o.type === 'peace') makePeace(G, o.from, P); else addTreaty(G, o.from, P, o.type); this.toast(`${PROPOSAL_LABEL[o.type]} with ${nm(G, o.from)} signed`); }
+        else S.op[o.from * G.W.N + P] -= 3;
+        this.map.ownersChanged(); break;
+      }
+      case 'payDemand': { const d = S.demands[+b.dataset.k]; if (d) { gift(G, P, d.from, d.amt); S.demands.splice(+b.dataset.k, 1); } break; }
+      case 'refuseDemand': { const d = S.demands[+b.dataset.k]; if (d) { S.op[d.from * G.W.N + P] -= 10; S.demands.splice(+b.dataset.k, 1); } break; }
+      case 'send': case 'propose': {
+        const text = act === 'send' ? ($('#msgBox')?.value || '').trim() : ($('#msgBox')?.value || '').trim();
+        const prop = act === 'propose' ? b.dataset.t : null; if (!text && !prop) return;
+        this.busy = true; this._draft = ''; this._scrollThread = true; this._dh = null; this.renderDrawer();
+        try { await talk(G, i, text, prop); } finally { this.busy = false; this._scrollThread = true; this._dh = null; this.map.ownersChanged(); this.renderDrawer(); this.renderBadges(); }
+        return;
+      }
+      case 'consult': {
+        this.busy = true; this._dh = null; this.renderDrawer();
+        let res; try { res = await consult(G); } finally { this.busy = false; }
+        const n = res?.results?.filter(x => x.msg || (x.action && x.action !== 'none')).length || 0;
+        this.toast(n ? `${n} government${n > 1 ? 's' : ''} responded` : 'No government chose to act this week');
+        this._dh = null; this.map.ownersChanged(); this.renderDrawer(); this.renderBadges(); return;
+      }
+    }
+    if (r && !r.ok) this.toast(r.msg, true);
+    this._dh = null; this.renderDrawer(); this.renderTop();
+  }
+
+  // ---------- modals ----------
+  modal(html, onClick) { const m = $('#modal'); $('#modalCard').innerHTML = html; m.classList.remove('hidden'); m.onclick = e => { if (e.target === m) this.closeModal(); const b = e.target.closest('[data-m]'); if (b) onClick?.(b.dataset.m, b, e); }; }
+  closeModal() { $('#modal').classList.add('hidden'); $('#modal').onclick = null; }
+  confirm(title, body, label, fn) { this.modal(`<h2 class="ttl">${esc(title)}</h2><p>${esc(body)}</p><div class="actions"><button class="btn-red" data-m="ok">${esc(label)}</button><button data-m="no">Cancel</button></div>`, k => { this.closeModal(); if (k === 'ok') fn(); }); }
+  aidModal(i) {
+    const n = this.me;
+    this.modal(`<h2 class="ttl">Send aid to ${esc(nm(this.G, i))}</h2><p class="note">Treasury: $${fmtB(n.money)}. Aid improves their opinion of you, most when it is large relative to their economy.</p><label>Amount in $ billions<input type="number" id="aidAmt" min="0.01" step="0.01" value="${Math.max(0.01, +(n.money * 0.05).toFixed(2))}"></label><div class="actions"><button class="btn-green" data-m="ok">Send</button><button data-m="no">Cancel</button></div>`, k => {
+      if (k === 'ok') { const v = +$('#aidAmt').value; if (v > 0) { gift(this.G, this.P, i, v); this.toast('Aid sent'); } } this.closeModal(); this._dh = null; this.renderDrawer(); this.renderTop();
+    });
+  }
+  nukeModal(p) {
+    const { S, W } = this.G; const n = this.me; const o = S.prov.o[p]; const tn = S.nations[o];
+    const deliv = nukeDelivery(this.G, this.P);
+    this.modal(`<div class="kick" style="color:var(--red)">Nuclear release authority</div><h2 class="ttl">Strike ${esc(pn(this.G, p))}, ${esc(nm(this.G, o))}</h2>
+      <div class="row"><span>Population at target</span><span>${fmtPop(S.prov.pop[p])}</span></div><div class="row"><span>Their missile defense</span><span>${mdLevel(tn) ? `${Math.min(60, 15 * mdLevel(tn))}% intercept per warhead` : 'None'}</span></div><div class="row"><span>Their arsenal</span><span>${tn.warheads ? `${tn.warheads} warheads — retaliation likely` : 'None'}</span></div>
+      ${!deliv ? '<p style="color:var(--red)">You have no delivery system (Ballistic Missiles, SLBMs or bombers).</p>' : ''}
+      <div class="slider"><label for="nw"><span>Warheads</span><span id="nwv">1</span></label><input type="range" id="nw" min="1" max="${Math.max(1, Math.min(50, n.warheads))}" value="1"></div>
+      <p class="note">Every nation will see the launch. Expect global condemnation, broken trade ties, and likely nuclear retaliation against your cities.</p>
+      <div class="actions"><button class="btn-red" data-m="ok" ${deliv && n.warheads ? '' : 'disabled'}>Launch</button><button data-m="no">Stand down</button></div>`, k => {
+      if (k === 'ok') { const r = launchNukes(this.G, this.P, p, +$('#nw').value); if (!r.ok) this.toast(r.msg, true); else this.toast('Launch detected worldwide', true); }
+      this.closeModal(); this.renderTop();
+    });
+    $('#nw').oninput = e => { $('#nwv').textContent = e.target.value; };
+  }
+  menu() {
+    const S = this.G.S;
+    this.modal(`<h2 class="ttl">Menu</h2><p class="note">The world keeps running in real time: 1 real hour is 1 game day at 1x. When you come back, the game catches up the time you were away at 1x speed (paused games stay paused).</p>
+      <div class="row"><span>Save</span><span>${esc(this.hooks.saveInfo())}</span></div>
+      <div class="slider"><label for="aggr"><span>AI aggression</span><span id="aggrv">${Math.round((S.aggr ?? 1) * 100)}%</span></label><input type="range" id="aggr" min="0" max="200" value="${Math.round((S.aggr ?? 1) * 100)}"><small>How readily computer nations start wars.</small></div>
+      <div class="actions"><button data-m="save">Save now</button><button data-m="export">Copy save code</button><button data-m="import">Load save code</button><button class="btn-red" data-m="new">New game…</button><button data-m="no">Close</button></div><textarea id="saveCode" class="hidden" aria-label="Save code"></textarea>`, async (k) => {
+      if (k === 'save') { await this.hooks.save(true); this.toast('Saved'); this.closeModal(); }
+      if (k === 'export') { const t = $('#saveCode'); t.classList.remove('hidden'); t.value = await this.hooks.exportSave(); t.select(); try { await navigator.clipboard.writeText(t.value); this.toast('Save code copied'); } catch { this.toast('Select the code and copy it'); } }
+      if (k === 'import') { const t = $('#saveCode'); if (t.classList.contains('hidden') || !t.value.trim()) { t.classList.remove('hidden'); t.value = ''; t.placeholder = 'Paste a save code, then press Load save code again'; t.focus(); return; } const ok = await this.hooks.importSave(t.value.trim()); if (!ok) this.toast('That save code could not be read', true); else this.closeModal(); }
+      if (k === 'new') { this.closeModal(); this.confirm('Start a new game?', 'Your current world will be replaced.', 'Start over', () => this.hooks.newGame()); }
+      if (k === 'no') this.closeModal();
+    });
+    $('#aggr').oninput = e => { S.aggr = +e.target.value / 100; $('#aggrv').textContent = e.target.value + '%'; };
+  }
+  briefing(info) {
+    const { S } = this.G; const P = this.P;
+    const ev = S.log.filter(l => l.t > info.fromT && (l.a === P || l.b === P || ['nuke', 'msg', 'loss', 'capture', 'build'].includes(l.kind) || l.kind === 'war')).slice(-14);
+    const d = info.delta;
+    this.modal(`<div class="kick">While you were away</div><h2 class="ttl">${esc(info.realLabel)} passed · ${info.days} game day${info.days === 1 ? '' : 's'}</h2>
+      <div class="row"><span>Treasury</span><span>${d.money >= 0 ? '+' : ''}$${fmtB(d.money)}</span></div><div class="row"><span>Research points</span><span>${d.rp >= 0 ? '+' : ''}${fmtN(d.rp)}</span></div><div class="row"><span>Provinces</span><span>${d.provs >= 0 ? '+' : ''}${d.provs}</span></div>
+      <div class="sec"><h3>What happened</h3>${ev.length ? `<ul class="brief">${ev.map(l => `<li>${esc(l.msg)}</li>`).join('')}</ul>` : '<p class="note">A quiet stretch. No events involved you.</p>'}</div>
+      <div class="actions"><button class="btn-blue" data-m="ok">Continue</button><button data-m="consult">Consult world leaders</button></div>`, k => { this.closeModal(); if (k === 'consult') { this.openTab('diplo'); $('#drawer [data-act=consult]')?.click(); } });
+  }
+  gameOver() { this.modal(`<h2 class="ttl">Your government has fallen</h2><p>Every province of ${esc(nm(this.G, this.P))} is under foreign control. The world goes on without you.</p><div class="actions"><button class="btn-blue" data-m="new">Start a new game</button><button data-m="no">Watch the world</button></div>`, k => { this.closeModal(); if (k === 'new') this.hooks.newGame(); }); }
+}
+
+// ---------- start screen ----------
+export function startScreen(W, hasSave, onPick, onContinue) {
+  const featured = [
+    { c: 'USA', tag: 'Superpower', blurb: 'The world\'s largest economy, a nuclear triad, global alliances, and commitments on every continent. Hard to beat, harder to manage.' },
+    { c: 'HTI', tag: 'From scratch', blurb: 'A tiny economy, no real army, and fragile stability. Build it up through development, trade and diplomacy.' },
+  ];
+  let pick = 'USA'; let q = '';
+  const card = $('#modalCard'); const m = $('#modal'); m.classList.remove('hidden'); m.onclick = null;
+  const all = W.codes.slice().sort((a, b) => W.countries[a].name.localeCompare(W.countries[b].name));
+  const tier = c => ({ '1. High income: OECD': 'Developed', '2. High income: nonOECD': 'Wealthy', '3. Upper middle income': 'Emerging', '4. Lower middle income': 'Developing', '5. Low income': 'Fragile' })[W.countries[c].income] || '';
+  const draw = () => {
+    card.innerHTML = `<div class="start"><h1>Iron Meridian</h1><p class="sub">A real-time world of 186 real nations and ${W.provinces.length.toLocaleString()} provinces. No victory screen: conquer, trade, threaten or keep the peace for years. Foreign leaders answer your diplomacy with Claude.</p>
+      ${hasSave ? `<div class="offer" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>You have a world in progress.</span><button class="btn-blue go" data-act="continue">Continue</button></div>` : ''}
+      <div class="picks">${featured.map(f => { const C = W.countries[f.c]; return `<button class="pick ${pick === f.c ? 'on' : ''}" data-c="${f.c}"><span class="tag">${f.tag}</span><h2>${esc(C.name)}</h2><p>${esc(f.blurb)}</p><dl><dt>Population</dt><dd>${fmtPop(C.pop)}</dd><dt>GDP</dt><dd>$${fmtB(C.gdp / 1000)}</dd><dt>Provinces</dt><dd>${C.provs}</dd></dl></button>`; }).join('')}</div>
+      <div class="sec"><h3>Or lead any nation</h3><input type="search" id="nq" placeholder="Search 186 nations" value="${esc(q)}" aria-label="Search nations"><div class="anylist">${all.filter(c => !q || W.countries[c].name.toLowerCase().includes(q.toLowerCase())).map(c => `<button data-c="${c}" class="${pick === c ? 'on' : ''}"><span>${esc(W.countries[c].name)}</span><small>${tier(c)} · $${fmtB(W.countries[c].gdp / 1000)}</small></button>`).join('')}</div></div>
+      <div class="startbar"><span class="note">Starting as <b>${esc(W.countries[pick].name)}</b>. ${hasSave ? 'Starting a new game replaces your saved world.' : ''}</span><button class="btn-blue go" data-act="start">Begin</button></div></div>`;
+    const inp = card.querySelector('#nq'); inp.oninput = () => { q = inp.value; const pos = inp.selectionStart; draw(); const n = card.querySelector('#nq'); n.focus(); n.setSelectionRange(pos, pos); };
+  };
+  card.onclick = e => {
+    const b = e.target.closest('[data-c],[data-act]'); if (!b) return;
+    if (b.dataset.c) { pick = b.dataset.c; const sc = card.querySelector('.anylist')?.scrollTop; draw(); const l = card.querySelector('.anylist'); if (l) l.scrollTop = sc; return; }
+    if (b.dataset.act === 'start') { card.onclick = null; m.classList.add('hidden'); onPick(pick); }
+    if (b.dataset.act === 'continue') { card.onclick = null; m.classList.add('hidden'); onContinue(); }
+  };
+  draw();
+}

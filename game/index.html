@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Iron Meridian</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a present-day situation room — calm, exact, serious; the drama comes from the world, not the chrome.
+   IDEA: a war-room atlas laid on a lit table: deep ocean, paper-pastel nations, ruled paper dossiers clipped around it.
+   PICTURE: the live world map fills the screen; everything else is a dossier panel over it.
+   COLOUR and TYPE: ocean ink #0c2331, dossier paper #f3f0e7, ink #1b1d20, signal red #c8322b for war, player blue #2f6fd6. Barlow Condensed for labels, Barlow for text.
+   LAYOUT: top command bar, map underneath, province dossier left, tabbed dossier right; bottom sheets under 760px. */
+:root{color-scheme:light dark;--paper:light-dark(#f3f0e7,#1c2127);--paper2:light-dark(#e9e5d9,#252b33);--ink:light-dark(#1b1d20,#e8e6df);--mute:light-dark(#6b6a64,#9aa1a8);--rule:light-dark(#d6d0c0,#353d47);--red:#c8322b;--blue:#2f6fd6;--green:#3f8f5a;--amber:#c88a16;--ocean:#0c2331}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ocean);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:6px 10px;min-height:34px}
+button:hover:not(:disabled){border-color:var(--ink)}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.btn-red{background:var(--red);color:#fff;border-color:var(--red)}.btn-blue{background:var(--blue);color:#fff;border-color:var(--blue)}.btn-green{background:var(--green);color:#fff;border-color:var(--green)}
+.hidden{display:none!important}
+h1,h2,h3,h4{font-family:"Barlow Condensed",sans-serif;margin:0;line-height:1.05;font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+<style>
+#top{position:fixed;inset:0 0 auto 0;height:54px;display:flex;align-items:center;gap:14px;padding:0 12px;background:var(--paper);border-bottom:1px solid var(--rule);z-index:20;box-shadow:0 2px 12px rgba(0,0,0,.25)}
+#top .nat{display:flex;align-items:center;gap:8px;font-family:"Barlow Condensed";font-weight:700;font-size:20px;white-space:nowrap}
+#top .nat i{width:14px;height:14px;border-radius:3px;background:var(--blue);display:inline-block}
+#res{display:flex;gap:6px;overflow-x:auto;flex:1;scrollbar-width:none}#res::-webkit-scrollbar{display:none}
+.rc{display:flex;flex-direction:column;flex:none;padding:2px 9px;border-left:1px solid var(--rule);white-space:nowrap}
+.rc b{font-family:"Barlow Condensed";font-size:17px;font-weight:600;line-height:1.1}.rc small{font-size:11px;color:var(--mute);line-height:1.1}
+.rc small em{font-style:normal;color:var(--green)}.rc small em.neg{color:var(--red)}
+#clock{display:flex;align-items:center;gap:8px;white-space:nowrap}
+#date{font-family:"Barlow Condensed";font-size:17px;font-weight:600;min-width:132px;text-align:right}
+.speed{display:flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.speed button{border:0;border-radius:0;min-height:30px;padding:3px 8px;font-family:"Barlow Condensed";font-weight:600;background:transparent}
+.speed button.on{background:var(--ink);color:var(--paper)}
+#map{position:fixed;inset:var(--top,54px) 0 0 0;width:100%;height:calc(100% - var(--top,54px));touch-action:none;display:block;cursor:grab}
+#map:active{cursor:grabbing}
+</style>
+<header id="top">
+  <div class="nat"><i id="natChip"></i><span id="natName">Iron Meridian</span></div>
+  <div id="res"></div>
+  <div id="clock"><span id="date"></span><div class="speed" id="speed"><button data-s="0" title="Pause">II</button><button data-s="1">1x</button><button data-s="6">6x</button><button data-s="24">24x</button><button data-s="120">120x</button></div><button id="menuBtn" aria-label="Menu">Menu</button></div>
+</header>
+<canvas id="map"></canvas>
+
+<style>
+.panel{position:fixed;background:var(--paper);border:1px solid var(--rule);box-shadow:0 10px 30px rgba(0,0,0,.35);z-index:15;overflow:auto;overscroll-behavior:contain}
+#side{left:12px;top:calc(var(--top,54px) + 12px);width:340px;max-height:calc(100% - var(--top,54px) - 78px);border-radius:10px;padding:14px}
+#drawer{right:64px;top:calc(var(--top,54px) + 12px);width:400px;max-height:calc(100% - var(--top,54px) - 78px);border-radius:10px;padding:14px}
+#dock{position:fixed;right:12px;top:calc(var(--top,54px) + 12px);display:flex;flex-direction:column;gap:6px;z-index:16}
+#dock button{width:44px;height:44px;padding:0;display:grid;place-items:center;background:var(--paper);box-shadow:0 4px 14px rgba(0,0,0,.3);position:relative;font-family:"Barlow Condensed";font-size:11px;font-weight:600;line-height:1}
+#dock button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7}
+#dock button.on{background:var(--ink);color:var(--paper)}
+#dock .badge{position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;border-radius:9px;font-size:10px;min-width:17px;height:17px;display:grid;place-items:center;padding:0 4px}
+.x{float:right;border:0;background:transparent;font-size:20px;line-height:1;min-height:0;padding:0 4px;margin:-4px -4px 0 0}
+.kick{font-family:"Barlow Condensed";font-size:12px;letter-spacing:.02em;color:var(--mute);font-weight:600}
+.ttl{font-size:26px;margin:2px 0 6px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--rule);font-size:14px}.row span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.sec{margin-top:14px}.sec>h3{font-size:16px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:baseline}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.bld{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.dots{display:flex;gap:3px}.dots i{width:9px;height:9px;border-radius:2px;background:var(--rule)}.dots i.on{background:var(--ink)}
+.bld button,.unit button{min-height:30px;padding:2px 8px;font-size:13px}
+.unitbtn{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:1px;padding:6px 8px;font-size:13px}
+.unitbtn b{font-family:"Barlow Condensed";font-size:15px}.unitbtn small{color:var(--mute);font-size:11px}
+.q{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;font-size:13px;margin:4px 0}
+.bar{height:5px;background:var(--rule);border-radius:3px;overflow:hidden;grid-column:1/-1}.bar i{display:block;height:100%;background:var(--blue)}
+.pill{display:inline-block;padding:1px 7px;border-radius:10px;font-size:12px;font-weight:600;background:var(--paper2);border:1px solid var(--rule)}
+.pill.war{background:var(--red);color:#fff;border-color:var(--red)}.pill.ally{background:var(--green);color:#fff;border-color:var(--green)}.pill.you{background:var(--blue);color:#fff;border-color:var(--blue)}
+.unit{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.hp{height:6px;background:var(--rule);border-radius:3px;overflow:hidden;margin-top:3px}.hp i{display:block;height:100%}
+.note{font-size:13px;color:var(--mute);margin:6px 0}
+.actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+</style>
+<aside id="side" class="panel hidden" aria-live="polite"></aside>
+<nav id="dock" aria-label="Panels"></nav>
+<section id="drawer" class="panel hidden"></section>
+
+<style>
+.slider{margin:10px 0}.slider label{display:flex;justify-content:space-between;font-size:14px;font-weight:600}.slider input{width:100%}.slider small{color:var(--mute);font-size:12px}
+.branch{margin-top:12px}.branch h4{font-size:15px;margin-bottom:6px;color:var(--mute)}
+.tech{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:7px 9px;border:1px solid var(--rule);border-radius:7px;margin-bottom:6px;background:var(--paper)}
+.tech b{font-size:14px}.tech small{grid-column:1;font-size:12px;color:var(--mute)}.tech button{grid-row:1/3;grid-column:2;align-self:center;min-height:32px;font-size:13px}
+.tech.own{background:var(--paper2);border-style:dashed}.tech.own b::after{content:" — researched";font-weight:400;color:var(--green);font-size:12px}
+.tech.lock{opacity:.6}
+.nl{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--rule);cursor:pointer;font-size:14px}
+.nl:hover{background:var(--paper2)}.nl i{width:12px;height:12px;border-radius:3px}
+.opbar{width:64px;height:6px;border-radius:3px;background:var(--rule);position:relative;overflow:hidden}.opbar i{position:absolute;top:0;bottom:0}
+.thread{display:flex;flex-direction:column;gap:6px;margin:8px 0;max-height:280px;overflow:auto;padding:4px}
+.msg{padding:7px 10px;border-radius:8px;font-size:14px;max-width:88%;white-space:pre-wrap}
+.msg.me{align-self:flex-end;background:var(--blue);color:#fff}.msg.them{align-self:flex-start;background:var(--paper2);border:1px solid var(--rule)}
+.msg time{display:block;font-size:11px;opacity:.7;margin-top:2px}
+textarea{width:100%;min-height:70px;border:1px solid var(--rule);border-radius:7px;padding:8px;background:var(--paper);font-size:16px;resize:vertical}
+input[type=search],input[type=number]{width:100%;border:1px solid var(--rule);border-radius:7px;padding:8px;background:var(--paper);font-size:16px;min-height:40px}
+.offer{border:1px solid var(--ink);border-radius:8px;padding:9px;margin-bottom:8px;background:var(--paper2)}
+.log{font-size:13px;padding:5px 0;border-bottom:1px solid var(--rule)}.log time{color:var(--mute);font-size:11px;display:block}
+.log.war b,.log.nuke b,.log.loss b{color:var(--red)}.log.capture b,.log.peace b{color:var(--green)}
+.cmp{display:grid;grid-template-columns:1fr auto auto;gap:4px 12px;font-size:14px}.cmp b{font-family:"Barlow Condensed"}
+.ai-tag{font-size:11px;color:var(--mute)}
+</style>
+
+<style>
+#ticker{position:fixed;left:12px;bottom:12px;max-width:min(560px,calc(100% - 240px));z-index:14;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+#ticker div{background:rgba(12,22,30,.82);color:#f1efe8;padding:5px 10px;border-radius:6px;font-size:13px;border-left:3px solid #8aa;pointer-events:auto;cursor:pointer}
+#ticker div.war,#ticker div.nuke,#ticker div.loss{border-left-color:var(--red)}#ticker div.capture,#ticker div.peace{border-left-color:#5bc27f}#ticker div.msg{border-left-color:#7fb0ff}
+#modes{position:fixed;right:12px;bottom:12px;z-index:14;display:flex;background:var(--paper);border:1px solid var(--rule);border-radius:8px;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+#modes button{border:0;border-radius:0;font-family:"Barlow Condensed";font-weight:600;background:transparent;min-height:36px}#modes button.on{background:var(--ink);color:var(--paper)}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:40;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
+#toast div{background:var(--ink);color:var(--paper);padding:9px 16px;border-radius:8px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.35);animation:tin .25s ease-out;max-width:90vw}
+#toast div.bad{background:var(--red);color:#fff}
+@keyframes tin{from{opacity:0;transform:translateY(-8px)}}
+#movehint{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:30;background:#ffd23f;color:#1b1d20;padding:8px 14px;border-radius:8px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+</style>
+<div id="ticker"></div>
+<div id="modes"><button data-m="political" class="on">Political</button><button data-m="diplomatic">Diplomatic</button><button data-m="economic">Economic</button></div>
+<div id="toast"></div>
+<div id="movehint" class="hidden">Tap a province to send this army there <button id="moveCancel" style="margin-left:8px;min-height:28px;padding:2px 8px">Cancel</button></div>
+
+<style>
+#modal{position:fixed;inset:0;z-index:50;background:rgba(6,14,20,.72);display:grid;place-items:center;padding:16px;overflow:auto}
+#modal .card{background:var(--paper);border-radius:14px;max-width:860px;width:100%;padding:clamp(18px,3vw,32px);box-shadow:0 20px 60px rgba(0,0,0,.5);max-height:calc(100vh - 32px);overflow:auto}
+.start h1{font-size:clamp(40px,6vw,64px);letter-spacing:.01em}.start .sub{color:var(--mute);font-size:17px;margin:6px 0 18px;max-width:60ch}
+.picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.pick{border:2px solid var(--rule);border-radius:12px;padding:16px;text-align:left;display:flex;flex-direction:column;gap:6px;background:var(--paper);min-height:0}
+.pick.on{border-color:var(--blue);box-shadow:0 0 0 3px rgba(47,111,214,.25)}
+.pick h2{font-size:28px}.pick p{margin:0;font-size:14px;color:var(--mute)}.pick .tag{font-family:"Barlow Condensed";font-weight:700;font-size:13px;color:var(--blue)}
+.pick dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:6px 0 0;font-size:13px}.pick dt{color:var(--mute)}.pick dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.anylist{max-height:200px;overflow:auto;border:1px solid var(--rule);border-radius:8px;margin-top:6px}
+.anylist button{display:flex;justify-content:space-between;width:100%;border:0;border-bottom:1px solid var(--rule);border-radius:0;background:transparent;text-align:left;min-height:38px}
+.anylist button.on{background:var(--blue);color:#fff}
+.startbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-top:18px}
+.startbar .go{font-size:18px;padding:10px 28px;font-family:"Barlow Condensed";font-weight:700}
+.brief li{margin:4px 0}
+#loading{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:var(--ocean);color:#e8e6df;font-family:"Barlow Condensed";font-size:22px;text-align:center}
+#loading small{display:block;font-family:Barlow;font-size:14px;opacity:.7;margin-top:6px}
+@media (max-width:760px){
+  #top{height:auto;min-height:54px;flex-wrap:wrap;padding:6px 10px;gap:6px 10px}
+  #top .nat{font-size:17px}#res{order:3;flex-basis:100%}#date{min-width:0;font-size:15px}
+  #side,#drawer{left:0;right:0;top:auto;bottom:0;width:auto;max-height:58vh;border-radius:14px 14px 0 0}
+  #dock{right:8px;z-index:14}#dock button{width:40px;height:40px}
+  #ticker{max-width:calc(100% - 70px);bottom:60px}
+  #modes{right:auto;left:12px;bottom:12px}
+  .speed button{padding:3px 6px}
+}
+</style>
+<div id="modal" class="hidden"><div class="card" id="modalCard"></div></div>
+<div id="loading">Loading the world<small id="loadMsg">Downloading map data…</small></div>
+</div>
+<script>{const t=document.getElementById("top");const f=()=>document.documentElement.style.setProperty("--top",t.offsetHeight+"px");new ResizeObserver(f).observe(t);f();}</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

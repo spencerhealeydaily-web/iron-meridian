@@ -1,0 +1,23 @@
+# Iron Meridian
+
+A real-time, never-ending grand strategy game on a real present-day world map. Play as any
+of 186 real nations. You can conquer, trade, threaten, or keep the peace. Foreign leaders
+answer your diplomacy with Claude.
+
+- **Play:** https://claude.ai/artifact/Cps45hhD8JsSzzy4Xk8jVi
+- **Design:** [DESIGN.md](DESIGN.md)
+- **Roadmap:** [ROADMAP.md](ROADMAP.md)
+- **Progress:** [PROGRESS.md](PROGRESS.md)
+- **Feedback:** [FEEDBACK.md](FEEDBACK.md)
+- **Instructions for automated sessions:** [AGENT_INSTRUCTIONS.md](AGENT_INSTRUCTIONS.md)
+
+## Develop
+
+```bash
+bash tools/fetch_data.sh                       # Natural Earth downloads into data_dl/
+(cd tools && npm i && node build_map.mjs ../data_dl/prov.topo.json ../data_dl/a0.geojson ../data_dl/places.geojson ../game/data/world.json)
+node tests/sim.test.mjs 60 USA                 # headless simulation test
+cd game && python3 -m http.server 8765         # open http://localhost:8765
+```
+
+Map data © Natural Earth (public domain).

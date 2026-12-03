@@ -1,0 +1,61 @@
+// Headless simulation test: node tests/sim.test.mjs [days] [player]
+import fs from 'fs';
+import { buildWorld, createGame, packState } from '../game/js/state.js';
+import { makeG, advance, nationStrength, declareWar, launchNukes, recruit, build, buyTech, op, atWar, dailyIncome, fmtB } from '../game/js/sim.js';
+import { UNITS } from '../game/js/data.js';
+
+const days = +(process.argv[2] || 60); const player = process.argv[3] || 'USA';
+const W = buildWorld(JSON.parse(fs.readFileSync(new URL('../game/data/world.json', import.meta.url))));
+let fails = 0; const check = (c, m) => { if (!c) { fails++; console.error('FAIL', m); } else console.log('ok  ', m); };
+
+const t0 = Date.now();
+const S = createGame(W, player, 12345); const G = makeG(W, S);
+console.log('created in', Date.now() - t0, 'ms; armies', S.armies.length, 'units', S.armies.reduce((s, a) => s + a.u.length, 0));
+const P = S.player, pn = S.nations[P];
+check(S.armies.some(a => a.o === P), 'player has armies');
+
+// economy runs
+advance(G, 48);
+const inc = dailyIncome(G, P); console.log('player income/day', fmtB(inc), 'money', fmtB(pn.money), 'rp', pn.rp.toFixed(1), 'mp', pn.manpower.toFixed(0));
+check(inc > 0, 'income positive');
+
+// build + recruit
+const cap = pn.cap;
+const r1 = build(G, P, cap, 'hospital'); console.log('build hospital:', r1);
+const r2 = recruit(G, P, cap, 'infantry'); console.log('recruit infantry:', r2);
+advance(G, 120);
+check(S.armies.some(a => a.o === P && a.loc === cap && a.u.some(u => u.t === 'infantry')), 'recruited unit appears');
+
+// war vs a neighbor
+const nbCode = player === 'USA' ? 'MEX' : 'DOM'; const nb = W.cidx[nbCode];
+declareWar(G, P, nb, 'test');
+check(atWar(G, P, nb), 'at war');
+const army = S.armies.filter(a => a.o === P && a.u.every(u => UNITS[u.t].cls !== 'air' && UNITS[u.t].cls !== 'naval')).sort((a, b) => b.u.length - a.u.length)[0];
+const target = W.provinces.find(p => p.c === nbCode && p.nb.some(q => W.provinces[q].c === player));
+const { moveArmy } = await import('../game/js/sim.js');
+console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'from', W.provinces[army.loc].n, 'to', target.n);
+const t1 = Date.now(); advance(G, 24 * 10); console.log('10 days in', Date.now() - t1, 'ms');
+console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[target.id].toFixed(2));
+
+// long run
+const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
+console.log(`${days} days in ${ms} ms (${(ms / days).toFixed(1)} ms/day)`);
+const wars = S.wars.map(([a, b]) => `${W.codes[a]}-${W.codes[b]}`); console.log('wars:', wars.length, wars.slice(0, 20).join(' '));
+console.log('alive', S.nations.filter(n => n.alive).length, 'armies', S.armies.length, 'player money', fmtB(pn.money), 'stab', pn.stab.toFixed(0), 'rp', pn.rp.toFixed(0));
+const top = W.codes.map((c, i) => [c, nationStrength(G, i)]).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([c, s]) => c + ':' + s.toFixed(0)); console.log('strength', top.join(' '));
+const hti = W.cidx.HTI; console.log('HTI gdp', S.lastDaily[hti].gdp.toFixed(0), 'vs start', W.countries.HTI.gdp, 'money', fmtB(S.nations[hti].money));
+check(S.nations.every(n => Number.isFinite(n.money) && Number.isFinite(n.rp)), 'no NaN in nations');
+check(S.prov.gdp.every(Number.isFinite), 'no NaN gdp');
+check(S.armies.every(a => a.u.every(u => Number.isFinite(u.hp))), 'no NaN hp');
+
+// nuclear
+if (pn.warheads) {
+  const ru = W.cidx.RUS; declareWar(G, P, ru, 'test');
+  const res = launchNukes(G, P, S.nations[ru].cap, 2); console.log('launch', res);
+  advance(G, 6);
+  console.log(S.log.filter(l => l.kind === 'nuke').map(l => l.msg).join('\n'));
+  check(S.prov.fall[S.nations[ru].cap] > 0 || S.log.some(l => /intercepted/.test(l.msg)), 'nuke impact handled');
+  console.log('opinion of player avg', (W.codes.reduce((s, c, i) => s + op(G, i, P), 0) / W.N).toFixed(1));
+}
+const json = JSON.stringify(S); console.log('save json size', (json.length / 1024).toFixed(0), 'KB');
+console.log(fails ? `${fails} FAILURES` : 'ALL OK'); process.exit(fails ? 1 : 0);
