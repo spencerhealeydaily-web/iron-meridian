@@ -169,3 +169,28 @@ raw.githubusercontent.com, which is reachable.
   including a full battle with marker, floaters, report, and the victory toast.
 
 **Next:** Sound design hooks (optional, muted by default).
+
+## 2026-12-03: Session 6, v0.6 sound
+
+**Built:**
+- `game/js/sound.js`: every effect is synthesized with Web Audio (no audio files or
+  licensing). Muted by default. Menu → Sound On/Off plus a volume slider; M toggles.
+  Settings are kept in localStorage (`im-sound`). No AudioContext is created until sound
+  is turned on. Nothing plays while the tab is hidden or during catch-up, and each sound
+  has a throttle.
+- Hooks (`sfx(name)`):
+  - button clicks;
+  - move orders and their errors;
+  - build, recruit, and rush;
+  - battle start (new sim event `battle-start`);
+  - gunfire and shelling while your battles take damage;
+  - victory or defeat at battle end;
+  - war declared on or by you;
+  - provinces captured or lost;
+  - nuclear launch siren and impact.
+- Checks: sim tests ALL OK; a headless test confirms there's no audio context before
+  sound is enabled, the menu toggle and slider work, all 14 effects play without errors,
+  and M mutes. The battle scenario also runs clean with sound on.
+
+**Next:** Performance: an offscreen cache of the base map per zoom level, for 60fps
+panning on laptops.

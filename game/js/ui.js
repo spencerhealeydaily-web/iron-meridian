@@ -9,6 +9,7 @@ import {
 import { neighborsOf } from './ai.js';
 import { talk, consult, claudeState, PROPOSAL_LABEL } from './claude.js';
 import { symbolURL, stackType, echelon } from './symbols.js';
+import { sfx, sound } from './sound.js';
 import { PLAYER_COLOR } from './map.js';
 
 const $ = s => document.querySelector(s);
@@ -50,7 +51,8 @@ export class UI {
       if (sel.length && e.buttons === 0) map.setPreview(sel, h.army ? h.army.loc : p, e.shiftKey); else if (!map.dragArmy) map.preview = null;
     });
     map.cv.addEventListener('pointerleave', () => { if (!map.dragArmy) map.preview = null; map.hover = -1; });
-    document.addEventListener('keydown', e => { if (e.target.closest('input,textarea')) return; if (e.key === 'Escape') { this.setMove(false); this.setBoxMode(false); this.close(); } if (e.key === ' ') { e.preventDefault(); hooks.togglePause(); this.renderTop(); } });
+    document.addEventListener('keydown', e => { if (e.target.closest('input,textarea')) return; if (e.key === 'Escape') { this.setMove(false); this.setBoxMode(false); this.close(); } if (e.key === ' ') { e.preventDefault(); hooks.togglePause(); this.renderTop(); } if (e.key === 'm' || e.key === 'M') { sound.setOn(!sound.on); this.toast(sound.on ? 'Sound on' : 'Sound muted'); } });
+    document.addEventListener('click', e => { if (e.target.closest('button:not([disabled])')) sfx('click'); }, true);
   }
   setG(G) { this.G = G; this.dip = null; this.view = null; this.close(); }
 
@@ -111,15 +113,15 @@ export class UI {
     if (list.length === 1) return this.orderMove(list[0], p, add);
     let ok = 0; for (const a of list) { const r = add && a.path.length ? extendMove(this.G, a, p) : moveArmy(this.G, a, p); if (r.ok) ok++; }
     this.map.preview = null;
-    this.toast(ok === list.length ? `${ok} armies ${add ? 'adding waypoint' : 'moving to'} ${pn(this.G, p)}` : `${ok} of ${list.length} armies can reach ${pn(this.G, p)}`, ok < list.length);
+    sfx(ok ? 'order' : 'error'); this.toast(ok === list.length ? `${ok} armies ${add ? 'adding waypoint' : 'moving to'} ${pn(this.G, p)}` : `${ok} of ${list.length} armies can reach ${pn(this.G, p)}`, ok < list.length);
     this.renderSide();
   }
   orderMove(a, p, add) {
     const r = add && a.path.length ? extendMove(this.G, a, p) : moveArmy(this.G, a, p); this.map.preview = null;
     if (!r.ok) {
       const o = this.G.S.prov.o[p];
-      this.toast(o !== this.P && !atWar(this.G, this.P, o) && !allied(this.G, this.P, o) ? `Can't enter ${nm(this.G, o)} — you're not at war, allied, or granted access.` : r.msg, true);
-    } else this.toast(`${add && a.path.length ? 'Waypoint added:' : 'Moving to'} ${pn(this.G, p)}`);
+      sfx('error'); this.toast(o !== this.P && !atWar(this.G, this.P, o) && !allied(this.G, this.P, o) ? `Can't enter ${nm(this.G, o)} — you're not at war, allied, or granted access.` : r.msg, true);
+    } else { sfx('order'); this.toast(`${add && a.path.length ? 'Waypoint added:' : 'Moving to'} ${pn(this.G, p)}`); }
     this.renderSide();
   }
 
@@ -257,7 +259,7 @@ export class UI {
       case 'gstop': for (const a of this.groupList()) { a.path = []; a.prog = 0; } break;
       case 'gmerge': { const list = this.groupList(); const keep = []; for (const a of list) { if (!G.S.armies.includes(a)) continue; for (const o of list) if (G.S.armies.includes(o) && canMerge(a, o)) mergeInto(G, a, o); keep.push(a); } this.openGroup(keep.filter(a => G.S.armies.includes(a))); return; }
     }
-    if (r && !r.ok) this.toast(r.msg, true);
+    if (r && !r.ok) { sfx('error'); this.toast(r.msg, true); } else if (r && (act === 'build' || act === 'recruit' || act === 'rush')) sfx('build');
     this.renderSide(); this.renderTop();
   }
 
@@ -475,8 +477,11 @@ export class UI {
     this.modal(`<h2 class="ttl">Menu</h2><p class="note">The world keeps running in real time: 1 real hour is 1 game day at 1x. When you come back, the game catches up the time you were away at 1x speed (paused games stay paused).</p>
       <div class="row"><span>Save</span><span>${esc(this.hooks.saveInfo())}</span></div>
       <div class="slider"><label for="aggr"><span>AI aggression</span><span id="aggrv">${Math.round((S.aggr ?? 1) * 100)}%</span></label><input type="range" id="aggr" min="0" max="200" value="${Math.round((S.aggr ?? 1) * 100)}"><small>How readily computer nations start wars.</small></div>
+      <div class="row"><span>Sound</span><span><button data-m="snd">${sound.on ? 'On' : 'Off'}</button></span></div>
+      ${sound.on ? `<div class="slider"><label for="vol"><span>Volume</span><span id="volv">${Math.round(sound.vol * 100)}%</span></label><input type="range" id="vol" min="0" max="100" value="${Math.round(sound.vol * 100)}"><small>Press M any time to mute or unmute.</small></div>` : ''}
       <div class="row"><span>Terrain shading</span><button data-m="relief">${this.map.showRelief ? 'On' : 'Off'}</button></div>
       <div class="actions"><button data-m="save">Save now</button><button data-m="export">Copy save code</button><button data-m="import">Load save code</button><button class="btn-red" data-m="new">New game…</button><button data-m="no">Close</button></div><textarea id="saveCode" class="hidden" aria-label="Save code"></textarea>`, async (k) => {
+      if (k === 'snd') { sound.setOn(!sound.on); this.menu(); return; }
       if (k === 'relief') { const m = this.map; m.showRelief = !m.showRelief; try { localStorage.setItem('im-relief', m.showRelief ? '1' : '0'); } catch { } m.invalidate(); this.menu(); return; }
       if (k === 'save') { await this.hooks.save(true); this.toast('Saved'); this.closeModal(); }
       if (k === 'export') { const t = $('#saveCode'); t.classList.remove('hidden'); t.value = await this.hooks.exportSave(); t.select(); try { await navigator.clipboard.writeText(t.value); this.toast('Save code copied'); } catch { this.toast('Select the code and copy it'); } }
@@ -484,6 +489,7 @@ export class UI {
       if (k === 'new') { this.closeModal(); this.confirm('Start a new game?', 'Your current world will be replaced.', 'Start over', () => this.hooks.newGame()); }
       if (k === 'no') this.closeModal();
     });
+    const vol = $('#vol'); if (vol) vol.oninput = e => { sound.setVol(+e.target.value / 100); $('#volv').textContent = e.target.value + '%'; };
     $('#aggr').oninput = e => { S.aggr = +e.target.value / 100; $('#aggrv').textContent = e.target.value + '%'; };
   }
   briefing(info) {

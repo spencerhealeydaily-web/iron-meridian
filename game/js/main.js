@@ -4,6 +4,7 @@ import { makeG, tick, nm, fmtB } from './sim.js';
 import { MapView } from './map.js';
 import { UI, startScreen } from './ui.js';
 import { initClaude } from './claude.js';
+import { sfx } from './sound.js';
 
 const $ = s => document.querySelector(s);
 const TICK_MS = { 1: 150000, 6: 25000, 24: 6250, 120: 1250 };
@@ -71,6 +72,16 @@ function attach(S) {
     if (ev.type === 'nuke-launch' && ev.to === P) ui?.toast(`Incoming nuclear missiles from ${nm(G, ev.a)}!`, true);
     if (ev.type === 'nuke-impact') map?.invalidate();
     if (ev.type === 'hits') map?.addHits(ev.hits);
+    if (!catchingUp) { // sounds
+      if (ev.type === 'war' && (ev.a === P || ev.b === P)) sfx('war');
+      else if (ev.type === 'nuke-launch' && (ev.a === P || ev.to === P)) sfx('siren');
+      else if (ev.type === 'nuke-impact') sfx('nuke');
+      else if (ev.type === 'battle-start') sfx('battle');
+      else if (ev.type === 'battle-end') sfx(ev.b.res === 'won' ? 'victory' : ev.b.res === 'lost' ? 'defeat' : 'alert');
+      else if (ev.type === 'owner' && ev.to === P) sfx('capture');
+      else if (ev.type === 'owner' && ev.from === P) sfx('alert');
+      else if (ev.type === 'hits') { const mine = ev.hits.filter(h => G.S.battles?.[h.loc]); if (mine.length) { sfx('gunfire'); if (mine.some(h => h.d > 40)) sfx('shelling'); } }
+    }
     if (ev.type === 'battle-end' && !catchingUp) ui?.toast(ev.msg + ' Tap for the report.', ev.b.res === 'lost', () => ui.battleReport(ev.b.id));
   });
   if (!map) map = new MapView($('#map'), G); else map.setG(G);

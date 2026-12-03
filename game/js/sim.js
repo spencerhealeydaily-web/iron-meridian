@@ -408,6 +408,7 @@ function trackBattles(G, byLoc, newBtl, dealt, dmg) {
     for (const a of list) for (const u of a.u) { const d = dmg.get(u); if (d) taken[a.o] = (taken[a.o] || 0) + d; }
     for (const [o, d] of Object.entries(taken)) hits.push({ loc, o: +o, d });
     if (!list.some(a => a.o === P)) continue;
+    if (!S.battles[loc]) emit(G, { type: 'battle-start', loc });
     const b = S.battles[loc] ||= { id: S.stats.battles, loc, t0: S.t, t1: null, res: null, sides: {} };
     const alive = {};
     for (const a of list) {
