@@ -223,3 +223,33 @@ about 6–9 ms at mid zoom; caching label layout would be the next win if needed
 
 **Next:** Mobile layout (bottom sheet panels, touch pan/pinch zoom, long-press for
 province menu).
+
+## 2026-12-03: Session 8, v0.8 mobile layout (Phase 1 complete)
+
+**Built:**
+- Touch input on the map:
+  - pinch zooms and pans together (the world point under the fingers stays put);
+  - lifting one finger after a pinch keeps panning;
+  - flick momentum (exponential decay);
+  - double-tap zooms 2×;
+  - long-press (480 ms, slight vibration) opens a province menu (`#ctx`): Move armies
+    here, Add as waypoint, Select armies here, Battle report, Province, and Diplomacy.
+- Bigger counters and battle hit areas on touch screens (`map.coarse`).
+- Bottom sheets on phones (≤760 px):
+  - drag the top handle to resize, with snaps at 32% and 58% of the screen and just
+    under the top bar;
+  - tap the handle to toggle between half and tall; swipe down to close;
+  - the browser can't steal the drag for scrolling.
+- Opening a province or army on a phone pans the map so the selection stays visible
+  above the sheet. The move hint moves to the top.
+- `tests/ui/mobile.py` uses a 390×844 touch device and drives real touch events
+  through Chrome DevTools: pinch, flick, double-tap, tap to select, sheet resize and
+  swipe-close, long-press menu, then Move here. It's included in `run_all.sh`. All
+  checks pass.
+
+**Checkpoint:** Phase 1 "playtest feel" is marked done and a playtest note is in
+FEEDBACK.md (non-blocking, as the player asked).
+
+**Next:** Phase 1.5, starting with the terrain data pipeline. Read the DESIGN.md
+"Terrain and environment" section first. Relief imagery is visual only; numeric
+elevation per province or edge is still needed (see the session 4 notes for sources).

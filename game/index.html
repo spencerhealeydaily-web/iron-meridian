@@ -79,6 +79,10 @@ h1,h2,h3,h4{font-family:"Barlow Condensed",sans-serif;margin:0;line-height:1.05;
 .urow{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--rule);font-size:14px}
 .urow.nl{cursor:pointer}.urow.nl:hover{background:rgba(0,0,0,0.04)}
 img.sym{width:32px;height:24px;vertical-align:middle;flex:none}
+#ctx{position:fixed;z-index:45;background:var(--paper);border:1px solid var(--rule);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.45);padding:8px;min-width:210px;max-width:min(300px,92vw)}
+#ctx .hd{padding:4px 8px 8px;border-bottom:1px solid var(--rule);margin-bottom:6px}#ctx .hd b{display:block;font-size:16px}#ctx .hd small{color:var(--mute)}
+#ctx button{display:block;width:100%;text-align:left;border:0;background:transparent;border-radius:8px;min-height:44px;padding:8px 10px;font-size:15px}#ctx button:active,#ctx button:hover{background:rgba(0,0,0,.06)}
+#ctx button.pri{color:var(--blue);font-weight:700}
 #toast div.link{pointer-events:auto;cursor:pointer;text-decoration:underline;text-decoration-color:rgba(255,255,255,.4)}
 table.btab{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}table.btab th{text-align:left;font-weight:600;font-size:12px;color:var(--muted,#666);border-bottom:1px solid var(--rule);padding:4px 6px}
 table.btab td{padding:6px;border-bottom:1px solid var(--rule);vertical-align:middle}table.btab tr.friend td:first-child{border-left:4px solid #2f6fd6}table.btab tr.hostile td:first-child{border-left:4px solid #c8322b}table.btab tr.neutral td:first-child{border-left:4px solid #4fa36a}
@@ -135,6 +139,7 @@ input[type=search],input[type=number]{width:100%;border:1px solid var(--rule);bo
 <div id="ticker"></div>
 <div id="modes"><button data-m="political" class="on">Political</button><button data-m="diplomatic">Diplomatic</button><button data-m="economic">Economic</button><button id="boxBtn" title="Drag a box to select several of your armies (or Shift-drag)" aria-pressed="false">Box select</button></div>
 <div id="toast"></div>
+<div id="ctx" class="hidden" role="menu"></div>
 <div id="movehint" class="hidden">Tap a province to send this army there <button id="moveCancel" style="margin-left:8px;min-height:28px;padding:2px 8px">Cancel</button></div>
 
 <style>
@@ -161,6 +166,11 @@ input[type=search],input[type=number]{width:100%;border:1px solid var(--rule);bo
   #dock{right:8px;z-index:14}#dock button{width:40px;height:40px}
   #ticker{max-width:calc(100% - 70px);bottom:60px}
   #modes{right:auto;left:12px;bottom:12px}
+  #side,#drawer{padding-top:22px;transition:height .18s ease-out}
+  #side.dragging,#drawer.dragging{transition:none}
+  #side::before,#drawer::before{content:"";position:absolute;left:50%;top:8px;width:42px;height:5px;margin-left:-21px;border-radius:3px;background:rgba(0,0,0,.22)}
+  #movehint{top:calc(var(--top,54px) + 8px);bottom:auto;max-width:94vw}
+  #modes button{min-height:40px;padding:4px 10px}
   .speed button{padding:3px 6px}
 }
 </style>

@@ -18,7 +18,7 @@ export class MapView {
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.G = G; const W = G.W;
     this.cam = { x: 0, y: 0, k: 1 }; this.dpr = Math.min(2, window.devicePixelRatio || 1);
     this.sel = null; this.selArmy = null; this.selArmies = new Set(); this.box = null; this.mode = 'political'; this.hover = -1;
-    this.onClick = () => {}; this.onRight = () => {}; this.onDragMove = () => {}; this.onBoxSelect = () => {}; this.boxMode = false; this.preview = null; this.dragArmy = null; this.dirty = true; this.cacheOk = false;
+    this.onClick = () => {}; this.onRight = () => {}; this.onDragMove = () => {}; this.onBoxSelect = () => {}; this.onLongPress = () => {}; this.boxMode = false; this.fling = null; this.coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches; this.preview = null; this.dragArmy = null; this.dirty = true; this.cacheOk = false;
     this.armyRects = []; this.battleRects = []; this.floats = []; this.frac = 0; this.stats = { redraws: 0 };
     // decode arcs
     const q = W.q;
@@ -106,35 +106,57 @@ export class MapView {
   }
 
   bindInput() {
-    const cv = this.cv; const pts = new Map(); let drag = null, pinch = null, moved = false;
+    const cv = this.cv; const pts = new Map(); let drag = null, pinch = null, moved = false, press = null, lastTap = null; const trail = [];
+    const touchy = e => e.pointerType === 'touch' || e.pointerType === 'pen';
+    const cancelPress = () => { if (press) { clearTimeout(press.timer); press = null; } };
     cv.addEventListener('contextmenu', e => e.preventDefault());
-    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.offsetX, e.offsetY]); moved = false;
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.offsetX, e.offsetY]); moved = false; this.fling = null;
       if (pts.size === 1) {
-        drag = { x: e.offsetX, y: e.offsetY, cx: this.cam.x, cy: this.cam.y, btn: e.button };
+        drag = { x: e.offsetX, y: e.offsetY, cx: this.cam.x, cy: this.cam.y, btn: e.button, touch: touchy(e) }; trail.length = 0; trail.push([performance.now(), e.offsetX, e.offsetY]);
         if (e.button === 0) { const h = this.pick(e.offsetX, e.offsetY); if (h.army && h.army.o === this.G.S.player) drag.army = h.army; else if (e.shiftKey || this.boxMode) drag.box = true; }
+        // long-press (touch): province menu
+        if (drag.touch && !drag.box) { const x = e.offsetX, y = e.offsetY; press = { timer: setTimeout(() => { if (!drag || moved || pts.size !== 1) return; drag.used = true; press = null; navigator.vibrate?.(12); this.onLongPress(this.pick(x, y), x, y); }, 480) }; }
       }
-      else if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), k: this.cam.k }; drag = null; } });
+      else if (pts.size === 2) { cancelPress(); const [a, b] = [...pts.values()]; const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; const [wx, wy] = this.toWorld(mx, my); pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, k: this.cam.k, wx, wy }; drag = null; this.preview = null; this.dragArmy = null; this.box = null; } });
     cv.addEventListener('pointermove', e => {
       if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.offsetX, e.offsetY]);
-      if (pinch && pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; this.zoomAt(mx, my, (pinch.k * d / pinch.d) / this.cam.k); moved = true; return; }
+      if (pinch && pts.size === 2) { // pinch zooms and pans together: the world point under the fingers stays under them
+        const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; const c = this.cam;
+        c.k = pinch.k * d / pinch.d; this.clampCam(); c.x = mx - pinch.wx * c.k; c.y = my - pinch.wy * c.k; this.clampCam(); this.camMoved(); moved = true; return;
+      }
       if (drag) {
-        const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 5) moved = true;
+        const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.abs(dx) + Math.abs(dy) > (drag.touch ? 10 : 5)) { moved = true; cancelPress(); }
         if (moved && drag.box) { this.box = { x0: drag.x, y0: drag.y, x1: e.offsetX, y1: e.offsetY }; return; }
         if (moved && drag.army) { this.dragArmy = drag.army; const h = this.pick(e.offsetX, e.offsetY); this.setPreview(this.selArmies.has(drag.army) ? [...this.selArmies] : [drag.army], h.army ? h.army.loc : h.prov, e.shiftKey); return; }
-        if (moved) { this.cam.x = drag.cx + dx; this.cam.y = drag.cy + dy; this.clampCam(); this.camMoved(); }
+        if (moved) { this.cam.x = drag.cx + dx; this.cam.y = drag.cy + dy; this.clampCam(); this.camMoved(); trail.push([performance.now(), e.offsetX, e.offsetY]); if (trail.length > 6) trail.shift(); }
       }
     });
     const up = e => {
-      if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId);
+      if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); cancelPress();
+      if (pinch && pts.size === 1) { // one finger left after a pinch: carry on panning from it
+        pinch = null; const [p] = [...pts.values()]; drag = { x: p[0], y: p[1], cx: this.cam.x, cy: this.cam.y, btn: 0, touch: true, used: true }; moved = true; return;
+      }
       if (pts.size < 2) pinch = null;
-      if (drag && moved && drag.box && pts.size === 0) { const b = this.box; this.box = null; if (b) this.onBoxSelect(this.armiesInBox(b), e); }
+      if (drag?.used) { /* long-press handled it */ }
+      else if (drag && moved && drag.box && pts.size === 0) { const b = this.box; this.box = null; if (b) this.onBoxSelect(this.armiesInBox(b), e); }
       else if (drag && moved && drag.army && pts.size === 0) { const pv = this.preview; this.dragArmy = null; this.preview = null; if (pv && pv.items.some(it => it.a === drag.army) && (pv.dest !== drag.army.loc || pv.add)) this.onDragMove(drag.army, pv.dest, pv.add); }
-      else if (drag && !moved && pts.size === 0) { const hit = this.pick(e.offsetX, e.offsetY); if (drag.btn === 2) this.onRight(hit, e); else this.onClick(hit, e); }
+      else if (drag && moved && pts.size === 0 && drag.touch) { // flick: keep gliding
+        const now = performance.now(); const t0 = trail.find(t => now - t[0] < 120); const t1 = trail[trail.length - 1];
+        if (t0 && t1 && t1[0] > t0[0] && now - t1[0] < 60) { const vx = (t1[1] - t0[1]) / (t1[0] - t0[0]), vy = (t1[2] - t0[2]) / (t1[0] - t0[0]); if (Math.hypot(vx, vy) > 0.3) this.fling = { vx, vy, t: now }; }
+      }
+      else if (drag && !moved && pts.size === 0) {
+        const hit = this.pick(e.offsetX, e.offsetY);
+        if (drag.touch) { // double-tap zooms in
+          const now = performance.now(); if (lastTap && now - lastTap.t < 320 && Math.hypot(e.offsetX - lastTap.x, e.offsetY - lastTap.y) < 30) { lastTap = null; this.zoomAt(e.offsetX, e.offsetY, 2); if (pts.size === 0) drag = null; return; }
+          lastTap = { t: now, x: e.offsetX, y: e.offsetY };
+        }
+        if (drag.btn === 2) this.onRight(hit, e); else this.onClick(hit, e);
+      }
       if (pts.size === 0) drag = null;
     };
-    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); drag = null; pinch = null; this.dragArmy = null; this.preview = null; this.box = null; });
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); cancelPress(); drag = null; pinch = null; this.dragArmy = null; this.preview = null; this.box = null; });
     cv.addEventListener('wheel', e => { e.preventDefault(); this.zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
-    cv.addEventListener('dblclick', e => this.zoomAt(e.offsetX, e.offsetY, 2));
+    cv.addEventListener('dblclick', e => { if (e.pointerType !== 'touch' && !this.coarse) this.zoomAt(e.offsetX, e.offsetY, 2); });
   }
 
   fillColor(p) {
@@ -243,6 +265,7 @@ export class MapView {
 
   draw(now) {
     const ctx = this.ctx, d = this.dpr; const { S, W } = this.G; const k = this.cam.k;
+    if (this.fling) { const f = this.fling; const dt = Math.min(50, now - f.t); f.t = now; this.cam.x += f.vx * dt; this.cam.y += f.vy * dt; this.clampCam(); this.camMoved(); const decay = Math.pow(0.0035, dt / 1000); f.vx *= decay; f.vy *= decay; if (Math.hypot(f.vx, f.vy) < 0.02) this.fling = null; }
     this.blitBase(ctx);
     ctx.setTransform(d * k, 0, 0, d * k, d * this.cam.x, d * this.cam.y);
     // selection
@@ -350,7 +373,7 @@ export class MapView {
         const f = us + them ? us / (us + them) : 0.5; const bw = 34, bx = x - bw / 2, by = y + R + 4;
         ctx.fillStyle = '#c8322b'; ctx.fillRect(bx, by, bw, 4); ctx.fillStyle = '#2f6fd6'; ctx.fillRect(bx, by, bw * f, 4); ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1; ctx.strokeRect(bx, by, bw, 4);
       }
-      this.battleRects.push({ x, y, r: R + 4, p });
+      this.battleRects.push({ x, y, r: R + (this.coarse ? 10 : 4), p });
     }
   }
   // floating damage numbers: hits = [{loc, o, d}] from the sim, merged per province and side
@@ -388,7 +411,7 @@ export class MapView {
       const far = k < 0.55; if (far && a.o !== S.player && !atWar(this.G, a.o, S.player) && !this.isSel(a)) continue;
       const key = a.path.length && displayProg(this.G, a, this.frac) > 0 ? 'm' + a.id : 'p' + a.loc; let g = groups.get(key); if (!g) groups.set(key, g = []); g.push(a);
     }
-    const s = k < 0.9 ? 7 : 9; // symbol half-height in px
+    const s = (k < 0.9 ? 7 : 9) + (this.coarse ? 3 : 0); // symbol half-height in px; bigger for fingers
     for (const [, list] of groups) {
       const [wx, wy] = this.armyPos(list[0]); const [x, y] = this.toScreen(wx, wy);
       if (x < -50 || y < -50 || x > this.vw + 50 || y > this.vh + 50) continue;

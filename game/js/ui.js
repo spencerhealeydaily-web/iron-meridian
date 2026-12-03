@@ -43,6 +43,10 @@ export class UI {
     $('#drawer').addEventListener('input', e => this.onDrawerInput(e));
     map.onClick = (hit, e) => this.onMapClick(hit, e); map.onRight = (hit, e) => this.onMapRight(hit, e);
     map.onDragMove = (a, p, add) => { const g = this.groupList(); if (g && g.includes(a)) this.orderMoves(g, p, add); else { this.openArmy(a); this.orderMove(a, p, add); } };
+    map.onLongPress = (hit, x, y) => this.ctxMenu(hit, x, y);
+    this.sheet($('#side'), () => this.close()); this.sheet($('#drawer'), () => this.openTab(null));
+    window.addEventListener('resize', () => { if (innerWidth > 760) for (const el of [$('#side'), $('#drawer')]) { el.style.height = ''; el.style.maxHeight = ''; } });
+    document.addEventListener('pointerdown', e => { if (!$('#ctx').classList.contains('hidden') && !e.target.closest('#ctx')) this.closeCtx(); }, true);
     map.onBoxSelect = list => { this.setBoxMode(false); this.openGroup(list); if (!list.length) this.toast('No armies of yours in that box'); };
     map.cv.addEventListener('pointermove', e => {
       if (e.pointerType !== 'mouse' || map.dragArmy) return; const h = map.pick(e.offsetX, e.offsetY); const p = h.prov ?? -1; if (p !== map.hover) { map.hover = p; }
@@ -125,9 +129,58 @@ export class UI {
     this.renderSide();
   }
 
+  // ---------- touch: long-press menu and draggable bottom sheets ----------
+  ctxMenu(hit, x, y) {
+    const { S, W } = this.G; const p = hit.army ? hit.army.loc : hit.prov; if (p == null || p < 0) return;
+    const o = S.prov.o[p]; const sel = this.selected(); const mineHere = S.armies.filter(a => a.o === this.P && a.loc === p);
+    const items = [];
+    if (sel.length && !sel.every(a => a.loc === p)) items.push(['move', `Move ${sel.length > 1 ? sel.length + ' armies' : 'army'} here`, true]);
+    if (sel.some(a => a.path.length)) items.push(['wp', 'Add as waypoint']);
+    if (mineHere.length) items.push(['sel', mineHere.length > 1 ? `Select ${mineHere.length} armies here` : 'Select army here']);
+    if (S.battles?.[p]) items.push(['rep', 'Battle report']);
+    items.push(['prov', o === this.P ? 'Province: build & recruit' : 'Province details']);
+    if (o !== this.P) items.push(['dip', `Diplomacy with ${nm(this.G, o)}`]);
+    const el = $('#ctx'); el.innerHTML = `<div class="hd"><b>${esc(W.provinces[p].n)}</b><small>${esc(nm(this.G, o))}</small></div>` + items.map(([k, l, pri]) => `<button data-c="${k}" class="${pri ? 'pri' : ''}">${esc(l)}</button>`).join('') + '<button data-c="x">Cancel</button>';
+    el.classList.remove('hidden'); const r = this.map.cv.getBoundingClientRect(); const w = el.offsetWidth, h = el.offsetHeight;
+    el.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + x - w / 2)) + 'px'; el.style.top = Math.max(r.top + 6, Math.min(innerHeight - h - 6, r.top + y - h - 18)) + 'px';
+    el.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; const k = b.dataset.c; this.closeCtx();
+      if (k === 'move') this.orderMoves(sel, p, false); else if (k === 'wp') this.orderMoves(sel, p, true);
+      else if (k === 'sel') mineHere.length > 1 ? this.openGroup(mineHere) : this.openArmy(mineHere[0]);
+      else if (k === 'rep') this.battleReport(S.battles[p].id); else if (k === 'prov') this.openProvince(p); else if (k === 'dip') this.openDiplo(o); };
+  }
+  // phones: after a panel opens, slide the map so the selected place isn't hidden under the sheet
+  keepVisible(p) {
+    if (innerWidth > 760 || p == null || p < 0) return; const side = $('#side'); if (side.classList.contains('hidden')) return;
+    const m = this.map; const pr = this.G.W.provinces[p]; const [x, y] = m.toScreen(pr.x, pr.y); const cv = m.cv.getBoundingClientRect();
+    const bottom = side.getBoundingClientRect().top - cv.top - 30; const want = Math.max(60, bottom / 2);
+    if (y > bottom || y < 40) { m.cam.y += want - y; m.clampCam(); m.camMoved(); }
+  }
+  sheetMax() { return innerHeight - $('#top').getBoundingClientRect().bottom - 10; } // tallest a bottom sheet may get: just under the top bar
+  closeCtx() { $('#ctx').classList.add('hidden'); }
+  // phones: drag a panel's top edge to resize it, tap the handle to toggle, swipe down to close
+  sheet(el, onClose) {
+    let st = null;
+    el.addEventListener('pointerdown', e => {
+      if (innerWidth > 760) return; const r = el.getBoundingClientRect();
+      if (e.clientY - r.top > 28 || e.target.closest('button,input,textarea,select,a,label')) return;
+      st = { y: e.clientY, h: r.height, id: e.pointerId }; el.setPointerCapture(e.pointerId); el.classList.add('dragging'); e.preventDefault();
+    });
+    // stop the browser from scrolling the panel when the finger starts on the handle strip
+    el.addEventListener('touchstart', e => { if (innerWidth > 760) return; const r = el.getBoundingClientRect(); const t = e.touches[0]; if (t && t.clientY - r.top <= 28 && !e.target.closest('button,input,textarea,select,a,label')) e.preventDefault(); }, { passive: false });
+    el.addEventListener('pointermove', e => { if (!st || e.pointerId !== st.id) return; el.style.maxHeight = 'none'; el.style.height = Math.max(70, Math.min(this.sheetMax(), st.h - (e.clientY - st.y))) + 'px'; });
+    const end = e => {
+      if (!st || e.pointerId !== st.id) return; el.classList.remove('dragging'); const vh = innerHeight; const h = el.getBoundingClientRect().height; const tap = Math.abs(e.clientY - st.y) < 5; const h0 = st.h; st = null;
+      const snaps = [0.32, 0.58, 1].map(f => Math.min(this.sheetMax(), f * vh));
+      if (!tap && h < vh * 0.2) { el.style.height = ''; el.style.maxHeight = ''; onClose(); return; }
+      const to = tap ? (h0 < vh * 0.7 ? snaps[2] : snaps[1]) : snaps.reduce((a, b) => Math.abs(b - h) < Math.abs(a - h) ? b : a);
+      el.style.maxHeight = 'none'; el.style.height = to + 'px';
+    };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  }
+
   // ---------- side dossier ----------
-  openProvince(p) { this.view = { type: 'prov', p }; this.map.sel = p; this.map.selArmy = null; this.map.selArmies = new Set(); this.map.preview = null; this.setMove(false); this.renderSide(); }
-  openArmy(a) { this.view = { type: 'army', a, take: {} }; this.map.selArmies = new Set(); this.map.selArmy = a; this.map.sel = a.loc; this.renderSide(); }
+  openProvince(p) { this.view = { type: 'prov', p }; this.map.sel = p; this.map.selArmy = null; this.map.selArmies = new Set(); this.map.preview = null; this.setMove(false); this.renderSide(); this.keepVisible(p); }
+  openArmy(a) { this.view = { type: 'army', a, take: {} }; this.map.selArmies = new Set(); this.map.selArmy = a; this.map.sel = a.loc; this.renderSide(); this.keepVisible(a.loc); }
   close() { this.view = null; this.map.sel = null; this.map.selArmy = null; this.map.selArmies = new Set(); this.map.preview = null; $('#side').classList.add('hidden'); }
   renderSide() {
     const el = $('#side'); if (!this.view) { el.classList.add('hidden'); return; }

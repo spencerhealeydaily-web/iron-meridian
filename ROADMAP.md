@@ -34,8 +34,8 @@ Each item is sized for one work session (about 1–2 hours of focused building).
 - [x] Combat feedback: battle markers, damage floaters, battle report modal
 - [x] Sound design hooks (optional, muted by default)
 - [x] Performance: offscreen cache of base map per zoom level, so 60fps while panning on laptops
-- [ ] Mobile layout: bottom sheet panels, touch pan/pinch zoom, long-press for province menu
-- [ ] **CHECKPOINT:** playtest feel
+- [x] Mobile layout: bottom sheet panels, touch pan/pinch zoom, long-press for province menu
+- [x] **CHECKPOINT:** playtest feel
 
 ## Phase 1.5: Real terrain and engineering (player directive; see DESIGN.md "Terrain and environment")
 Terrain is an obstacle you engineer through, not a speed debuff. Read the DESIGN section
