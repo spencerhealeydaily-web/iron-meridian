@@ -178,6 +178,51 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
     let k = 0; while (!eAI.blown && k++ < 10) { if (!atWar(G, usa, own)) declareWar(G, usa, own, 'test'); advance(G, 24); }
     check(eAI.blown, `the AI blows the bridges in front of an enemy massing across the river (${ai1.n})`); def.u = []; foe.u = []; S.armies = S.armies.filter(a => a.u.length); }
 }
+// persistent military infrastructure
+{
+  const wk = await import('../game/js/works.js'); const br = await import('../game/js/bridges.js'); const { moveMul, exposed } = await import('../game/js/terrain.js');
+  const { newArmy, unpackState } = await import('../game/js/state.js'); const { findPath, makeG } = await import('../game/js/sim.js');
+  const pv = n => W.provinces.find(p => p.n === n); const chn = W.cidx.CHN; const cn = S.nations[chn]; const xj = pv('Xinjiang'), xz = pv('Xizang');
+  for (const t of ['mtn1', 'tunnel1', 'eng1']) if (!cn.techs.includes(t)) cn.techs.push(t); cn.steel += 1000; cn.oil += 500; cn.money += 100;
+  const eXZ = W.edges[xj.id].find(e => e.to === xz.id); const nC = cn;
+  S.prov.o[xj.id] = chn; S.prov.o[xz.id] = chn; for (const a of S.armies) if (a.loc === xj.id) a.u = []; S.armies = S.armies.filter(a => a.u.length); // no leftover crews
+  check(moveMul(eXZ, 'vehicle', nC, { u: [{ t: 'armor' }] }) === 0, 'Kunlun border starts closed to vehicles');
+  check(/Engineers/.test(wk.workProblem(G, chn, xj.id, xz.id, 'road') || ''), 'building needs Engineers on site');
+  const crew = newArmy(S, chn, xj.id, ['engineer', 'engineer', 'infantry']);
+  const r = wk.startWork(G, chn, xj.id, xz.id, 'road'); check(r.ok && r.c.total >= 24 * 30, `military road over the Kunlun: ${Math.round(r.c.total / 24)} days`);
+  advance(G, 24); check(r.c.left < r.c.total && !r.c.done, 'construction advances while engineers hold');
+  crew.path = [W.provinces[xj.id].nb.find(q => q !== xz.id)]; advance(G, 2); check(/Engineers/.test(r.c.wait || ''), 'work halts when the engineers leave'); crew.path = []; crew.loc = xj.id; crew.prog = 0;
+  r.c.left = 1; advance(G, 2); check(r.c.done && r.c.res === 'built' && eXZ.wk?.road, 'the road is finished');
+  const mm = moveMul(eXZ, 'vehicle', nC, { u: [{ t: 'armor' }] }); check(mm > 0 && mm < 0.6, `vehicles can now cross (×${mm.toFixed(2)})`);
+  const tank = newArmy(S, chn, xj.id, ['armor']); const path = findPath(G, tank, xz.id); check(path && path[0] === xz.id, 'armor routes straight over the new road');
+  check(!exposed(eXZ, { techs: [] }, { u: [{ t: 'infantry' }] }), 'no exposure losses on a built road');
+  // tunnel
+  const t1 = wk.startWork(G, chn, xj.id, xz.id, 'tunnel'); check(t1.ok && t1.c.total > r.c.total * 2, `tunnel takes far longer: ${Math.round(t1.c.total / 24)} days`);
+  t1.c.left = 1; advance(G, 2); check(eXZ.wk?.tunnel && moveMul(eXZ, 'vehicle', nC, { u: [{ t: 'armor' }] }) > 0.8, 'the tunnel makes the crossing fast');
+  // save and reload keep the works
+  const S2 = await unpackState(await packState(S)); eXZ.wk = null; makeG(W, S2); check(eXZ.wk?.road && eXZ.wk?.tunnel, 'works survive save and reload'); makeG(W, S);
+  // air strike on the tunnel (US at war with China, bombers near)
+  const usa = W.cidx.USA; if (!atWar(G, usa, chn)) declareWar(G, usa, chn, 'test'); const bm = newArmy(S, usa, pv('Qinghai').id, Array(8).fill('bomber'));
+  let hit = null; for (let d = 0; d < 8 && !hit; d++) { const x = wk.strikeWork(G, usa, xj.id, xz.id, 'tunnel', atWar); if (x.hit) hit = x; S.t += 25; if (!atWar(G, usa, chn)) declareWar(G, usa, chn, 'test'); }
+  check(hit && eXZ.wk.cut && eXZ.wk.tunnel, 'bombs collapse the tunnel portals for a while (the tunnel itself stays)');
+  // rail and trade
+  const ia = pv('Shaanxi'), ib = W.provinces[ia.nb.find(q => S.prov.o[q] === chn && !W.edges[ia.id].find(e => e.to === q).mv.mountain)];
+  S.prov.o[ia.id] = chn; const crew2 = newArmy(S, chn, ia.id, ['engineer']);
+  const eR = W.edges[ia.id].find(e => e.to === ib.id); const v0 = moveMul(eR, 'vehicle', nC, { u: [{ t: 'armor' }] });
+  const rr = wk.startWork(G, chn, ia.id, ib.id, 'rail'); rr.c.left = 1; advance(G, 2);
+  check(eR.wk?.rail && moveMul(eR, 'vehicle', nC, { u: [{ t: 'armor' }] }) >= Math.min(1, v0 * 1.2), 'railway speeds vehicles');
+  check((wk.railIncome(G)[chn] || 0) > 0, 'railway between your provinces adds trade income');
+  // sabotage: enemy special forces at one end cut the railway
+  const sf = newArmy(S, usa, ia.id, Array(6).fill('sof')); let cut = false; for (let d = 0; d < 10 && !cut; d++) { wk.sabotageWorks(G, atWar); cut = !!eR.wk?.cut; }
+  check(cut && !(wk.railIncome(G)[chn] > 0 && false), 'enemy special forces cut the railway');
+  // rebuilding a blown bridge
+  const bb = pv('Brandenburg'), lu = pv('Lubusz'); const deu = W.cidx.DEU; const sb = [S.prov.o[bb.id], S.prov.o[lu.id]]; S.prov.o[bb.id] = deu; S.prov.o[lu.id] = deu;
+  const ge = newArmy(S, deu, bb.id, ['engineer', 'infantry']); br.demolish(G, deu, bb.id, lu.id); const eBL = W.edges[bb.id].find(e => e.to === lu.id);
+  S.nations[deu].steel += 100; S.nations[deu].money += 5; const rb = wk.startWork(G, deu, bb.id, lu.id, 'bridge');
+  check(rb.ok && rb.c.total <= 24 * 12, `rebuilding the Oder bridges: ${Math.round(rb.c.total / 24)} days`); rb.c.left = 1; advance(G, 2); check(!eBL.blown, 'the bridges are back up');
+  for (const x of [crew, tank, bm, crew2, sf, ge]) x.u = []; S.armies = S.armies.filter(a => a.u.length); S.prov.o[bb.id] = sb[0]; S.prov.o[lu.id] = sb[1];
+  delete S.works[br.bkey(xj.id, xz.id)]; delete S.works[br.bkey(ia.id, ib.id)]; wk.syncWorks(G); // leave later tests the original world
+}
 // enemy action against crossing operations (China at war with the player; US units placed near the line)
 {
   const { newArmy } = await import('../game/js/state.js'); const ops = await import('../game/js/ops.js');

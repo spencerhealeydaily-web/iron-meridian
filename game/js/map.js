@@ -6,6 +6,7 @@ import { opProgress, STAGES } from './ops.js';
 import { atWar, allied, hasTreaty, op, armyDomain, findPath, extendMove, pathDays, displayProg, armyStrength, routeBlock } from './sim.js';
 
 const TAU = Math.PI * 2;
+const WORK_NAMES = { road: 'Road', tunnel: 'Tunnel', bridge: 'Bridge', rail: 'Rail' };
 export const PLAYER_COLOR = '#2f6fd6';
 
 function hashHue(code) { let h = 0; for (const c of code) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
@@ -286,6 +287,7 @@ export class MapView {
     // screen space overlays
     ctx.setTransform(d, 0, 0, d, 0, 0);
     this.drawLabels(ctx);
+    this.drawWorks(ctx, now);
     this.drawBlown(ctx);
     this.drawOps(ctx, now);
     this.drawArmies(ctx);
@@ -399,6 +401,27 @@ export class MapView {
       }
       this.battleRects.push({ x, y, r: R + (this.coarse ? 10 : 4), p });
     }
+  }
+  // military works: railways (sleepers), military roads (brown), tunnels (portal arch), construction (dashed, with %)
+  drawWorks(ctx, now) {
+    const { S, W } = this.G; if (this.cam.k < 0.9) return; const seg = (a, b) => { const pa = W.provinces[a], pb = W.provinces[b]; return [this.toScreen(pa.x, pa.y), this.toScreen(pb.x, pb.y)]; };
+    const off = ([x0, y0], [x1, y1]) => x0 < -40 && x1 < -40 || y0 < -40 && y1 < -40 || x0 > this.vw + 40 && x1 > this.vw + 40 || y0 > this.vh + 40 && y1 > this.vh + 40;
+    ctx.save(); ctx.lineCap = 'round';
+    for (const [key, w] of Object.entries(S.works || {})) {
+      const [a, b] = key.split('_').map(Number); const [p0, p1] = seg(a, b); if (off(p0, p1)) continue; const cut = (w.cutUntil || 0) > S.t;
+      if (w.road) { ctx.setLineDash(cut && w.cutKind === 'road' ? [3, 6] : []); ctx.strokeStyle = 'rgba(40,25,10,.55)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(...p0); ctx.lineTo(...p1); ctx.stroke(); ctx.strokeStyle = cut && w.cutKind === 'road' ? '#ff6b5e' : '#c99a5b'; ctx.lineWidth = 2.5; ctx.stroke(); }
+      if (w.rail) { ctx.setLineDash([]); ctx.strokeStyle = cut && w.cutKind === 'rail' ? '#ff6b5e' : '#2a2d31'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(...p0); ctx.lineTo(...p1); ctx.stroke();
+        const L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); const ux = (p1[0] - p0[0]) / L, uy = (p1[1] - p0[1]) / L; ctx.lineWidth = 1.5;
+        for (let t = 6; t < L - 4; t += 7) { const x = p0[0] + ux * t, y = p0[1] + uy * t; ctx.beginPath(); ctx.moveTo(x - uy * 3.5, y + ux * 3.5); ctx.lineTo(x + uy * 3.5, y - ux * 3.5); ctx.stroke(); } }
+      if (w.tunnel) { const x = (p0[0] + p1[0]) / 2, y = (p0[1] + p1[1]) / 2; ctx.setLineDash([]); ctx.fillStyle = 'rgba(27,29,32,.85)'; ctx.beginPath(); ctx.roundRect(x - 11, y - 9, 22, 18, 4); ctx.fill();
+        ctx.strokeStyle = cut && w.cutKind === 'tunnel' ? '#ff6b5e' : '#e0c27a'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(x - 6, y + 5); ctx.lineTo(x - 6, y); ctx.arc(x, y, 6, Math.PI, 0); ctx.lineTo(x + 6, y + 5); ctx.stroke(); }
+    }
+    for (const c of (S.builds || []).filter(c => !c.done)) {
+      const [p0, p1] = seg(c.from, c.to); if (off(p0, p1)) continue;
+      ctx.setLineDash([4, 5]); ctx.lineDashOffset = -now / 60; ctx.strokeStyle = c.wait ? '#d2473b' : '#e0a526'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(...p0); ctx.lineTo(...p1); ctx.stroke(); ctx.setLineDash([]);
+      if (this.cam.k > 1.6) this.tag(ctx, (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2 - 12, `${WORK_NAMES[c.kind]} ${Math.round((1 - c.left / c.total) * 100)}%`, '#2a1f08', '#ffe2a8');
+    }
+    ctx.restore();
   }
   // blown bridges: a broken span in red where the river border is, visible from regional zoom
   drawBlown(ctx) {

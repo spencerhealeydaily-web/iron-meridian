@@ -48,7 +48,7 @@ before starting any item here.
 - [x] Crossing operations: plan an operation on a hard edge; it runs in stages (survey, staging depots, haul in batches, descend, reassemble) over real days, costs steel, oil, and money, and leaves units in transit exposed. Operations panel with progress and a timeline
 - [x] Enemy interaction with operations: strikes on staging areas, sabotage, ambush of units mid-crossing, and units left stranded if the operation is broken
 - [x] Rivers and bridges: bridges as map assets, blowing them, pontoon crossings, and assault crossings under fire with heavy losses
-- [ ] Persistent military infrastructure: build roads, bridges, tunnels, and rail on edges. They last, speed later moves and trade, and can be bombed, sabotaged, or captured
+- [x] Persistent military infrastructure: build roads, bridges, tunnels, and rail on edges. They last, speed later moves and trade, and can be bombed, sabotaged, or captured
 - [ ] Climate and seasons: real seasons by latitude. Winter closes high passes, monsoon mud stops vehicles, and heat, cold, and sand cause attrition and equipment wear without the right gear
 - [ ] Supply lines: fuel, ammo, and food flow through terrain from depots. Out-of-supply and over-extended units weaken. Mountain and desert supply is costly
 - [ ] AI terrain doctrine: AI plans and runs crossing operations, fortifies passes and bridges, blows bridges when retreating, and avoids impossible routes

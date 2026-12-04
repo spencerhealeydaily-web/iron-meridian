@@ -2,6 +2,7 @@
 // through, not just a speed debuff: heavy vehicles simply cannot cross a mountain border
 // that has no road. See DESIGN.md "Terrain and environment".
 import { UNITS } from './data.js';
+import { worksMove } from './works.js';
 
 // How each land unit moves. Engineers and other future foot units default to 'foot'.
 export const MOBILITY = { militia: 'foot', infantry: 'foot', sof: 'foot', mech: 'vehicle', armor: 'vehicle', artillery: 'vehicle', airdef: 'vehicle' };
@@ -57,7 +58,10 @@ export function edgeRule(W, from, to, terr) {
 const has = (n, id) => !!n && n.techs.includes(id);
 const brings = (a, t) => !!a && a.u.some(u => u.t === t);
 export function moveMul(e, mob, n, a) {
-  if (e.sea || !e.mv) return 1; const m = e.mv; let x = mob === 'vehicle' ? m.v : m.f; if (x <= 0) return 0;
+  if (e.sea || !e.mv) return 1; const m = e.mv; let x = mob === 'vehicle' ? m.v : m.f;
+  const wk = e.wk ? worksMove(e, mob) : null; // roads, tunnels, bridges and railways built on this border
+  if (wk) { const o = mob === 'vehicle' ? wk.v : wk.f; if (o != null) x = Math.max(x, o); x *= wk.x; }
+  if (x <= 0) return 0;
   if (e.blown) { // bridges down: major rivers stop vehicles without pontoons; boats for the infantry
     const pont = brings(a, 'bridging');
     if (mob === 'vehicle') x *= m.big ? (pont ? 0.6 : 0) : (pont ? 0.8 : 0.3); else x *= m.big ? 0.4 : 0.6;
@@ -71,7 +75,7 @@ export function moveMul(e, mob, n, a) {
   return Math.min(1, x);
 }
 // does this army suffer exposure on this edge? (high, trackless, no cold gear, no ropeway)
-export function exposed(e, n, a) { return !!e.mv?.att && !has(n, 'cold1') && !brings(a, 'ropeway'); }
+export function exposed(e, n, a) { const w = e.wk && !e.wk.cut ? e.wk : null; return !!e.mv?.att && !has(n, 'cold1') && !brings(a, 'ropeway') && !(w && (w.road || w.tunnel)); }
 
 // Readable reason an army can't take this edge (or null if it can)
 export function blockReason(W, a, from, e) {
@@ -80,7 +84,7 @@ export function blockReason(W, a, from, e) {
     const rv = e.terr?.river >= 0 ? W.terrain.rivers[e.terr.river] : 'the river';
     return { from, to: e.to, short: `Bridges blown: ${rv}`, msg: `The bridges over ${rv} between ${W.provinces[from].n} and ${W.provinces[e.to].n} are down. Vehicles need a Bridging Unit (pontoons) to cross; foot troops can go over in boats.` };
   }
-  if (e.mv.v > 0) return null;
+  if (e.mv.v > 0 || (e.wk && (e.wk.road || e.wk.tunnel) && !e.wk.cut)) return null;
   const heavy = [...new Set(a.u.filter(u => mobilityOf(u.t) === 'vehicle').map(u => UNITS[u.t].name))].join(', ');
   return { from, to: e.to, short: `No road${e.terr.range >= 0 ? ': ' + W.terrain.ranges[e.terr.range] : ''}`, msg: `${heavy} can't cross from ${W.provinces[from].n} into ${W.provinces[e.to].n}: ${e.mv.why}. Foot troops can go; heavy units need a road or a crossing operation.` };
 }

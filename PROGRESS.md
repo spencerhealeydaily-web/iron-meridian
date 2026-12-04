@@ -590,3 +590,54 @@ defense).
 
 **Next:** persistent military infrastructure (build roads, bridges, tunnels, rail; repair
 blown bridges).
+
+## 2026-12-04: Session 17, v0.17 persistent military infrastructure
+
+**Built:** `game/js/works.js` (no DOM).
+- **Work types:**
+  - **Military road** (30 days; 40 steel, 10 oil, $2B): opens a roadless mountain border
+    to vehicles (×0.35) and ends exposure; elsewhere +15%. Over mountains it needs
+    Mountain Engineering.
+  - **Tunnel** (120 days; 120 steel, 20 oil, $8B; needs Rapid Tunneling): vehicles
+    ×0.85, foot ×0.9, sheltered. Meant to stay open in winter once seasons land.
+  - **Bridge** (12 days; halved on small rivers; −40% with Pontoon Bridging): rebuilds
+    blown bridges (`clearBlown`) or bridges a river that never had one.
+  - **Railway** (45 days; 60 steel, 4 oil, $3B): vehicles ×1.25. Links between two of
+    your provinces add 5% of their combined money output as trade (`railIncome`, applied
+    in `daily`).
+  - Severity-3 mountains take 1.5× as long; Rapid Tunneling makes roads and tunnels 30%
+    faster.
+- **Rules:**
+  - you must hold the near province; the far side must be yours or an ally's;
+  - Engineers must hold position there, and more engineers work faster, up to 2×;
+  - work halts without them and is lost if the province is overrun;
+  - cost is paid up front.
+- **Storage:** works are in `S.works[key]`, synced to both directed edges as `e.wk`
+  (`syncWorks` in `makeG`, so they survive save and load).
+  - `terrain.js` `moveMul` applies `worksMove()` overrides; `exposed()`, `blockReason`,
+    and the `ops.js` eligibility check respect built roads and tunnels.
+  - Works stay with the ground: anyone holding the province uses them.
+- **Damage:**
+  - `strikeWork`: needs war and bombers or drones; odds 0.3 + 0.1 × aircraft (up to 8) −
+    0.12 × enemy air defense, once a day. Roads, railways, and bridges are destroyed;
+    tunnel portals close for 30 days.
+  - `sabotageWorks` (daily): enemy special forces at either end cut a road or railway for
+    3–7 days (cut works give no bonus and no trade).
+
+**UI:**
+- the province panel's "Military works" section lists the works on each border (with
+  "(cut)" where damaged) and Strike buttons when at war;
+- construction cards with progress, halts, and Stop work;
+- "Build on a border": per-neighbour buttons for whatever makes sense there, with a time
+  and cost tooltip or the reason it's disabled;
+- the map draws railways (with sleepers), military roads (brown), tunnel portals,
+  construction (animated dashes with %), and red where cut;
+- toasts and sounds for completions, strikes, and sabotage.
+
+**Tests:** sim checks for the Kunlun road (closed → engineers required → advances →
+halts without crew → built → armor routes over it, no exposure), the tunnel, save and
+reload, bombing the tunnel portals, rail speed, rail trade income, rail sabotage, and
+rebuilding the Oder bridges. Also a new UI check, `tests/ui/works.py` (Colorado →
+Kansas railway). Everything passes.
+
+**Next:** climate and seasons.

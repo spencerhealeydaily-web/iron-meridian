@@ -11,6 +11,7 @@ import { talk, consult, claudeState, PROPOSAL_LABEL } from './claude.js';
 import { symbolURL, stackType, echelon } from './symbols.js';
 import { sfx, sound } from './sound.js';
 import { isRiver, hasBridge, demolishProblem, demolish, strikeProblem, strike, strikersFor } from './bridges.js';
+import { WORKS, WORK_ORDER, workProblem, startWork, cancelWork, strikeWork, buildTime } from './works.js';
 import { opProblem, opEstimate, startOp, cancelOp, opProgress, STAGES, opThreats, threatLevel, pushThrough } from './ops.js';
 import { PLAYER_COLOR } from './map.js';
 
@@ -202,6 +203,7 @@ export class UI {
     if (pr.city) h += `<div class="row"><span>Main city</span><span>${esc(pr.city)}</span></div>`;
     h += this.terrainHTML(p);
     h += this.bridgesHTML(p);
+    h += this.worksHTML(p);
     h += `<div class="row"><span>Sea access</span><span>${pr.coast ? 'Coastal' : 'Inland'}</span></div>`;
     if (S.prov.fall[p] > 1) h += `<div class="row"><span>Fallout</span><span style="color:var(--red)">${Math.round(S.prov.fall[p])}% — output reduced</span></div>`;
     if (S.prov.occ[p] > 0) h += `<div class="row"><span>Being captured</span><span style="color:var(--red)">${Math.round(S.prov.occ[p] * 100)}% by ${esc(nm(this.G, S.prov.occBy[p]))}</span></div>`;
@@ -282,6 +284,37 @@ export class UI {
     }
     return h + `<p class="note">With the bridges down over a major river, vehicles need a Bridging Unit to cross and infantry go over in boats. Attacking straight across a river with no bridge is an assault crossing: heavy losses for the first day.</p></div>`;
   }
+  // military infrastructure on this province's borders: what's built, what's being built, what you could build
+  worksHTML(p) {
+    const { S, W } = this.G; const P = this.P; const mine = S.prov.o[p] === P;
+    const es = W.edges[p].filter(e => !e.sea && e.mv);
+    const builds = (S.builds || []).filter(c => !c.done && (c.from === p || c.to === p));
+    const built = es.filter(e => e.wk && WORK_ORDER.some(k => e.wk[k]));
+    const crew = S.armies.some(a => a.o === P && a.loc === p && !a.path.length && a.u.some(u => u.t === 'engineer'));
+    if (!built.length && !builds.length && !mine) return '';
+    let h = `<div class="sec"><h3>Military works</h3>`;
+    for (const e of built) {
+      const w = e.wk; const tags = WORK_ORDER.filter(k => w[k]).map(k => `${WORKS[k].name}${w.cut && w.cutKind === k ? ' <b style="color:var(--red)">(cut)</b>' : ''}`).join(' · ');
+      const enemy = atWar(this.G, P, S.prov.o[p]) || atWar(this.G, P, S.prov.o[e.to]);
+      const btns = enemy ? WORK_ORDER.filter(k => w[k] && k !== 'bridge').map(k => `<button class="mini" data-act="wstrike" data-to="${e.to}" data-k="${k}">Strike ${WORKS[k].name.toLowerCase()}</button>`).join('') : '';
+      h += `<div class="row"><span>→ ${esc(W.provinces[e.to].n)}</span><span>${tags}${btns}</span></div>`;
+    }
+    for (const c of builds) {
+      const pct = Math.round((1 - c.left / c.total) * 100);
+      h += `<div class="opcard"><div class="row"><span><b>${esc(WORKS[c.kind].name)}</b> ${esc(W.provinces[c.from].n)} → ${esc(W.provinces[c.to].n)}</span><span>${pct}%</span></div><div class="opbar"><i style="width:${pct}%"></i></div><p class="note">${c.wait ? `<b style="color:var(--red)">Halted: ${esc(c.wait)}.</b> ` : ''}about ${Math.ceil(c.left / 24)} days left${c.o === P ? '' : ` · ${esc(nm(this.G, c.o))}`}</p>${c.o === P ? `<div class="actions"><button data-act="wcancel" data-id="${c.id}">Stop work</button></div>` : ''}</div>`;
+    }
+    if (mine) {
+      const n = S.nations[P]; let rows = '';
+      for (const e of es) {
+        const opts = WORK_ORDER.map(k => [k, workProblem(this.G, P, p, e.to, k)]).filter(([k, why]) => !/Already|No bridge needed|Tunnels are for|Needs a road or tunnel/.test(why || ''));
+        if (!opts.length) continue;
+        const kind = e.mv.mountain ? (e.mv.road ? 'mountain road' : 'no road') : e.mv.hill ? 'hills' : e.blown ? 'bridges blown' : 'open';
+        rows += `<div class="row wrow"><span>→ ${esc(W.provinces[e.to].n)} <small>(${kind})</small></span><span>${opts.map(([k, why]) => `<button class="mini" data-act="wbuild" data-to="${e.to}" data-k="${k}" ${why ? `disabled title="${esc(why)}"` : `title="${esc(WORKS[k].desc)} · ${Math.round(buildTime(this.G, n, e, k) / 24)} days · ${Object.entries(WORKS[k].cost).map(([r, v]) => `${v} ${r}`).join(', ')}"`}>${esc(WORKS[k].name)}</button>`).join('')}</span></div>`;
+      }
+      if (rows) h += `<details class="ulist" ${crew ? 'open' : ''}><summary>Build on a border${crew ? '' : ' (bring Engineers here)'}</summary>${rows}</details>`;
+    }
+    return h + `<p class="note">Works stay with the ground: whoever holds the province uses them. Aircraft can destroy roads, railways and bridges (tunnel portals close for a month); enemy special forces can cut roads and railways for days. Hover a button for time and cost.</p></div>`;
+  }
   armyHTML(a) {
     const { S, W } = this.G; const mine = a.o === this.P; const n = S.nations[a.o];
     const dom = armyDomain(a); const dest = a.path.length ? a.path[a.path.length - 1] : null;
@@ -319,7 +352,7 @@ export class UI {
   opsSectionHTML(a) {
     const { S, W } = this.G; const ops = S.ops || []; const cur = ops.find(o => o.army === a.id && !o.done);
     if (cur) return `<div class="sec"><h3>Crossing operation</h3>${this.opCardHTML(cur)}</div>`;
-    const closed = W.edges[a.loc].filter(e => !e.sea && e.mv && e.mv.v === 0);
+    const closed = W.edges[a.loc].filter(e => !e.sea && e.mv && e.mv.v === 0 && !(e.wk && (e.wk.road || e.wk.tunnel) && !e.wk.cut));
     if (!closed.length || !a.u.some(u => ['armor', 'mech', 'artillery', 'airdef', 'bridging'].includes(u.t))) return '';
     let h = `<div class="sec"><h3>Roadless borders</h3><p class="note">Vehicles can't drive into these provinces. A crossing operation can haul them over.</p>`;
     for (const e of closed) {
@@ -393,6 +426,9 @@ export class UI {
       case 'move': this.setMove(true); return;
       case 'stop': v.a.path = []; v.a.prog = 0; break;
       case 'opplan': this.opPlanModal(v.a, +b.dataset.to); return;
+      case 'wbuild': r = startWork(G, this.P, v.p, +b.dataset.to, b.dataset.k); if (r.ok) { sfx('build'); this.toast(r.msg); this.map.invalidate(); } break;
+      case 'wcancel': { const c = (G.S.builds || []).find(x => x.id === +b.dataset.id); if (c) cancelWork(G, c); break; }
+      case 'wstrike': r = strikeWork(G, this.P, v.p, +b.dataset.to, b.dataset.k, atWar); if (r.hit) { sfx('nuke'); this.toast(r.msg); this.map.invalidate(); } else if (r.msg) { sfx('alert'); this.toast(r.msg, true); r = null; } break;
       case 'blow': r = demolish(G, this.P, v.p, +b.dataset.to); if (r.ok) { sfx('shelling'); this.toast(r.msg); this.map.invalidate(); } break;
       case 'bstrike': r = strike(G, this.P, v.p, +b.dataset.to, atWar); if (r.hit) { sfx('nuke'); this.toast(r.msg); this.map.invalidate(); } else if (r.msg && !r.hit && r.p != null) { sfx('alert'); this.toast(r.msg, true); r = null; } break;
       case 'opcancel': { const op = (G.S.ops || []).find(o => o.id === +b.dataset.id); if (op) cancelOp(G, op, 'by your order'); if (op?.stranded && !op.done) this.toast("The start of the line has fallen: they can't come back. Push through instead.", true); break; }

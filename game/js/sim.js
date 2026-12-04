@@ -5,6 +5,7 @@ import { aiDaily, aiOnWarDeclared, aiNuclearResponse } from './ai.js';
 import { armyMobility, moveMul, blockReason, exposed } from './terrain.js';
 import { tickOps } from './ops.js';
 import { syncBridges, riverAssault, assaulting, setEmitter } from './bridges.js';
+import { syncWorks, tickWorks, sabotageWorks, railIncome, setWorksEmitter } from './works.js';
 
 export const PRICE_T = [0, 1, 0.9, 0.6, 0.4, 0.25];
 const NB = BLD_ORDER.length;
@@ -13,7 +14,7 @@ const NB = BLD_ORDER.length;
 export function makeG(W, S) {
   const G = { W, S, rnd: rng(S), warSet: new Set(), listeners: [], btl: new Set() };
   if (!S.op0) S.op0 = S.op.slice();
-  refreshWars(G); syncBridges(G); setEmitter(emit);
+  refreshWars(G); syncBridges(G); syncWorks(G); setEmitter(emit); setWorksEmitter(emit);
   return G;
 }
 export function emit(G, ev) { for (const f of G.listeners) try { f(ev); } catch (e) { console.error(e); } }
@@ -328,7 +329,7 @@ function nukeImpact(G, m, fxDelay = 0) {
 // ---------- simulation ----------
 export function tick(G) {
   const { S } = G; S.t++;
-  moveArmies(G); combat(G); occupation(G); tickOps(G);
+  moveArmies(G); combat(G); occupation(G); tickOps(G); tickWorks(G);
   for (let p = 0; p < G.W.P; p++) if (S.prov.q[p].length) processQueue(G, p, 1);
   for (const m of S.missiles.filter(m => m.t1 <= S.t)) nukeImpact(G, m);
   S.missiles = S.missiles.filter(m => m.t1 > S.t);
@@ -520,6 +521,8 @@ function daily(G) {
     // recovery
     if (S.prov.fall[p] > 0) S.prov.fall[p] = Math.max(0, S.prov.fall[p] * 0.996 - 0.02);
   }
+  for (const [o, v] of Object.entries(railIncome(G))) agg[o].money += v; // railways between your provinces carry trade
+  sabotageWorks(G, atWar);
   // upkeep
   const upk = new Array(N).fill(0), oilUse = new Array(N).fill(0);
   for (const a of S.armies) for (const u of a.u) { const U = UNITS[u.t]; upk[a.o] += U.upkeep * Math.sqrt(PRICE_T[S.nations[a.o].tier]); oilUse[a.o] += (U.cost.oil || 0) * 0.03; }
