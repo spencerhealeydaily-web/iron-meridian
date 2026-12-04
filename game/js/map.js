@@ -2,6 +2,7 @@
 import { UNITS } from './data.js';
 import { getB } from './state.js';
 import { drawSymbol, stackType, echelon } from './symbols.js';
+import { opProgress, STAGES } from './ops.js';
 import { atWar, allied, hasTreaty, op, armyDomain, findPath, extendMove, pathDays, displayProg, armyStrength, routeBlock } from './sim.js';
 
 const TAU = Math.PI * 2;
@@ -285,6 +286,7 @@ export class MapView {
     // screen space overlays
     ctx.setTransform(d, 0, 0, d, 0, 0);
     this.drawLabels(ctx);
+    this.drawOps(ctx, now);
     this.drawArmies(ctx);
     this.drawBattles(ctx, now);
     this.drawFloats(ctx, now);
@@ -395,6 +397,21 @@ export class MapView {
         ctx.fillStyle = '#c8322b'; ctx.fillRect(bx, by, bw, 4); ctx.fillStyle = '#2f6fd6'; ctx.fillRect(bx, by, bw * f, 4); ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1; ctx.strokeRect(bx, by, bw, 4);
       }
       this.battleRects.push({ x, y, r: R + (this.coarse ? 10 : 4), p });
+    }
+  }
+  // crossing operations: a dashed haul line over the mountains with a winch marker and progress
+  drawOps(ctx, now) {
+    const { S, W } = this.G; const ops = (S.ops || []).filter(o => !o.done && (o.o === S.player || allied(this.G, o.o, S.player))); if (!ops.length) return;
+    for (const op of ops) {
+      const a = W.provinces[op.from], b = W.provinces[op.to]; const [x0, y0] = this.toScreen(a.x, a.y), [x1, y1] = this.toScreen(b.x, b.y);
+      const mx = (x0 + x1) / 2, my = (y0 + y1) / 2 - Math.hypot(x1 - x0, y1 - y0) * 0.25;
+      ctx.save(); ctx.setLineDash([7, 5]); ctx.lineDashOffset = -now / 50; ctx.lineWidth = 3; ctx.strokeStyle = op.wait ? '#d2473b' : '#e0a526';
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke(); ctx.restore();
+      const t = Math.min(0.97, opProgress(op)); const px = (1 - t) ** 2 * x0 + 2 * (1 - t) * t * mx + t * t * x1, py = (1 - t) ** 2 * y0 + 2 * (1 - t) * t * my + t * t * y1;
+      ctx.beginPath(); ctx.arc(px, py, 8, 0, Math.PI * 2); ctx.fillStyle = '#1b1d20'; ctx.fill(); ctx.strokeStyle = '#e0a526'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = '#e0a526'; ctx.beginPath(); ctx.moveTo(px - 4, py + 3); ctx.lineTo(px - 4, py - 4); ctx.lineTo(px + 4, py - 4); ctx.moveTo(px + 2, py - 4); ctx.lineTo(px + 2, py + 1); ctx.stroke();
+      const st = STAGES[op.stage]; const lbl = op.wait ? 'Halted' : st.k === 'haul' ? `Hauling ${op.moved}/${op.total}` : st.name;
+      this.tag(ctx, (x0 + x1) / 2, my + 6, lbl, op.wait ? '#3a1210' : '#2a1f08', op.wait ? '#ffd3cf' : '#ffe2a8');
     }
   }
   // floating damage numbers: hits = [{loc, o, d}] from the sim, merged per province and side

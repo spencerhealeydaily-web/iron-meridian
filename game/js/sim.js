@@ -3,6 +3,7 @@ import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL } from './
 import { rng, getB, setB, addLog, newArmy, fmtDate } from './state.js';
 import { aiDaily, aiOnWarDeclared, aiNuclearResponse } from './ai.js';
 import { armyMobility, moveMul, blockReason, exposed } from './terrain.js';
+import { tickOps } from './ops.js';
 
 export const PRICE_T = [0, 1, 0.9, 0.6, 0.4, 0.25];
 const NB = BLD_ORDER.length;
@@ -228,13 +229,14 @@ export function splitByType(G, army) {
   return out;
 }
 // can b be folded into a? same owner, same province, same domain, neither halfway along a road
-export function canMerge(a, b) { return a !== b && a.o === b.o && a.loc === b.loc && armyDomain(a) === armyDomain(b) && !a.prog && !b.prog && a.u.length && b.u.length; }
+const busyArmy = (G, a) => !!G?.S.ops?.some(o => !o.done && o.army === a.id); // running a crossing operation
+export function canMerge(a, b, G) { return a !== b && a.o === b.o && a.loc === b.loc && armyDomain(a) === armyDomain(b) && !a.prog && !b.prog && a.u.length && b.u.length && !busyArmy(G, b); }
 export function mergeInto(G, a, b) {
-  if (!canMerge(a, b)) return false;
+  if (!canMerge(a, b, G)) return false;
   a.u.push(...b.u); b.u = []; G.S.armies = G.S.armies.filter(x => x.u.length); return true;
 }
 export function mergeAt(G, nat, loc) {
-  const here = G.S.armies.filter(a => a.o === nat && a.loc === loc && !a.path.length);
+  const here = G.S.armies.filter(a => a.o === nat && a.loc === loc && !a.path.length && !busyArmy(G, a));
   const byDom = {}; for (const a of here) (byDom[armyDomain(a)] ||= []).push(a);
   for (const list of Object.values(byDom)) { const [f, ...rest] = list; for (const r of rest) { f.u.push(...r.u); r.u = []; } }
   G.S.armies = G.S.armies.filter(a => a.u.length);
@@ -325,7 +327,7 @@ function nukeImpact(G, m, fxDelay = 0) {
 // ---------- simulation ----------
 export function tick(G) {
   const { S } = G; S.t++;
-  moveArmies(G); combat(G); occupation(G);
+  moveArmies(G); combat(G); occupation(G); tickOps(G);
   for (let p = 0; p < G.W.P; p++) if (S.prov.q[p].length) processQueue(G, p, 1);
   for (const m of S.missiles.filter(m => m.t1 <= S.t)) nukeImpact(G, m);
   S.missiles = S.missiles.filter(m => m.t1 > S.t);

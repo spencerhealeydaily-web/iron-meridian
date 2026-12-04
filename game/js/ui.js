@@ -10,6 +10,7 @@ import { neighborsOf } from './ai.js';
 import { talk, consult, claudeState, PROPOSAL_LABEL } from './claude.js';
 import { symbolURL, stackType, echelon } from './symbols.js';
 import { sfx, sound } from './sound.js';
+import { opProblem, opEstimate, startOp, cancelOp, opProgress, STAGES } from './ops.js';
 import { PLAYER_COLOR } from './map.js';
 
 const $ = s => document.querySelector(s);
@@ -284,16 +285,50 @@ export class UI {
     if (mine) {
       h += `<div class="actions"><button class="btn-blue" data-act="move">Move…</button>${a.path.length ? '<button data-act="stop">Stop</button>' : ''}</div>`;
       if (a.u.length > 1) h += `<div class="sec"><h3>Split</h3><div class="actions"><button data-act="split" ${nTake && nTake < a.u.length ? '' : 'disabled'}>Split off ${nTake || ''} ${nTake === 1 ? 'unit' : 'units'}</button><button data-act="half">Split in half</button>${types.length > 1 ? '<button data-act="bytype">One army per type</button>' : ''}</div>${a.path.length ? '<p class="note">Split-off units keep the current orders.</p>' : ''}</div>`;
-      const mates = S.armies.filter(b => canMerge(a, b));
+      const mates = S.armies.filter(b => canMerge(a, b, this.G));
       if (mates.length) {
         h += `<div class="sec"><h3>Merge</h3>`;
         for (const b of mates) h += `<div class="urow"><img class="sym" src="${symbolURL(stackType(b.u), 'friend')}" alt=""><div><b>${b.u.length} unit${b.u.length > 1 ? 's' : ''}</b><div class="note">${esc(this.mix(b))}</div></div><button data-act="mergeone" data-id="${b.id}">Merge in</button></div>`;
         h += `<div class="actions"><button data-act="merge">Merge all ${mates.length + 1} here</button></div></div>`;
       }
+      h += this.opsSectionHTML(a);
       h += `<p class="note">Drag the army onto a province to move it, or right-click a province (hold Shift to add a waypoint). Shift-drag on empty map to box-select several armies. Hover to preview the route and arrival time. On touch, drag the marker or press Move and tap. Armies heal in your territory; hospitals speed it up${getB(S, a.loc, 'hospital') ? ` — this province has a level ${getB(S, a.loc, 'hospital')} hospital` : ''}.</p>`;
     }
     h += `<div class="actions"><button data-act="prov" data-p="${a.loc}">Open province</button></div>`;
     return h;
+  }
+  // crossing operations for one army: the active one, and roadless borders it could cross
+  opsSectionHTML(a) {
+    const { S, W } = this.G; const ops = S.ops || []; const cur = ops.find(o => o.army === a.id && !o.done);
+    if (cur) return `<div class="sec"><h3>Crossing operation</h3>${this.opCardHTML(cur)}</div>`;
+    const closed = W.edges[a.loc].filter(e => !e.sea && e.mv && e.mv.v === 0);
+    if (!closed.length || !a.u.some(u => ['armor', 'mech', 'artillery', 'airdef', 'bridging'].includes(u.t))) return '';
+    let h = `<div class="sec"><h3>Roadless borders</h3><p class="note">Vehicles can't drive into these provinces. A crossing operation can haul them over.</p>`;
+    for (const e of closed) {
+      const why = opProblem(this.G, a, e.to); const rg = e.terr?.range >= 0 ? W.terrain.ranges[e.terr.range] : 'mountains';
+      h += `<div class="urow"><span></span><div><b>${esc(W.provinces[e.to].n)}</b><div class="note">${esc(rg)} · lowest crossing ~${e.terr.pass.toLocaleString()} m${why ? ` · <span style="color:var(--red)">${esc(why)}</span>` : ''}</div></div><button data-act="opplan" data-to="${e.to}" ${why ? 'disabled' : 'class="btn-blue"'}>Plan</button></div>`;
+    }
+    return h + `</div>`;
+  }
+  opCardHTML(op) {
+    const W = this.G.W; const st = op.done ? null : STAGES[op.stage]; const pct = Math.round(opProgress(op) * 100);
+    const hrs = st && st.h ? `${op.left} h left in this stage` : st ? `${op.moved} of ${op.total} vehicles across` : '';
+    const steps = STAGES.map((x, i) => `<span class="${op.done || i < op.stage ? 'did' : i === op.stage ? 'now' : ''}">${esc(x.name)}</span>`).join('');
+    return `<div class="opcard"><div class="row"><span><b>${esc(W.provinces[op.from].n)} → ${esc(W.provinces[op.to].n)}</b></span><span>${op.done ? esc(op.res) : pct + '%'}</span></div>
+      <div class="opbar"><i style="width:${pct}%"></i></div><div class="opsteps">${steps}</div>
+      <p class="note">${op.wait ? `<b style="color:var(--red)">Halted: ${esc(op.wait)}.</b> ` : ''}${esc(hrs)}${op.cargo.length ? ` · ${op.cargo.length} on the mountain now, exposed` : ''}</p>
+      ${op.done ? '' : `<div class="actions"><button data-act="opcancel" data-id="${op.id}">Call off</button></div>`}</div>`;
+  }
+  opPlanModal(a, to) {
+    const W = this.G.W; const est = opEstimate(this.G, a, to); const e = W.edges[a.loc].find(x => x.to === to);
+    const days = (est.hours / 24).toFixed(1); const rg = e.terr?.range >= 0 ? 'the ' + W.terrain.ranges[e.terr.range] : 'the mountains';
+    let h = `<div class="kick">Crossing operation</div><h2 class="ttl">${esc(W.provinces[a.loc].n)} → ${esc(W.provinces[to].n)}</h2>`;
+    h += `<p>There is no road over ${esc(rg)} here (lowest crossing about ${e.terr.pass.toLocaleString()} m). Your engineers will survey a route, build staging depots on both sides, then haul ${est.units} vehicle${est.units === 1 ? '' : 's'} across with ${esc(est.methods.map(m => ({ crane: 'cranes and winches', heli: 'heavy-lift helicopters', ropeway: 'the ropeway' })[m]).join(' and '))}, about ${est.perDay} a day.</p>`;
+    h += `<div class="row"><span>Time</span><span>about ${days} days</span></div><div class="row"><span>Cost</span><span>${est.cost.steel} steel · ${Math.round(est.cost.oil)} oil · $${est.cost.money.toFixed(2)}B</span></div>`;
+    h += `<ol class="opplan">${STAGES.map(s => `<li>${esc(s.name)}${s.h ? ` · ${s.h} h` : ''}</li>`).join('')}</ol>`;
+    h += `<p class="note">Vehicles on the line are out of their army and exposed on the mountain until they reassemble on the far side. Keep the army holding here, with its engineers, until the operation is done.${est.left.length ? ` Can't lift with this gear: ${esc(est.left.join(', '))} (they stay behind).` : ''} Foot troops can simply walk over.</p>`;
+    h += `<div class="actions"><button class="btn-blue" data-m="go">Begin operation</button><button data-m="no">Cancel</button></div>`;
+    this.modal(h, k => { if (k === 'go') { const r = startOp(this.G, a, to); this.closeModal(); if (!r.ok) { sfx('error'); this.toast(r.msg, true); } else { sfx('order'); this.toast(`Crossing operation under way: about ${days} days`); this.renderSide(); } } if (k === 'no') this.closeModal(); });
   }
   mix(a) { const c = {}; for (const u of a.u) c[u.t] = (c[u.t] || 0) + 1; return Object.entries(c).map(([t, n]) => `${n} ${UNITS[t].sym}`).join(' · '); }
   groupHTML(list) {
@@ -326,14 +361,16 @@ export class UI {
       case 'prov': this.openProvince(+b.dataset.p); return;
       case 'move': this.setMove(true); return;
       case 'stop': v.a.path = []; v.a.prog = 0; break;
+      case 'opplan': this.opPlanModal(v.a, +b.dataset.to); return;
+      case 'opcancel': { const op = (G.S.ops || []).find(o => o.id === +b.dataset.id); if (op) cancelOp(G, op, 'by your order'); break; }
       case 'take': { const t = b.dataset.t; v.take ||= {}; v.take[t] = Math.max(0, (v.take[t] || 0) + +b.dataset.d); this.renderSide(); return; }
       case 'split': { const na = splitCounts(G, v.a, v.take || {}); v.take = {}; if (na) { this.toast(`Split off ${na.u.length} unit${na.u.length > 1 ? 's' : ''}`); this.openGroup([v.a, na]); } return; }
       case 'half': { const idx = v.a.u.map((u, i) => i).filter(i => i % 2); const na = splitArmy(G, v.a, idx); if (na) this.openGroup([v.a, na]); return; }
       case 'bytype': { const out = splitByType(G, v.a); this.openGroup(out); return; }
       case 'mergeone': { const o = G.S.armies.find(x => x.id === +b.dataset.id); if (o && mergeInto(G, v.a, o)) this.toast(`Merged — ${v.a.u.length} units`); this.openArmy(v.a); return; }
-      case 'merge': { for (const o of G.S.armies.filter(x => canMerge(v.a, x))) mergeInto(G, v.a, o); this.openArmy(v.a); return; }
+      case 'merge': { for (const o of G.S.armies.filter(x => canMerge(v.a, x, G))) mergeInto(G, v.a, o); this.openArmy(v.a); return; }
       case 'gstop': for (const a of this.groupList()) { a.path = []; a.prog = 0; } break;
-      case 'gmerge': { const list = this.groupList(); const keep = []; for (const a of list) { if (!G.S.armies.includes(a)) continue; for (const o of list) if (G.S.armies.includes(o) && canMerge(a, o)) mergeInto(G, a, o); keep.push(a); } this.openGroup(keep.filter(a => G.S.armies.includes(a))); return; }
+      case 'gmerge': { const list = this.groupList(); const keep = []; for (const a of list) { if (!G.S.armies.includes(a)) continue; for (const o of list) if (G.S.armies.includes(o) && canMerge(a, o, G)) mergeInto(G, a, o); keep.push(a); } this.openGroup(keep.filter(a => G.S.armies.includes(a))); return; }
     }
     if (r && !r.ok) { sfx('error'); this.toast(r.msg, true); } else if (r && (act === 'build' || act === 'recruit' || act === 'rush')) sfx('build');
     this.renderSide(); this.renderTop();
@@ -426,6 +463,8 @@ export class UI {
     const en = enemiesOf(this.G, this.P);
     h += `<div class="row"><span>Your strength</span><span>${Math.round(nationStrength(this.G, this.P))}</span></div>`;
     for (const e of en) h += `<div class="row"><span>vs ${esc(nm(this.G, e))}</span><span style="color:var(--red)">${Math.round(nationStrength(this.G, e))}</span></div>`;
+    const ops = (S.ops || []).filter(o => o.o === this.P && (!o.done || S.t - o.t0 < 24 * 7));
+    if (ops.length) h += `<div class="sec"><h3>Crossing operations</h3>${ops.map(o => this.opCardHTML(o)).join('')}</div>`;
     h += `<div class="sec"><h3>Formations</h3>`;
     for (const a of mine) h += `<div class="nl" data-act="armyF" data-id="${a.id}"><i style="background:${PLAYER_COLOR}"></i><span>${a.u.length} ${armyDomain(a)} · ${esc(pn(this.G, a.loc))}</span><span class="note">${this.G.btl.has(a.loc) ? 'battle' : a.path.length ? '→ ' + esc(pn(this.G, a.path[a.path.length - 1])) : 'idle'}</span></div>`;
     if (!mine.length) h += `<p class="note">No forces. Open one of your provinces to recruit.</p>`;
@@ -460,6 +499,7 @@ export class UI {
     let r;
     switch (act) {
       case 'closeTab': this.openTab(null); return;
+      case 'opcancel': { const op = (S.ops || []).find(o => o.id === +b.dataset.id); if (op) cancelOp(G, op, 'by your order'); this.renderDrawer(); return; }
       case 'breport': this.battleReport(+b.dataset.id); return;
       case 'tech': r = buyTech(G, P, b.dataset.id); if (r.ok) this.toast(`Researched ${TECH_BY_ID[b.dataset.id].name}`); break;
       case 'nukeprod': this.me.nukeProd = b.checked; return;

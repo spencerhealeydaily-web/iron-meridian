@@ -112,12 +112,38 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   const { armyMobility } = await import('../game/js/terrain.js');
   check(armyMobility({ u: [{ t: 'infantry' }, { t: 'ropeway' }, { t: 'engineer' }] }) === 'foot' && armyMobility({ u: [{ t: 'infantry' }, { t: 'crane' }] }) === 'vehicle', 'ropeways and engineers climb on foot; cranes are vehicles');
 }
+// crossing operations
+{
+  const { newArmy } = await import('../game/js/state.js'); const ops = await import('../game/js/ops.js');
+  const pv = n => W.provinces.find(p => p.n === n); const chn = W.cidx.CHN; const xj = pv('Xinjiang'), xz = pv('Xizang'); const cn = S.nations[chn];
+  cn.steel += 200; cn.oil += 200; cn.money += 50;
+  const army = newArmy(S, chn, xj.id, ['armor', 'armor', 'mech', 'artillery', 'engineer', 'crane', 'heli']);
+  check(ops.opProblem(G, army, xz.id) === null, 'China can run a crossing operation from Xinjiang into Tibet');
+  const est = ops.opEstimate(G, army, xz.id); check(est.units === 4 && est.hours > 96, `estimate: ${est.units} vehicles, ${(est.hours / 24).toFixed(1)} days`);
+  const steel0 = cn.steel; const r = ops.startOp(G, army, xz.id); check(r.ok, 'operation started');
+  advance(G, 30); check(r.op.stage === 1, 'survey done after a day, depots under way'); check((r.op.spent?.steel || 0) >= 8, 'staging depots cost steel');
+  let guard = 0; while (!r.op.done && guard++ < 24 * 20) { advance(G, 1); if (r.op.stage === 2 && r.op.cargo.length && !r.op._seen) { r.op._seen = true; check(!army.u.includes(r.op.cargo[0]), 'units on the line have left their army (exposed)'); } }
+  const far = S.armies.find(x => x.id === r.op.farArmy);
+  check(r.op.res === 'done' && far && far.loc === xz.id && far.u.length === 4 && far.u.filter(u => u.t === 'armor').length === 2, `tanks reassembled in Tibet after ${((S.t - r.op.t0) / 24).toFixed(1)} days`);
+  check(army.u.some(u => u.t === 'crane') && army.u.some(u => u.t === 'engineer'), 'cranes and engineers stay at the start of the line');
+  const heliOnly = newArmy(S, chn, xj.id, ['armor', 'engineer', 'heli']);
+  check(/tanks need cranes/.test(ops.opProblem(G, heliOnly, xz.id) || ''), "helicopters can't lift main battle tanks");
+  const noEng = newArmy(S, chn, xj.id, ['armor', 'crane']); check(/Engineers/.test(ops.opProblem(G, noEng, xz.id) || ''), 'operations need engineers');
+  const second = newArmy(S, chn, xj.id, ['armor', 'armor', 'armor', 'engineer', 'crane']); const r2 = ops.startOp(G, second, xz.id);
+  let g2 = 0; while (r2.op.cargo.length < 1 && g2++ < 24 * 10) advance(G, 1);
+  const onLine = r2.op.cargo.length; ops.cancelOp(G, r2.op, 'test');
+  check(onLine > 0 && second.u.filter(u => u.t === 'armor').length === 3 && r2.op.done, 'calling off brings units on the line back');
+  const third = newArmy(S, chn, xj.id, ['armor', 'engineer', 'crane']); const r3 = ops.startOp(G, third, xz.id); third.u = third.u.filter(u => u.t !== 'engineer'); advance(G, 2);
+  check(/engineers/i.test(r3.op.wait || ''), 'the operation halts without engineers'); ops.cancelOp(G, r3.op);
+  for (const x of [army, far, heliOnly, noEng, second, third]) if (x) x.u = []; S.armies = S.armies.filter(a => a.u.length);
+}
 const t1 = Date.now(); advance(G, 24 * 10); console.log('10 days in', Date.now() - t1, 'ms');
 console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[target.id].toFixed(2));
 // battle records: stage a fight in an enemy province and see it recorded and resolved
 {
   const { newArmy } = await import('../game/js/state.js');
   const spot = W.provinces.find(p => p.c === nbCode && !S.armies.some(a => a.loc === p.id)) || target;
+  if (!atWar(G, P, nb)) declareWar(G, P, nb, 'test');
   const mine = newArmy(S, P, spot.id, ['infantry', 'infantry', 'artillery']); const foe = newArmy(S, nb, spot.id, ['infantry']);
   advance(G, 3);
   const b = S.battles?.[spot.id]; const sd = b && b.sides[P];

@@ -446,3 +446,49 @@ Other details:
 - Tests: sim checks (tech gating, air base for helicopters, each unit's effect,
   mobility of ropeways vs cranes) and UI check `tests/ui/eng_units.py` (recruit list,
   queueing engineers, army panel roles). Everything passes.
+
+## 2026-12-04: Session 14, v0.14 crossing operations
+
+**Context:** an earlier session (2026-12-03 16:55) started a batch of five, finished
+sessions 10–13, and left this item uncommitted, with its LOCK on main. This session took
+over the stale lock, checked that sessions 10–13 pass every test and match the live
+artifact, then restored and finished the orphaned work.
+
+**Built:** `game/js/ops.js` (no DOM).
+- **Requirements:** a holding army on a border closed to vehicles (`e.mv.v === 0`) with
+  Mountain Engineering, Engineers, and lifting gear (`opProblem` explains what's
+  missing).
+- **Stages:**
+  - Survey: 24 h.
+  - Staging depots: 48 h; 8 steel, 4 oil, $0.3B.
+  - Haul: per vehicle 2 oil and $0.05B.
+    - Crane & Winch rigs carry anything (tanks first), 1 per day.
+    - Heavy-lift helicopters carry mech, artillery, air defense, and bridging, 1.5 per
+      day.
+    - Ropeways carry light guns and launchers, 0.7 per day.
+  - Descend and reassemble: 24 h.
+  - Rapid Tunneling makes the timed stages 30% faster.
+- **During the operation:** hauled units leave their army and sit in `op.cargo`, exposed
+  on the mountain, then reassemble as a new army on the far side. The operation halts
+  (`op.wait`) if the army moves, loses its engineers, or runs out of resources.
+  Calling it off brings cargo back to the start side.
+- **Integration:** `tickOps` runs hourly. Armies running an operation can't be merged,
+  and the AI leaves them holding.
+- **UI:**
+  - the army panel lists "Roadless borders" with a Plan button, or the reason it's not
+    possible;
+  - a plan modal with time, cost, stages, and what can't be lifted;
+  - an operation card (progress bar, stage chips, halts, Call off) in the army panel and
+    the Military tab;
+  - on the map, an animated haul line over the range with a winch marker and stage
+    label;
+  - toasts on stage changes and completion.
+- **Tests:**
+  - sim: a full China Xinjiang→Tibet operation with tanks reassembling in Tibet, the
+    estimate, depot cost, cargo leaving the army, helicopters unable to lift MBTs,
+    engineers required, calling off, and halting without engineers;
+  - UI: `tests/ui/crossing_op.py`, added to `run_all.sh`;
+  - everything passes.
+
+**Next:** enemy interaction with operations (strikes on staging, sabotage, ambush of
+cargo, stranded units).

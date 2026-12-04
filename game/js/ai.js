@@ -43,7 +43,8 @@ export function aiDaily(G, i) {
   }
 
   // --- armies ---
-  const mine = S.armies.filter(a => a.o === i);
+  const busy = new Set((S.ops || []).filter(o => !o.done).map(o => o.army)); // armies running a crossing operation hold position
+  const mine = S.armies.filter(a => a.o === i && !busy.has(a.id));
   if (war) {
     for (const a of mine) {
       if (a.path.length) continue; if (G.btl.has(a.loc)) continue;
