@@ -56,7 +56,8 @@ function haulHour(acc, L, k, rem, canPay) {
 export function opProblem(G, a, to) {
   const { S, W } = G; const n = S.nations[a.o]; const e = edgeOf(G, a.loc, to);
   if (!e) return 'Not a land border of this province';
-  if (!e.mv || e.mv.v > 0 || (e.wk && (e.wk.road || e.wk.tunnel) && !e.wk.cut)) return 'Vehicles can already cross here by road';
+  const snowed = e.sn?.closed && !(e.wk?.tunnel && !e.wk.cut);
+  if (!e.mv || (!snowed && (e.mv.v > 0 || (e.wk && (e.wk.road || e.wk.tunnel) && !e.wk.cut)))) return 'Vehicles can already cross here by road';
   if (!canPass(G, a.o, S.prov.o[to])) return `You can't enter ${nm(G, S.prov.o[to])} territory`;
   if (a.path.length) return 'The army must be holding position';
   if (S_(G).some(o => o.army === a.id && !o.done)) return 'This army is already running an operation';

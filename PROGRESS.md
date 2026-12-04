@@ -641,3 +641,55 @@ rebuilding the Oder bridges. Also a new UI check, `tests/ui/works.py` (Colorado 
 Kansas railway). Everything passes.
 
 **Next:** climate and seasons.
+
+## 2026-12-04: Session 18, v0.18 climate and seasons
+
+**Built:** `game/js/seasons.js` (no DOM). Seasons are derived from the date (`START_DATE`
+plus `S.t`) and latitude, so nothing new is saved.
+- **Winter:** `winter(lat, doy)` peaks mid-January in the north and mid-July in the
+  south. The snowline is 4,500 m under 23°, 3,800 m to 30°, then 2,000 − 20 m per degree
+  (900 m minimum).
+- **Pass closures:** a mountain border's crossing height is 0 when a named road tunnel
+  exists (Mont Blanc, Fréjus, Gotthard…); otherwise the lowest named road crossing or the
+  border's pass height. Deep winter (above 0.45) and above the snowline: closed to
+  vehicles, foot ×0.5 with exposure unless the army has Cold-Weather Equipment or a
+  ropeway. Shoulder seasons slow it.
+  - December: 406 borders closed (Zoji La, Khunjerab, Great St Bernard Pass, Simplon
+    Pass road…; Brenner and the tunnels stay open). April: 0. July: 32 (the southern
+    Andes).
+- **Mud:** rasputitsa from day 75–130 and 285–330 in continental and subarctic lowlands
+  plus the East European plain north of 44° (Ukraine and southern Russia), and wet seasons
+  in South and Southeast Asia (Jun–Sep), the Sahel (Jun–Sep), and the southern tropics
+  (Dec–Mar). Effect: vehicles ×(1 − m), foot ×(1 − 0.4m) entering the province.
+- **Edges:** `updateSeasons(G)` refreshes `e.sn = {sv, sf, mv, mf, closed, why, snow,
+  mud}` on every land edge once a day (and in `makeG`).
+  - `moveMul`: a tunnel skips the snow part, never the mud.
+  - `exposed()` adds snowed passes; `blockReason` gives "Snowed shut"; a crossing
+    operation is allowed over a snowed-shut road pass.
+- **Weather wear** (daily, land armies):
+  - cold (polar, ice, or subarctic/highland/continental in deep winter) 2%/day × cold
+    without Cold-Weather Equipment;
+  - heat (desert in summer under 40°) 1.5%/day without Desert Equipment, vehicles ×1.3;
+  - at home (winter quarters) wear and healing are halved; abroad, armies under weather
+    wear don't heal;
+  - never below 20% strength.
+
+**UI:**
+- the date bar shows the season at your capital ("Dec 4, 2026 · Winter");
+- a province "Season" row with effects (mud, cold, heat, with or without gear, and the
+  number of passes snowed shut);
+- snowflakes on snowed-shut crossings from 1.2× zoom (named crossings at their real
+  spot);
+- route previews and orders explain the closure.
+
+**Tests:**
+- sim: Zoji La shut in January and open in July; the closure explained; foot can
+  struggle over; Brenner open; Aosta–Valais open through the road tunnels; rasputitsa
+  into Kursk; monsoon in Bihar; cold wear in Tibet and Cold-Weather Equipment preventing
+  it; desert heat; the daily tick applying wear to an army in enemy country;
+- the infrastructure tests now check the Kunlun road in summer, that it's snowed shut in
+  January, and that the tunnel stays open in January;
+- UI: `tests/ui/seasons.py`;
+- everything passes.
+
+**Next:** Supply lines.

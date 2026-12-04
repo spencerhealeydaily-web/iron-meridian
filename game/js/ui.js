@@ -12,6 +12,7 @@ import { symbolURL, stackType, echelon } from './symbols.js';
 import { sfx, sound } from './sound.js';
 import { isRiver, hasBridge, demolishProblem, demolish, strikeProblem, strike, strikersFor } from './bridges.js';
 import { WORKS, WORK_ORDER, workProblem, startWork, cancelWork, strikeWork, buildTime } from './works.js';
+import { provSeason } from './seasons.js';
 import { opProblem, opEstimate, startOp, cancelOp, opProgress, STAGES, opThreats, threatLevel, pushThrough } from './ops.js';
 import { PLAYER_COLOR } from './map.js';
 
@@ -87,7 +88,7 @@ export class UI {
       ['Uranium', fmtN(n.uranium), ''], ['Research', fmtN(n.rp) + ' RP', dl('rp')], ['Stability', Math.round(n.stab) + '%', ''], ...(n.warheads ? [['Warheads', String(n.warheads), '']] : []),
     ];
     $('#res').innerHTML = chips.map(([l, v, x]) => `<div class="rc"><b>${v}</b><small>${l} ${x}</small></div>`).join('');
-    $('#date').textContent = fmtDate(S.t);
+    $('#date').textContent = fmtDate(S.t) + ' · ' + provSeason(this.G.W, S.nations[this.P].cap, S.t).name;
     const sp = S.paused ? 0 : S.speed; for (const b of $('#speed').children) b.classList.toggle('on', +b.dataset.s === sp);
   }
   renderTicker() {
@@ -257,6 +258,11 @@ export class UI {
     h += `<div class="row"><span>Elevation</span><span>${t.e.toLocaleString()} m avg · ${t.mx.toLocaleString()} m high</span></div>`;
     h += `<div class="row"><span>Relief</span><span>${t.r.toLocaleString()} m${t.rg >= 0 ? ` · ${esc(T.ranges[t.rg])}` : ''}</span></div>`;
     h += `<div class="row"><span>Climate</span><span>${T.climate[t.cz]}</span></div>`;
+    { const ss = provSeason(W, p, this.G.S.t); const n = this.G.S.nations[this.P]; const fx = [];
+      if (ss.mud) fx.push(ss.mud + ': vehicles slowed'); if (ss.cold) fx.push(n.techs.includes('cold1') ? 'bitter cold (your troops have cold-weather gear)' : 'bitter cold: armies lose strength without Cold-Weather Equipment');
+      if (ss.hot) fx.push(n.techs.includes('desert1') ? 'desert heat (your troops have desert gear)' : 'desert heat: armies and vehicles wear down without Desert Equipment');
+      const shut = W.edges[p].filter(e => !e.sea && e.sn?.closed && !(e.wk?.tunnel && !e.wk.cut)).length; if (shut) fx.push(`${shut} pass${shut > 1 ? 'es' : ''} snowed shut to vehicles`);
+      h += `<div class="row"><span>Season</span><span>${esc(ss.name)}</span></div>${fx.length ? `<p class="note">${esc(fx.join('; '))}.</p>` : ''}`; }
     h += `<div class="lcbar">${bar}</div><p class="note">${esc(top)}</p>`;
     const xs = (pr.nbt || []).flatMap((e, i) => (e[7] || []).map(ci => [T.crossings[ci], pr.nb[i]])).concat((pr.seax || []).map(([q, ci]) => [T.crossings[ci], q]));
     if (xs.length) { h += `<div class="note"><b>Crossings:</b><ul class="borders">`; for (const [c, q] of xs) h += `<li>${esc(c.n)} → ${esc(W.provinces[q].n)} · ${c.k}${c.el > 400 ? `, ${c.el.toLocaleString()} m` : ''} · ${[c.road && 'road', c.rail && 'rail'].filter(Boolean).join(' + ') || 'footpath'}</li>`; h += `</ul></div>`; }

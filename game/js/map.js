@@ -287,6 +287,7 @@ export class MapView {
     // screen space overlays
     ctx.setTransform(d, 0, 0, d, 0, 0);
     this.drawLabels(ctx);
+    this.drawSnow(ctx);
     this.drawWorks(ctx, now);
     this.drawBlown(ctx);
     this.drawOps(ctx, now);
@@ -401,6 +402,21 @@ export class MapView {
       }
       this.battleRects.push({ x, y, r: R + (this.coarse ? 10 : 4), p });
     }
+  }
+  // passes snowed shut this season: a snowflake on the crossing (named ones at their real spot)
+  drawSnow(ctx) {
+    if (this.cam.k < 1.2) return; const { W } = this.G; const T = W.terrain; const seen = new Set();
+    ctx.save(); ctx.strokeStyle = '#eaf4ff'; ctx.lineCap = 'round';
+    W.edges.forEach((es, from) => { for (const e of es) {
+      if (e.sea || !e.sn?.closed || from > e.to || (e.wk?.tunnel && !e.wk.cut)) continue;
+      const c = (e.terr?.cross || []).map(i => T.crossings[i]).find(c => c.road);
+      let wx, wy; if (c) { wx = c.x; wy = c.y; } else { const a = W.provinces[from], b = W.provinces[e.to]; wx = (a.x + b.x) / 2; wy = (a.y + b.y) / 2; }
+      const [x, y] = this.toScreen(wx, wy); if (x < -10 || y < -10 || x > this.vw + 10 || y > this.vh + 10) continue;
+      const k = Math.round(x / 14) + ':' + Math.round(y / 14); if (seen.has(k)) continue; seen.add(k);
+      ctx.fillStyle = 'rgba(30,60,110,.75)'; ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill(); ctx.lineWidth = 1.6;
+      for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * 5.5, y - Math.sin(a) * 5.5); ctx.lineTo(x + Math.cos(a) * 5.5, y + Math.sin(a) * 5.5); ctx.stroke(); }
+    } });
+    ctx.restore();
   }
   // military works: railways (sleepers), military roads (brown), tunnels (portal arch), construction (dashed, with %)
   drawWorks(ctx, now) {

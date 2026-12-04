@@ -61,6 +61,11 @@ export function moveMul(e, mob, n, a) {
   if (e.sea || !e.mv) return 1; const m = e.mv; let x = mob === 'vehicle' ? m.v : m.f;
   const wk = e.wk ? worksMove(e, mob) : null; // roads, tunnels, bridges and railways built on this border
   if (wk) { const o = mob === 'vehicle' ? wk.v : wk.f; if (o != null) x = Math.max(x, o); x *= wk.x; }
+  if (e.sn) { // the season (seasons.js): snow on the pass, unless you go through a tunnel; mud where you are going
+    const tunnel = wk && e.wk.tunnel && !(e.wk.cut && e.wk.cutKind === 'tunnel');
+    if (!tunnel) { if (e.sn.closed && mob === 'vehicle') return 0; x *= mob === 'vehicle' ? e.sn.sv : e.sn.sf; }
+    x *= mob === 'vehicle' ? e.sn.mv : e.sn.mf;
+  }
   if (x <= 0) return 0;
   if (e.blown) { // bridges down: major rivers stop vehicles without pontoons; boats for the infantry
     const pont = brings(a, 'bridging');
@@ -75,7 +80,7 @@ export function moveMul(e, mob, n, a) {
   return Math.min(1, x);
 }
 // does this army suffer exposure on this edge? (high, trackless, no cold gear, no ropeway)
-export function exposed(e, n, a) { const w = e.wk && !e.wk.cut ? e.wk : null; return !!e.mv?.att && !has(n, 'cold1') && !brings(a, 'ropeway') && !(w && (w.road || w.tunnel)); }
+export function exposed(e, n, a) { const w = e.wk && !e.wk.cut ? e.wk : null; if (w?.tunnel) return false; const snowed = !!e.sn?.closed; return (!!e.mv?.att || snowed) && !has(n, 'cold1') && !brings(a, 'ropeway') && (snowed || !(w && w.road)); }
 
 // Readable reason an army can't take this edge (or null if it can)
 export function blockReason(W, a, from, e) {
@@ -84,6 +89,8 @@ export function blockReason(W, a, from, e) {
     const rv = e.terr?.river >= 0 ? W.terrain.rivers[e.terr.river] : 'the river';
     return { from, to: e.to, short: `Bridges blown: ${rv}`, msg: `The bridges over ${rv} between ${W.provinces[from].n} and ${W.provinces[e.to].n} are down. Vehicles need a Bridging Unit (pontoons) to cross; foot troops can go over in boats.` };
   }
+  const tunnelOpen = e.wk?.tunnel && !(e.wk.cut && e.wk.cutKind === 'tunnel');
+  if (e.sn?.closed && !tunnelOpen && (e.mv.v > 0 || (e.wk && e.wk.road))) return { from, to: e.to, short: 'Snowed shut', msg: `Winter: ${e.sn.why}. Vehicles can't get over until the snow clears; foot troops can struggle across (with losses unless they have Cold-Weather Equipment). A tunnel stays open all year.` };
   if (e.mv.v > 0 || (e.wk && (e.wk.road || e.wk.tunnel) && !e.wk.cut)) return null;
   const heavy = [...new Set(a.u.filter(u => mobilityOf(u.t) === 'vehicle').map(u => UNITS[u.t].name))].join(', ');
   return { from, to: e.to, short: `No road${e.terr.range >= 0 ? ': ' + W.terrain.ranges[e.terr.range] : ''}`, msg: `${heavy} can't cross from ${W.provinces[from].n} into ${W.provinces[e.to].n}: ${e.mv.why}. Foot troops can go; heavy units need a road or a crossing operation.` };

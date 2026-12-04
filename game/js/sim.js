@@ -6,6 +6,7 @@ import { armyMobility, moveMul, blockReason, exposed } from './terrain.js';
 import { tickOps } from './ops.js';
 import { syncBridges, riverAssault, assaulting, setEmitter } from './bridges.js';
 import { syncWorks, tickWorks, sabotageWorks, railIncome, setWorksEmitter } from './works.js';
+import { updateSeasons, wearToday } from './seasons.js';
 
 export const PRICE_T = [0, 1, 0.9, 0.6, 0.4, 0.25];
 const NB = BLD_ORDER.length;
@@ -14,7 +15,7 @@ const NB = BLD_ORDER.length;
 export function makeG(W, S) {
   const G = { W, S, rnd: rng(S), warSet: new Set(), listeners: [], btl: new Set() };
   if (!S.op0) S.op0 = S.op.slice();
-  refreshWars(G); syncBridges(G); syncWorks(G); setEmitter(emit); setWorksEmitter(emit);
+  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setEmitter(emit); setWorksEmitter(emit);
   return G;
 }
 export function emit(G, ev) { for (const f of G.listeners) try { f(ev); } catch (e) { console.error(e); } }
@@ -522,6 +523,13 @@ function daily(G) {
     if (S.prov.fall[p] > 0) S.prov.fall[p] = Math.max(0, S.prov.fall[p] * 0.996 - 0.02);
   }
   for (const [o, v] of Object.entries(railIncome(G))) agg[o].money += v; // railways between your provinces carry trade
+  // the season: passes close, mud comes and goes, and cold or heat wears down armies without the right gear
+  updateSeasons(G);
+  for (const a of S.armies) {
+    a._wear = 0; if (armyDomain(a) !== 'land') continue; const n = S.nations[a.o]; const w = wearToday(W, a.loc, S.t, n); if (!w.total) continue;
+    const owner = S.prov.o[a.loc]; const home = owner === a.o || allied(G, a.o, owner); a._wear = home ? 0.5 : 1; // winter quarters at home halve it
+    for (const u of a.u) { const m = maxHP(n, u.t); const hard = UNITS[u.t].cls === 'hard' && w.hot ? 1.3 : 1; u.hp = Math.max(m * 0.2, u.hp - m * w.total * hard * a._wear); } // frostbite, heatstroke, equipment wear; never below 20%
+  }
   sabotageWorks(G, atWar);
   // upkeep
   const upk = new Array(N).fill(0), oilUse = new Array(N).fill(0);
@@ -564,6 +572,7 @@ function daily(G) {
     const owner = S.prov.o[a.loc]; const friendly = owner === a.o || allied(G, a.o, owner);
     let h = friendly ? 3 : 1; if (hasT(n, 'med1')) h += 2; if (hasT(n, 'med3')) h += 3;
     if (friendly) h += getB(S, a.loc, 'hospital') * 4 * (hasT(n, 'med2') ? 1.5 : 1);
+    if (a._wear) { if (!friendly) continue; h *= 0.5; } // no recovering in the cold or heat abroad; half at home
     for (const u of a.u) u.hp = Math.min(maxHP(n, u.t), u.hp + maxHP(n, u.t) * h / 100);
   }
   // opinion drift toward baseline; soft power

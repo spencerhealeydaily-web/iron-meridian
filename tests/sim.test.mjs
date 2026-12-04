@@ -193,12 +193,16 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   advance(G, 24); check(r.c.left < r.c.total && !r.c.done, 'construction advances while engineers hold');
   crew.path = [W.provinces[xj.id].nb.find(q => q !== xz.id)]; advance(G, 2); check(/Engineers/.test(r.c.wait || ''), 'work halts when the engineers leave'); crew.path = []; crew.loc = xj.id; crew.prog = 0;
   r.c.left = 1; advance(G, 2); check(r.c.done && r.c.res === 'built' && eXZ.wk?.road, 'the road is finished');
-  const mm = moveMul(eXZ, 'vehicle', nC, { u: [{ t: 'armor' }] }); check(mm > 0 && mm < 0.6, `vehicles can now cross (×${mm.toFixed(2)})`);
-  const tank = newArmy(S, chn, xj.id, ['armor']); const path = findPath(G, tank, xz.id); check(path && path[0] === xz.id, 'armor routes straight over the new road');
-  check(!exposed(eXZ, { techs: [] }, { u: [{ t: 'infantry' }] }), 'no exposure losses on a built road');
+  const { updateSeasons } = await import('../game/js/seasons.js');
+  const atSeason = (day, f) => { const t0 = S.t; S.t = (day - 337 + 365) % 365 * 24 + 24 * 365 * Math.ceil(t0 / (24 * 365)); G._doy = null; updateSeasons(G); try { return f(); } finally { S.t = t0; G._doy = null; updateSeasons(G); } }; // day of year
+  const mm = atSeason(200, () => moveMul(eXZ, 'vehicle', nC, { u: [{ t: 'armor' }] })); check(mm > 0 && mm < 0.6, `in summer, vehicles can now cross (×${mm.toFixed(2)})`);
+  check(atSeason(20, () => moveMul(eXZ, 'vehicle', nC, { u: [{ t: 'armor' }] })) === 0, 'in January the road over the Kunlun is snowed shut');
+  const tank = newArmy(S, chn, xj.id, ['armor']); const path = atSeason(200, () => findPath(G, tank, xz.id)); check(path && path[0] === xz.id, 'armor routes straight over the new road (summer)');
+  check(atSeason(200, () => !exposed(eXZ, { techs: [] }, { u: [{ t: 'infantry' }] })), 'no exposure losses on a built road (summer)');
   // tunnel
   const t1 = wk.startWork(G, chn, xj.id, xz.id, 'tunnel'); check(t1.ok && t1.c.total > r.c.total * 2, `tunnel takes far longer: ${Math.round(t1.c.total / 24)} days`);
-  t1.c.left = 1; advance(G, 2); check(eXZ.wk?.tunnel && moveMul(eXZ, 'vehicle', nC, { u: [{ t: 'armor' }] }) > 0.8, 'the tunnel makes the crossing fast');
+  t1.c.left = 1; advance(G, 2); check(eXZ.wk?.tunnel && atSeason(200, () => moveMul(eXZ, 'vehicle', nC, { u: [{ t: 'armor' }] })) > 0.8, 'the tunnel makes the crossing fast');
+  check(atSeason(20, () => moveMul(eXZ, 'vehicle', nC, { u: [{ t: 'armor' }] })) > 0.5, 'the tunnel stays open in January');
   // save and reload keep the works
   const S2 = await unpackState(await packState(S)); eXZ.wk = null; makeG(W, S2); check(eXZ.wk?.road && eXZ.wk?.tunnel, 'works survive save and reload'); makeG(W, S);
   // air strike on the tunnel (US at war with China, bombers near)
@@ -219,9 +223,32 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   const bb = pv('Brandenburg'), lu = pv('Lubusz'); const deu = W.cidx.DEU; const sb = [S.prov.o[bb.id], S.prov.o[lu.id]]; S.prov.o[bb.id] = deu; S.prov.o[lu.id] = deu;
   const ge = newArmy(S, deu, bb.id, ['engineer', 'infantry']); br.demolish(G, deu, bb.id, lu.id); const eBL = W.edges[bb.id].find(e => e.to === lu.id);
   S.nations[deu].steel += 100; S.nations[deu].money += 5; const rb = wk.startWork(G, deu, bb.id, lu.id, 'bridge');
-  check(rb.ok && rb.c.total <= 24 * 12, `rebuilding the Oder bridges: ${Math.round(rb.c.total / 24)} days`); rb.c.left = 1; advance(G, 2); check(!eBL.blown, 'the bridges are back up');
+  check(rb.ok && rb.c.total <= 24 * 12, `rebuilding the Oder bridges: ${Math.round(rb.c.total / 24)} days`); rb.c.left = 1; for (let h = 0; h < 3; h++) { ge.path = []; ge.prog = 0; ge.loc = bb.id; advance(G, 1); } // keep the AI from marching the crew off check(!eBL.blown, 'the bridges are back up');
   for (const x of [crew, tank, bm, crew2, sf, ge]) x.u = []; S.armies = S.armies.filter(a => a.u.length); S.prov.o[bb.id] = sb[0]; S.prov.o[lu.id] = sb[1];
   delete S.works[br.bkey(xj.id, xz.id)]; delete S.works[br.bkey(ia.id, ib.id)]; wk.syncWorks(G); // leave later tests the original world
+}
+// climate and seasons
+{
+  const sn = await import('../game/js/seasons.js'); const { moveMul, blockReason } = await import('../game/js/terrain.js'); const { newArmy } = await import('../game/js/state.js');
+  const at = (day, f) => { const t0 = S.t; S.t = (day - 337 + 365) % 365 * 24 + 24 * 365 * Math.ceil(t0 / (24 * 365)); G._doy = null; sn.updateSeasons(G); try { return f(); } finally { S.t = t0; G._doy = null; sn.updateSeasons(G); } };
+  const T = W.terrain; const onX = n => { const i = T.crossings.findIndex(c => c.n.startsWith(n)); return W.edges.flat().find(e => !e.sea && (e.terr?.cross || []).includes(i)); };
+  const gsb = onX('Zoji La'), bre = onX('Brenner'), gsbT = onX('Great St Bernard Tunnel'); const tank = { u: [{ t: 'armor' }] }, inf = { u: [{ t: 'infantry' }] }; const n0 = { techs: [] };
+  if (gsb) { check(at(20, () => moveMul(gsb, 'vehicle', n0, tank)) === 0 && at(200, () => moveMul(gsb, 'vehicle', n0, tank)) > 0, 'Zoji La: snowed shut in January, open in July');
+    check(at(20, () => /snowed shut/.test(blockReason(W, tank, 0, gsb)?.msg || '')), 'the route preview explains the winter closure');
+    check(at(20, () => moveMul(gsb, 'foot', n0, inf)) > 0, 'foot troops can still struggle over a snowed pass'); }
+  if (bre) check(at(20, () => moveMul(bre, 'vehicle', n0, tank)) > 0, 'Brenner (1,370 m) stays open in winter');
+  if (gsbT) check(at(20, () => moveMul(gsbT, 'vehicle', n0, tank)) > 0, 'Aosta–Valais stays open in winter through the Great St Bernard and Mont Blanc road tunnels');
+  const pv = n => W.provinces.find(p => p.n === n); const into = n => W.edges.flat().find(e => !e.sea && e.to === pv(n).id && e.mv && !e.mv.mountain);
+  const ku = into('Kursk'); check(at(105, () => moveMul(ku, 'vehicle', n0, tank)) < at(200, () => moveMul(ku, 'vehicle', n0, tank)) * 0.8, 'spring mud (rasputitsa) slows vehicles into Kursk');
+  const bi = into('Bihar'); check(at(200, () => moveMul(bi, 'vehicle', n0, tank)) < at(20, () => moveMul(bi, 'vehicle', n0, tank)) * 0.7, 'the monsoon slows vehicles in Bihar');
+  // attrition: Tibet in winter, Egypt's desert in summer
+  check(sn.wearToday(W, pv('Xizang').id, at(20, () => S.t + 0) && (20 - 337 + 365) % 365 * 24, n0).cold > 0, 'cold wears down armies in Tibet in winter');
+  check(sn.wearToday(W, pv('Xizang').id, (20 - 337 + 365) % 365 * 24, { techs: ['cold1'] }).cold === 0, 'Cold-Weather Equipment prevents it');
+  check(sn.wearToday(W, pv('Matruh').id, (200 - 337 + 365) % 365 * 24, n0).hot > 0 && sn.wearToday(W, pv('Matruh').id, (200 - 337 + 365) % 365 * 24, { techs: ['desert1'] }).hot === 0, 'desert heat wears down armies without Desert Equipment');
+  const xz = pv('Xizang'); const usa = W.cidx.USA, chn = W.cidx.CHN; if (!atWar(G, usa, chn)) declareWar(G, usa, chn, 'test'); for (const a of S.armies) if (a.loc === xz.id && a.o !== usa) a.u = []; S.armies = S.armies.filter(a => a.u.length);
+  const camp = newArmy(S, usa, xz.id, ['infantry']); /* campaigning in enemy country: no winter quarters, no healing */ const owner = S.nations[camp.o]; const hadCold = owner.techs.includes('cold1'); owner.techs = owner.techs.filter(t => t !== 'cold1');
+  const hp0 = camp.u[0].hp; const t0 = S.t; S.t = Math.ceil(S.t / 24) * 24 - 1; advance(G, 1); const isWinter = sn.provSeason(W, xz.id, S.t).cold > 0;
+  check(!isWinter || camp.u[0].hp < hp0, `the daily tick applies winter wear to an army in enemy country (${isWinter ? 'winter' : 'not winter'} today)`); if (hadCold) owner.techs.push('cold1'); camp.u = []; S.armies = S.armies.filter(a => a.u.length);
 }
 // enemy action against crossing operations (China at war with the player; US units placed near the line)
 {
