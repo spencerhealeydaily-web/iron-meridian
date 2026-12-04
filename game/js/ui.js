@@ -10,7 +10,7 @@ import { neighborsOf } from './ai.js';
 import { talk, consult, claudeState, PROPOSAL_LABEL } from './claude.js';
 import { symbolURL, stackType, echelon } from './symbols.js';
 import { sfx, sound } from './sound.js';
-import { opProblem, opEstimate, startOp, cancelOp, opProgress, STAGES } from './ops.js';
+import { opProblem, opEstimate, startOp, cancelOp, opProgress, STAGES, opThreats, threatLevel, pushThrough } from './ops.js';
 import { PLAYER_COLOR } from './map.js';
 
 const $ = s => document.querySelector(s);
@@ -316,8 +316,21 @@ export class UI {
     const steps = STAGES.map((x, i) => `<span class="${op.done || i < op.stage ? 'did' : i === op.stage ? 'now' : ''}">${esc(x.name)}</span>`).join('');
     return `<div class="opcard"><div class="row"><span><b>${esc(W.provinces[op.from].n)} → ${esc(W.provinces[op.to].n)}</b></span><span>${op.done ? esc(op.res) : pct + '%'}</span></div>
       <div class="opbar"><i style="width:${pct}%"></i></div><div class="opsteps">${steps}</div>
-      <p class="note">${op.wait ? `<b style="color:var(--red)">Halted: ${esc(op.wait)}.</b> ` : ''}${esc(hrs)}${op.cargo.length ? ` · ${op.cargo.length} on the mountain now, exposed` : ''}</p>
-      ${op.done ? '' : `<div class="actions"><button data-act="opcancel" data-id="${op.id}">Call off</button></div>`}</div>`;
+      <p class="note">${op.wait ? `<b style="color:var(--red)">Halted: ${esc(op.wait)}.</b> ` : ''}${esc(hrs)}${op.cargo.length ? ` · ${op.cargo.length} on the mountain now, exposed` : ''}${op.lost ? ` · <b>${op.lost} lost</b>` : ''}</p>
+      ${op.done ? '' : this.opThreatHTML(op)}
+      ${op.done ? '' : `<div class="actions">${op.cargo.length ? `<button class="${op.stranded ? 'btn-red' : ''}" data-act="oppush" data-id="${op.id}" title="Bring everything on the line straight down, disorganised">Push through (${op.cargo.length})</button>` : ''}<button data-act="opcancel" data-id="${op.id}">Call off</button></div>`}</div>`;
+  }
+  // what the enemy can do to this operation, in plain words
+  opThreatHTML(op) {
+    const t = opThreats(this.G, op); const lvl = threatLevel(t); const col = { none: 'var(--green)', low: 'var(--amber)', high: 'var(--red)', severe: 'var(--red)' }[lvl];
+    const bits = [];
+    if (t.airNet > 0) bits.push(`enemy aircraft in range (${t.air} vs your cover ${t.cover}) can strike the depots and the line`); else if (t.air) bits.push(`enemy aircraft in range are held off by your air cover (${t.cover} vs ${t.air})`);
+    const u = k => `${k} enemy unit${k === 1 ? '' : 's'}`; if (t.lz) bits.push(`${u(t.lz)} hold${t.lz === 1 ? 's' : ''} the landing zone: nothing can reassemble there`); else if (t.ambush) bits.push(`${u(t.ambush)} next to the landing zone can ambush the descent`);
+    if (t.sof) bits.push(`${t.sof} enemy special forces unit${t.sof === 1 ? '' : 's'} nearby: sabotage risk`);
+    if (t.startLost) bits.push('the start of the line has fallen');
+    const dep = op.stage >= 1 ? `<div class="row"><span>Depots</span><span>${Math.round(op.dep || 0)}%</span></div>` : '';
+    const ev = (op.events || []).slice(-3).reverse().map(e => `<li>${esc(fmtDate(e.t))}: ${esc(e.msg)}</li>`).join('');
+    return `<div class="row"><span>Threat</span><span style="color:${col};font-weight:700">${lvl}</span></div>${dep}${bits.length ? `<p class="note">${esc(bits.join('; '))}. Air defense in the army and your fighters nearby reduce air strikes.</p>` : ''}${ev ? `<ul class="borders">${ev}</ul>` : ''}`;
   }
   opPlanModal(a, to) {
     const W = this.G.W; const est = opEstimate(this.G, a, to); const e = W.edges[a.loc].find(x => x.to === to);
@@ -362,7 +375,8 @@ export class UI {
       case 'move': this.setMove(true); return;
       case 'stop': v.a.path = []; v.a.prog = 0; break;
       case 'opplan': this.opPlanModal(v.a, +b.dataset.to); return;
-      case 'opcancel': { const op = (G.S.ops || []).find(o => o.id === +b.dataset.id); if (op) cancelOp(G, op, 'by your order'); break; }
+      case 'opcancel': { const op = (G.S.ops || []).find(o => o.id === +b.dataset.id); if (op) cancelOp(G, op, 'by your order'); if (op?.stranded && !op.done) this.toast("The start of the line has fallen: they can't come back. Push through instead.", true); break; }
+      case 'oppush': { const op = (G.S.ops || []).find(o => o.id === +b.dataset.id); if (op) { r = pushThrough(G, op); if (r.ok) { this.toast(`Pushed through: ${r.army.u.length} vehicle${r.army.u.length === 1 ? '' : 's'} in ${pn(G, op.to)}`); this.map.ownersChanged?.(); } } break; }
       case 'take': { const t = b.dataset.t; v.take ||= {}; v.take[t] = Math.max(0, (v.take[t] || 0) + +b.dataset.d); this.renderSide(); return; }
       case 'split': { const na = splitCounts(G, v.a, v.take || {}); v.take = {}; if (na) { this.toast(`Split off ${na.u.length} unit${na.u.length > 1 ? 's' : ''}`); this.openGroup([v.a, na]); } return; }
       case 'half': { const idx = v.a.u.map((u, i) => i).filter(i => i % 2); const na = splitArmy(G, v.a, idx); if (na) this.openGroup([v.a, na]); return; }
@@ -500,6 +514,7 @@ export class UI {
     switch (act) {
       case 'closeTab': this.openTab(null); return;
       case 'opcancel': { const op = (S.ops || []).find(o => o.id === +b.dataset.id); if (op) cancelOp(G, op, 'by your order'); this.renderDrawer(); return; }
+      case 'oppush': { const op = (S.ops || []).find(o => o.id === +b.dataset.id); if (op) { const rr = pushThrough(G, op); if (rr.ok) this.toast(`Pushed through: ${rr.army.u.length} vehicle${rr.army.u.length === 1 ? '' : 's'} in ${pn(G, op.to)}`); } this.renderDrawer(); return; }
       case 'breport': this.battleReport(+b.dataset.id); return;
       case 'tech': r = buyTech(G, P, b.dataset.id); if (r.ok) this.toast(`Researched ${TECH_BY_ID[b.dataset.id].name}`); break;
       case 'nukeprod': this.me.nukeProd = b.checked; return;

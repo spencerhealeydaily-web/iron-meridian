@@ -492,3 +492,49 @@ artifact, then restored and finished the orphaned work.
 
 **Next:** enemy interaction with operations (strikes on staging, sabotage, ambush of
 cargo, stranded units).
+
+## 2026-12-04: Session 15, v0.15 enemy action against crossing operations
+
+**Built** (in `ops.js`): `opThreats(G, op)` is a pure read of the world, used by both
+the sim and the UI. `enemyHour` runs before each operation's hourly step.
+- **Air:** enemy bombers (radius 2,500 km, weight 1.5), drones (1,200 km, 1), and
+  fighters (900 km, 0.6), measured to either end or the midpoint of the line. Air defense
+  in the operating army (1.2 each) and allied fighters in range (0.8 each) cancel it
+  out.
+  - Strikes come at p = min(0.25, 0.02 × net) per hour. Each one knocks 15–35% off the
+    depots, can hit vehicles on the line, and can damage cranes and ropeways.
+  - When the depots reach 0% during haul or descend, the operation goes back to "Build
+    staging depots" and pays again.
+  - Depots build up during staging and repair slowly afterwards.
+- **Landing zone:** enemy ground units in the destination stop "Descend and reassemble"
+  (halted, with a reason), and the vehicles waiting at the top take fire. Enemies next to
+  the landing zone ambush the descent.
+- **Sabotage:** enemy special forces within two borders of either end. Work stops for
+  12–30 h and may damage a rig.
+- **Stranded:** if the start province falls, vehicles on the line can't go back
+  (calling off refuses). They lose 1.2–2.2% strength per hour. The operation is lost if
+  none survive.
+- **Push through** (`pushThrough`): everything on the line comes straight down at up to
+  70% strength, into battle if the landing zone is held.
+- **Logging:** each operation keeps its last 12 events. Strikes and ambushes add one log
+  line per 12 h; the rest are always logged.
+- **Emergent:** the AI does no special planning. Its aircraft, troops, and special
+  forces near the line create the threat by being there.
+
+**UI:**
+- the operation card shows the threat level (none, low, high, severe), depot %, a
+  plain-language list of dangers, the last three incidents, and Push through (red when
+  stranded);
+- the map line flashes red and reads "Under attack" or "Stranded!";
+- red toasts and sounds for strikes, depots lost, ambushes, sabotage, stranding, and
+  loss.
+
+**Tests:** sim checks for air threat, strikes, depots destroyed, air-defense cover, a
+held landing zone and then clearing it, sabotage, stranding with attrition and refused
+recall, and pushing through. The hostile units belong to the US, because Haiti can be
+conquered mid-test; each hour re-declares the war. Also a new UI check,
+`tests/ui/op_threats.py`. Everything passes. Note: under severe, uncovered air threat the
+depots fall faster than they're rebuilt and the haul never starts (intended: bring air
+defense).
+
+**Next:** rivers and bridges.

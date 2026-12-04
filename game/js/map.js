@@ -405,12 +405,13 @@ export class MapView {
     for (const op of ops) {
       const a = W.provinces[op.from], b = W.provinces[op.to]; const [x0, y0] = this.toScreen(a.x, a.y), [x1, y1] = this.toScreen(b.x, b.y);
       const mx = (x0 + x1) / 2, my = (y0 + y1) / 2 - Math.hypot(x1 - x0, y1 - y0) * 0.25;
-      ctx.save(); ctx.setLineDash([7, 5]); ctx.lineDashOffset = -now / 50; ctx.lineWidth = 3; ctx.strokeStyle = op.wait ? '#d2473b' : '#e0a526';
+      const hot = (op.events || []).some(e => this.G.S.t - e.t < 4 && e.kind !== 'pushed'); const flash = hot && Math.sin(now / 120) > 0;
+      ctx.save(); ctx.setLineDash([7, 5]); ctx.lineDashOffset = -now / 50; ctx.lineWidth = hot ? 4 : 3; ctx.strokeStyle = op.wait || flash ? '#d2473b' : '#e0a526';
       ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke(); ctx.restore();
       const t = Math.min(0.97, opProgress(op)); const px = (1 - t) ** 2 * x0 + 2 * (1 - t) * t * mx + t * t * x1, py = (1 - t) ** 2 * y0 + 2 * (1 - t) * t * my + t * t * y1;
       ctx.beginPath(); ctx.arc(px, py, 8, 0, Math.PI * 2); ctx.fillStyle = '#1b1d20'; ctx.fill(); ctx.strokeStyle = '#e0a526'; ctx.lineWidth = 2; ctx.stroke();
       ctx.strokeStyle = '#e0a526'; ctx.beginPath(); ctx.moveTo(px - 4, py + 3); ctx.lineTo(px - 4, py - 4); ctx.lineTo(px + 4, py - 4); ctx.moveTo(px + 2, py - 4); ctx.lineTo(px + 2, py + 1); ctx.stroke();
-      const st = STAGES[op.stage]; const lbl = op.wait ? 'Halted' : st.k === 'haul' ? `Hauling ${op.moved}/${op.total}` : st.name;
+      const st = STAGES[op.stage]; const lbl = op.stranded ? 'Stranded!' : op.wait ? 'Halted' : hot ? 'Under attack' : st.k === 'haul' ? `Hauling ${op.moved}/${op.total}` : st.name;
       this.tag(ctx, (x0 + x1) / 2, my + 6, lbl, op.wait ? '#3a1210' : '#2a1f08', op.wait ? '#ffd3cf' : '#ffe2a8');
     }
   }

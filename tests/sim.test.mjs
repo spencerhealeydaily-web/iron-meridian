@@ -137,6 +137,52 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   check(/engineers/i.test(r3.op.wait || ''), 'the operation halts without engineers'); ops.cancelOp(G, r3.op);
   for (const x of [army, far, heliOnly, noEng, second, third]) if (x) x.u = []; S.armies = S.armies.filter(a => a.u.length);
 }
+// enemy action against crossing operations (China at war with the player; US units placed near the line)
+{
+  const { newArmy } = await import('../game/js/state.js'); const ops = await import('../game/js/ops.js');
+  const pv = n => W.provinces.find(p => p.n === n); const chn = W.cidx.CHN; const xj = pv('Xinjiang'), xz = pv('Xizang'); const cn = S.nations[chn];
+  const FOE = W.cidx.USA; // a power that survives the test whoever the player is (Haiti can be conquered mid-test)
+  const war = () => { if (!atWar(G, FOE, chn)) declareWar(G, FOE, chn, 'test'); }; war();
+  const hours = n => { for (let i = 0; i < n; i++) { war(); advance(G, 1); } }; // keep the war going: small nations make peace fast
+  cn.steel += 500; cn.oil += 500; cn.money += 100;
+  const clean = () => { for (const a of S.armies) if ((a.loc === xz.id || a.loc === xj.id) && a.o !== chn) a.u = []; S.armies = S.armies.filter(a => a.u.length); };
+  // 1. bombers within range wreck the depots and the line
+  // hostile units go in Qinghai (Chinese territory, legal at war for any player) after clearing its garrison
+  const base = pv('Qinghai'); const clearBase = () => { for (const a of S.armies) if (a.loc === base.id && a.o === chn) a.u = []; S.armies = S.armies.filter(a => a.u.length); };
+  clean(); clearBase();
+  const bombers = newArmy(S, FOE, base.id, Array(12).fill('bomber'));
+  const a1 = newArmy(S, chn, xj.id, ['armor', 'armor', 'armor', 'mech', 'engineer', 'crane', 'crane']); const r1 = ops.startOp(G, a1, xz.id);
+  const t1 = ops.opThreats(G, r1.op); check(t1.airNet > 10 && ops.threatLevel(t1) !== 'none', `bombers in range threaten the line (air ${t1.air}, cover ${t1.cover})`);
+  let g = 0; while (!(r1.op.events || []).some(e => e.kind === 'strike') && g++ < 24 * 8) hours(1);
+  check((r1.op.events || []).some(e => e.kind === 'strike'), 'air strikes hit the operation');
+  let g1 = 0; while (!(r1.op.events || []).some(e => e.kind === 'depots') && g1++ < 24 * 20) hours(1);
+  check((r1.op.events || []).some(e => e.kind === 'depots'), 'repeated strikes destroy the depots and send the operation back to rebuilding');
+  // air defense and own fighters reduce the threat
+  const ad = newArmy(S, chn, xj.id, Array(6).fill('airdef')); a1.u.push(...ad.u); ad.u = []; S.armies = S.armies.filter(a => a.u.length);
+  check(ops.opThreats(G, r1.op).cover >= 7, 'air defense in the army counts as cover');
+  ops.cancelOp(G, r1.op); bombers.u = []; a1.u = []; S.armies = S.armies.filter(a => a.u.length);
+  // 2. an enemy-held landing zone stops reassembly
+  clean(); const a2 = newArmy(S, chn, xj.id, ['armor', 'engineer', 'crane']); const r2 = ops.startOp(G, a2, xz.id);
+  let g2 = 0; while (r2.op.stage < 3 && g2++ < 24 * 15) hours(1);
+  for (const x of S.armies) if (x.loc === xz.id && x.o === chn && x !== a2) x.u = []; S.armies = S.armies.filter(a => a.u.length); // an empty Tibet for the landing-zone test
+  const lz = newArmy(S, FOE, xz.id, ['infantry', 'infantry', 'infantry', 'armor', 'armor']); hours(30);
+  check(!r2.op.done && /Landing zone/.test(r2.op.wait || ''), 'enemy troops in the landing zone halt reassembly');
+  lz.u = []; S.armies = S.armies.filter(a => a.u.length); hours(30); check(r2.op.done && r2.op.res === 'done', 'once the landing zone is clear, the vehicles reassemble');
+  // 3. special forces sabotage
+  clean(); const a3 = newArmy(S, chn, xj.id, ['armor', 'armor', 'engineer', 'crane']); const r3 = ops.startOp(G, a3, xz.id);
+  clearBase(); const sf = newArmy(S, FOE, base.id, Array(8).fill('sof')); let g3 = 0; while (!(r3.op.events || []).some(e => e.kind === 'sabotage') && g3++ < 24 * 15) hours(1);
+  check((r3.op.events || []).some(e => e.kind === 'sabotage'), 'enemy special forces sabotage the line');
+  sf.u = []; ops.cancelOp(G, r3.op); a3.u = []; S.armies = S.armies.filter(a => a.u.length);
+  // 4. the start of the line falls: stranded, freezing, push through
+  clean(); const a4 = newArmy(S, chn, xj.id, ['armor', 'armor', 'armor', 'engineer', 'crane']); const r4 = ops.startOp(G, a4, xz.id);
+  let g4 = 0; while (r4.op.cargo.length < 2 && g4++ < 24 * 15) hours(1);
+  const owner0 = S.prov.o[xj.id]; S.prov.o[xj.id] = FOE; hours(1);
+  const hp0 = r4.op.cargo.reduce((t, u) => t + u.hp, 0); hours(6); const hp1 = r4.op.cargo.reduce((t, u) => t + u.hp, 0);
+  check(r4.op.stranded && hp1 < hp0, `stranded vehicles freeze on the mountain (${Math.round(hp0)} → ${Math.round(hp1)} hp)`);
+  ops.cancelOp(G, r4.op); check(!r4.op.done, "stranded vehicles can't be called back down a side the enemy holds");
+  const pr = ops.pushThrough(G, r4.op); check(pr.ok && pr.army.loc === xz.id && r4.op.res === 'pushed', `pushing through lands ${pr.army?.u.length} vehicles in Tibet`);
+  S.prov.o[xj.id] = owner0; pr.army.u = []; a4.u = []; S.armies = S.armies.filter(a => a.u.length);
+}
 const t1 = Date.now(); advance(G, 24 * 10); console.log('10 days in', Date.now() - t1, 'ms');
 console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[target.id].toFixed(2));
 // battle records: stage a fight in an enemy province and see it recorded and resolved

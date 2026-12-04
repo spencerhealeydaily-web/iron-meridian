@@ -72,6 +72,7 @@ function attach(S) {
     if (ev.type === 'nuke-launch' && ev.to === P) ui?.toast(`Incoming nuclear missiles from ${nm(G, ev.a)}!`, true);
     if (ev.type === 'nuke-impact') map?.invalidate();
     if (ev.type === 'hits') map?.addHits(ev.hits);
+    if (ev.type === 'op' && ev.op.o === P && !catchingUp && !ev.quiet && ['strike', 'depots', 'ambush', 'sabotage', 'stranded', 'lost'].includes(ev.ev)) { ui?.toast(ev.msg, true); sfx(ev.ev === 'strike' ? 'shelling' : 'alert'); }
     if (ev.type === 'op' && ev.op.o === P && !catchingUp) { if (ev.ev === 'done') { ui?.toast(`Crossing complete: ${ev.op.moved} vehicles reassembled in ${G.W.provinces[ev.op.to].n}`); } else if (ev.ev === 'stage') ui?.toast(`Crossing operation: ${G.W.provinces[ev.op.to].n} — next stage`); }
     if (!catchingUp) { // sounds
       if (ev.type === 'war' && (ev.a === P || ev.b === P)) sfx('war');
