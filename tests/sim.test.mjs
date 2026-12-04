@@ -137,6 +137,47 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   check(/engineers/i.test(r3.op.wait || ''), 'the operation halts without engineers'); ops.cancelOp(G, r3.op);
   for (const x of [army, far, heliOnly, noEng, second, third]) if (x) x.u = []; S.armies = S.armies.filter(a => a.u.length);
 }
+// rivers and bridges
+{
+  const br = await import('../game/js/bridges.js'); const { moveMul, armyMobility } = await import('../game/js/terrain.js');
+  const { newArmy, unpackState } = await import('../game/js/state.js'); const { findPath, moveArmy: mA, makeG } = await import('../game/js/sim.js');
+  const pv = n => W.provinces.find(p => p.n === n); const bb = pv('Brandenburg'), lu = pv('Lubusz'); const deu = W.cidx.DEU, pol = W.cidx.POL;
+  const eBL = W.edges[bb.id].find(e => e.to === lu.id), eLB = W.edges[lu.id].find(e => e.to === bb.id);
+  check(br.hasBridge(eBL) && eBL.mv.big && eBL.mv.v === 1, 'the Oder has bridges: no slowdown while they stand');
+  check(W.edges.flat().some(e => br.isRiver(e) && !br.hasBridge(e) && e.mv.v < 1), 'remote rivers have no bridges and slow movement');
+  for (const a of S.armies) if (a.loc === bb.id || a.loc === lu.id) a.u = []; S.armies = S.armies.filter(a => a.u.length);
+  const s0 = S.prov.o[bb.id], s1 = S.prov.o[lu.id]; S.prov.o[bb.id] = deu; S.prov.o[lu.id] = pol;
+  check(/troops/.test(br.demolishProblem(G, deu, bb.id, lu.id) || ''), 'blowing a bridge needs troops on your side');
+  const guard = newArmy(S, deu, bb.id, ['infantry', 'engineer']);
+  const r = br.demolish(G, deu, bb.id, lu.id); check(r.ok && eBL.blown && eLB.blown, 'German engineers blow the Oder bridges (both directions)');
+  const nD = S.nations[deu]; const tank = { u: [{ t: 'armor' }] }, pont = { u: [{ t: 'armor' }, { t: 'bridging' }] }, inf = { u: [{ t: 'infantry' }] };
+  check(moveMul(eLB, 'vehicle', nD, tank) === 0 && moveMul(eLB, 'vehicle', nD, pont) > 0 && moveMul(eLB, 'foot', nD, inf) > 0 && moveMul(eLB, 'foot', nD, inf) < 1, 'blown: tanks stop, pontoons get them over, infantry cross slowly by boat');
+  const tk = newArmy(S, deu, bb.id, ['armor', 'armor']); const mv = mA(G, tk, lu.id);
+  check(!mv.ok || !mv.ok === false && tk.path[0] !== lu.id, 'armor no longer routes straight across'); const blk = mA(G, { ...tk, path: [], loc: bb.id }, lu.id);
+  check(!findPath(G, tk, lu.id) || findPath(G, tk, lu.id)[0] !== lu.id, 'pathfinding avoids the blown crossing for armor');
+  // save and reload keep the bridges down
+  const str = await packState(S); const S2 = await unpackState(str); eBL.blown = false; const G2 = makeG(W, S2); check(eBL.blown && eLB.blown, 'blown bridges survive save and reload');
+  makeG(W, S); // back to this game's state
+  // assault crossing: Polish infantry cross the broken river straight into German troops
+  const atk = newArmy(S, pol, lu.id, ['infantry', 'infantry', 'infantry']); if (!atWar(G, pol, deu)) declareWar(G, pol, deu, 'test');
+  tk.path = []; tk.prog = 0; atk.path = [bb.id]; atk.prog = eLB.km - 0.5; advance(G, 1); // on the bank: arrives within the hour
+  check(atk.loc === bb.id && (atk.ford || 0) > S.t - 2, 'crossing a broken river into defenders is an assault crossing');
+  // air strikes on bridges (the US, with bombers in range, at war with Poland)
+  const usa = W.cidx.USA; if (!atWar(G, usa, pol)) declareWar(G, usa, pol, 'test');
+  const war2 = pv('Greater Poland'), ld = pv('Łódź'); const eGL = W.edges[war2.id]?.find(e => e.to === ld.id && br.hasBridge(e));
+  const tgt = eGL ? [war2.id, ld.id] : (() => { for (const p of W.provinces.filter(p => p.c === 'POL')) { const e = W.edges[p.id].find(e => br.hasBridge(e) && !e.blown); if (e) return [p.id, e.to]; } })();
+  const bombers = newArmy(S, usa, bb.id, Array(6).fill('bomber'));
+  check(br.strikersFor(G, usa, ...tgt) >= 6 && br.strikeProblem(G, usa, ...tgt, atWar) === null, 'US bombers in Germany can reach a Polish river bridge');
+  let hit = false; for (let d = 0; d < 6 && !hit; d++) { hit = br.strike(G, usa, ...tgt, atWar).hit; advance(G, 25); }
+  check(hit && br.isBlown(G, ...tgt), 'repeated air strikes drop the bridge');
+  // the AI blows bridges in front of an enemy massing across the river
+  const ai1 = pv('Masovian'); const eAI = W.edges[ai1.id].find(e => br.hasBridge(e) && !e.blown && S.prov.o[e.to] === pol);
+  for (const a of [tk, guard, bombers, atk]) a.u = []; S.armies = S.armies.filter(a => a.u.length);
+  S.prov.o[bb.id] = s0; S.prov.o[lu.id] = s1; br.clearBlown(G, bb.id, lu.id);
+  if (eAI) { const own = S.prov.o[ai1.id]; const def = newArmy(S, own, ai1.id, ['infantry']); const foe = newArmy(S, usa, eAI.to, ['armor', 'armor']); if (!atWar(G, usa, own)) declareWar(G, usa, own, 'test');
+    let k = 0; while (!eAI.blown && k++ < 10) { if (!atWar(G, usa, own)) declareWar(G, usa, own, 'test'); advance(G, 24); }
+    check(eAI.blown, `the AI blows the bridges in front of an enemy massing across the river (${ai1.n})`); def.u = []; foe.u = []; S.armies = S.armies.filter(a => a.u.length); }
+}
 // enemy action against crossing operations (China at war with the player; US units placed near the line)
 {
   const { newArmy } = await import('../game/js/state.js'); const ops = await import('../game/js/ops.js');
@@ -194,8 +235,8 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   advance(G, 3);
   const b = S.battles?.[spot.id]; const sd = b && b.sides[P];
   check(b && sd && sd.peak.infantry >= 2 && sd.dealt > 0 && b.sides[nb]?.taken > 0, 'battle recorded with forces and damage');
-  for (const u of foe.u) u.hp = 0.1; for (const a of S.armies) if (a.loc === spot.id && a.o !== P) for (const u of a.u) u.hp = 0.1;
-  advance(G, 2);
+  // weaken every defender each hour until the fight is over (AI reinforcements can walk in meanwhile)
+  for (let h = 0; h < 12 && S.battles?.[spot.id]; h++) { for (const a of S.armies) if (a.loc === spot.id && a.o !== P) for (const u of a.u) u.hp = 0.1; advance(G, 1); }
   const done = (S.battleLog || []).find(x => x.id === b?.id);
   check(done && done.res === 'won' && done.t1 >= done.t0 && done.sides[nb].lost.infantry >= 1, `battle resolved as ${done?.res}`);
   check(S.log.some(l => l.bid === b?.id && /Victory/.test(l.msg)), 'victory logged with report link');

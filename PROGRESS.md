@@ -538,3 +538,55 @@ depots fall faster than they're rebuilt and the haul never starts (intended: bri
 defense).
 
 **Next:** rivers and bridges.
+
+## 2026-12-04: Session 16, v0.16 rivers and bridges
+
+**Built:** `game/js/bridges.js` (no DOM).
+- **Static rule** (`terrain.js` `edgeRule`):
+  - river borders (`mv.riverX`) have road bridges by default where the two provinces
+    average at least 4 people per km², or a named bridge (`mv.br`: named, road, or none);
+  - only bridgeless rivers slow movement (as before);
+  - `mv.big` = Natural Earth rank ≤ 5 (Oder, upper Mississippi, Danube, and similar).
+  - Results: 2,012 river borders: 22 named, 1,886 road bridges, 104 with none (Guyana,
+    Congo, Bhutan, and similar).
+- **Blown bridges:** `S.bridges[key]` is the source of truth, synced onto both directed
+  edges as `e.blown` (`syncBridges` runs in `makeG`, so it survives save and load).
+  `moveMul`:
+  - major river: vehicles 0 (0.6 with a Bridging Unit), foot 0.4 (boats);
+  - smaller river: vehicles 0.3 (fords; 0.8 with pontoons), foot 0.6.
+  - `blockReason` gives "Bridges blown: <river>" with a full explanation, so route
+    previews show it. Pathfinding detours over other standing bridges.
+- **Demolition** (`demolish`): you must hold the near bank and have land troops there.
+- **Air strikes** (`strike`): needs war and enemy-held ground on either bank, plus
+  bombers (2,500 km) or drones (1,200 km) in range.
+  - Odds: 0.35 + 0.12 × aircraft − 0.12 × enemy air defense on either bank, between
+    0.1 and 0.9.
+  - One attempt per 24 h per bridge.
+- **Assault crossings:** a land army arriving over a river with no standing bridge,
+  straight into enemy ground troops, is flagged for 24 h (`a.ford`). It deals 60% damage
+  and takes 150%.
+- **AI:** while at war, an AI army on its own river bank blows the bridges when enemy
+  land forces stand across them (60% per day on major rivers, 30% on smaller ones). This
+  is basic; the fuller doctrine is the "AI terrain doctrine" item.
+
+**UI:**
+- the province panel's "Rivers & bridges" section lists each river border (river →
+  neighbour, small marker, state: major bridge, road bridges, blown, or none), with Blow
+  (your bank) or Air strike (enemy bank, at war), disabled with the reason when not
+  possible;
+- broken-span icons on the map from 0.8× zoom;
+- red toasts and sound when someone else blows bridges near you.
+
+**Tests:**
+- sim: Oder bridged with no slowdown; remote rivers slow; troops needed; German
+  engineers blow the Oder bridges; tanks stop, pontoons cross, infantry by boat;
+  pathfinding avoids the crossing; blown state survives save and load; assault crossing;
+  US bombers drop a Polish bridge; the AI blows bridges in front of an enemy;
+- the session 5 battle test was made robust (AI reinforcements could walk in during its
+  two-hour window);
+- UI: `tests/ui/bridges.py` (Iowa: blow the Mississippi bridges; armor to Illinois
+  detours via Wisconsin);
+- everything passes.
+
+**Next:** persistent military infrastructure (build roads, bridges, tunnels, rail; repair
+blown bridges).

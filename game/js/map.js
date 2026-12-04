@@ -286,6 +286,7 @@ export class MapView {
     // screen space overlays
     ctx.setTransform(d, 0, 0, d, 0, 0);
     this.drawLabels(ctx);
+    this.drawBlown(ctx);
     this.drawOps(ctx, now);
     this.drawArmies(ctx);
     this.drawBattles(ctx, now);
@@ -397,6 +398,20 @@ export class MapView {
         ctx.fillStyle = '#c8322b'; ctx.fillRect(bx, by, bw, 4); ctx.fillStyle = '#2f6fd6'; ctx.fillRect(bx, by, bw * f, 4); ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1; ctx.strokeRect(bx, by, bw, 4);
       }
       this.battleRects.push({ x, y, r: R + (this.coarse ? 10 : 4), p });
+    }
+  }
+  // blown bridges: a broken span in red where the river border is, visible from regional zoom
+  drawBlown(ctx) {
+    const B = this.G.S.bridges; if (!B || this.cam.k < 0.8) return; const W = this.G.W;
+    for (const [key, b] of Object.entries(B)) {
+      if (b.s !== 'blown') continue; const [a, c] = key.split('_').map(Number); const pa = W.provinces[a], pc = W.provinces[c];
+      const [x, y] = this.toScreen((pa.x + pc.x) / 2, (pa.y + pc.y) / 2); if (x < -20 || y < -20 || x > this.vw + 20 || y > this.vh + 20) continue;
+      ctx.save(); ctx.lineCap = 'round';
+      ctx.fillStyle = 'rgba(27,29,32,.85)'; ctx.beginPath(); ctx.roundRect(x - 13, y - 9, 26, 18, 4); ctx.fill();
+      ctx.strokeStyle = '#ff6b5e'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(x - 9, y + 3); ctx.quadraticCurveTo(x - 5, y - 5, x - 2, y - 1); ctx.moveTo(x + 2, y + 1); ctx.quadraticCurveTo(x + 5, y - 5, x + 9, y + 3); ctx.stroke(); // broken arch
+      ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - 1, y + 2); ctx.lineTo(x - 3, y + 6); ctx.moveTo(x + 1, y + 2); ctx.lineTo(x + 3, y + 6); ctx.stroke(); // falling rubble
+      ctx.restore();
     }
   }
   // crossing operations: a dashed haul line over the mountains with a winch marker and progress

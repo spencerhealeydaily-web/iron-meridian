@@ -4,6 +4,7 @@ import { rng, getB, setB, addLog, newArmy, fmtDate } from './state.js';
 import { aiDaily, aiOnWarDeclared, aiNuclearResponse } from './ai.js';
 import { armyMobility, moveMul, blockReason, exposed } from './terrain.js';
 import { tickOps } from './ops.js';
+import { syncBridges, riverAssault, assaulting, setEmitter } from './bridges.js';
 
 export const PRICE_T = [0, 1, 0.9, 0.6, 0.4, 0.25];
 const NB = BLD_ORDER.length;
@@ -12,7 +13,7 @@ const NB = BLD_ORDER.length;
 export function makeG(W, S) {
   const G = { W, S, rnd: rng(S), warSet: new Set(), listeners: [], btl: new Set() };
   if (!S.op0) S.op0 = S.op.slice();
-  refreshWars(G);
+  refreshWars(G); syncBridges(G); setEmitter(emit);
   return G;
 }
 export function emit(G, ev) { for (const f of G.listeners) try { f(ev); } catch (e) { console.error(e); } }
@@ -366,7 +367,9 @@ function moveArmies(G) {
     if (a.prog >= e.km) {
       const owner = S.prov.o[next];
       if (dom === 'land' && !canPass(G, a.o, owner)) { a.path = []; a.prog = 0; continue; }
+      const foesThere = dom === 'land' && S.armies.some(b => b.loc === next && atWar(G, a.o, b.o) && armyDomain(b) !== 'air');
       a.loc = next; a.path.shift(); a.prog = 0;
+      if (foesThere) riverAssault(G, a, e, true); // straight off the river bank into defenders
       if (S.armies.some(b => b.loc === next && atWar(G, a.o, b.o))) a.path = []; // stop to fight
     }
   }
@@ -383,7 +386,7 @@ function combat(G) {
     for (const A of list) {
       const foes = list.filter(B => atWar(G, A.o, B.o)); if (!foes.length) continue; any = true;
       const targets = foes.flatMap(B => B.u.map(u => [B, u]));
-      const nA = S.nations[A.o]; const r = 0.85 + G.rnd() * 0.3;
+      const nA = S.nations[A.o]; const r = (0.85 + G.rnd() * 0.3) * (assaulting(G, A) ? 0.6 : 1); // caught on the river bank
       // fire per class
       const fire = [0, 0, 0, 0];
       for (const u of A.u) { const U = UNITS[u.t]; const eff = (0.5 + 0.5 * u.hp / maxHP(nA, u.t)) * atkMult(nA, u.t) * r; for (let c = 0; c < 4; c++) fire[c] += U.atk[c] * eff; }
@@ -394,6 +397,7 @@ function combat(G) {
         const owner = S.prov.o[loc];
         if (B.o === owner || allied(G, B.o, owner)) d /= 1.1 + 0.15 * getB(S, loc, 'fort');
         if (UNITS[u.t].cls === 'air' && hasT(S.nations[B.o], 'jet2')) d *= 0.8;
+        if (assaulting(G, B) && UNITS[u.t].cls !== 'air') d *= 1.5;
         dmg.set(u, (dmg.get(u) || 0) + d); const key = loc + '|' + A.o; dealt.set(key, (dealt.get(key) || 0) + d);
       }
     }

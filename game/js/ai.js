@@ -1,5 +1,6 @@
 // Rule-based AI for all computer nations. Claude-driven reasoning lives in claude.js
 // and layers on top of this for nations engaged with the player.
+import { hasBridge, demolish } from './bridges.js';
 import { UNITS, BUILDINGS, NUKES } from './data.js';
 import { getB, addLog } from './state.js';
 import {
@@ -42,6 +43,15 @@ export function aiDaily(G, i) {
     }
   }
 
+  // --- bridges: blow them in front of an enemy massing across a river ---
+  if (war) for (const a of S.armies) {
+    if (a.o !== i || a.path.length) continue; const from = a.loc; if (S.prov.o[from] !== i) continue;
+    for (const e of W.edges[from]) {
+      if (!hasBridge(e) || e.blown) continue;
+      const threat = S.armies.some(b => b.loc === e.to && atWar(G, i, b.o) && armyDomain(b) === 'land');
+      if (threat && G.rnd() < (e.mv.big ? 0.6 : 0.3)) demolish(G, i, from, e.to);
+    }
+  }
   // --- armies ---
   const busy = new Set((S.ops || []).filter(o => !o.done).map(o => o.army)); // armies running a crossing operation hold position
   const mine = S.armies.filter(a => a.o === i && !busy.has(a.id));

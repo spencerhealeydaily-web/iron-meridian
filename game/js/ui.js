@@ -10,6 +10,7 @@ import { neighborsOf } from './ai.js';
 import { talk, consult, claudeState, PROPOSAL_LABEL } from './claude.js';
 import { symbolURL, stackType, echelon } from './symbols.js';
 import { sfx, sound } from './sound.js';
+import { isRiver, hasBridge, demolishProblem, demolish, strikeProblem, strike, strikersFor } from './bridges.js';
 import { opProblem, opEstimate, startOp, cancelOp, opProgress, STAGES, opThreats, threatLevel, pushThrough } from './ops.js';
 import { PLAYER_COLOR } from './map.js';
 
@@ -200,6 +201,7 @@ export class UI {
     h += `<div class="sec"><div class="row"><span>Population</span><span>${fmtPop(S.prov.pop[p])}</span></div><div class="row"><span>GDP</span><span>$${fmtB(S.prov.gdp[p] / 1000)}/yr</span></div>`;
     if (pr.city) h += `<div class="row"><span>Main city</span><span>${esc(pr.city)}</span></div>`;
     h += this.terrainHTML(p);
+    h += this.bridgesHTML(p);
     h += `<div class="row"><span>Sea access</span><span>${pr.coast ? 'Coastal' : 'Inland'}</span></div>`;
     if (S.prov.fall[p] > 1) h += `<div class="row"><span>Fallout</span><span style="color:var(--red)">${Math.round(S.prov.fall[p])}% — output reduced</span></div>`;
     if (S.prov.occ[p] > 0) h += `<div class="row"><span>Being captured</span><span style="color:var(--red)">${Math.round(S.prov.occ[p] * 100)}% by ${esc(nm(this.G, S.prov.occBy[p]))}</span></div>`;
@@ -263,6 +265,22 @@ export class UI {
       h += `</ul></div>`;
     }
     return h + `</div>`;
+  }
+  // river borders of a province: bridge state and what you can do about it
+  bridgesHTML(p) {
+    const { S, W } = this.G; const es = W.edges[p].filter(isRiver); if (!es.length) return '';
+    let h = `<div class="sec"><h3>Rivers & bridges</h3>`;
+    for (const e of es) {
+      const rv = e.terr?.river >= 0 ? W.terrain.rivers[e.terr.river] : 'River'; const q = W.provinces[e.to];
+      const st = !hasBridge(e) ? 'no bridges (ferries, fords)' : e.blown ? '<b style="color:var(--red)">bridges blown</b>' : e.mv.br === 'named' ? 'major bridge' : 'road bridges';
+      const dem = hasBridge(e) && !e.blown ? demolishProblem(this.G, this.P, p, e.to) : null;
+      const stp = hasBridge(e) && !e.blown ? strikeProblem(this.G, this.P, p, e.to, atWar) : null;
+      let act = '';
+      if (hasBridge(e) && !e.blown && S.prov.o[p] === this.P) act = `<button class="mini" data-act="blow" data-to="${e.to}" ${dem ? `disabled title="${esc(dem)}"` : 'title="Demolish the bridges: vehicles can no longer cross a major river here without pontoons"'}>Blow</button>`;
+      else if (hasBridge(e) && !e.blown && [S.prov.o[p], S.prov.o[e.to]].some(o => atWar(this.G, this.P, o))) act = `<button class="mini" data-act="bstrike" data-to="${e.to}" ${stp ? `disabled title="${esc(stp)}"` : `title="${strikersFor(this.G, this.P, p, e.to)} aircraft in range"`}>Air strike</button>`;
+      h += `<div class="row"><span>${esc(rv)} → ${esc(q.n)}${e.mv.big ? '' : ' <small>(small)</small>'}</span><span>${st}${act}</span></div>`;
+    }
+    return h + `<p class="note">With the bridges down over a major river, vehicles need a Bridging Unit to cross and infantry go over in boats. Attacking straight across a river with no bridge is an assault crossing: heavy losses for the first day.</p></div>`;
   }
   armyHTML(a) {
     const { S, W } = this.G; const mine = a.o === this.P; const n = S.nations[a.o];
@@ -375,6 +393,8 @@ export class UI {
       case 'move': this.setMove(true); return;
       case 'stop': v.a.path = []; v.a.prog = 0; break;
       case 'opplan': this.opPlanModal(v.a, +b.dataset.to); return;
+      case 'blow': r = demolish(G, this.P, v.p, +b.dataset.to); if (r.ok) { sfx('shelling'); this.toast(r.msg); this.map.invalidate(); } break;
+      case 'bstrike': r = strike(G, this.P, v.p, +b.dataset.to, atWar); if (r.hit) { sfx('nuke'); this.toast(r.msg); this.map.invalidate(); } else if (r.msg && !r.hit && r.p != null) { sfx('alert'); this.toast(r.msg, true); r = null; } break;
       case 'opcancel': { const op = (G.S.ops || []).find(o => o.id === +b.dataset.id); if (op) cancelOp(G, op, 'by your order'); if (op?.stranded && !op.done) this.toast("The start of the line has fallen: they can't come back. Push through instead.", true); break; }
       case 'oppush': { const op = (G.S.ops || []).find(o => o.id === +b.dataset.id); if (op) { r = pushThrough(G, op); if (r.ok) { this.toast(`Pushed through: ${r.army.u.length} vehicle${r.army.u.length === 1 ? '' : 's'} in ${pn(G, op.to)}`); this.map.ownersChanged?.(); } } break; }
       case 'take': { const t = b.dataset.t; v.take ||= {}; v.take[t] = Math.max(0, (v.take[t] || 0) + +b.dataset.d); this.renderSide(); return; }
