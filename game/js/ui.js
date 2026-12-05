@@ -229,7 +229,7 @@ export class UI {
     const { S, W } = this.G; const pr = W.provinces[p]; const o = S.prov.o[p]; const mine = o === this.P; const core = W.cidx[pr.c];
     const occ = core !== o; const n = S.nations[o];
     let h = `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">Province · ${esc(nm(this.G, o))}</div><h2 class="ttl">${esc(pr.n)}</h2>`;
-    h += `<div>${this.relPill(o)} ${occ ? `<span class="pill">Occupied — core of ${esc(nm(this.G, core))}</span>` : ''} ${n.cap === p ? '<span class="pill">Capital</span>' : ''}</div>`;
+    h += `<div>${this.relPill(o)} ${occ ? `<span class="pill">Occupied — core of ${esc(nm(this.G, core))}</span>` : ''} ${n.cap === p ? '<span class="pill">Capital</span>' : ''} ${S.blkP?.includes(p) ? '<span class="pill war">Port blockaded</span>' : ''}</div>`;
     const bt = S.battles?.[p]; if (bt) h += `<div class="actions"><button class="btn-red" data-act="breport" data-id="${bt.id}">Battle under way — report</button></div>`;
     h += `<div class="sec"><div class="row"><span>Population</span><span>${fmtPop(S.prov.pop[p])}</span></div><div class="row"><span>GDP</span><span>$${fmtB(S.prov.gdp[p] / 1000)}/yr</span></div>`;
     if (pr.city) h += `<div class="row"><span>Main city</span><span>${esc(pr.city)}</span></div>`;

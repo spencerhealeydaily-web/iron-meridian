@@ -861,3 +861,25 @@ instruction). Next: Phase 2, starting with ocean sea zones.
   - Everything passes. Runs take about 140–170 ms per game day.
 
 **Next (Phase 2):** naval combat depth (carriers, submarine ambush, blockades cutting trade income).
+
+## 2026-12-05: Session 24, v0.23 naval combat
+
+**Built** (`game/js/naval.js`):
+- **Carrier Strike Group** unit (Carrier Strike Groups tech, needs a port).
+  - Each hour its air wing strikes enemy forces on coasts within reach of its zone or port,
+    and enemy ships in neighbouring zones.
+  - Air defense on the coast blunts the strikes and, with fighters, shoots back.
+  - It has a new map symbol; US-class navies start with some, and the AI builds them when rich.
+- **Submarines:**
+  - a submarine-only force is hidden, so convoys and fleets don't stop for it;
+  - they fire twice as hard for the first six hours of a sea battle;
+  - fire from forces without ships does half damage to them.
+- **Troops at sea count as ships when targeted**, so submarines and warships can sink troopships.
+- **Blockades** (updated daily):
+  - a port is shut when an enemy warship sits in a sea zone next to it (`S.blk`, `S.blkP`);
+  - a nation loses up to 25% of income in proportion to its ports shut, and its trade-treaty
+    bonus shrinks by the same share;
+  - the player gets a warning and a log entry, and the province panel shows "Port blockaded".
+- **AI** recruits naval groups, submarines and carriers when it has ports.
+- **Tests:** a carrier strikes a coast; a convoy sails into hidden submarines and is sunk;
+  California is blockaded and the blockade lifts.

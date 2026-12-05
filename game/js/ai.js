@@ -156,6 +156,7 @@ function pickUnit(G, i) {
   const bf = enemiesOf(G, i).length ? blockedFront(G, i) : null; // a mountain front needs engineers and lifting gear; a broken river, pontoons
   if (bf?.mountain) { w.engineer = 3; w.crane = 1.5; w.heli = 1; w.ropeway = 1; w.armor = 1; }
   if (bf?.river) w.bridging = 1.5;
+  if (G.W.coreProvs[i].some(p => getB(G.S, p, 'port') > 0)) { w.navy = 0.5; w.sub = 0.35; w.carrier = n.money > 40 ? 0.2 : 0; } // a navy, if we have ports to build it in
   const avail = Object.entries(w).filter(([t, v]) => v > 0 && (!UNITS[t].tech || hasT(n, UNITS[t].tech)));
   const affordable = avail.filter(([t]) => { const c = UNITS[t].cost; return n.manpower >= c.manpower && n.steel >= (c.steel || 0) && n.oil >= (c.oil || 0); });
   if (!affordable.length) return null;

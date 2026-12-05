@@ -118,7 +118,7 @@ export function createGame(W, playerCode, seed = Date.now() % 1e9) {
     const pool = [];
     const has = t => !UNITS[t].tech || n.techs.includes(UNITS[t].tech);
     const coastal = W.coreProvs[i].some(id => W.provinces[id].coast);
-    const mix = n.tier <= 2 ? { infantry: 4, mech: 3, armor: 2, artillery: 2, airdef: 1.5, fighter: 1.5, drone: 1, navy: coastal ? 1.2 : 0, sub: coastal ? 0.5 : 0, sof: 0.5, bomber: 0.3 }
+    const mix = n.tier <= 2 ? { infantry: 4, mech: 3, armor: 2, artillery: 2, airdef: 1.5, fighter: 1.5, drone: 1, navy: coastal ? 1.2 : 0, sub: coastal ? 0.5 : 0, carrier: coastal ? 0.25 : 0, sof: 0.5, bomber: 0.3 }
       : n.tier === 3 ? { infantry: 6, mech: 2, armor: 2, artillery: 2, airdef: 1, fighter: 1, drone: 1, navy: coastal ? 0.6 : 0 }
       : { militia: 3, infantry: 5, artillery: 1, mech: 0.6 };
     const keys = Object.keys(mix).filter(has).filter(k => mix[k] > 0);

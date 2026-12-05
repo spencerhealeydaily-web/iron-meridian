@@ -420,6 +420,37 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   check(m2.lvl[hi.id] === 0, `a blockade cuts sea supply (Hawaii ${m2.lvl[hi.id].toFixed(2)} with ${block.length} enemy fleets offshore)`);
   for (const b of block) b.u = []; S.prov.o[hi.id] = o0; S.armies = S.armies.filter(a => a.u.length);
 }
+// naval combat: carrier air strikes on a coast, submarine ambush, blockades
+{
+  const { newArmy, getB } = await import('../game/js/state.js'); const sim = await import('../game/js/sim.js'); const nv = await import('../game/js/naval.js');
+  const pv = n => W.provinces.find(p => p.n === n && p.id < W.P); const usa = W.cidx.USA, rus = W.cidx.RUS;
+  const war = () => { if (!atWar(G, usa, rus)) declareWar(G, usa, rus, 'test'); }; war();
+  // carrier off a coast held by the enemy
+  const ma = pv('Massachusetts'); const o0 = S.prov.o[ma.id]; S.prov.o[ma.id] = rus;
+  for (const a of S.armies) if (a.loc === ma.id) a.u = []; S.armies = S.armies.filter(a => a.u.length);
+  const z = W.edges[ma.id].find(e => e.to >= W.P).to;
+  const cv = newArmy(S, usa, z, ['carrier']), foe = newArmy(S, rus, ma.id, ['infantry', 'infantry']); const hp0 = foe.u.reduce((t, u) => t + u.hp, 0);
+  for (let h = 0; h < 6; h++) { war(); cv.path = []; foe.path = []; advance(G, 1); }
+  const hp1 = foe.u.reduce((t, u) => t + u.hp, 0);
+  check(hp1 < hp0 * 0.95, `a carrier's air wing strikes troops on the coast (${Math.round(100 * hp1 / hp0)}% left after 6 h)`);
+  cv.u = []; foe.u = []; S.prov.o[ma.id] = o0; S.armies = S.armies.filter(a => a.u.length);
+  // submarine ambush: mid-Atlantic, a convoy sails on into a hidden submarine and is hit as it passes
+  const ny = pv('New York'), bz = pv('Bretagne'); const route = sim.findPath(G, { o: usa, loc: ny.id, u: [{ t: 'infantry', hp: 100 }], path: [] }, bz.id).filter(p => p >= W.P);
+  const k = Math.floor(route.length / 2), ambush = route[k];
+  for (const a of S.armies) if (route.includes(a.loc)) a.u = []; S.armies = S.armies.filter(a => a.u.length);
+  const convoy = newArmy(S, usa, route[k - 1], ['infantry', 'infantry']); convoy.path = route.slice(k, k + 2); const sub = newArmy(S, rus, ambush, ['sub', 'sub']);
+  const c0 = convoy.u.reduce((t, u) => t + u.hp, 0); let stopped = false, passed = false;
+  for (let h = 0; h < 24 * 5 && convoy.u.length; h++) { war(); sub.path = []; advance(G, 1); if (convoy.loc === ambush && !convoy.path.length) stopped = true; if (convoy.loc === route[k + 1]) { passed = true; break; } }
+  const c1 = convoy.u.reduce((t, u) => t + u.hp, 0);
+  check(!stopped && (passed || !convoy.u.length) && c1 < c0 * 0.9, `a convoy sails into hidden submarines without stopping and takes losses (${Math.round(100 * c1 / c0)}% left${passed ? ', got through' : ', sunk'})`);
+  convoy.u = []; sub.u = []; S.armies = S.armies.filter(a => a.u.length);
+  // blockade: enemy warships off a US port shut it and cut sea trade
+  const port = W.coreProvs[usa].find(p => getB(S, p, 'port') > 0 && W.edges[p].some(e => e.to >= W.P));
+  const bz2 = W.edges[port].find(e => e.to >= W.P).to; const blk = newArmy(S, rus, bz2, ['navy']); war(); nv.updateBlockades(G);
+  check(S.blk[usa] > 0 && S.blkP.includes(port) && nv.blockadeLoss(G, usa) > 0, `enemy warships blockade ${W.provinces[port].n} (${(S.blk[usa] * 100).toFixed(1)}% of US ports shut, income −${(nv.blockadeLoss(G, usa) * 100).toFixed(1)}%)`);
+  blk.u = []; S.armies = S.armies.filter(a => a.u.length); nv.updateBlockades(G);
+  check(!S.blk[usa], 'the blockade lifts when the ships leave');
+}
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
 console.log(`${days} days in ${ms} ms (${(ms / days).toFixed(1)} ms/day)`);

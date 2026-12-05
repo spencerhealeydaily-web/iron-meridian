@@ -186,3 +186,11 @@ the real sea it lies in.
 - **Straits and canals** (Bosporus, Danish Straits, Suez, Panama, Hormuz, Bab-el-Mandeb)
   are the only ways between some seas, so they are natural choke points.
 - **Enemy warships** in a zone stop convoys and blockade it, cutting supply by sea through it.
+- **Carrier strike groups** (Carrier Strike Groups tech) launch air strikes every hour on
+  enemy forces on coasts within reach of their zone, and on ships in the zones next to it.
+  Coastal air defense and fighters shoot back.
+- **Submarines** are hidden: ships and convoys sail on into them without stopping. They strike
+  twice as hard in the first six hours of a sea battle, and aircraft find them hard to hit.
+- **Blockade:** an enemy warship off one of your ports shuts it. Up to a quarter of a
+  nation's income rides on sea trade, so it loses that in proportion to the ports shut, and
+  its trade treaties are worth less.

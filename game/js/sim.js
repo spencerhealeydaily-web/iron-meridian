@@ -8,15 +8,16 @@ import { syncBridges, riverAssault, assaulting, setEmitter } from './bridges.js'
 import { syncWorks, tickWorks, sabotageWorks, railIncome, setWorksEmitter } from './works.js';
 import { updateSeasons, wearToday } from './seasons.js';
 import { dailySupply, tickDepots, supplyFire, supplySpeed, setMaxHP, setSupplyEmitter } from './supply.js';
+import { carrierStrikes, navalFire, navalTaken, updateBlockades, blockadeLoss, hiddenSubs, setNavalEmitter } from './naval.js';
 
 export const PRICE_T = [0, 1, 0.9, 0.6, 0.4, 0.25];
 const NB = BLD_ORDER.length;
 
 // G = { W, S, rnd, warSet, notify(fn) }
 export function makeG(W, S) {
-  const G = { W, S, rnd: rng(S), warSet: new Set(), listeners: [], btl: new Set() };
+  const G = { W, S, rnd: rng(S), warSet: new Set(), listeners: [], btl: new Set(), btlT: new Map() };
   if (!S.op0) S.op0 = S.op.slice();
-  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.atWar = (x, y) => atWar(G, x, y); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
+  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.atWar = (x, y) => atWar(G, x, y); G.hasT = (o, t) => hasT(S.nations[o], t); setNavalEmitter(emit); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
   return G;
 }
 export function emit(G, ev) { for (const f of G.listeners) try { f(ev); } catch (e) { console.error(e); } }
@@ -332,7 +333,7 @@ function nukeImpact(G, m, fxDelay = 0) {
 // ---------- simulation ----------
 export function tick(G) {
   const { S } = G; S.t++;
-  moveArmies(G); combat(G); occupation(G); tickOps(G); tickWorks(G);
+  moveArmies(G); combat(G); carrierStrikes(G); occupation(G); tickOps(G); tickWorks(G);
   for (let p = 0; p < G.W.P; p++) if (S.prov.q[p].length) processQueue(G, p, 1);
   for (const m of S.missiles.filter(m => m.t1 <= S.t)) nukeImpact(G, m);
   S.missiles = S.missiles.filter(m => m.t1 > S.t);
@@ -375,7 +376,7 @@ function moveArmies(G) {
       const foesThere = dom === 'land' && S.armies.some(b => b.loc === next && atWar(G, a.o, b.o) && armyDomain(b) !== 'air');
       a.loc = next; a.path.shift(); a.prog = 0;
       if (foesThere) riverAssault(G, a, e, true); // straight off the river bank into defenders
-      if (S.armies.some(b => b.loc === next && atWar(G, a.o, b.o))) a.path = []; // stop to fight
+      if (S.armies.some(b => b.loc === next && atWar(G, a.o, b.o) && !hiddenSubs(b))) a.path = []; // stop to fight (submarines lie hidden: ships sail on into them)
     }
   }
 }
@@ -408,11 +409,13 @@ function combat(G) {
       const nA = S.nations[A.o]; const r = (0.85 + G.rnd() * 0.3) * (assaulting(G, A) ? 0.6 : 1) * supplyFire(A); // caught on the river bank; short of ammunition
       // fire per class
       const fire = [0, 0, 0, 0];
-      for (const u of A.u) { const U = UNITS[u.t]; const eff = (0.5 + 0.5 * u.hp / maxHP(nA, u.t)) * atkMult(nA, u.t) * r; for (let c = 0; c < 4; c++) fire[c] += U.atk[c] * eff; }
-      const cnt = [0, 0, 0, 0]; for (const [, u] of targets) cnt[['soft', 'hard', 'air', 'naval'].indexOf(UNITS[u.t].cls)]++;
+      const t0 = G.btlT.get(loc) ?? S.t; const ships = A.u.some(u => UNITS[u.t].cls === 'naval');
+      for (const u of A.u) { const U = UNITS[u.t]; const eff = (0.5 + 0.5 * u.hp / maxHP(nA, u.t)) * atkMult(nA, u.t) * r * navalFire(G, u, loc, t0); /* submarines ambush */ for (let c = 0; c < 4; c++) fire[c] += U.atk[c] * eff; }
+      const tcls = (B, u) => atSea && armyDomain(B) === 'land' ? 3 : ['soft', 'hard', 'air', 'naval'].indexOf(UNITS[u.t].cls); // troops at sea are targets as ships
+      const cnt = [0, 0, 0, 0]; for (const [B, u] of targets) cnt[tcls(B, u)]++;
       for (const [B, u] of targets) {
-        const c = ['soft', 'hard', 'air', 'naval'].indexOf(UNITS[u.t].cls);
-        let d = fire[c] / cnt[c] * UNITS[u.t].def;
+        const c = tcls(B, u);
+        let d = fire[c] / cnt[c] * UNITS[u.t].def * navalTaken(u, ships);
         const owner = S.prov.o[loc];
         if (atSea) { if (armyDomain(B) === 'land') d *= 1.5; } // a troopship going down takes everyone with it
         else if (B.o === owner || allied(G, B.o, owner)) d /= 1.1 + 0.15 * getB(S, loc, 'fort');
@@ -434,6 +437,7 @@ function combat(G) {
   for (const a of S.armies) { const before = a.u.length; a.u = a.u.filter(u => u.hp > 0.5); if (a.o === S.player) lost += before - a.u.length; }
   if (lost) addLog(S, 'loss', `${lost} of your unit${lost > 1 ? 's were' : ' was'} destroyed.`);
   S.armies = S.armies.filter(a => a.u.length);
+  for (const loc of newBtl) if (!G.btl.has(loc)) G.btlT.set(loc, S.t); for (const loc of G.btlT.keys()) if (!newBtl.has(loc)) G.btlT.delete(loc);
   G.btl = newBtl; S.btl = [...newBtl];
 }
 
@@ -550,6 +554,7 @@ function daily(G) {
   }
   // supply lines: who is supplied, at what cost, and the hunger of those who are not
   tickDepots(G); dailySupply(G, allied, (S2, p) => getB(S2, p, 'port') > 0);
+  updateBlockades(G);
   sabotageWorks(G, atWar);
   // upkeep
   const upk = new Array(N).fill(0), oilUse = new Array(N).fill(0);
@@ -559,7 +564,8 @@ function daily(G) {
     const n = S.nations[i]; if (!n.alive) continue; const A = agg[i];
     let mult = 1 + (hasT(n, 'econ1') ? 0.1 : 0) + (hasT(n, 'econ2') ? 0.1 : 0) + (hasT(n, 'econ3') ? 0.15 : 0);
     const trades = G.S.treaties.filter(t => t.type === 'trade' && (t.a === i || t.b === i)).length;
-    mult += Math.min(0.3, trades * 0.03) * (hasT(n, 'dip2') ? 1.5 : 1);
+    mult += Math.min(0.3, trades * 0.03) * (hasT(n, 'dip2') ? 1.5 : 1) * (1 - (S.blk?.[i] || 0)); // blockaded ports carry less trade
+    mult -= blockadeLoss(G, i);
     const sanc = (S.sanctions || []).filter(s => s[1] === i).length; mult -= Math.min(0.4, sanc * 0.04);
     for (const e of enemiesOf(G, i)) if (hasT(S.nations[e], 'cyber2')) mult -= 0.1;
     const gross = Math.max(0, A.money * mult); G._inc[i] = gross;

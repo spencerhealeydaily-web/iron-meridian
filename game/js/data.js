@@ -18,7 +18,8 @@ export const UNITS = {
   drone:    { name: 'Strike Drones',    cls: 'air',   hp: 50,  atk: [7, 7, 0, 3],     def: 1.2,  spd: 900, cost: { money: 0.35, manpower: 0.5, steel: 2 }, days: 2, upkeep: 0.002, tech: 'drone1', sym: 'UAV', base: 'airbase' },
   bomber:   { name: 'Bomber Wing',      cls: 'air',   hp: 110, atk: [12, 10, 0, 6],   def: 1.0,  spd: 1500,cost: { money: 4, manpower: 1, steel: 8, oil: 10 }, days: 6, upkeep: 0.02, tech: 'bomber1',  sym: 'BMB', base: 'airbase' },
   navy:     { name: 'Naval Group',      cls: 'naval', hp: 220, atk: [5, 4, 6, 10],    def: 0.7,  spd: 650, cost: { money: 3, manpower: 4, steel: 20, oil: 8 }, days: 8, upkeep: 0.02, tech: 'navy1',   sym: 'NAV', base: 'port' },
-  sub:      { name: 'Submarine',        cls: 'naval', hp: 130, atk: [0, 0, 0, 16],    def: 0.6,  spd: 600, cost: { money: 2.5, manpower: 1, steel: 10, uranium: 1 }, days: 8, upkeep: 0.015, tech: 'sub1', sym: 'SUB', base: 'port' },
+  carrier:  { name: 'Carrier Strike Group', cls: 'naval', hp: 260, atk: [6, 6, 14, 8], def: 0.7, spd: 600, cost: { money: 9, manpower: 6, steel: 35, oil: 14 }, days: 14, upkeep: 0.05, tech: 'navy2', sym: 'CVN', base: 'port', desc: 'Its air wing strikes enemy forces on coasts within reach of its sea zone, and ships next to it. Coastal air defense shoots back' },
+  sub:      { name: 'Submarine',        cls: 'naval', hp: 130, atk: [0, 0, 0, 16],    def: 0.6,  spd: 600, cost: { money: 2.5, manpower: 1, steel: 10, uranium: 1 }, days: 8, upkeep: 0.015, tech: 'sub1', sym: 'SUB', base: 'port', desc: 'Hidden: ships sail into it unawares. Strikes double in the first hours of a sea battle; aircraft struggle to find it' },
   // Engineering (DESIGN.md "Terrain and environment"): mob = how they move over terrain; desc = what they're for
   engineer: { name: 'Engineers',          cls: 'soft',  hp: 90,  atk: [3, 2, 0.3, 0],   def: 1.0,  spd: 120, cost: { money: 0.35, manpower: 6, steel: 3 }, days: 2, upkeep: 0.002, tech: 'eng1', sym: 'ENG', mob: 'foot', desc: 'Armies with engineers cross hills, rivers and mountain roads 25% faster. Needed for crossing operations' },
   bridging: { name: 'Bridging Unit',      cls: 'hard',  hp: 90,  atk: [0.5, 0.5, 0, 0], def: 0.9,  spd: 150, cost: { money: 0.6, manpower: 3, steel: 10, oil: 3 }, days: 3, upkeep: 0.003, tech: 'bridge1', sym: 'BRG', mob: 'vehicle', desc: 'Pontoon and bridge-layer vehicles: rivers stop slowing the army' },
@@ -72,7 +73,7 @@ export const TECHS = [
   // Sea
   { id: 'navy1',   br: 'Sea', name: 'Blue-Water Navy',         cost: 60,  req: [],          eff: 'Unlocks Naval Groups' },
   { id: 'sub1',    br: 'Sea', name: 'Attack Submarines',       cost: 90,  req: ['navy1'],   eff: 'Unlocks Submarines' },
-  { id: 'navy2',   br: 'Sea', name: 'Carrier Strike Groups',   cost: 180, req: ['navy1'],   eff: 'Naval Groups +25% attack' },
+  { id: 'navy2',   br: 'Sea', name: 'Carrier Strike Groups',   cost: 180, req: ['navy1'],   eff: 'Unlocks Carrier Strike Groups; Naval Groups +25% attack; carrier air wings +20%' },
   // Strategic
   { id: 'ad1',     br: 'Strategic', name: 'SAM Networks',       cost: 40,  req: [],         eff: 'Unlocks Air Defense units' },
   { id: 'md1',     br: 'Strategic', name: 'Missile Defense I',  cost: 120, req: ['ad1'],    eff: '15% chance to intercept each incoming warhead' },
