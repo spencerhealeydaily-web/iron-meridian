@@ -710,7 +710,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
     check(S.nations[prk].warheads < pk0 || S.missiles.some(m => m.a === prk), 'North Korea launches on warning, before impact'); }
   const me = S.nations[P]; me.docT = 0; const d0 = nu.doctrineOf(G, P); const rr = nu.setDoctrine(G, P, d0 === 'nfu' ? 'flex' : 'nfu'); const rr2 = nu.setDoctrine(G, P, 'low');
   check(rr.ok && !rr2.ok, `doctrine changes, then is locked for 180 days (${rr2.msg})`);
-  sim.makePeace(G, chn, ind); sim.makePeace(G, usa, prk);
+  me.doc = d0; me.docT = 0; sim.makePeace(G, chn, ind); sim.makePeace(G, usa, prk);
 }
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
