@@ -7,7 +7,8 @@ import {
   nukeDelivery, mdLevel, dailyIncome, hasT, nm, pn, fmtB, fmtPop, maxHP, TREATY_NAME, missing, findPath,
 } from './sim.js';
 import { neighborsOf } from './ai.js';
-import { talk, consult, claudeState, PROPOSAL_LABEL } from './claude.js';
+import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate } from './claude.js';
+import { RES, PRICE, itemLabel, dealProblem, valueDeal, acceptCounter, dealText } from './negotiate.js';
 import { symbolURL, stackType, echelon } from './symbols.js';
 import { sfx, sound } from './sound.js';
 import { isRiver, hasBridge, demolishProblem, demolish, strikeProblem, strike, strikersFor } from './bridges.js';
@@ -601,6 +602,7 @@ export class UI {
     const theirWars = enemiesOf(this.G, i).map(j => nm(this.G, j)); if (theirWars.length) h += `<p class="note">At war with: ${esc(theirWars.join(', '))}</p>`;
     h += `</div><div class="sec"><h3>Propose</h3><div class="actions">`;
     for (const t of (war ? ['peace'] : ['nap', 'trade', 'access', 'alliance'])) h += `<button data-act="propose" data-t="${t}" ${(!war && hasTreaty(this.G, i, P, t)) || this.busy ? 'disabled' : ''}>${PROPOSAL_LABEL[t]}</button>`;
+    h += `<button class="btn-blue" data-act="deal" ${this.busy ? 'disabled' : ''}>Negotiate a deal…</button>`;
     h += `</div></div><div class="sec"><h3>Message <span class="ai-tag">${claudeState() === 'ready' ? 'Replies by Claude' : 'Rule-based replies'}</span></h3><div class="thread">`;
     for (const m of (S.msgs[W.codes[i]] || [])) h += `<div class="msg ${m.who}">${esc(m.text)}<time>${esc(fmtDate(m.t))}</time></div>`;
     if (this.busy) h += `<div class="msg them">…</div>`;
@@ -683,6 +685,7 @@ export class UI {
         try { await talk(G, i, text, prop); } finally { this.busy = false; this._scrollThread = true; this._dh = null; this.map.ownersChanged(); this.renderDrawer(); this.renderBadges(); }
         return;
       }
+      case 'deal': this.dealModal(i); return;
       case 'consult': {
         this.busy = true; this._dh = null; this.renderDrawer();
         let res; try { res = await consult(G); } finally { this.busy = false; }
@@ -695,6 +698,55 @@ export class UI {
     this._dh = null; this.renderDrawer(); this.renderTop();
   }
 
+  // ---------- negotiation: build a multi-item deal, see their likely view, propose, answer counter-offers ----------
+  dealModal(ai, keep) {
+    const G = this.G; const { S, W } = G; const P = this.P;
+    const D = this._deal = keep && this._deal?.ai === ai ? this._deal : { ai, d: { give: [], get: [], terms: [] }, note: '', resp: null };
+    const d = D.d; const war = atWar(G, ai, P);
+    const provOpts = (o, other) => W.provinces.filter(q => q.id < W.P && S.prov.o[q.id] === o && S.nations[o].cap !== q.id && !d.give.concat(d.get).some(it => it.k === 'prov' && it.p === q.id))
+      .map(q => [q.id, W.edges[q.id].some(e => S.prov.o[e.to] === other) ? 0 : 1, q.n]).sort((a, b) => a[1] - b[1] || a[2].localeCompare(b[2])).slice(0, 250);
+    const techOpts = (from, to) => TECHS.filter(t => hasT(S.nations[from], t.id) && !hasT(S.nations[to], t.id) && !d.give.concat(d.get).some(it => it.k === 'tech' && it.id === t.id));
+    const col = (side, from, to, title) => {
+      let h = `<div class="dcol"><h3>${title}</h3>`;
+      h += d[side].length ? d[side].map((it, k) => `<div class="row"><span>${esc(itemLabel(G, it))}</span><button class="mini" data-m="rm" data-side="${side}" data-k="${k}" aria-label="Remove">×</button></div>`).join('') : '<p class="note">Nothing yet</p>';
+      const n = S.nations[from];
+      h += `<div class="dadd"><select id="${side}Res">${RES.map(r => `<option value="${r}">${r === 'money' ? `Money ($B, has ${fmtB(n.money)})` : `${r[0].toUpperCase() + r.slice(1)} (has ${Math.round(n[r]).toLocaleString()})`}</option>`).join('')}</select><input id="${side}Amt" type="number" min="0" step="any" placeholder="amount"><button class="mini" data-m="addres" data-side="${side}">Add</button></div>`;
+      const po = provOpts(from, to); if (po.length) h += `<div class="dadd"><select id="${side}Prov">${po.map(([id, far, n2]) => `<option value="${id}">${esc(n2)}${far ? '' : ' (border)'}</option>`).join('')}</select><button class="mini" data-m="addprov" data-side="${side}">Add province</button></div>`;
+      const to2 = techOpts(from, to); if (to2.length) h += `<div class="dadd"><select id="${side}Tech">${to2.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select><button class="mini" data-m="addtech" data-side="${side}">Share tech</button></div>`;
+      return h + `</div>`;
+    };
+    const terms = war ? ['peace'] : ['nap', 'trade', 'access', 'alliance'].filter(t => !hasTreaty(G, ai, P, t));
+    let h = `<div class="kick">Negotiation</div><h2 class="ttl">A deal with ${esc(nm(G, ai))}</h2><div class="dgrid">${col('give', P, ai, 'You give')}${col('get', ai, P, 'They give')}</div>`;
+    h += `<div class="sec"><h3>Treaties</h3><div class="actions">${terms.map(t => `<label class="chk"><input type="checkbox" data-m="term" data-t="${t}" ${d.terms.includes(t) ? 'checked' : ''}> ${esc(PROPOSAL_LABEL[t])}</label>`).join('') || '<span class="note">None available</span>'}</div></div>`;
+    const why = dealProblem(G, ai, d); const v = why ? null : valueDeal(G, ai, d);
+    h += `<div class="sec"><div class="row"><span>Their advisers</span><span>${why ? esc(why) : v.ok ? `<b style="color:var(--green)">Likely acceptable</b>` : `<b style="color:var(--red)">Short by about $${fmtB(-v.days * v.inc)}</b>`}</span></div>${v?.notes.length ? `<p class="note">${esc(v.notes.join('; '))}</p>` : ''}<p class="note">${claudeState() === 'ready' ? 'Their leaders decide with Claude: they may accept, refuse or come back with a counter-offer.' : 'Leaders answer with simple rules here.'}</p></div>`;
+    h += `<textarea id="dealNote" placeholder="A note with your offer (optional)">${esc(D.note)}</textarea>`;
+    if (D.resp) {
+      const r = D.resp; h += `<div class="sec dresp"><h3>${r.decision === 'accept' ? 'Accepted' : r.decision === 'counter' ? 'Counter-offer' : 'Refused'}</h3><p>${esc(r.reply)}</p>`;
+      if (r.counter) h += `<p class="note">${esc(dealText(G, r.counter, ai))}</p><div class="actions"><button class="btn-blue" data-m="takecounter">Accept counter-offer</button><button data-m="editcounter">Edit it</button></div>`;
+      h += `</div>`;
+    }
+    h += `<div class="actions"><button class="btn-blue" data-m="propose" ${why || this.busy ? 'disabled' : ''}>${this.busy ? 'Waiting for their answer…' : 'Propose deal'}</button><button data-m="clear">Clear</button><button data-m="close">Close</button></div>`;
+    this.modal(h, async (k, b) => {
+      D.note = $('#dealNote')?.value || D.note;
+      const side = b.dataset.side;
+      if (k === 'close') { this.closeModal(); this._dh = null; this.renderDrawer(); return; }
+      if (k === 'clear') { D.d = { give: [], get: [], terms: [] }; D.resp = null; }
+      if (k === 'rm') d[side].splice(+b.dataset.k, 1);
+      if (k === 'addres') { const r = $(`#${side}Res`).value, a = +$(`#${side}Amt`).value; if (a > 0) { const ex = d[side].find(x => x.k === r); if (ex) ex.v += a; else d[side].push({ k: r, v: a }); } }
+      if (k === 'addprov') d[side].push({ k: 'prov', p: +$(`#${side}Prov`).value });
+      if (k === 'addtech') d[side].push({ k: 'tech', id: $(`#${side}Tech`).value });
+      if (k === 'term') { const t = b.dataset.t; if (b.checked) { if (!d.terms.includes(t)) d.terms.push(t); } else d.terms = d.terms.filter(x => x !== t); }
+      if (k === 'takecounter') { const r = acceptCounter(G, ai, D.resp.counter); sfx(r.ok ? 'build' : 'error'); this.toast(r.msg, !r.ok); if (r.ok) { this.closeModal(); this._deal = null; this.map.ownersChanged(); this._dh = null; this.renderDrawer(); this.renderTop(); return; } }
+      if (k === 'editcounter') { D.d = D.resp.counter; D.resp = null; }
+      if (k === 'propose') {
+        this.busy = true; this.dealModal(ai, true);
+        let r; try { r = await negotiate(G, ai, D.d, D.note); } finally { this.busy = false; }
+        D.resp = r; if (r.decision === 'accept') { sfx('build'); this.toast(`${nm(G, ai)} accepted the deal`); this.map.ownersChanged(); this.renderTop(); } else sfx(r.decision === 'counter' ? 'click' : 'error');
+      }
+      this.dealModal(ai, true);
+    });
+  }
   // ---------- modals ----------
   modal(html, onClick) { const m = $('#modal'); $('#modalCard').innerHTML = html; m.classList.remove('hidden'); m.onclick = e => { if (e.target === m) this.closeModal(); const b = e.target.closest('[data-m]'); if (b) onClick?.(b.dataset.m, b, e); }; }
   closeModal() { $('#modal').classList.add('hidden'); $('#modal').onclick = null; }

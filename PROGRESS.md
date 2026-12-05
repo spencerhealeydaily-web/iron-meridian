@@ -958,3 +958,35 @@ instruction). Next: Phase 2, starting with ocean sea zones.
   dense air defense stops cruise but not ballistic or hypersonic missiles; hypersonic
   missiles hit at once; cruise missiles land two hours later; an air base gets wrecked.
   UI test `tests/ui/missiles.py`.
+
+## 2026-12-05: Session 28, v0.27 negotiation screen
+
+**Built** (`game/js/negotiate.js`, the modal in `ui.js`, `negotiate()` in `claude.js`):
+- **Deals:**
+  - items are money, steel, oil, uranium, provinces and technologies, from either side,
+    plus treaties (or peace);
+  - `dealProblem` checks that each side has what it gives, that no capital is traded, and
+    that treaties fit war or peace;
+  - executing a deal moves the goods, cedes provinces (clearing occupation and queues),
+    shares tech, signs the treaties and logs it.
+- **Rule valuation** (`valueDeal`), in days of the other side's income:
+  - goods at market prices;
+  - provinces by GDP and population, their own homeland valued far higher, minus 60 days
+    for each homeland province ceded;
+  - shared tech is cheap unless the receiver is a rival;
+  - treaties: a bonus if `ruleEvaluate` already agrees, otherwise a price;
+  - plus opinion.
+- **Rule counter-offers** ask for the shortfall in money, drop their costliest give, or ask
+  for oil or steel.
+- **Claude:** the leaders get the deal, both nations' profiles and their advisers'
+  accounting, and reply with accept, reject or counter in an item grammar. Counter-offers
+  are mapped back (provinces by name, tech by id or name) and validated, falling back to the
+  rule counter.
+- **UI:** "Negotiate a deal…" in a nation's diplomacy panel opens a two-column editor (You
+  give / They give), with resource amounts, province pickers (border provinces first), a
+  tech-sharing picker, treaty checkboxes, a live "Their advisers" line and an optional note.
+  Replies show in the modal, with "Accept counter-offer" and "Edit it".
+- **Tests:** money you don't have and capitals are refused; $3B for a trade agreement is
+  accepted; asking for a province for nothing brings a counter-offer, and accepting it cedes
+  the province; tech sharing; an unbalanced ask is valued negative. UI test
+  `tests/ui/negotiate.py`.

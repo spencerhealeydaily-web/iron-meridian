@@ -535,6 +535,28 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   ad.u = []; S.armies = S.armies.filter(a => a.u.length); setB(S, nl, 'airbase', 3); const a0 = getB(S, nl, 'airbase'); ms.buyMissiles(G, usa, 'hypersonic', 3); ms.launchMissiles(G, usa, 'hypersonic', nl, 3, 'infra');
   check(getB(S, nl, 'airbase') < a0, `missiles on infrastructure wreck an air base (level ${a0} → ${getB(S, nl, 'airbase')})`);
 }
+// negotiation: multi-item deals, rule valuation, counter-offers
+{
+  const ng = await import('../game/js/negotiate.js'); const sim = await import('../game/js/sim.js');
+  const me = S.nations[P]; me.money += 400; me.steel += 500;
+  const j = W.codes.map((c, i) => i).find(i => i !== P && S.nations[i].alive && !atWar(G, i, P) && W.coreProvs[i].length >= 4 && !sim.hasTreaty(G, i, P, 'trade') && sim.op(G, i, P) > -40);
+  const them = S.nations[j]; const nm = W.countries[W.codes[j]].name;
+  check(ng.dealProblem(G, j, { give: [{ k: 'money', v: 1e6 }], get: [], terms: [] }), 'a deal offering money you do not have is refused');
+  check(ng.dealProblem(G, j, { give: [], get: [{ k: 'prov', p: them.cap }], terms: [] }), 'capitals cannot be traded');
+  // money for a trade agreement: a generous offer is accepted and carried out
+  const m0 = me.money; const r1 = await ng.proposeDeal(G, j, { give: [{ k: 'money', v: 3 }], get: [], terms: ['trade'] }, '', null);
+  check(r1.decision === 'accept' && sim.hasTreaty(G, j, P, 'trade') && Math.abs(me.money - (m0 - 3)) < 1e-6, `${nm} takes $3B with a trade agreement (${r1.decision})`);
+  // asking for one of their provinces for nothing: they counter, asking for payment; accepting the counter executes it
+  const prov = W.coreProvs[j].filter(p => p !== them.cap && S.prov.o[p] === j).sort((a, b) => S.prov.gdp[a] - S.prov.gdp[b])[0];
+  const r2 = await ng.proposeDeal(G, j, { give: [], get: [{ k: 'prov', p: prov }], terms: [] }, '', null);
+  const pay = r2.counter?.give.find(x => x.k === 'money')?.v || 0;
+  check(r2.decision === 'counter' && pay > 0, `asking for ${W.provinces[prov].n} for nothing brings a counter-offer (they want $${pay.toFixed(1)}B)`);
+  if (r2.counter) { const r3 = ng.acceptCounter(G, j, r2.counter); check(r3.ok && S.prov.o[prov] === P, `accepting the counter-offer cedes ${W.provinces[prov].n}`); }
+  // technology sharing
+  const tech = me.techs.find(t => !them.techs.includes(t)); if (tech) { const r4 = ng.executeDeal(G, j, { give: [{ k: 'tech', id: tech }], get: [{ k: 'steel', v: 1 }], terms: [] }); check(r4.ok && them.techs.includes(tech), `technology shared in a deal (${tech})`); }
+  const v = ng.valueDeal(G, j, { give: [], get: [{ k: 'money', v: them.money * 0.5 }], terms: ['alliance'] });
+  check(!v.ok, `an unbalanced deal is valued as unfavourable (${v.days.toFixed(0)} days of their income)`);
+}
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
 console.log(`${days} days in ${ms} ms (${(ms / days).toFixed(1)} ms/day)`);

@@ -229,3 +229,19 @@ infrastructure (air bases, ports, silos, industry, forts).
 Each province's coverage depends on its owner's (and allies') Air Defense units within
 300 km, plus national Missile Defense. The Air defense map mode shows this coverage, and
 each province panel lists the exact odds.
+
+## Negotiation
+
+Any government can be offered a deal of several items. Each side can put in money, steel,
+oil, uranium, provinces (never a capital) and technology, and both sides can agree treaties
+(or peace) in the same deal. While you build the offer, the panel shows how the other
+side's advisers see it: likely acceptable, or short by about $X.
+
+With Claude, their leaders accept, refuse, or come back with a counter-offer that changes the
+items. Counter-offers are checked against what each side actually has before you can accept
+them. Without Claude, a rule model values the deal in days of the other side's income:
+- giving up its own homeland costs heavily;
+- treaties it doesn't want have to be paid for;
+- goodwill or grudges count too.
+
+The rule model's counter-offers ask for the shortfall in money or goods.

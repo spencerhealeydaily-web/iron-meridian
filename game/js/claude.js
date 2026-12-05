@@ -8,6 +8,7 @@ import {
   gift, sanction, nm, dailyIncome, fmtB, fmtPop, TREATY_NAME,
 } from './sim.js';
 import { ruleEvaluate, offer, pushMsg, neighborsOf } from './ai.js';
+import { proposeDeal } from './negotiate.js';
 
 let sample = null; let state = 'unknown'; // unknown | ready | off
 export async function initClaude() {
@@ -74,6 +75,13 @@ ${decisionFormat(proposal)}`;
   if (!res || typeof res !== 'object') res = ruleReply(G, ai, proposal, text);
   apply(G, ai, res, proposal);
   return { ...res, used };
+}
+
+// A multi-item deal (negotiate.js): Claude's leaders accept, reject or counter; rules otherwise
+export async function negotiate(G, ai, deal, text) {
+  const r = await proposeDeal(G, ai, deal, text, sample, { rules: RULES, profile: i => profile(G, i) });
+  if (r.used !== 'claude' && sample === null && state === 'ready') state = 'off';
+  return r;
 }
 
 export const PROPOSAL_LABEL = { nap: 'Non-Aggression Pact', trade: 'Trade Agreement', access: 'Military Access', alliance: 'Defensive Alliance', peace: 'Peace Treaty' };

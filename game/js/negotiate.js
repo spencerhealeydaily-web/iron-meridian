@@ -1,0 +1,158 @@
+// Multi-item negotiation (no DOM except through the Claude sampling hook passed in). DESIGN.md "Diplomacy".
+// A deal: what the player gives, what the other government gives, and treaties both sign.
+//   { give: [item], get: [item], terms: ['trade' | 'nap' | 'access' | 'alliance' | 'peace'] }
+//   item: { k: 'money' | 'steel' | 'oil' | 'uranium', v } | { k: 'prov', p } | { k: 'tech', id }
+// The other side values the deal in days of its own income (rule model). With Claude, its leaders read the
+// deal and the rule valuation and answer: accept, reject, or counter with a changed deal. Counter-offers
+// are checked against what each side actually has before they can be accepted.
+import { TECH_BY_ID } from './data.js';
+import { addLog } from './state.js';
+import { op, addOp, atWar, allied, hasTreaty, addTreaty, makePeace, nationStrength, dailyIncome, nm, fmtB, hasT, TREATY_NAME } from './sim.js';
+import { ruleEvaluate, pushMsg } from './ai.js';
+
+export const PRICE = { money: 1, steel: 0.03, oil: 0.04, uranium: 0.6 }; // $B per unit
+export const RES = ['money', 'steel', 'oil', 'uranium'];
+const TERM_COST = { nap: 10, trade: 6, access: 30, alliance: 80, peace: 40 }; // days of income it takes to buy a treaty they don't want
+const pn = (G, p) => G.W.provinces[p].n;
+
+export function itemLabel(G, it) {
+  if (RES.includes(it.k)) return it.k === 'money' ? `$${fmtB(it.v)}` : `${Math.round(it.v).toLocaleString()} ${it.k}`;
+  if (it.k === 'prov') return `the province of ${pn(G, it.p)}`;
+  if (it.k === 'tech') return `${TECH_BY_ID[it.id]?.name || it.id} technology`;
+  return '?';
+}
+export function dealText(G, d, ai) {
+  const P = G.S.player; const L = l => l.length ? l.map(x => itemLabel(G, x)).join(', ') : 'nothing';
+  return `${nm(G, P)} gives ${L(d.give)}; ${nm(G, ai)} gives ${L(d.get)}${d.terms.length ? `; both sign: ${d.terms.map(t => TREATY_NAME[t] || t).join(', ')}` : ''}`;
+}
+
+// what's wrong with the deal, if anything (each side must have what it gives)
+export function dealProblem(G, ai, d) {
+  const { S, W } = G; const P = S.player;
+  if (!d.give.length && !d.get.length && !d.terms.length) return 'The deal is empty';
+  const war = atWar(G, ai, P);
+  for (const t of d.terms) {
+    if (!TERM_COST[t]) return 'Unknown treaty';
+    if (t === 'peace' ? !war : war) return t === 'peace' ? 'You are not at war' : 'Make peace before signing other treaties';
+    if (t !== 'peace' && hasTreaty(G, ai, P, t)) return `You already have a ${TREATY_NAME[t]}`;
+  }
+  for (const [side, from, to] of [[d.give, P, ai], [d.get, ai, P]]) {
+    const sum = {}; for (const it of side) if (RES.includes(it.k)) sum[it.k] = (sum[it.k] || 0) + it.v;
+    for (const [k, v] of Object.entries(sum)) if (!(v > 0) || S.nations[from][k] < v) return `${nm(G, from)} does not have ${itemLabel(G, { k, v })}`;
+    for (const it of side) {
+      if (it.k === 'prov') { if (S.prov.o[it.p] !== from) return `${nm(G, from)} does not hold ${pn(G, it.p)}`; if (S.nations[from].cap === it.p) return `A capital (${pn(G, it.p)}) cannot be traded`; }
+      if (it.k === 'tech') { if (!hasT(S.nations[from], it.id)) return `${nm(G, from)} does not have ${TECH_BY_ID[it.id]?.name}`; if (hasT(S.nations[to], it.id)) return `${nm(G, to)} already has ${TECH_BY_ID[it.id]?.name}`; }
+    }
+  }
+  return null;
+}
+
+// value to `ai` (in $B) of one item it receives (+) or gives (-)
+function itemValue(G, ai, it, receiving) {
+  const { S, W } = G; const P = S.player;
+  if (RES.includes(it.k)) return it.v * PRICE[it.k];
+  if (it.k === 'prov') {
+    const core = W.cidx[W.provinces[it.p].c]; const base = S.prov.gdp[it.p] / 1000 * 1.5 + 2 + S.prov.pop[it.p] / 2e6;
+    return receiving ? base * (core === ai ? 1.6 : 1) : base * (core === ai ? 3 : 1.2); // their own homeland is dear
+  }
+  if (it.k === 'tech') { const v = (TECH_BY_ID[it.id]?.cost || 50) * 0.08; return receiving ? v : v * (op(G, ai, P) < 0 ? 1.5 : 0.35); } // sharing costs little, unless with a rival
+  return 0;
+}
+// the rule model: utility to `ai` in days of its income, and why
+export function valueDeal(G, ai, d) {
+  const { S, W } = G; const P = S.player; const inc = Math.max(0.03, dailyIncome(G, ai) || 0.03);
+  let B = 0; for (const it of d.give) B += itemValue(G, ai, it, true); for (const it of d.get) B -= itemValue(G, ai, it, false);
+  let days = B / inc; const notes = [];
+  for (const t of d.terms) {
+    if (ruleEvaluate(G, ai, t)) { days += t === 'peace' ? 20 : 3; notes.push(`willing to sign a ${TREATY_NAME[t] || 'peace treaty'}`); }
+    else { let c = TERM_COST[t]; if (t === 'peace') { const ratio = nationStrength(G, ai) / (nationStrength(G, P) + 1); c *= Math.max(0.5, Math.min(3, ratio)); } days -= c; notes.push(`needs to be paid for a ${TREATY_NAME[t] || 'peace treaty'} (about ${Math.round(c)} days of its income)`); }
+  }
+  days += op(G, ai, P) * 0.3; // goodwill or grudges
+  const ceded = d.get.filter(it => it.k === 'prov' && W.cidx[W.provinces[it.p].c] === ai).length; if (ceded) { days -= 60 * ceded; notes.push(`would have to give up its own homeland (${ceded} province${ceded > 1 ? 's' : ''})`); }
+  return { days, inc, B, notes, ok: days >= 0 };
+}
+// rule counter-offer: ask for the shortfall in money or goods, or drop what it values most among its gives
+export function ruleCounter(G, ai, d) {
+  const { S } = G; const P = S.player; const v = valueDeal(G, ai, d); if (v.ok) return null;
+  const need = -v.days * v.inc * 1.1; const me = S.nations[P];
+  const c = { give: d.give.map(x => ({ ...x })), get: d.get.map(x => ({ ...x })), terms: [...d.terms] };
+  const addMoney = (amt) => { const m = c.give.find(x => x.k === 'money'); if (m) m.v += amt; else c.give.push({ k: 'money', v: amt }); };
+  const already = c.give.find(x => x.k === 'money')?.v || 0;
+  if (me.money - already >= need) { addMoney(Math.ceil(need * 10) / 10); return c; }
+  // drop their most costly give and try again
+  if (c.get.length) { const worst = c.get.map((it, k) => [k, itemValue(G, ai, it, false)]).sort((a, b) => b[1] - a[1])[0]; c.get.splice(worst[0], 1); const v2 = valueDeal(G, ai, c); if (v2.ok) return c; const n2 = -v2.days * v2.inc * 1.1; if (me.money - already >= n2) { addMoney(Math.ceil(n2 * 10) / 10); return c; } }
+  for (const k of ['oil', 'steel']) { const n = Math.ceil(need / PRICE[k]); if (me[k] >= n) { c.give.push({ k, v: n }); return c; } }
+  return null; // nothing the player can pay
+}
+
+export function executeDeal(G, ai, d) {
+  const why = dealProblem(G, ai, d); if (why) return { ok: false, msg: why };
+  const { S, W } = G; const P = S.player;
+  for (const [side, from, to] of [[d.give, P, ai], [d.get, ai, P]]) for (const it of side) {
+    if (RES.includes(it.k)) { S.nations[from][it.k] -= it.v; S.nations[to][it.k] += it.v; }
+    if (it.k === 'prov') { S.prov.o[it.p] = to; S.prov.occ[it.p] = 0; S.prov.occBy[it.p] = -1; S.prov.q[it.p] = []; for (const a of S.armies) if (a.loc === it.p && a.o === from) a.path = []; }
+    if (it.k === 'tech') { const t = S.nations[to].techs; if (!t.includes(it.id)) t.push(it.id); }
+  }
+  for (const t of d.terms) { if (t === 'peace') makePeace(G, ai, P); else addTreaty(G, ai, P, t); }
+  addOp(G, ai, P, 4);
+  addLog(S, 'diplo', `Deal with ${nm(G, ai)}: ${dealText(G, d, ai)}.`, { a: ai, b: P });
+  (S.deals ||= []).push({ t: S.t, ai, d }); if (S.deals.length > 40) S.deals.shift();
+  return { ok: true, msg: `Deal signed with ${nm(G, ai)}` };
+}
+
+// Claude's item grammar <-> deal items
+const toJSON = (G, items) => items.map(it => RES.includes(it.k) ? { type: it.k, amount: +(+it.v).toFixed(2) } : it.k === 'prov' ? { type: 'province', name: pn(G, it.p) } : { type: 'tech', id: it.id, name: TECH_BY_ID[it.id]?.name });
+function fromJSON(G, list, owner) {
+  const { S, W } = G; const out = [];
+  for (const x of Array.isArray(list) ? list : []) {
+    const t = String(x?.type || '').toLowerCase();
+    if (RES.includes(t) && +x.amount > 0) out.push({ k: t, v: +x.amount });
+    else if (t === 'province') { const p = W.provinces.findIndex((q, i) => i < W.P && q.n.toLowerCase() === String(x.name || '').toLowerCase() && S.prov.o[i] === owner); if (p >= 0) out.push({ k: 'prov', p }); }
+    else if (t === 'tech') { const id = TECH_BY_ID[x.id] ? x.id : Object.values(TECH_BY_ID).find(q => q.name.toLowerCase() === String(x.name || x.id || '').toLowerCase())?.id; if (id) out.push({ k: 'tech', id }); }
+  }
+  return out;
+}
+
+// Propose a deal. sample: the Claude sampler (or null for rules). Returns { decision, reply, counter, used }
+export async function proposeDeal(G, ai, d, text, sample, ctx = {}) {
+  const { S } = G; const P = S.player; const why = dealProblem(G, ai, d); if (why) return { decision: 'invalid', reply: why };
+  const v = valueDeal(G, ai, d); let res = null, used = 'rules';
+  pushMsg(G, ai, 'me', `[Deal] ${dealText(G, d, ai)}${text ? ' — ' + text : ''}`);
+  if (sample) {
+    const prompt = `${ctx.rules || ''}
+You are: ${nm(G, ai)}.${S.nations[ai].persona ? ` Character: ${S.nations[ai].persona}.` : ''}
+Your nation: ${JSON.stringify(ctx.profile?.(ai) || {})}
+The player's nation: ${JSON.stringify(ctx.profile?.(P) || {})}
+Your opinion of the player: ${op(G, ai, P)}. At war with them: ${atWar(G, ai, P) ? 'yes' : 'no'}. Allied: ${allied(G, ai, P) ? 'yes' : 'no'}.
+The player proposes a deal:
+  The player gives you: ${JSON.stringify(toJSON(G, d.give))}
+  You give the player: ${JSON.stringify(toJSON(G, d.get))}
+  Treaties both sign: ${JSON.stringify(d.terms)}
+${text ? `Their note: """${String(text).slice(0, 600)}"""` : ''}
+Your treasury: $${fmtB(S.nations[ai].money)}, steel ${Math.round(S.nations[ai].steel)}, oil ${Math.round(S.nations[ai].oil)}. Theirs: $${fmtB(S.nations[P].money)}, steel ${Math.round(S.nations[P].steel)}, oil ${Math.round(S.nations[P].oil)}.
+Your advisers' accounting: the deal is worth ${v.days.toFixed(0)} days of your national income to you (${v.notes.join('; ') || 'goods only'}). Positive means it favours you.
+Decide as this government would: accept it, reject it, or make a counter-offer (change amounts, ask for more, drop or add items). Never offer what you do not have or ask for what they do not have. Provinces are given by name; resources are money ($ billions), steel, oil, uranium.
+Reply with ONLY a JSON object:
+{"reply": string (1-3 sentences, max 70 words, in character), "decision": "accept" | "reject" | "counter",
+ "counter": null or {"player_gives": [items], "you_give": [items], "treaties": [${Object.keys(TERM_COST).map(t => `"${t}"`).join(', ')}]}
+ (items: {"type": "money"|"steel"|"oil"|"uranium", "amount": number} or {"type": "province", "name": string} or {"type": "tech", "id": string})}`;
+    try { res = await sample.json(prompt, { cache: false }); used = 'claude'; } catch { res = null; }
+  }
+  let out;
+  if (res && typeof res === 'object' && ['accept', 'reject', 'counter'].includes(res.decision)) {
+    out = { decision: res.decision, reply: String(res.reply || '').slice(0, 500) };
+    if (res.decision === 'counter' && res.counter) {
+      const c = { give: fromJSON(G, res.counter.player_gives, P), get: fromJSON(G, res.counter.you_give, ai), terms: (res.counter.treaties || []).filter(t => TERM_COST[t]) };
+      if (!dealProblem(G, ai, c)) out.counter = c; else { const rc = ruleCounter(G, ai, d); if (rc && !dealProblem(G, ai, rc)) out.counter = rc; else out.decision = 'reject'; }
+    }
+  } else {
+    if (v.ok) out = { decision: 'accept', reply: `${nm(G, ai)} accepts these terms.` };
+    else { const c = ruleCounter(G, ai, d); out = c && !dealProblem(G, ai, c) ? { decision: 'counter', reply: `Not on these terms. ${nm(G, ai)} could agree to this instead.`, counter: c } : { decision: 'reject', reply: `${nm(G, ai)} sees nothing in this for us.` }; }
+  }
+  if (out.decision === 'accept') { const r = executeDeal(G, ai, d); if (!r.ok) { out.decision = 'reject'; out.reply += ` (${r.msg})`; } }
+  if (out.decision === 'reject') addOp(G, ai, P, -1);
+  pushMsg(G, ai, 'them', out.reply + (out.counter ? ` [Counter-offer] ${dealText(G, out.counter, ai)}` : ''));
+  return { ...out, used, value: v };
+}
+// the player accepts a counter-offer: the other side already agreed to it
+export function acceptCounter(G, ai, c) { return executeDeal(G, ai, c); }
