@@ -39,7 +39,7 @@ export class UI {
     $('#dock').innerHTML = TABS.map(([k, l]) => `<button data-tab="${k}" title="${l}" aria-label="${l}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span class="badge hidden"></span></button>`).join('');
     $('#dock').onclick = e => { const b = e.target.closest('button[data-tab]'); if (b) this.openTab(this.tab === b.dataset.tab ? null : b.dataset.tab); };
     $('#boxBtn').onclick = () => this.setBoxMode(!map.boxMode);
-    $('#modes').onclick = e => { const b = e.target.closest('button[data-m]'); if (!b) return; map.mode = b.dataset.m; map.invalidate(); for (const x of $('#modes').children) x.classList.toggle('on', x === b); };
+    $('#modes').onclick = e => { const b = e.target.closest('button[data-m]'); if (!b) return; map.mode = b.dataset.m; map.invalidate(); for (const x of $('#modes').children) x.classList.toggle('on', x === b); this.legend(); };
     $('#speed').onclick = e => { const b = e.target.closest('button[data-s]'); if (b) hooks.setSpeed(+b.dataset.s); this.renderTop(); };
     $('#menuBtn').onclick = () => this.menu();
     $('#moveCancel').onclick = () => this.setMove(false);
@@ -71,6 +71,15 @@ export class UI {
   toast(msg, bad, onClick) { const d = document.createElement('div'); d.textContent = msg; if (bad) d.className = 'bad'; if (onClick) { d.classList.add('link'); d.onclick = () => { d.remove(); onClick(); }; } $('#toast').append(d); setTimeout(() => d.remove(), onClick ? 7000 : 4200); }
   relPill(i) { const P = this.P; if (i === P) return '<span class="pill you">You</span>'; if (atWar(this.G, i, P)) return '<span class="pill war">At war</span>'; if (allied(this.G, i, P)) return '<span class="pill ally">Ally</span>'; const o = op(this.G, i, P); return `<span class="pill">Opinion ${o > 0 ? '+' : ''}${o}</span>`; }
   focusInside(el) { const a = document.activeElement; return a && el.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName); }
+  // legend for the terrain and supply map modes
+  legend() {
+    const el = $('#legend'); const m = this.map.mode; if (m !== 'terrain' && m !== 'supply') { el.classList.add('hidden'); return; }
+    const sw = (c, t) => `<span><i style="background:${c}"></i>${t}</span>`, ln = (c, t) => `<span><i class="ln" style="border-color:${c}"></i>${t}</span>`;
+    el.innerHTML = m === 'terrain'
+      ? `<b>Terrain</b><div class="k">${sw('rgb(28,96,44)', 'Jungle')}${sw('rgb(62,128,66)', 'Forest')}${sw('rgb(178,202,118)', 'Farmland')}${sw('rgb(206,186,128)', 'Steppe')}${sw('rgb(236,214,160)', 'Desert')}${sw('rgb(170,188,186)', 'Tundra')}${sw('rgb(246,249,252)', 'Ice / snow')}${sw('rgb(146,136,128)', 'Rock')}${sw('rgb(176,72,150)', 'Urban')}${sw('rgb(130,100,70)', 'Mud now')}</div><div class="k" style="margin-top:4px">${ln('rgba(122,32,24,.9)', 'Mountains')}${ln('rgba(160,130,90,.9)', 'Hills')}${ln('rgba(40,110,210,.9)', 'River')}</div>`
+      : `<b>Your supply</b><div class="k">${sw('#9fcfa0', 'Home ground')}${sw('hsl(120 62% 50%)', 'Well supplied')}${sw('hsl(60 62% 54%)', 'Thin')}${sw('hsl(0 62% 58%)', 'Almost none')}${sw('#c9c7c2', 'Out of reach')}</div><div style="margin-top:4px;color:var(--mute)">Supply flows from home through ground you hold. Depots in conquered provinces push it further.</div>`;
+    el.classList.remove('hidden');
+  }
   setBoxMode(on) { this.map.boxMode = on; const b = $('#boxBtn'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
   setMove(on) { this.moveMode = on; $('#movehint').classList.toggle('hidden', !on); }
 

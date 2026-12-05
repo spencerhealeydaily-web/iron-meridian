@@ -780,3 +780,26 @@ passes and not attacking into China. Everything passes, including all UI checks.
 
 **Next:** terrain visuals (terrain map mode, pass and bridge icons, an operation
 overlay).
+
+## 2026-12-05: Session 21, v0.21 terrain and supply map modes
+
+**Built:**
+- Two new map modes, **Terrain** and **Supply**, in the bottom-right switcher.
+- **Terrain mode:** each province is a land-cover-weighted blend (`COVER_RGB`), browned
+  where mud is in season and frosted where it's deep winter and cold
+  (`provSeason`).
+  - Borders are drawn by kind: mountains dark red, hills tan, rivers blue
+    (`terrainBorders()`, built once from shared arcs and `e.terr`).
+  - National borders get thinner in this mode.
+- **Supply mode:** your `supplyMapCached` levels. Home ground (yours or allied) is pale
+  green; reachable ground runs red → amber → green by level; out of reach is grey.
+- A legend (`#legend`) appears in these two modes. Both modes redraw once per game day,
+  since seasons and supply change daily.
+- Already in place from earlier sessions: relief shading (v0.4), pass and tunnel icons
+  (session 10), blown-bridge icons (v0.16), crossing-operation haul lines (v0.14),
+  military works (v0.17), and snowflakes on closed passes (v0.18).
+- Test: `tests/ui/map_modes.py` (Russia: terrain over Europe in winter, then supply after
+  conquering a chain of Ukrainian provinces). The full terrain-mode redraw takes about
+  85 ms headless. Everything passes.
+
+**Next:** CHECKPOINT (mountain campaign playtest).

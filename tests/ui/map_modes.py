@@ -1,0 +1,25 @@
+import asyncio, subprocess, time, sys, os
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT = os.path.join(ROOT, 'tests', 'ui', 'out'); os.makedirs(OUT, exist_ok=True)
+from playwright.async_api import async_playwright
+srv = subprocess.Popen([sys.executable, '-m', 'http.server', '8765'], cwd=os.path.join(ROOT, 'game'), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(1)
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(); pg = await b.new_page(viewport={'width': 1400, 'height': 900})
+        errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto('http://localhost:8765/'); await pg.wait_for_selector('[data-act=start]', timeout=60000)
+        await pg.click('[data-c=RUS]'); await pg.click('[data-act=start]'); await pg.wait_for_timeout(1000)
+        await pg.evaluate("() => { const {G, map} = window.__im; map.cam.k = 1; map.focus(G.W.provinces.find(p => p.n === 'Kiev').id, 1.6); }")
+        await pg.click('#modes [data-m=terrain]'); await pg.wait_for_timeout(500)
+        leg = await pg.evaluate("() => !document.querySelector('#legend').classList.contains('hidden') && document.querySelector('#legend').innerText.split('\\n')[0]")
+        t0 = await pg.evaluate("() => { const m = window.__im.map; const t = performance.now(); m.invalidate(); m.draw(performance.now()); return Math.round(performance.now() - t); }")
+        await pg.screenshot(path=os.path.join(OUT, 'mode_terrain.png'))
+        await pg.evaluate("""async () => { const {G, map} = window.__im; const P = n => G.W.provinces.find(p => p.n === n).id; for (const n of ['Kharkiv', 'Poltava', 'Cherkasy', 'Kirovohrad', 'Sumy']) G.S.prov.o[P(n)] = G.S.player; G.S.t += 24; map.ownersChanged(); }""")
+        await pg.click('#modes [data-m=supply]'); await pg.wait_for_timeout(500)
+        leg2 = await pg.evaluate("() => document.querySelector('#legend').innerText.split('\\n')[0]")
+        await pg.screenshot(path=os.path.join(OUT, 'mode_supply.png'))
+        await pg.click('#modes [data-m=political]'); await pg.wait_for_timeout(200)
+        hidden = await pg.evaluate("() => document.querySelector('#legend').classList.contains('hidden')")
+        print('terrain legend:', leg, '| redraw ms', t0, '| supply legend:', leg2, '| legend hidden on political:', hidden); print('ERRORS', errs); await b.close()
+asyncio.run(main()); srv.terminate()

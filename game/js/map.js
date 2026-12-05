@@ -2,10 +2,13 @@
 import { UNITS } from './data.js';
 import { getB } from './state.js';
 import { drawSymbol, stackType, echelon } from './symbols.js';
+import { supplyMapCached } from './supply.js';
+import { provSeason } from './seasons.js';
 import { opProgress, STAGES } from './ops.js';
 import { atWar, allied, hasTreaty, op, armyDomain, findPath, extendMove, pathDays, displayProg, armyStrength, routeBlock } from './sim.js';
 
 const TAU = Math.PI * 2;
+const COVER_RGB = { jungle: [28, 96, 44], forest: [62, 128, 66], farmland: [178, 202, 118], steppe: [206, 186, 128], desert: [236, 214, 160], tundra: [170, 188, 186], ice: [246, 249, 252], rock: [146, 136, 128], wetland: [96, 150, 160], urban: [176, 72, 150] };
 const WORK_NAMES = { road: 'Road', tunnel: 'Tunnel', bridge: 'Bridge', rail: 'Rail' };
 export const PLAYER_COLOR = '#2f6fd6';
 
@@ -176,8 +179,33 @@ export class MapView {
         const g = S.prov.gdp[p], pop = S.prov.pop[p] || 1; const pc = g * 1e6 / pop; const t = Math.max(0, Math.min(1, Math.log10(Math.max(300, pc)) / 5 - 0.45));
         return `hsl(${Math.round(30 + t * 120)} ${40 + t * 20}% ${78 - t * 38}%)`;
       }
+      case 'terrain': {
+        const t = W.provinces[p].t; if (!t) return '#bbb'; let r = 0, g = 0, b = 0, n = 0;
+        t.lc.forEach((v, i) => { if (!v) return; const c = COVER_RGB[W.terrain.cover[i]]; r += c[0] * v; g += c[1] * v; b += c[2] * v; n += v; });
+        if (!n) return '#bbb'; r /= n; g /= n; b /= n;
+        const ss = provSeason(W, p, S.t); // the season shows: mud browns the land, deep cold frosts it
+        if (ss.mud) { r = r * 0.6 + 110 * 0.4; g = g * 0.6 + 82 * 0.4; b = b * 0.6 + 50 * 0.4; }
+        if (ss.cold && ss.winter > 0.6) { r = r * 0.55 + 235 * 0.45; g = g * 0.55 + 242 * 0.45; b = b * 0.55 + 250 * 0.45; }
+        return `rgb(${r | 0},${g | 0},${b | 0})`;
+      }
+      case 'supply': {
+        const sm = supplyMapCached(this.G, P); const lv = sm.lvl[p];
+        if (sm.cost[p] === 0) return o === P ? '#9fcfa0' : '#b9d9b9'; // home ground (yours, or allied)
+        if (!Number.isFinite(sm.cost[p]) || lv <= 0) return '#c9c7c2';
+        const h = Math.round(lv * 120); return `hsl(${h} 62% ${58 - lv * 8}%)`; // red → amber → green
+      }
       default: return this.colors[o];
     }
+  }
+  // borders drawn by what they are (terrain map mode): mountains, hills, rivers. Built once, terrain doesn't move.
+  terrainBorders() {
+    if (this.tb) return this.tb; const W = this.G.W; const mtn = new Path2D(), hill = new Path2D(), riv = new Path2D();
+    for (const [a, sides] of this.arcSides) {
+      if (sides.length !== 2) continue; const [p, q] = sides; const e = W.edges[p].find(e => e.to === q && !e.sea); if (!e?.terr) continue;
+      const t = e.terr; const path = t.kind === 3 || (t.rr >= 0 && t.rr <= 5) ? riv : t.sev >= 2 ? mtn : t.sev === 1 ? hill : null; if (!path) continue;
+      const pts = this.arcs[a]; path.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) path.lineTo(pts[i], pts[i + 1]);
+    }
+    return (this.tb = { mtn, hill, riv });
   }
 
   drawLand(ctx) {
@@ -206,7 +234,11 @@ export class MapView {
       ctx.imageSmoothingQuality = 'high'; ctx.drawImage(this.relief, 0, 0, W.w, W.h); ctx.restore();
     }
     if (k > 1.6) { ctx.strokeStyle = 'rgba(40,40,40,0.16)'; ctx.lineWidth = 0.7 / k; ctx.stroke(this.bProv); }
-    ctx.strokeStyle = 'rgba(28,30,34,0.72)'; ctx.lineWidth = 1.25 / k; ctx.stroke(this.bNat);
+    if (this.mode === 'terrain') { const tb = this.terrainBorders();
+      ctx.strokeStyle = 'rgba(160,130,90,0.75)'; ctx.lineWidth = 1.1 / k; ctx.stroke(tb.hill);
+      ctx.strokeStyle = 'rgba(122,32,24,0.9)'; ctx.lineWidth = 2.2 / k; ctx.stroke(tb.mtn);
+      ctx.strokeStyle = 'rgba(40,110,210,0.9)'; ctx.lineWidth = 2 / k; ctx.stroke(tb.riv); }
+    ctx.strokeStyle = 'rgba(28,30,34,0.72)'; ctx.lineWidth = (this.mode === 'terrain' ? 0.8 : 1.25) / k; ctx.stroke(this.bNat);
     ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 0.5 / k; ctx.stroke(this.bCoast);
     ctx.strokeStyle = '#e2473a'; ctx.lineWidth = 2.6 / k; ctx.setLineDash([6 / k, 4 / k]); ctx.stroke(this.bFront); ctx.setLineDash([]);
   }
@@ -268,6 +300,7 @@ export class MapView {
   }
 
   draw(now) {
+    if ((this.mode === 'terrain' || this.mode === 'supply') && this._day !== Math.floor(this.G.S.t / 24)) { this._day = Math.floor(this.G.S.t / 24); this.invalidate(); } // seasons and supply change daily
     const ctx = this.ctx, d = this.dpr; const { S, W } = this.G; const k = this.cam.k;
     if (this.fling) { const f = this.fling; const dt = Math.min(50, now - f.t); f.t = now; this.cam.x += f.vx * dt; this.cam.y += f.vy * dt; this.clampCam(); this.camMoved(); const decay = Math.pow(0.0035, dt / 1000); f.vx *= decay; f.vy *= decay; if (Math.hypot(f.vx, f.vy) < 0.02) this.fling = null; }
     this.blitBase(ctx);

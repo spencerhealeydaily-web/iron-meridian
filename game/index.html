@@ -81,6 +81,10 @@ h1,h2,h3,h4{font-family:"Barlow Condensed",sans-serif;margin:0;line-height:1.05;
 img.sym{width:32px;height:24px;vertical-align:middle;flex:none}
 .lcbar{display:flex;height:10px;border-radius:3px;overflow:hidden;margin:8px 0 2px;border:1px solid var(--rule)}.lcbar i{display:block;height:100%}
 ul.borders{margin:4px 0 0;padding-left:18px}ul.borders li{margin:2px 0}
+#legend{position:fixed;right:12px;bottom:62px;z-index:20;background:var(--paper);border:1px solid var(--rule);border-radius:10px;padding:8px 10px;font-size:12px;box-shadow:0 6px 18px rgba(0,0,0,.25);max-width:260px}
+#legend .k{display:flex;flex-wrap:wrap;gap:4px 10px}#legend i{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px;border:1px solid rgba(0,0,0,.15)}#legend b{display:block;margin-bottom:4px;font-size:12px}
+#legend i.ln{height:0;border:0;border-top:3px solid;width:16px;vertical-align:3px}
+@media (max-width:760px){#legend{right:auto;left:12px;bottom:64px;max-width:70vw}}
 #ctx{position:fixed;z-index:45;background:var(--paper);border:1px solid var(--rule);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.45);padding:8px;min-width:210px;max-width:min(300px,92vw)}
 #ctx .hd{padding:4px 8px 8px;border-bottom:1px solid var(--rule);margin-bottom:6px}#ctx .hd b{display:block;font-size:16px}#ctx .hd small{color:var(--mute)}
 #ctx button{display:block;width:100%;text-align:left;border:0;background:transparent;border-radius:8px;min-height:44px;padding:8px 10px;font-size:15px}#ctx button:active,#ctx button:hover{background:rgba(0,0,0,.06)}
@@ -143,9 +147,10 @@ input[type=search],input[type=number]{width:100%;border:1px solid var(--rule);bo
 #movehint{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:30;background:#ffd23f;color:#1b1d20;padding:8px 14px;border-radius:8px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 </style>
 <div id="ticker"></div>
-<div id="modes"><button data-m="political" class="on">Political</button><button data-m="diplomatic">Diplomatic</button><button data-m="economic">Economic</button><button id="boxBtn" title="Drag a box to select several of your armies (or Shift-drag)" aria-pressed="false">Box select</button></div>
+<div id="modes"><button data-m="political" class="on">Political</button><button data-m="diplomatic">Diplomatic</button><button data-m="economic">Economic</button><button data-m="terrain">Terrain</button><button data-m="supply">Supply</button><button id="boxBtn" title="Drag a box to select several of your armies (or Shift-drag)" aria-pressed="false">Box select</button></div>
 <div id="toast"></div>
 <div id="ctx" class="hidden" role="menu"></div>
+<div id="legend" class="hidden" aria-live="polite"></div>
 <div id="movehint" class="hidden">Tap a province to send this army there <button id="moveCancel" style="margin-left:8px;min-height:28px;padding:2px 8px">Cancel</button></div>
 
 <style>
