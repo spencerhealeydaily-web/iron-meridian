@@ -8,6 +8,17 @@ short note when they're handled.
 
 ## Open
 
+- [ ] 2026-12-05: Playtest suggested (Phase 3 "diplomacy depth" checkpoint, v0.34). Try:
+  - open World news and press "Brief me";
+  - check the blocs and leaders (Diplomacy → a nation: Leadership);
+  - build a multi-item deal (money, a province, tech, a treaty) and answer a counter-offer;
+  - win a short war and impose peace terms (a puppet, reparations, a demilitarized zone);
+  - table a UN resolution and watch the vote, or try one that a permanent member will veto;
+  - build a spy network, run an operation, and see whether the plot gets uncovered;
+  - launch a cyber attack;
+  - watch your Home front (war weariness, protests, your next election).
+  Note anything that feels unrealistic, too slow, or confusing.
+
 - [ ] 2026-12-05: Playtest suggested (Phase 1.5 "mountain campaign" checkpoint, v0.21). Try Italy vs
   Austria through the Alps, or India vs China in the Himalaya:
   - check the Terrain map mode;

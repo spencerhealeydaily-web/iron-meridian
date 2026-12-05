@@ -71,7 +71,7 @@ before starting any item here.
 - [x] Cyber warfare: attacks on infrastructure and economy, and cyber defense tech
 - [x] Internal politics: stability, protests, elections (democracies), coups (unstable states), and war weariness
 - [x] Peace deals: annex provinces, puppets, reparations, demilitarized zones
-- [ ] **CHECKPOINT:** playtest diplomacy depth
+- [x] **CHECKPOINT:** playtest diplomacy depth
 
 ## Phase 4: Nuclear strategy depth
 - [ ] Nuclear doctrine choice (no first use, flexible response, launch on warning) that AI nations read and react to

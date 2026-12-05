@@ -1190,3 +1190,9 @@ weariness), then Peace deals, then the diplomacy checkpoint.
 - **Tests:** a puppet needs a peace treaty; a routed nation accepts puppet status and
   reparations; reparations in force; a puppet joins its master's war; a DMZ empties and
   can't be re-entered; Russia makes a routed nation its puppet. UI test `tests/ui/peace.py`.
+
+## 2026-12-05: Session 36, CHECKPOINT: diplomacy depth
+
+Phase 3 is complete. v0.34 is published, and a playtest note with a checklist is in
+FEEDBACK.md (non-blocking, per the standing instruction). Next: Phase 4, starting with
+nuclear doctrine.
