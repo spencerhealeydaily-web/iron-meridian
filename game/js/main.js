@@ -72,6 +72,7 @@ function attach(S) {
     if (ev.type === 'nuke-launch' && ev.to === P) ui?.toast(`Incoming nuclear missiles from ${nm(G, ev.a)}!`, true);
     if (ev.type === 'nuke-impact') map?.invalidate();
     if (ev.type === 'hits') map?.addHits(ev.hits);
+    if (ev.type === 'supply' && ev.o === P && !catchingUp) { ui?.toast(ev.msg, true); sfx('alert'); }
     if (ev.type === 'works') { map?.invalidate(); if (!catchingUp) { if (ev.ev === 'built' && ev.c.o === P) { ui?.toast(`${ev.c.kind === 'rail' ? 'Railway' : ev.c.kind === 'tunnel' ? 'Tunnel' : ev.c.kind === 'bridge' ? 'Bridge' : 'Military road'} completed: ${G.W.provinces[ev.c.from].n} → ${G.W.provinces[ev.c.to].n}`); sfx('victory'); } else if ((ev.ev === 'struck' && ev.by !== P && [G.S.prov.o[ev.a], G.S.prov.o[ev.b]].includes(P)) || (ev.ev === 'sabotage' && ev.victim === P)) { ui?.toast(ev.msg, true); sfx('alert'); } } }
     if (ev.type === 'bridge') { map?.invalidate(); const near = [G.S.prov.o[ev.from], G.S.prov.o[ev.to]].includes(P) || G.S.armies.some(a => a.o === P && (a.loc === ev.from || a.loc === ev.to)); if (!catchingUp && ev.by !== P && ev.ev === 'blown' && near) { ui?.toast(ev.msg, true); sfx('shelling'); } }
     if (ev.type === 'op' && ev.op.o === P && !catchingUp && !ev.quiet && ['strike', 'depots', 'ambush', 'sabotage', 'stranded', 'lost'].includes(ev.ev)) { ui?.toast(ev.msg, true); sfx(ev.ev === 'strike' ? 'shelling' : 'alert'); }

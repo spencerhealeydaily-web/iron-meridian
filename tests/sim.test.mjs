@@ -250,6 +250,32 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   const hp0 = camp.u[0].hp; const t0 = S.t; S.t = Math.ceil(S.t / 24) * 24 - 1; advance(G, 1); const isWinter = sn.provSeason(W, xz.id, S.t).cold > 0;
   check(!isWinter || camp.u[0].hp < hp0, `the daily tick applies winter wear to an army in enemy country (${isWinter ? 'winter' : 'not winter'} today)`); if (hadCold) owner.techs.push('cold1'); camp.u = []; S.armies = S.armies.filter(a => a.u.length);
 }
+// supply lines
+{
+  const sp = await import('../game/js/supply.js'); const { newArmy } = await import('../game/js/state.js');
+  const pv = n => W.provinces.find(p => p.n === n); const rus = W.cidx.RUS, ukr = W.cidx.UKR; const own0 = {};
+  const chain = ['Kharkiv', 'Poltava', 'Cherkasy', 'Kirovohrad']; for (const n of [...chain, 'Vinnytsya']) own0[n] = S.prov.o[pv(n).id];
+  for (const n of chain) S.prov.o[pv(n).id] = rus;
+  const lv = n => sp.supplyMap(G, rus).lvl[pv(n).id];
+  check(lv('Kharkiv') > lv('Poltava') && lv('Poltava') > lv('Cherkasy') && lv('Vinnytsya') < 0.2, `supply thins with depth into conquered land (${['Kharkiv', 'Poltava', 'Cherkasy', 'Vinnytsya'].map(n => lv(n).toFixed(2)).join(' → ')})`);
+  const dp = sp.buildDepot(G, rus, pv('Cherkasy').id); const t0 = S.t; S.t += 49; const withDepot = lv('Vinnytsya'); S.t = t0;
+  check(dp.ok && withDepot > 0.5, `a forward depot in Cherkasy pushes supply on (Vinnytsya ${withDepot.toFixed(2)})`);
+  S.prov.o[pv('Poltava').id] = ukr; check(lv('Cherkasy') === 0, 'retaking Poltava cuts off everything beyond it');
+  // an army in that pocket weakens every day, fights worse, can't heal; vehicles slow
+  if (!atWar(G, rus, ukr)) declareWar(G, rus, ukr, 'test');
+  for (const a of S.armies) if (a.loc === pv('Cherkasy').id) a.u = []; S.armies = S.armies.filter(a => a.u.length);
+  const pk = newArmy(S, rus, pv('Cherkasy').id, ['armor', 'infantry']); const hp0 = pk.u.reduce((t, u) => t + u.hp, 0);
+  for (let d = 0; d < 3; d++) { S.prov.o[pv('Poltava').id] = ukr; if (!atWar(G, rus, ukr)) declareWar(G, rus, ukr, 'test'); S.t = Math.ceil(S.t / 24) * 24 - 1; advance(G, 1); }
+  const hp1 = pk.u.reduce((t, u) => t + u.hp, 0);
+  check(pk.sup < 0.5 && hp1 < hp0, `a cut-off army loses strength (supply ${Math.round((pk.sup ?? 1) * 100)}%, ${Math.round(hp0)} → ${Math.round(hp1)})`);
+  check(sp.supplyFire(pk) < 1 && sp.supplySpeed(pk) < 1, 'and fights weaker, with vehicles slowed for lack of fuel');
+  // at home: always supplied
+  const home = newArmy(S, rus, W.coreProvs[rus][0], ['armor']); S.t = Math.ceil(S.t / 24) * 24 - 1; advance(G, 1); check(home.sup === 1, 'armies on home ground are fully supplied');
+  // a pack trail over a roadless range is very costly
+  const e = W.edges.flat().find(e => !e.sea && e.mv?.v === 0 && e.mv.f > 0 && !e.sn?.closed);
+  if (e) { const r = sp.edgeCost(G, e, S.nations[rus]); check(r && r.how === 'pack trail' && r.c > e.km * 5, `roadless mountains mean pack trails (×${(r.c / e.km).toFixed(1)} cost)`); }
+  for (const x of [pk, home]) x.u = []; S.armies = S.armies.filter(a => a.u.length); for (const [n, o] of Object.entries(own0)) S.prov.o[pv(n).id] = o; delete S.depots[pv('Cherkasy').id];
+}
 // enemy action against crossing operations (China at war with the player; US units placed near the line)
 {
   const { newArmy } = await import('../game/js/state.js'); const ops = await import('../game/js/ops.js');

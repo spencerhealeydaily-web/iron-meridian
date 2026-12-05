@@ -50,7 +50,7 @@ before starting any item here.
 - [x] Rivers and bridges: bridges as map assets, blowing them, pontoon crossings, and assault crossings under fire with heavy losses
 - [x] Persistent military infrastructure: build roads, bridges, tunnels, and rail on edges. They last, speed later moves and trade, and can be bombed, sabotaged, or captured
 - [x] Climate and seasons: real seasons by latitude. Winter closes high passes, monsoon mud stops vehicles, and heat, cold, and sand cause attrition and equipment wear without the right gear
-- [ ] Supply lines: fuel, ammo, and food flow through terrain from depots. Out-of-supply and over-extended units weaken. Mountain and desert supply is costly
+- [x] Supply lines: fuel, ammo, and food flow through terrain from depots. Out-of-supply and over-extended units weaken. Mountain and desert supply is costly
 - [ ] AI terrain doctrine: AI plans and runs crossing operations, fortifies passes and bridges, blows bridges when retreating, and avoids impossible routes
 - [ ] Terrain visuals: relief shading, pass and bridge icons, an operation overlay, and a terrain map mode
 - [ ] **CHECKPOINT:** playtest a mountain campaign (for example Italy vs Austria through the Alps)

@@ -13,6 +13,7 @@ import { sfx, sound } from './sound.js';
 import { isRiver, hasBridge, demolishProblem, demolish, strikeProblem, strike, strikersFor } from './bridges.js';
 import { WORKS, WORK_ORDER, workProblem, startWork, cancelWork, strikeWork, buildTime } from './works.js';
 import { provSeason } from './seasons.js';
+import { depotProblem, buildDepot, DEPOT } from './supply.js';
 import { opProblem, opEstimate, startOp, cancelOp, opProgress, STAGES, opThreats, threatLevel, pushThrough } from './ops.js';
 import { PLAYER_COLOR } from './map.js';
 
@@ -205,6 +206,10 @@ export class UI {
     h += this.terrainHTML(p);
     h += this.bridgesHTML(p);
     h += this.worksHTML(p);
+    if (this.G.S.prov.o[p] === this.P && this.G.W.cidx[this.G.W.provinces[p].c] !== this.P) { // conquered ground: forward depot
+      const d = this.G.S.depots?.[p]; const why = d ? null : depotProblem(this.G, this.P, p);
+      h += `<div class="sec"><h3>Forward supply</h3>${d ? `<p class="note">${d.ready > this.G.S.t ? `Supply depot going up: ready in ${Math.ceil((d.ready - this.G.S.t) / 24)} day(s).` : 'Supply depot: supply is stocked here and sent on to the front.'}</p>` : `<div class="actions"><button data-act="depot" ${why ? `disabled title="${esc(why)}"` : ''}>Build supply depot (${DEPOT.steel} steel, $${DEPOT.money}B)</button></div><p class="note">Conquered ground carries supply but doesn't make it. A depot here restarts the supply line for armies further on.</p>`}</div>`;
+    }
     h += `<div class="row"><span>Sea access</span><span>${pr.coast ? 'Coastal' : 'Inland'}</span></div>`;
     if (S.prov.fall[p] > 1) h += `<div class="row"><span>Fallout</span><span style="color:var(--red)">${Math.round(S.prov.fall[p])}% — output reduced</span></div>`;
     if (S.prov.occ[p] > 0) h += `<div class="row"><span>Being captured</span><span style="color:var(--red)">${Math.round(S.prov.occ[p] * 100)}% by ${esc(nm(this.G, S.prov.occBy[p]))}</span></div>`;
@@ -327,6 +332,11 @@ export class UI {
     let eta = ''; if (dest != null) { const hrs = pathDays(this.G, a, a.path) * 24; eta = hrs < 48 ? `~${Math.max(1, Math.round(hrs))} game hours` : `~${(hrs / 24).toFixed(1)} game days`; }
     let h = `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">${dom === 'air' ? 'Air wing' : dom === 'naval' ? 'Fleet' : 'Army'} · ${esc(nm(this.G, a.o))}</div><h2 class="ttl">${a.u.length} unit${a.u.length > 1 ? 's' : ''} in ${esc(pn(this.G, a.loc))}</h2>`;
     h += `<div>${this.relPill(a.o)} <span class="pill">${this.G.btl.has(a.loc) ? 'In battle' : dest != null ? `Moving to ${esc(pn(this.G, dest))} · ${eta}` : 'Holding'}</span></div>`;
+    if (dom === 'land') { // supply line
+      const sp = a.sup ?? 1; const pct = Math.round(sp * 100); const col = sp >= 0.5 ? 'var(--green)' : sp >= 0.25 ? 'var(--amber)' : 'var(--red)';
+      const route = sp === 1 && !a.supKm ? 'home ground' : a.supKm == null ? 'cut off: no route home through ground you hold' : `${a.supKm.toLocaleString()} km of supply line${a.supHow ? ' by ' + a.supHow : ''}`;
+      h += `<div class="row"><span>Supply</span><span style="color:${col};font-weight:700">${pct}%</span></div><p class="note">${esc(route)}${sp < 0.5 ? `. <b style="color:var(--red)">Out of supply:</b> fighting at ${Math.round((0.5 + sp) * 100)}%, vehicles slowed for lack of fuel, losing strength daily and no healing. Take back the route, or build a Supply Depot in held ground nearer the front.` : ''}</p>`;
+    }
     const aff = this.map.affOf(a.o); const types = [...new Set(a.u.map(u => u.t))].sort((x, y) => UNIT_ORDER.indexOf(x) - UNIT_ORDER.indexOf(y));
     const take = this.view.take || (this.view.take = {}); const nTake = Object.values(take).reduce((t, v) => t + v, 0);
     h += `<div class="sec"><h3><span><img class="sym" src="${symbolURL(stackType(a.u), aff, 9)}" alt=""> Composition · ${echelon(a.u.length)}</span></h3>`;
@@ -432,6 +442,7 @@ export class UI {
       case 'move': this.setMove(true); return;
       case 'stop': v.a.path = []; v.a.prog = 0; break;
       case 'opplan': this.opPlanModal(v.a, +b.dataset.to); return;
+      case 'depot': r = buildDepot(G, this.P, v.p); if (r.ok) { sfx('build'); this.toast(r.msg); } break;
       case 'wbuild': r = startWork(G, this.P, v.p, +b.dataset.to, b.dataset.k); if (r.ok) { sfx('build'); this.toast(r.msg); this.map.invalidate(); } break;
       case 'wcancel': { const c = (G.S.builds || []).find(x => x.id === +b.dataset.id); if (c) cancelWork(G, c); break; }
       case 'wstrike': r = strikeWork(G, this.P, v.p, +b.dataset.to, b.dataset.k, atWar); if (r.hit) { sfx('nuke'); this.toast(r.msg); this.map.invalidate(); } else if (r.msg) { sfx('alert'); this.toast(r.msg, true); r = null; } break;

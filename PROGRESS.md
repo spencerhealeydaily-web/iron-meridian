@@ -693,3 +693,52 @@ plus `S.t`) and latitude, so nothing new is saved.
 - everything passes.
 
 **Next:** Supply lines.
+
+## 2026-12-05: Session 19, v0.19 supply lines
+
+**Built:** `game/js/supply.js` (no DOM).
+- **Sources:** home ground only, meaning provinces held by you or an ally whose original
+  country is you or an ally (`W.provinces[p].c`). Conquered ground carries supply but
+  doesn't create it.
+- **Flow** (`supplyMap`): a Dijkstra pass through provinces you or allies hold, reaching
+  one step into the province beyond. Edge cost (`edgeCost`) is km ÷ truck speed (the
+  `moveMul` vehicle factor, so terrain, winter closures, mud, blown bridges, and works all
+  count):
+  - pack trail (km ÷ foot × 6) where trucks can't go;
+  - railway ×0.4; desert +50% × desert share;
+  - sea ×1.6, from your own ports only.
+  - Range is 900 supply-km (Logistics Networks ×1.25); level = 1 − cost ÷ range.
+  - Enemy-held provinces block it, so encircled armies are cut off.
+- **Forward depots** (`buildDepot`: 6 steel, $0.4B, 2 days, in held non-home ground,
+  `S.depots[p]`): a depot still connected at 10% or more becomes a fresh source at 85%.
+  Depots vanish if the province is lost. They're stored separately from buildings, so
+  saves stay compatible.
+- **Daily** (`dailySupply`, called after season wear): sets `a.sup`, `a.supKm`, and
+  `a.supHow` on land armies.
+  - Home ground = 1.
+  - Cost outside home ground: oil (0.04 per vehicle + 0.01 per unit) × (1 + distance ÷
+    range), money $0.003B per unit × the same. A nation with no oil caps vehicle armies
+    at 30%.
+- **Below 50% supply:**
+  - −(0.5 − s) × 4% strength per day (floor 10%) and no healing;
+  - combat fire ×(0.5 + s) (`supplyFire`);
+  - vehicle armies move ×(0.4 + 1.2s) (`supplySpeed`, in `armySpeed`);
+  - a log line, toast, and alert when one of your armies drops below 50%.
+
+**UI:** a Supply row in the army panel (%, route km, and how it's carried, or "cut
+off"), an explanation when out of supply, a warning triangle on out-of-supply counters
+(yours always, others from 1.5× zoom), and "Forward supply" with a Build depot button in
+conquered provinces.
+
+**Tests:**
+- sim: supply thins with depth (Kharkiv 0.83 → Poltava 0.58 → Cherkasy 0.34 → Vinnytsya
+  0.09); a depot lifts Vinnytsya to 0.60; retaking Poltava cuts off the pocket; a cut-off
+  army loses strength, fights weaker, and its vehicles slow; home armies are fully
+  supplied; pack trails cost ×30;
+- UI: `tests/ui/supply.py`;
+- everything passes.
+
+**Notes:** the AI doesn't yet weigh supply when attacking; that belongs to the AI terrain
+doctrine item.
+
+**Next:** AI terrain doctrine.

@@ -7,6 +7,7 @@ import { tickOps } from './ops.js';
 import { syncBridges, riverAssault, assaulting, setEmitter } from './bridges.js';
 import { syncWorks, tickWorks, sabotageWorks, railIncome, setWorksEmitter } from './works.js';
 import { updateSeasons, wearToday } from './seasons.js';
+import { dailySupply, tickDepots, supplyFire, supplySpeed, setMaxHP, setSupplyEmitter } from './supply.js';
 
 export const PRICE_T = [0, 1, 0.9, 0.6, 0.4, 0.25];
 const NB = BLD_ORDER.length;
@@ -15,7 +16,7 @@ const NB = BLD_ORDER.length;
 export function makeG(W, S) {
   const G = { W, S, rnd: rng(S), warSet: new Set(), listeners: [], btl: new Set() };
   if (!S.op0) S.op0 = S.op.slice();
-  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setEmitter(emit); setWorksEmitter(emit);
+  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
   return G;
 }
 export function emit(G, ev) { for (const f of G.listeners) try { f(ev); } catch (e) { console.error(e); } }
@@ -51,7 +52,7 @@ export function armySpeed(G, a, sea, loc = a.loc) {
   let s = Math.min(...a.u.map(x => UNITS[x.t].spd));
   if (dom === 'land') {
     if (sea) s = 380;
-    else { if (G.S.prov.o[loc] === a.o || allied(G, a.o, G.S.prov.o[loc])) s *= 1 + 0.2 * getB(G.S, loc, 'infra'); if (hasT(n, 'logi1')) s *= 1.15; }
+    else { if (G.S.prov.o[loc] === a.o || allied(G, a.o, G.S.prov.o[loc])) s *= 1 + 0.2 * getB(G.S, loc, 'infra'); if (hasT(n, 'logi1')) s *= 1.15; if (a.u.some(u => UNITS[u.t].cls === 'hard')) s *= supplySpeed(a); } // no fuel, no speed
   }
   return s; // km per game day
 }
@@ -388,7 +389,7 @@ function combat(G) {
     for (const A of list) {
       const foes = list.filter(B => atWar(G, A.o, B.o)); if (!foes.length) continue; any = true;
       const targets = foes.flatMap(B => B.u.map(u => [B, u]));
-      const nA = S.nations[A.o]; const r = (0.85 + G.rnd() * 0.3) * (assaulting(G, A) ? 0.6 : 1); // caught on the river bank
+      const nA = S.nations[A.o]; const r = (0.85 + G.rnd() * 0.3) * (assaulting(G, A) ? 0.6 : 1) * supplyFire(A); // caught on the river bank; short of ammunition
       // fire per class
       const fire = [0, 0, 0, 0];
       for (const u of A.u) { const U = UNITS[u.t]; const eff = (0.5 + 0.5 * u.hp / maxHP(nA, u.t)) * atkMult(nA, u.t) * r; for (let c = 0; c < 4; c++) fire[c] += U.atk[c] * eff; }
@@ -530,6 +531,8 @@ function daily(G) {
     const owner = S.prov.o[a.loc]; const home = owner === a.o || allied(G, a.o, owner); a._wear = home ? 0.5 : 1; // winter quarters at home halve it
     for (const u of a.u) { const m = maxHP(n, u.t); const hard = UNITS[u.t].cls === 'hard' && w.hot ? 1.3 : 1; u.hp = Math.max(m * 0.2, u.hp - m * w.total * hard * a._wear); } // frostbite, heatstroke, equipment wear; never below 20%
   }
+  // supply lines: who is supplied, at what cost, and the hunger of those who are not
+  tickDepots(G); dailySupply(G, allied, (S2, p) => getB(S2, p, 'port') > 0);
   sabotageWorks(G, atWar);
   // upkeep
   const upk = new Array(N).fill(0), oilUse = new Array(N).fill(0);
@@ -573,6 +576,7 @@ function daily(G) {
     let h = friendly ? 3 : 1; if (hasT(n, 'med1')) h += 2; if (hasT(n, 'med3')) h += 3;
     if (friendly) h += getB(S, a.loc, 'hospital') * 4 * (hasT(n, 'med2') ? 1.5 : 1);
     if (a._wear) { if (!friendly) continue; h *= 0.5; } // no recovering in the cold or heat abroad; half at home
+    if ((a.sup ?? 1) < 0.5) continue; // out of supply: no recovery
     for (const u of a.u) u.hp = Math.min(maxHP(n, u.t), u.hp + maxHP(n, u.t) * h / 100);
   }
   // opinion drift toward baseline; soft power

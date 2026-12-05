@@ -521,6 +521,7 @@ export class MapView {
         const hp = a.u.reduce((t, u) => t + u.hp, 0) / a.u.reduce((t, u) => t + UNITS[u.t].hp, 0); const bw = s * 3 + 16, bx0 = cx - s * 1.5;
         ctx.fillStyle = '#2b2b2b'; ctx.fillRect(bx0, cy + s + 2, bw, 3); ctx.fillStyle = hp > 0.6 ? '#4fa36a' : hp > 0.3 ? '#e0a526' : '#d2473b'; ctx.fillRect(bx0, cy + s + 2, bw * Math.min(1, hp), 3);
         if (a.path.length && a.o === S.player) { ctx.beginPath(); ctx.moveTo(bx0 - 7, cy - 4); ctx.lineTo(bx0 - 2, cy); ctx.lineTo(bx0 - 7, cy + 4); ctx.fillStyle = '#fff'; ctx.fill(); }
+        if ((a.sup ?? 1) < 0.5 && (a.o === S.player || k > 1.5)) { const sx = bx0 - 2, sy = cy - s - 6; ctx.beginPath(); ctx.moveTo(sx, sy - 6); ctx.lineTo(sx + 6, sy + 5); ctx.lineTo(sx - 6, sy + 5); ctx.closePath(); ctx.fillStyle = a.sup < 0.25 ? '#d2473b' : '#e0a526'; ctx.fill(); ctx.strokeStyle = '#1b1d20'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '700 8px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', sx, sy + 1.5); } // out of supply
         this.armyRects.push({ x: cx - s * 1.6, y: cy - s * 1.3, w: s * 3.2 + 16, h: s * 2.6 + 6, a, cx, cy });
       });
       if (list.length > 4) { ctx.fillStyle = '#fff'; ctx.font = '600 10px Barlow, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`+${list.length - 4} more`, x, y + (shown.length / 2) * step + 8); }
