@@ -80,7 +80,7 @@ before starting any item here.
 - [x] Escalation ladder: tactical vs strategic weapons, and AI escalation reasoning via Claude
 - [x] Nuclear winter (global production penalty when many detonations happen)
 - [x] Non-proliferation: inspections, the NPT, sanctions for programs, and secret programs uncovered by spies
-- [ ] Arms control treaties: caps, reductions, verification
+- [x] Arms control treaties: caps, reductions, verification
 
 ## Phase 5: Economy and development
 - [ ] Trade routes and a global market: buy and sell resources with prices that react to supply, war, and blockades

@@ -1311,3 +1311,19 @@ nuke modal):
   infrastructure test fires 8 missiles so it doesn't flake.
 - **Tests:** NPT membership; a secret program; the IAEA uncovers it and a sanctions vote
   follows; an 18-month program tests a bomb; US spies uncover a program.
+
+## 2026-12-05: Session 43, v0.41 arms control
+
+**Built** (`nuclear.js`, negotiation terms `arms_cap` and `arms_cut`):
+- **Treaties** (`S.arms`): caps are set at signing (today's count, or 70% for a reduction).
+  Signing adds +3 world opinion for both sides and makes the news.
+- **Daily** (`armsDaily`): dismantling at 1% a day toward the cap; computer hawks with
+  negative opinion cheat (+5 warheads, 30% per inspection). Inspections every 60 days catch
+  a side more than 2 over its cap 70% of the time: the treaty collapses, −25 opinion, news.
+- **Production** of warheads stops at the cap (`capOf`). New warhead upkeep: $0.0001B per
+  warhead per day.
+- **Valuation:** goodwill, the leader (dove +10, hawk −25) and the relative arsenal size.
+- **UI:** arms treaties appear among the deal options when both sides are nuclear, and the
+  Nuclear tab has an "Arms control" section with caps and the next inspection.
+- **Tests:** a reduction caps Russia at 70%; dismantling; a cheat is caught; non-nuclear
+  sides can't sign. The UI test checks the deal options and a counter-offer.

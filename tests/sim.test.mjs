@@ -783,6 +783,21 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   check(!nu.secretProgram(G, b) && S.news.some(x => /intelligence service/.test(x.head)), `American spies uncover ${W.countries[W.codes[b]].name}'s program`);
   S.nations[b].prog = null; S.nations[b].techs = S.nations[b].techs.filter(t => t !== 'nuke1');
 }
+// arms control: caps, reductions, verification
+{
+  const nu = await import('../game/js/nuclear.js'); const ng = await import('../game/js/negotiate.js');
+  const a = W.cidx.USA, b = W.cidx.RUS; S.arms = []; const w0 = S.nations[b].warheads;
+  nu.signArms(G, a, b, 'arms_cut'); const t = S.arms[0];
+  check(t && t.capB === Math.floor(w0 * 0.7), `an arms reduction caps Russia at ${t?.capB} of ${w0}`);
+  for (let d = 0; d < 20; d++) nu.armsDaily(G);
+  check(S.nations[b].warheads < w0, `warheads are dismantled toward the cap (${w0} → ${S.nations[b].warheads})`);
+  // cheating is caught at inspection and the treaty collapses
+  const cheat = S.nations[b]; const lead0 = cheat.lead.type; cheat.lead.type = 'hawk'; const op0 = S.op[b * W.N + a]; S.op[b * W.N + a] = -30; cheat.warheads = t.capB; t.next = S.t; const r0 = G.rnd; G.rnd = () => 0.1;
+  nu.armsDaily(G); G.rnd = r0; cheat.lead.type = lead0; S.op[b * W.N + a] = op0;
+  check(!S.arms.includes(t) && S.news.some(n => /cheating/.test(n.head)), 'inspectors catch a cheat and the treaty collapses');
+  check(ng.dealProblem(G, W.cidx.DEU, { give: [], get: [], terms: ['arms_cap'] }) != null, 'arms control needs nuclear weapons on both sides');
+  S.arms = []; cheat._cheat = false;
+}
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
 console.log(`${days} days in ${ms} ms (${(ms / days).toFixed(1)} ms/day)`);

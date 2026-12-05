@@ -454,3 +454,12 @@ Korea.
   the sanctions vote.
 - **Computer programs:** threatened, unarmed computer nations (hawks especially) sometimes
   start one. A program that survives 18 months tests a bomb.
+
+**Arms control.** Two nuclear powers can include an **arms cap** (freeze both arsenals) or an
+**arms reduction** (cut 30%) in a deal.
+- Production stops at the cap, and cuts dismantle warheads toward it. Warheads cost upkeep,
+  so cuts save money.
+- Signing raises world opinion of both sides.
+- Inspectors verify every 60 days. Computer hawks that distrust the other side may cheat; a
+  side caught over its cap ends the treaty, and the other side's opinion of it drops by 25.
+- Doves welcome these treaties, hawks resist them, and the smaller arsenal is keener.

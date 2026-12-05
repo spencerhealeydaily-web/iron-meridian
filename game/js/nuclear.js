@@ -172,3 +172,33 @@ export function weeklyNonProlif(G, ctx) {
     }
   }
 }
+
+// ---------- arms control ----------
+// Two nuclear powers can sign an arms cap (freeze at today's arsenals) or an arms reduction (cut 30% over the
+// next months). Production stops at the cap; cuts dismantle warheads (saving their upkeep). Every 60 days
+// inspectors verify: a side caught over its cap (computer hawks sometimes cheat) breaks the treaty.
+export const ARMS = { arms_cap: 'Arms cap (freeze arsenals)', arms_cut: 'Arms reduction (−30%)' };
+export const armsOf = (G, i) => (G.S.arms || []).filter(t => t.a === i || t.b === i);
+export const capOf = (G, i) => { const t = armsOf(G, i); if (!t.length) return Infinity; return Math.min(...t.map(x => x.a === i ? x.capA : x.capB)); };
+export function armsProblem(G, a, b, k) { const { S } = G; if (!(S.nations[a].warheads > 0 && S.nations[b].warheads > 0)) return 'Both sides need nuclear weapons'; if ((S.arms || []).some(t => (t.a === a && t.b === b) || (t.a === b && t.b === a))) return 'You already have an arms control treaty'; return null; }
+export function signArms(G, a, b, k) {
+  const { S, W } = G; const f = k === 'arms_cut' ? 0.7 : 1; const t = { a, b, k, capA: Math.floor(S.nations[a].warheads * f), capB: Math.floor(S.nations[b].warheads * f), t: S.t, next: S.t + 24 * 60 };
+  (S.arms ||= []).push(t); for (let j = 0; j < W.N; j++) for (const x of [a, b]) if (j !== x) S.op[j * W.N + x] = Math.min(100, S.op[j * W.N + x] + 3);
+  addNews(S, { kind: 'nuclear', a, b, head: `${nm(G, a)} and ${nm(G, b)} sign an ${k === 'arms_cut' ? 'arms reduction' : 'arms control'} treaty`, text: k === 'arms_cut' ? `Both will cut their arsenals by 30%, to ${t.capA} and ${t.capB} warheads, under inspection.` : `Both freeze their arsenals at ${t.capA} and ${t.capB} warheads, under inspection.` });
+}
+// daily: dismantling toward the caps, inspections, cheating
+export function armsDaily(G) {
+  const { S, W } = G; if (!S.arms?.length) return;
+  for (const t of [...S.arms]) {
+    for (const [x, cap] of [[t.a, t.capA], [t.b, t.capB]]) { const n = S.nations[x]; if (n.warheads > cap && !n._cheat) n.warheads = Math.max(cap, n.warheads - Math.max(1, Math.ceil(n.warheads * 0.01))); }
+    if (S.t < t.next) continue; t.next = S.t + 24 * 60;
+    for (const x of [t.a, t.b]) if (x !== S.player && S.nations[x].lead?.type === 'hawk' && S.op[x * W.N + (x === t.a ? t.b : t.a)] < 0 && G.rnd() < 0.3) { S.nations[x].warheads += 5; S.nations[x]._cheat = true; }
+    const caught = [t.a, t.b].find(x => S.nations[x].warheads > (x === t.a ? t.capA : t.capB) + 2 && G.rnd() < 0.7);
+    if (caught != null) {
+      const other = caught === t.a ? t.b : t.a; S.arms = S.arms.filter(x => x !== t); S.nations[caught]._cheat = false;
+      S.op[other * W.N + caught] = Math.max(-100, S.op[other * W.N + caught] - 25);
+      addNews(S, { kind: 'nuclear', a: other, b: caught, head: `Inspectors catch ${nm(G, caught)} cheating; arms treaty collapses`, text: `Verification found ${nm(G, caught)} over its agreed cap. ${nm(G, other)} has torn up the treaty.` });
+      if (caught === S.player || other === S.player) addLog(S, 'nuke', `The arms treaty between ${nm(G, t.a)} and ${nm(G, t.b)} has collapsed after inspectors found ${nm(G, caught)} over its cap.`);
+    }
+  }
+}

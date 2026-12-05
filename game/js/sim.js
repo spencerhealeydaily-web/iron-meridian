@@ -7,7 +7,7 @@ import { unDaily, onWar, unSanctionLoss, closeVotes, propose as unPropose } from
 import { spyDaily, setSpyEmitter } from './spy.js';
 import { stabParts, homeFront, protestFactor, weeklyHomeFront, noteLosses, setPoliticsEmitter } from './politics.js';
 import { peaceDaily, puppetsOf, masterOf } from './peace.js';
-import { initDoctrine, firstUseBlocked, noteUse, doctrineOf, detection, weeklyAlarms, alarmTick, counterforce, raise, rungOf, addSoot, winterFactor, winterDaily, initNPT, startProgram, weeklyNonProlif } from './nuclear.js';
+import { initDoctrine, firstUseBlocked, noteUse, doctrineOf, detection, weeklyAlarms, alarmTick, counterforce, raise, rungOf, addSoot, winterFactor, winterDaily, initNPT, startProgram, weeklyNonProlif, armsDaily, capOf } from './nuclear.js';
 import { cyberDaily, setCyberEmitter, cyberIncomeLoss, cyberFire, cyberSpeed } from './cyber.js';
 import { aiDaily, aiOnWarDeclared, aiNuclearResponse } from './ai.js';
 import { armyMobility, moveMul, blockReason, exposed } from './terrain.js';
@@ -643,7 +643,8 @@ function daily(G) {
     if (n.oil < 0) { n.oil = 0; n.stab -= 0.5; }
     if (n.money < 0) { for (const a of S.armies) if (a.o === i) for (const u of a.u) u.hp -= 2; }
     // warheads
-    if (hasT(n, 'nuke2') && n.nukeProd && n.uranium >= 5) { n.uranium -= 5; n.warheads++; }
+    if (hasT(n, 'nuke2') && n.nukeProd && n.uranium >= 5 && n.warheads < capOf(G, i)) { n.uranium -= 5; n.warheads++; } // arms treaties cap production
+    if (n.warheads > 0) n.money -= n.warheads * 0.0001; // keeping warheads ready costs money
   }
   // healing
   for (const a of S.armies) {
@@ -655,7 +656,7 @@ function daily(G) {
     if ((a.sup ?? 1) < 0.5) continue; // out of supply: no recovery
     for (const u of a.u) u.hp = Math.min(maxHP(n, u.t), u.hp + maxHP(n, u.t) * h / 100);
   }
-  winterDaily(G);
+  winterDaily(G); armsDaily(G);
   peaceDaily(G, { sendHome: a => { a.path = []; if (!moveArmy(G, a, S.nations[a.o].cap).ok) a.loc = S.nations[a.o].cap; }, strength: i => nationStrength(G, i) }); // reparations, tribute, DMZs, puppets breaking free
   // opinion drift toward baseline; soft power
   const op0 = S.op0;

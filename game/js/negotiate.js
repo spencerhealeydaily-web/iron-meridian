@@ -10,11 +10,12 @@ import { addLog } from './state.js';
 import { op, addOp, atWar, allied, hasTreaty, addTreaty, makePeace, nationStrength, dailyIncome, nm, fmtB, hasT, TREATY_NAME } from './sim.js';
 import { ruleEvaluate, pushMsg } from './ai.js';
 import { trait } from './personality.js';
+import { ARMS, armsProblem, signArms } from './nuclear.js';
 import { PEACE_KINDS, peaceLabel, peaceProblem, peaceDays, desperation, applyPeaceItem } from './peace.js';
 
 export const PRICE = { money: 1, steel: 0.03, oil: 0.04, uranium: 0.6 }; // $B per unit
 export const RES = ['money', 'steel', 'oil', 'uranium'];
-const TERM_COST = { nap: 10, trade: 6, access: 30, alliance: 80, peace: 40 }; // days of income it takes to buy a treaty they don't want
+const TERM_COST = { nap: 10, trade: 6, access: 30, alliance: 80, peace: 40, arms_cap: 15, arms_cut: 30 }; // days of income it takes to buy a treaty they don't want
 const pn = (G, p) => G.W.provinces[p].n;
 
 export function itemLabel(G, it) {
@@ -26,7 +27,7 @@ export function itemLabel(G, it) {
 }
 export function dealText(G, d, ai) {
   const P = G.S.player; const L = l => l.length ? l.map(x => itemLabel(G, x)).join(', ') : 'nothing';
-  return `${nm(G, P)} gives ${L(d.give)}; ${nm(G, ai)} gives ${L(d.get)}${d.terms.length ? `; both sign: ${d.terms.map(t => TREATY_NAME[t] || t).join(', ')}` : ''}`;
+  return `${nm(G, P)} gives ${L(d.give)}; ${nm(G, ai)} gives ${L(d.get)}${d.terms.length ? `; both sign: ${d.terms.map(t => TREATY_NAME[t] || ARMS[t] || (t === 'peace' ? 'Peace Treaty' : t)).join(', ')}` : ''}`;
 }
 
 // what's wrong with the deal, if anything (each side must have what it gives)
@@ -37,6 +38,7 @@ export function dealProblem(G, ai, d) {
   for (const t of d.terms) {
     if (!TERM_COST[t]) return 'Unknown treaty';
     if (t === 'peace' ? !war : war) return t === 'peace' ? 'You are not at war' : 'Make peace before signing other treaties';
+    if (ARMS[t]) { const w = armsProblem(G, P, ai, t); if (w) return w; continue; }
     if (t !== 'peace' && hasTreaty(G, ai, P, t)) return `You already have a ${TREATY_NAME[t]}`;
   }
   for (const [side, from, to] of [[d.give, P, ai], [d.get, ai, P]]) {
@@ -70,6 +72,7 @@ export function valueDeal(G, ai, d) {
   const losing = d.terms.includes('peace') && atWar(G, ai, P) && desperation(G, ai, P, i => nationStrength(G, i)) > 0;
   for (const t of d.terms) {
     if (t === 'peace' && losing) continue; // a side that is losing wants peace: its price is in the terms
+    if (ARMS[t]) { const lead = S.nations[ai].lead?.type; const v = (op(G, ai, P) > 10 ? 4 : -TERM_COST[t]) + (lead === 'dove' ? 10 : lead === 'hawk' ? -25 : 0) + (S.nations[ai].warheads < S.nations[P].warheads ? 8 : -4); days += v; notes.push(v >= 0 ? `open to an ${ARMS[t].toLowerCase()}` : `wary of an ${ARMS[t].toLowerCase()}`); continue; }
     if (ruleEvaluate(G, ai, t)) { days += t === 'peace' ? 20 : 3; notes.push(`willing to sign a ${TREATY_NAME[t] || 'peace treaty'}`); }
     else { let c = TERM_COST[t] * (t === 'peace' ? trait(G, ai, 'peaceCost') : 1 / trait(G, ai, 'treaty')); if (t === 'peace') { const ratio = nationStrength(G, ai) / (nationStrength(G, P) + 1); c *= Math.max(0.5, Math.min(3, ratio)); } days -= c; notes.push(`needs to be paid for a ${TREATY_NAME[t] || 'peace treaty'} (about ${Math.round(c)} days of its income)`); }
   }
@@ -102,7 +105,7 @@ export function executeDeal(G, ai, d) {
     if (it.k === 'prov') { S.prov.o[it.p] = to; S.prov.occ[it.p] = 0; S.prov.occBy[it.p] = -1; S.prov.q[it.p] = []; for (const a of S.armies) if (a.loc === it.p && a.o === from) a.path = []; }
     if (it.k === 'tech') { const t = S.nations[to].techs; if (!t.includes(it.id)) t.push(it.id); }
   }
-  for (const t of d.terms) { if (t === 'peace') makePeace(G, ai, P); else addTreaty(G, ai, P, t); }
+  for (const t of d.terms) { if (t === 'peace') makePeace(G, ai, P); else if (ARMS[t]) signArms(G, P, ai, t); else addTreaty(G, ai, P, t); }
   for (const [side, from, to] of [[d.give, P, ai], [d.get, ai, P]]) for (const it of side) if (PEACE_KINDS.includes(it.k)) applyPeaceItem(G, from, to, it);
   addOp(G, ai, P, 4);
   addLog(S, 'diplo', `Deal with ${nm(G, ai)}: ${dealText(G, d, ai)}.`, { a: ai, b: P });
