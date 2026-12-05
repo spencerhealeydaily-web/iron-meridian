@@ -1014,3 +1014,31 @@ instruction). Next: Phase 2, starting with ocean sea zones.
 - **Tests:** blocs and news exist; neighbours of China made to fear it form a pact with
   mutual alliances; a member at war with a fellow member leaves; the feed records blocs and
   wars; the briefing builds. UI test `tests/ui/news.py`.
+
+## 2026-12-05: Session 30, v0.29 AI personalities
+
+**Built** (`game/js/personality.js`):
+- **Leader outlooks:** hawk, dove, opportunist and isolationist, with multipliers for war,
+  peace, treaties, military size, bloc joining and the price of peace.
+  - Known starting outlooks for about 40 nations; the rest are deterministic draws.
+  - The old hard-coded AGGRESSIVE list is gone; hawks now drive it.
+- **Effects:**
+  - **War:** AI war odds scale by outlook, and opportunists double them against weak or
+    already-at-war targets. Hawks are also twice as likely to use nuclear weapons in
+    desperation.
+  - **Peace and treaties:** the odds of making peace and of signing trade and
+    non-aggression treaties scale by outlook.
+  - **Army size:** the upkeep cap scales by outlook.
+  - **Blocs:** isolationists rarely join and slowly leave non-founding blocs.
+  - **Deals:** negotiation prices peace by `peaceCost` and other treaties by 1/`treaty`.
+  - **Claude:** the leader's outlook is in its profile.
+- **Changes:**
+  - Invasion rallies doves and isolationists to a hawk (30%).
+  - Hawks fall after 120+ days of losing war at low stability.
+  - Elections for about 80 democracies every four years, staggered: a mood made of
+    stability and the war situation decides between re-election and an opposition outlook.
+  - All of these go to the world news, under a new Politics filter.
+- **Diplomacy panel:** a Leadership section with the outlook, its description, time in
+  power, and the next election.
+- **Tests:** leaders assigned; a dove prices peace cheaper than a hawk; trait ordering;
+  an invaded dove turns hawk; an election after a losing war brings in a dove.

@@ -7,6 +7,7 @@ import { NATO, CSTO, EU } from './data.js';
 import { addNews } from './state.js';
 import { op, addOp, atWar, allied, hasTreaty, addTreaty, cancelTreaty, enemiesOf, nationStrength, gift, nm, fmtB, dailyIncome } from './sim.js';
 import { neighborsOf } from './ai.js';
+import { trait, leaderOf } from './personality.js';
 
 const MAJOR = new Set(['USA', 'CHN', 'RUS', 'IND', 'GBR', 'FRA', 'DEU', 'JPN', 'BRA', 'TUR', 'IRN', 'SAU', 'ISR', 'PAK', 'KOR', 'PRK', 'UKR', 'POL', 'EGY', 'IDN']);
 export const isMajor = (G, i) => MAJOR.has(G.W.codes[i]);
@@ -61,6 +62,7 @@ export function weeklyDiplomacy(G) {
       const warAge = j => { const w = S.wars.find(w => (w[0] === i && w[1] === j) || (w[0] === j && w[1] === i)); return w ? (S.t - w[2]) / 24 : 0; };
       const fight = b.m.find(j => j !== i && atWar(G, i, j) && warAge(j) >= (b.fixed ? 14 : 7)); // a lasting war between members, not a border skirmish
       if (fight != null) { leave(G, b, i, `${nm(G, i)} has left ${b.name} after going to war with fellow member ${nm(G, fight)}.`); continue; }
+      if (b.kind === 'alliance' && !b.fixed && leaderOf(G, i) === 'isolationist' && i !== b.lead && G.rnd() < 0.05) { leave(G, b, i, `${nm(G, i)}'s isolationist government is pulling out of foreign commitments, including ${b.name}.`); continue; }
       if (i !== b.lead && op(G, i, b.lead) < (b.fixed ? -45 : -20) && G.rnd() < 0.5) leave(G, b, i, `Relations between ${nm(G, i)} and ${nm(G, b.lead)} have collapsed; ${nm(G, i)} walks out of ${b.name}.`);
     }
     if (b.m.length < 2) { addNews(S, { kind: 'bloc', a: b.lead, head: `${b.name} dissolves`, text: `With too few members left, ${b.name} has been wound up.` }); b.dead = true; }
@@ -74,7 +76,7 @@ export function weeklyDiplomacy(G) {
       if (inAllianceBloc(G, j) || b.m.some(i => atWar(G, i, j))) continue;
       const avg = b.m.reduce((t, i) => t + op(G, j, i) + op(G, i, j), 0) / (2 * b.m.length);
       const threat = neighborsOf(G, j).some(k => (op(G, j, k) < -40 || atWar(G, j, k)) && nationStrength(G, k) > nationStrength(G, j) * 1.3);
-      if (avg > 35 && (threat || G.rnd() < 0.15)) { join(G, b, j, `${nm(G, j)} has joined ${b.name}${threat ? ', seeking protection from a hostile neighbour' : ''}. The bloc now counts ${b.m.length + 1} members.`); break; }
+      if (avg > 35 && (threat || G.rnd() < 0.15) && G.rnd() < Math.min(1, trait(G, j, 'join'))) { /* isolationists rarely sign up */ join(G, b, j, `${nm(G, j)} has joined ${b.name}${threat ? ', seeking protection from a hostile neighbour' : ''}. The bloc now counts ${b.m.length + 1} members.`); break; }
     }
   }
   // 4. a new bloc against a common threat (at most one a week)

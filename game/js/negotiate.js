@@ -9,6 +9,7 @@ import { TECH_BY_ID } from './data.js';
 import { addLog } from './state.js';
 import { op, addOp, atWar, allied, hasTreaty, addTreaty, makePeace, nationStrength, dailyIncome, nm, fmtB, hasT, TREATY_NAME } from './sim.js';
 import { ruleEvaluate, pushMsg } from './ai.js';
+import { trait } from './personality.js';
 
 export const PRICE = { money: 1, steel: 0.03, oil: 0.04, uranium: 0.6 }; // $B per unit
 export const RES = ['money', 'steel', 'oil', 'uranium'];
@@ -65,7 +66,7 @@ export function valueDeal(G, ai, d) {
   let days = B / inc; const notes = [];
   for (const t of d.terms) {
     if (ruleEvaluate(G, ai, t)) { days += t === 'peace' ? 20 : 3; notes.push(`willing to sign a ${TREATY_NAME[t] || 'peace treaty'}`); }
-    else { let c = TERM_COST[t]; if (t === 'peace') { const ratio = nationStrength(G, ai) / (nationStrength(G, P) + 1); c *= Math.max(0.5, Math.min(3, ratio)); } days -= c; notes.push(`needs to be paid for a ${TREATY_NAME[t] || 'peace treaty'} (about ${Math.round(c)} days of its income)`); }
+    else { let c = TERM_COST[t] * (t === 'peace' ? trait(G, ai, 'peaceCost') : 1 / trait(G, ai, 'treaty')); if (t === 'peace') { const ratio = nationStrength(G, ai) / (nationStrength(G, P) + 1); c *= Math.max(0.5, Math.min(3, ratio)); } days -= c; notes.push(`needs to be paid for a ${TREATY_NAME[t] || 'peace treaty'} (about ${Math.round(c)} days of its income)`); }
   }
   days += op(G, ai, P) * 0.3; // goodwill or grudges
   const ceded = d.get.filter(it => it.k === 'prov' && W.cidx[W.provinces[it.p].c] === ai).length; if (ceded) { days -= 60 * ceded; notes.push(`would have to give up its own homeland (${ceded} province${ceded > 1 ? 's' : ''})`); }

@@ -10,6 +10,7 @@ import {
 import { ruleEvaluate, offer, pushMsg, neighborsOf } from './ai.js';
 import { proposeDeal } from './negotiate.js';
 import { ruleBrief } from './worlddip.js';
+import { LEADERS } from './personality.js';
 
 let sample = null; let state = 'unknown'; // unknown | ready | off
 export async function initClaude() {
@@ -23,7 +24,7 @@ const ACTIONS = ['none', 'declare_war', 'cancel_treaties', 'sanction', 'offer_tr
 function profile(G, i) {
   const { S, W } = G; const n = S.nations[i]; const d = S.lastDaily?.[i] || {};
   return {
-    name: nm(G, i), gdp_billion: Math.round((d.gdp || W.countries[W.codes[i]].gdp) / 1000), population: fmtPop(d.pop || W.countries[W.codes[i]].pop),
+    name: nm(G, i), leader_outlook: n.lead ? `${LEADERS[n.lead.type].name}: ${LEADERS[n.lead.type].desc}` : undefined, gdp_billion: Math.round((d.gdp || W.countries[W.codes[i]].gdp) / 1000), population: fmtPop(d.pop || W.countries[W.codes[i]].pop),
     provinces: d.provs, military_strength: Math.round(nationStrength(G, i)), nuclear_warheads: n.warheads, stability: Math.round(n.stab),
     treasury: fmtB(n.money), daily_income: fmtB(dailyIncome(G, i)),
     at_war_with: enemiesOf(G, i).map(j => nm(G, j)),

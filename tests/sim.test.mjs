@@ -379,6 +379,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const { newArmy } = await import('../game/js/state.js'); const sim = await import('../game/js/sim.js'); const sp = await import('../game/js/supply.js');
   const pv = n => W.provinces.find(p => p.n === n && p.id < W.P); const usa = W.cidx.USA, rus = W.cidx.RUS;
   check(W.seas && W.NN - W.P > 3000, `sea zones loaded (${W.NN - W.P})`);
+  for (const [x, y] of [[usa, W.cidx.FRA]]) if (!sim.allied(G, x, y)) { for (const w of [...S.wars]) if ((w[0] === x || w[1] === x) && (S.nations[w[0]] && W.cidx.POL === (w[0] === x ? w[1] : w[0]))) sim.makePeace(G, w[0], w[1]); sim.addTreaty(G, x, y, 'alliance'); } // earlier test wars can push the US out of NATO
   const reach = (a, b) => { const seen = new Set([a]); let fr = [a]; while (fr.length) { const nx = []; for (const u of fr) for (const e of W.edges[u]) if (e.to >= W.P && !seen.has(e.to)) { seen.add(e.to); nx.push(e.to); } fr = nx; } return seen.has(b); };
   const zoneNamed = n => W.provinces.findIndex(p => p.zone && p.n === n);
   check(reach(zoneNamed('Black Sea'), zoneNamed('Mediterranean Sea')) && reach(zoneNamed('Baltic Sea'), zoneNamed('North Sea')) && reach(zoneNamed('Persian Gulf'), zoneNamed('Arabian Sea')), 'straits join the Black Sea, Baltic and Gulf to the oceans');
@@ -574,6 +575,26 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
     sim.makePeace(G, a, b); }
   check(S.news.some(n => n.kind === 'bloc') && S.news.some(n => n.kind === 'war'), 'world news records blocs and wars');
   check(wd.ruleBrief(G).length > 0, `a briefing of top stories can be built (${wd.ruleBrief(G)[0]})`);
+}
+// leaders: personalities that colour decisions and change with invasion and elections
+{
+  const ps = await import('../game/js/personality.js'); const ng = await import('../game/js/negotiate.js'); const sim = await import('../game/js/sim.js');
+  check(ps.leaderOf(G, W.cidx.RUS) === 'hawk' && ps.leaderOf(G, W.cidx.CHE) === 'isolationist' && S.nations.every(n => n.lead), 'every nation has a leader (Russia a hawk, Switzerland an isolationist)');
+  // a dove makes peace cheaper than a hawk
+  const a = W.codes.map((c, i) => i).find(i => i !== P && S.nations[i].alive && !atWar(G, i, P) && W.coreProvs[i].length > 2 && S.nations[i].lead.elect != null);
+  declareWar(G, P, a, 'test'); const L = S.nations[a].lead; const t0 = L.type;
+  L.type = 'hawk'; const vh = ng.valueDeal(G, a, { give: [], get: [], terms: ['peace'] }).days; L.type = 'dove'; const vd = ng.valueDeal(G, a, { give: [], get: [], terms: ['peace'] }).days;
+  check(vd > vh, `a dove values peace more than a hawk (${vd.toFixed(0)} vs ${vh.toFixed(0)} days)`);
+  check(ps.trait(G, a, 'war') < 1 && (L.type = 'hawk', ps.trait(G, a, 'war') > 1), 'hawks are readier for war than doves');
+  sim.makePeace(G, P, a);
+  // invasion rallies a dove nation behind a war government
+  L.type = 'dove'; const r0 = G.rnd; G.rnd = () => 0.01; ps.onAttacked(G, a, P); G.rnd = r0;
+  check(L.type === 'hawk' && S.news.some(n => n.kind === 'politics' && n.a === a), `an invaded dove turns hawk (${W.countries[W.codes[a]].name})`);
+  // an election after a losing war brings in a dove
+  L.elect = S.t; S.nations[a].stab = 5; S.wars.push([P, a, S.t - 24 * 30]); sim.refreshWars(G); const core = W.coreProvs[a]; const o0 = core.map(p => S.prov.o[p]); for (const p of core.slice(0, Math.ceil(core.length / 2))) if (p !== S.nations[a].cap) S.prov.o[p] = P;
+  G.rnd = () => 0.5; ps.weeklyPolitics(G); G.rnd = r0;
+  check(L.type === 'dove' && L.elect > S.t, `voters throw out a losing war government (${L.type}, next election in ${Math.round((L.elect - S.t) / 24)} days)`);
+  core.forEach((p, k) => S.prov.o[p] = o0[k]); sim.makePeace(G, P, a); L.type = t0;
 }
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;

@@ -8,6 +8,7 @@ import {
 } from './sim.js';
 import { neighborsOf } from './ai.js';
 import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing } from './claude.js';
+import { LEADERS, isDemocracy } from './personality.js';
 import { RES, PRICE, itemLabel, dealProblem, valueDeal, acceptCounter, dealText } from './negotiate.js';
 import { symbolURL, stackType, echelon } from './symbols.js';
 import { sfx, sound } from './sound.js';
@@ -597,6 +598,7 @@ export class UI {
     let h = `<button data-act="back" style="min-height:30px;padding:2px 10px">← All nations</button><div class="kick" style="margin-top:8px">${esc(W.countries[W.codes[i]].sub || W.countries[W.codes[i]].cont)}</div><h2 class="ttl">${esc(nm(this.G, i))}</h2><div>${this.relPill(i)} ${n.warheads ? `<span class="pill">Nuclear power</span>` : ''}</div>`;
     const me = S.lastDaily?.[P] || {};
     h += `<div class="sec cmp"><span></span><b>Them</b><b>You</b><span>GDP</span><span>$${fmtB((d.gdp || 0) / 1000)}</span><span>$${fmtB((me.gdp || 0) / 1000)}</span><span>Military</span><span>${Math.round(nationStrength(this.G, i))}</span><span>${Math.round(nationStrength(this.G, P))}</span><span>Warheads</span><span>${n.warheads}</span><span>${this.me.warheads}</span><span>Stability</span><span>${Math.round(n.stab)}%</span><span>${Math.round(this.me.stab)}%</span></div>`;
+    if (n.lead) { const L = LEADERS[n.lead.type]; h += `<div class="sec"><h3>Leadership</h3><div class="row"><span>Outlook</span><span><b>${esc(L.name)}</b></span></div><p class="note">${esc(L.desc[0].toUpperCase() + L.desc.slice(1))}.${n.lead.since ? ` In power since ${esc(fmtDate(n.lead.since))}.` : ''} ${isDemocracy(this.G, i) && n.lead.elect != null ? `Next election ${esc(fmtDate(n.lead.elect))}.` : 'No free elections.'}</p></div>`; }
     const tr = treatiesOf(this.G, i).filter(t => t.a === P || t.b === P);
     h += `<div class="sec"><h3>With you</h3><div class="row"><span>Their opinion of you</span><span>${op(this.G, i, P)}</span></div>${tr.map(t => `<div class="row"><span>${TREATY_NAME[t.type]}</span><span><button data-act="cancelT" data-t="${t.type}" style="min-height:26px;padding:1px 8px;font-size:12px">Cancel</button></span></div>`).join('')}`;
     const allies = treatiesOf(this.G, i).filter(t => t.type === 'alliance').map(t => nm(this.G, t.a === i ? t.b : t.a));
@@ -620,7 +622,7 @@ export class UI {
     if (S.brief) h += `<p class="note">${esc(fmtDate(S.brief.t))}</p>` + S.brief.items.map(x => `<div class="brief"><b>${esc(x.head)}</b>${x.text ? `<p>${esc(x.text)}</p>` : ''}</div>`).join('');
     h += `<div class="actions"><button class="btn-blue" data-act="brief" ${this.busy ? 'disabled' : ''}>${this.busy ? 'Briefing…' : S.brief ? 'New briefing' : 'Brief me'}</button></div></div>`;
     h += `<div class="sec"><h3>Blocs</h3>` + (S.blocs || []).map(b => `<div class="row"><span><b>${esc(b.name)}</b> <small>${b.kind === 'trade' ? 'trade bloc' : 'alliance'}${b.against != null ? ` · against ${esc(nm(G, b.against))}` : ''}</small></span><span title="${esc(b.m.map(i => nm(G, i)).join(', '))}">${b.m.length} members · led by ${esc(nm(G, b.lead))}</span></div>`).join('') + `</div>`;
-    const kinds = [['all', 'All'], ['war', 'Wars'], ['bloc', 'Blocs'], ['cable', 'Statements'], ['demand', 'Demands'], ['peace', 'Peace']];
+    const kinds = [['all', 'All'], ['war', 'Wars'], ['bloc', 'Blocs'], ['cable', 'Statements'], ['demand', 'Demands'], ['politics', 'Politics'], ['peace', 'Peace']];
     h += `<div class="sec"><div class="actions">${kinds.map(([k, l]) => `<button class="mini${f === k ? ' btn-blue' : ''}" data-act="nf" data-k="${k}">${l}</button>`).join('')}</div>`;
     const list = (S.news || []).filter(n => f === 'all' || n.kind === f).slice(-60).reverse();
     h += list.length ? list.map(n => `<div class="news ${n.kind}"><small>${esc(fmtDate(n.t))}</small><b>${esc(n.head)}</b>${n.text ? `<p>${esc(n.text)}</p>` : ''}${n.quote ? `<q>${esc(n.quote)}</q>` : ''}</div>`).join('') : '<p class="note">Nothing yet. Governments act on each other week by week.</p>';

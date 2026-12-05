@@ -263,3 +263,23 @@ The computer nations deal with each other every week:
 All of this, and every war and peace, goes into the **World news** tab. The tab also lists
 the blocs and has an intelligence briefing button: Claude writes a short digest of what
 matters for you, or the top stories are listed when Claude is off.
+
+## Leaders
+
+Every government has an outlook: **hawk**, **dove**, **opportunist** or **isolationist**.
+Where the real government is well known, it starts with a matching outlook; otherwise the
+outlook is drawn by lot. The outlook scales how readily the AI:
+- goes to war (opportunists pounce on weak or distracted targets);
+- makes peace;
+- signs treaties and joins blocs (isolationists also drift out of them);
+- spends on the military;
+- prices peace in a deal.
+
+Leaders change in three ways:
+- An invaded dove or isolationist government may give way to a hawk (a rally around the flag).
+- A long war that is going badly brings down a hawk.
+- Democracies hold elections every four years. Stability and a winning war keep the
+  incumbent; a losing war elects a dove.
+
+Changes appear in the world news, and the diplomacy panel shows each nation's leader and
+next election. Claude's leaders see their own outlook in their profile.

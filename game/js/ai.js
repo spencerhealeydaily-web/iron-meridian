@@ -6,6 +6,7 @@ import { supplyMapCached } from './supply.js';
 import { workProblem, startWork } from './works.js';
 import { setMission, missionProblem, clearMission, airRange } from './airwar.js';
 import { aiMissiles } from './missiles.js';
+import { trait, leaderOf } from './personality.js';
 import { UNITS, BUILDINGS, NUKES } from './data.js';
 import { getB, addLog } from './state.js';
 import {
@@ -13,7 +14,6 @@ import {
   declareWar, makePeace, addTreaty, launchNukes, nukeDelivery, dailyIncome, hasT, nm, mergeAt, maxHP,
 } from './sim.js';
 
-const AGGRESSIVE = new Set(['RUS', 'PRK', 'IRN', 'ISR', 'TUR', 'PAK', 'AZE', 'ERI', 'VEN']);
 
 export function neighborsOf(G, i) {
   const { W, S } = G; const set = new Set();
@@ -38,7 +38,7 @@ export function aiDaily(G, i) {
   const reserve = income * (war ? 2 : 6);
   let guard = 0;
   while (n.money > reserve && guard++ < 6) {
-    if (wantArmy && upkeepShare < (war ? 0.35 : 0.15)) {
+    if (wantArmy && upkeepShare < (war ? 0.35 : 0.15) * trait(G, i, 'mil')) { // hawks keep bigger armies
       const t = pickUnit(G, i); if (!t) break;
       const p = pickRecruitProv(G, i, t, myProvs); if (p == null) break;
       if (!recruit(G, i, p, t).ok) break; upkeepShare += UNITS[t].upkeep / income;
@@ -91,12 +91,12 @@ export function aiDaily(G, i) {
       const w = S.wars.find(w => (w[0] === i && w[1] === e) || (w[0] === e && w[1] === i)); const days = (S.t - w[2]) / 24;
       if (e === S.player) continue; // handled through diplomacy with the player
       const ratio = myStr / (nationStrength(G, e) + 1);
-      if (days > 12 && (ratio < 0.5 || (ratio < 2 && days > 40)) && G.rnd() < 0.08) makePeace(G, i, e);
+      if (days > 12 && (ratio < 0.5 || (ratio < 2 && days > 40)) && G.rnd() < 0.08 * trait(G, i, 'peace')) makePeace(G, i, e); // doves settle sooner
     }
     // desperate nuclear use
     if (n.warheads > 0 && nukeDelivery(G, i)) {
       const core = W.coreProvs[i]; const lost = core.filter(p => S.prov.o[p] !== i).length / core.length;
-      if (lost > 0.4 && G.rnd() < 0.03 * (AGGRESSIVE.has(W.codes[i]) ? 2 : 1)) {
+      if (lost > 0.4 && G.rnd() < 0.03 * (leaderOf(G, i) === 'hawk' ? 2 : 1)) {
         const e = enemies.find(e => S.nations[e].alive);
         const targets = S.armies.filter(a => a.o === e && W.provinces[a.loc].c === W.codes[i] && S.prov.o[a.loc] !== i).sort((x, y) => y.u.length - x.u.length); // invaders holding our land
         const tp = targets[0]?.loc ?? S.nations[e].cap;
@@ -118,7 +118,7 @@ export function aiDaily(G, i) {
 function aiDiplomacy(G, i, myStr) {
   const { S, W } = G; const n = S.nations[i]; const code = W.codes[i];
   const nb = neighborsOf(G, i);
-  const aggr = (S.aggr ?? 1) * (AGGRESSIVE.has(code) ? 1.8 : 1);
+  const aggr = (S.aggr ?? 1) * trait(G, i, 'war'); // the leader's temperament
   for (const j of nb) {
     if (atWar(G, i, j) || !S.nations[j].alive) continue;
     const o = op(G, i, j);
@@ -127,12 +127,13 @@ function aiDiplomacy(G, i, myStr) {
       for (const t of S.treaties) if (t.type === 'alliance' && (t.a === j || t.b === j)) { const k = t.a === j ? t.b : t.a; jStr += nationStrength(G, k) * 0.6; }
       const ratio = myStr / (jStr + 1);
       const deterred = S.nations[j].warheads > 0 && n.warheads === 0;
-      const p = 0.003 * aggr * (j === S.player ? (S.aggr ?? 1) : 1);
+      const opp = leaderOf(G, i) === 'opportunist' && (enemiesOf(G, j).length > 0 || ratio > 3) ? 2 : 1; // opportunists pounce on the weak or distracted
+      const p = 0.003 * aggr * opp * (j === S.player ? (S.aggr ?? 1) : 1);
       if (ratio > 1.8 && !deterred && !hasTreaty(G, i, j, 'nap') && G.rnd() < p) { declareWar(G, i, j, 'after months of rising tension'); return; }
     }
     if (j !== S.player) {
-      if (o > 35 && !hasTreaty(G, i, j, 'trade') && G.rnd() < 0.02) addTreaty(G, i, j, 'trade');
-      if (o > 10 && o < 40 && !hasTreaty(G, i, j, 'nap') && G.rnd() < 0.005) addTreaty(G, i, j, 'nap');
+      if (o > 35 && !hasTreaty(G, i, j, 'trade') && G.rnd() < 0.02 * trait(G, i, 'treaty')) addTreaty(G, i, j, 'trade');
+      if (o > 10 && o < 40 && !hasTreaty(G, i, j, 'nap') && G.rnd() < 0.005 * trait(G, i, 'treaty')) addTreaty(G, i, j, 'nap');
     }
   }
   // rule-based outreach to the player (Claude replaces these when enabled)
