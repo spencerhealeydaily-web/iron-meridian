@@ -1069,3 +1069,34 @@ instruction). Next: Phase 2, starting with ocean sea zones.
 - **Tests:** a 15-member Council; Russia vetoes sanctions on Belarus; sanctions on a nation
   the world is furious with pass 15–0 and cut its income 15%; attacking across a UN line
   brings outrage and a sanctions vote. UI test `tests/ui/un.py`.
+
+## 2026-12-05: Session 32, v0.31 espionage
+
+**Built** (`game/js/spy.js`):
+- **Fog of war** (`seen`): foreign armies are identified only near the viewer's provinces and
+  armies (and their neighbours), with Recon Satellites, or with a network of 40+. Otherwise
+  the map draws a "?" symbol and count with no echelon or strength bar, and the army panel
+  shows only an "Unidentified force" card.
+- **Arsenal knowledge** at a network of 30+ (warheads in the comparison, missile stocks in the
+  Intelligence section).
+- **Networks** (`S.spy.net`):
+  - funding adds +12, delivered over four days and slowed by the target's
+    counterintelligence;
+  - daily decay grows with the target's counterintelligence;
+  - counterintelligence = 12% base, +15% Cyber Defense, +5% Cyber Offense, plus funding
+    ($0.3B for +15, decaying), capped at 80%.
+- **Operations:** sabotage industry, fuel depots (−15% oil), unrest (−8 stability), steal tech
+  (prerequisites respected).
+  - Success odds scale with network size and the target's counterintelligence; each
+    operation costs the network 5.
+  - Exposure: 55% after a failure, 15% after a success, scaled by counterintelligence.
+    Uncovering drops the network to 40%, costs −25 opinion with the target and −3 with
+    everyone else, and goes to the news.
+- **AI:** weekly, it builds networks in rivals and enemies and runs operations. The player
+  hears about uncovered plots, and about "sabotage (cause unknown)" when one succeeds unseen.
+- **UI:** an Intelligence section in each nation's diplomacy panel (network bar, their
+  counterintelligence, arsenal when known, Recruit agents, operations with odds and cost),
+  and Counterintelligence in the Nation tab.
+- **Tests:** a distant army is unidentified without spies; funding grows a network; a network
+  of 70 reveals armies and arsenal; fuel sabotage; tech theft; a failed plot is uncovered and
+  rolled up. UI test `tests/ui/spy.py`.

@@ -301,3 +301,25 @@ Computer nations table condemnations and ceasefire demands after wars of aggress
 peacekeeping after long wars end. Nations vote by alliances, opinion, and their leader's
 outlook. The player can table any resolution and vote in the Assembly, and in the Council
 when they hold a seat.
+
+## Espionage and the fog of war
+
+You see foreign forces in detail only near your own ground and armies, or with Recon
+Satellites, or with a spy network of 40 or more in that country. Elsewhere a force shows only
+as an unidentified "?" counter.
+
+**Spy networks** (0–100) grow while you fund them ($0.2B per recruiting drive). They decay
+slowly and are worn down by the target's counterintelligence. A network of 30 tells you the
+target's arsenal.
+
+**Operations** need a minimum network, cost money, and can fail:
+- sabotage industry;
+- burn fuel depots;
+- stir unrest;
+- steal technology.
+
+A failed operation is likely to be uncovered (a successful one rarely is). An uncovered plot
+is public news: the target's opinion of you falls by 25 and the network is rolled up.
+
+**Counterintelligence** comes from Cyber Defense research and from funding. Computer nations
+spy on their rivals and enemies too, including you.

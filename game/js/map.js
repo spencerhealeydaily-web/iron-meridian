@@ -7,6 +7,7 @@ import { provSeason } from './seasons.js';
 import { opProgress, STAGES } from './ops.js';
 import { airRange, kmScale, isAir } from './airwar.js';
 import { MISSILES } from './missiles.js';
+import { seen } from './spy.js';
 import { atWar, allied, hasTreaty, op, armyDomain, findPath, extendMove, pathDays, displayProg, armyStrength, routeBlock } from './sim.js';
 
 const TAU = Math.PI * 2;
@@ -597,13 +598,14 @@ export class MapView {
       shown.forEach((a, i) => {
         const cy = y + (i - (shown.length - 1) / 2) * step; const cx = x - 6;
         const aff = this.affOf(a.o); const sel = this.isSel(a);
-        drawSymbol(ctx, cx, cy, { aff, type: stackType(a.u), s, echelon: k > 0.9 ? echelon(a.u.length) : null, color: a.o === S.player ? PLAYER_COLOR : this.colors[a.o], sel });
+        const known = seen(this.G, S.player, a); // beyond your sight and your spies, only the presence of a force is known
+        drawSymbol(ctx, cx, cy, { aff, type: known ? stackType(a.u) : 'unknown', s, echelon: k > 0.9 && known ? echelon(a.u.length) : null, color: a.o === S.player ? PLAYER_COLOR : this.colors[a.o], sel });
         // unit count badge
         const bx = cx + s * 1.5 + 2, by = cy - s; ctx.fillStyle = sel ? '#ffd23f' : '#1b1d20'; ctx.fillRect(bx, by, 14, s * 2);
-        ctx.fillStyle = sel ? '#1b1d20' : '#fff'; ctx.font = `700 ${s + 2}px "Barlow Condensed", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(a.u.length), bx + 7, cy + 0.5);
+        ctx.fillStyle = sel ? '#1b1d20' : '#fff'; ctx.font = `700 ${s + 2}px "Barlow Condensed", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(known ? String(a.u.length) : '?', bx + 7, cy + 0.5);
         // strength bar
         const hp = a.u.reduce((t, u) => t + u.hp, 0) / a.u.reduce((t, u) => t + UNITS[u.t].hp, 0); const bw = s * 3 + 16, bx0 = cx - s * 1.5;
-        ctx.fillStyle = '#2b2b2b'; ctx.fillRect(bx0, cy + s + 2, bw, 3); ctx.fillStyle = hp > 0.6 ? '#4fa36a' : hp > 0.3 ? '#e0a526' : '#d2473b'; ctx.fillRect(bx0, cy + s + 2, bw * Math.min(1, hp), 3);
+        if (known) { ctx.fillStyle = '#2b2b2b'; ctx.fillRect(bx0, cy + s + 2, bw, 3); } ctx.fillStyle = !known ? 'rgba(0,0,0,0)' : hp > 0.6 ? '#4fa36a' : hp > 0.3 ? '#e0a526' : '#d2473b'; ctx.fillRect(bx0, cy + s + 2, bw * Math.min(1, hp), 3);
         if (a.path.length && a.o === S.player) { ctx.beginPath(); ctx.moveTo(bx0 - 7, cy - 4); ctx.lineTo(bx0 - 2, cy); ctx.lineTo(bx0 - 7, cy + 4); ctx.fillStyle = '#fff'; ctx.fill(); }
         if ((a.sup ?? 1) < 0.5 && (a.o === S.player || k > 1.5)) { const sx = bx0 - 2, sy = cy - s - 6; ctx.beginPath(); ctx.moveTo(sx, sy - 6); ctx.lineTo(sx + 6, sy + 5); ctx.lineTo(sx - 6, sy + 5); ctx.closePath(); ctx.fillStyle = a.sup < 0.25 ? '#d2473b' : '#e0a526'; ctx.fill(); ctx.strokeStyle = '#1b1d20'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '700 8px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', sx, sy + 1.5); } // out of supply
         this.armyRects.push({ x: cx - s * 1.6, y: cy - s * 1.3, w: s * 3.2 + 16, h: s * 2.6 + 6, a, cx, cy });

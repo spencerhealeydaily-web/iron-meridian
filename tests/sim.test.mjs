@@ -470,9 +470,9 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const h1 = at();
   check(r.ok && h1 < h0 * 0.9 && wing.mis, `bombers strike an enemy army from their base (${Math.round(100 * h1 / h0)}% left after 6 h)`);
   // with air defense there the same strike does much less
-  afterDaily(); foe.u.push({ t: 'airdef', hp: 80 }, { t: 'airdef', hp: 80 }, { t: 'airdef', hp: 80 }); for (const u of wing.u) u.hp = UNITS[u.t].hp; for (const a of S.armies) if (a.loc === nl.id && a.o === mex) for (const u of a.u) u.hp = UNITS[u.t].hp; const h2 = at(); const w0 = wing.u.reduce((t, u) => t + u.hp, 0);
+  afterDaily(); foe.u.push({ t: 'airdef', hp: 80 }, { t: 'airdef', hp: 80 }, { t: 'airdef', hp: 80 }); for (const u of wing.u) u.hp = UNITS[u.t].hp; for (const a of S.armies) if (a.loc === nl.id && a.o === mex) for (const u of a.u) u.hp = UNITS[u.t].hp; const h2 = at(); const wu = [...wing.u]; const w0 = wu.reduce((t, u) => t + u.hp, 0);
   for (let h = 0; h < 6; h++) { war(); foe.path = []; wing.path = []; wing.loc = tx.id; const rr = aw.setMission(G, wing, 'strike', nl.id); advance(G, 1); }
-  const h3 = at(), w1 = wing.u.reduce((t, u) => t + u.hp, 0);
+  const h3 = at(), w1 = wu.reduce((t, u) => t + Math.max(0, u.hp), 0);
   check((h2 - h3) / h2 < (h0 - h1) / h0 && w1 < w0, `air defense blunts strikes and hits the bombers (loss ${Math.round(100 * (h2 - h3) / h2)}% vs ${Math.round(100 * (h0 - h1) / h0)}%; wing lost ${Math.round(w0 - w1)} hp)`);
   // interdiction: armies moving through the province go at half speed, and supply through it costs double
   aw.setMission(G, wing, 'interdict', nl.id); foe.path = [so.id]; advance(G, 1); foe.path = [W.edges[nl.id].find(e => e.to < W.P && S.prov.o[e.to] === mex).to];
@@ -617,6 +617,23 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   sim.makePeace(G, y, x); pk.until = S.t;
   // the AI tables a condemnation after a war of aggression
   check(S.un.res.some(r => r.kind === 'condemn') || S.news.some(n => n.kind === 'un'), 'UN votes appear in the world news');
+}
+// espionage: fog of war, spy networks, operations, uncovered plots
+{
+  const sp = await import('../game/js/spy.js'); const sim = await import('../game/js/sim.js');
+  const v = W.cidx.MEX, t = W.cidx.CHN; const far = S.armies.find(a => a.o === t && W.dist(a.loc, S.nations[v].cap) > 8000);
+  check(far && !S.nations[v].techs.includes('sat1') && !sp.seen(G, v, far), 'without satellites or spies, a distant Chinese army is unidentified to Mexico');
+  sp.fundNetwork(G, v, t); sp.fundNetwork(G, v, t); const l0 = sp.level(G, v, t); for (let d = 0; d < 8; d++) advance(G, 24);
+  check(sp.level(G, v, t) > l0, `funding grows a spy network (${l0.toFixed(1)} → ${sp.level(G, v, t).toFixed(1)})`);
+  S.spy.net[v + ':' + t] = 70; check(sp.seen(G, v, far) && sp.knowsArsenal(G, v, t), 'a network of 70 reveals their armies and arsenal');
+  // operations: force a success, then a failure that gets uncovered
+  const r0 = G.rnd; const tn = S.nations[t], vn = S.nations[v]; vn.money += 10; const oil0 = tn.oil;
+  G.rnd = () => 0.01; let r = sp.runOp(G, v, t, 'fuel'); G.rnd = () => 0.99; // success, not exposed
+  check(r.success && tn.oil < oil0 * 0.9, `sabotage burns their fuel (${Math.round(oil0)} → ${Math.round(tn.oil)})`);
+  const lack = tn.techs.filter(x => !vn.techs.includes(x)).length; S.spy.net[v + ':' + t] = 90; G.rnd = () => 0.01; r = sp.runOp(G, v, t, 'tech'); G.rnd = r0;
+  check(r.success && tn.techs.filter(x => !vn.techs.includes(x)).length === lack - 1, 'agents steal a technology');
+  const o0 = sim.op(G, t, v); S.spy.net[v + ':' + t] = 50; let k = 0; G.rnd = () => (k++ === 0 ? 0.99 : 0.01); r = sp.runOp(G, v, t, 'unrest'); G.rnd = r0; // fails, then exposed
+  check(!r.success && r.exposed && sim.op(G, t, v) <= o0 - 20 && sp.level(G, v, t) < 30 && S.news.some(n => n.kind === 'intel'), `a failed plot is uncovered: opinion ${o0} → ${sim.op(G, t, v)}, network rolled up to ${Math.round(sp.level(G, v, t))}`);
 }
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
