@@ -706,11 +706,23 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   check(nu.deterrence(G, kor, prk) > nu.deterrence(G, kor, chn), `launch on warning deters more than no first use (${nu.deterrence(G, kor, prk)} vs ${nu.deterrence(G, kor, chn)})`);
   // launch on warning: North Korea fires back before the US warheads land
   if (!atWar(G, usa, prk)) declareWar(G, usa, prk, 'test'); const pk0 = S.nations[prk].warheads; const usaPlayer = usa === P;
-  if (!usaPlayer && S.nations[prk].warheads > 0) { const m0 = S.missiles.length; sim.launchNukes(G, usa, S.nations[prk].cap, 1);
+  if (!usaPlayer && S.nations[prk].warheads > 0) { const m0 = S.missiles.length; const rr0 = G.rnd; G.rnd = () => 0.01; sim.launchNukes(G, usa, S.nations[prk].cap, 1); G.rnd = rr0; // detected
     check(S.nations[prk].warheads < pk0 || S.missiles.some(m => m.a === prk), 'North Korea launches on warning, before impact'); }
   const me = S.nations[P]; me.docT = 0; const d0 = nu.doctrineOf(G, P); const rr = nu.setDoctrine(G, P, d0 === 'nfu' ? 'flex' : 'nfu'); const rr2 = nu.setDoctrine(G, P, 'low');
   check(rr.ok && !rr2.ok, `doctrine changes, then is locked for 180 days (${rr2.msg})`);
   me.doc = d0; me.docT = 0; sim.makePeace(G, chn, ind); sim.makePeace(G, usa, prk);
+}
+// early warning: detection, undetected strikes, false alarms
+{
+  const nu = await import('../game/js/nuclear.js'); const sim = await import('../game/js/sim.js');
+  check(nu.detection(G, W.cidx.USA) > 0.9 && nu.detection(G, W.cidx.PAK) < 0.5, `radar and satellites detect launches (US ${Math.round(nu.detection(G, W.cidx.USA) * 100)}%, Pakistan ${Math.round(nu.detection(G, W.cidx.PAK) * 100)}%)`);
+  // a false alarm at a launch-on-warning power facing a rival
+  const a = W.cidx.PRK; const r0 = G.rnd; const news0 = S.news.length; let k = 0; G.rnd = () => (k++ < 1 ? 0.0001 : 0.99);
+  const ctx = { emit: () => {}, mistake: () => { ctx.fired = true; }, fire: () => {} }; nu.weeklyAlarms(G, ctx); G.rnd = r0;
+  check(S.news.slice(news0).some(n => /alarm/.test(n.head)), `a false alarm is reported (${S.news.slice(news0).map(n => n.head).find(h => /alarm/.test(h))})`);
+  // the player's alarm: standing down ends it peacefully
+  S.alarm = { from: W.cidx.RUS === P ? W.cidx.USA : W.cidx.RUS, t: S.t, n: 3, sats: true, due: S.t + 2 }; const res = nu.resolveAlarm(G, 'wait', sim.nukeCtx(G));
+  check(res.ok && !S.alarm, 'standing down after an alarm keeps the peace');
 }
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;

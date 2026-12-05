@@ -1214,3 +1214,23 @@ nuclear doctrine.
   doctrine (and arsenals only when known through intelligence).
 - **Tests:** starting doctrines; China's no first use blocks a strike; deterrence ordering;
   North Korea launches on warning; the doctrine change cooldown.
+
+## 2026-12-05: Session 38, v0.36 early warning and false alarms
+
+**Built** (`nuclear.js`, `nukeCtx` in `sim.js`, an alarm modal):
+- **New research:** Early Warning Radar (`ew1`, after Air Defense) and Early Warning
+  Satellites (`ews`, after Recon Satellites and radar). The big powers start with them.
+- **Detection** (`detection()`) is rolled at each launch (`m.det`). An undetected strike
+  gets interception ×0.4, and launch on warning needs detection.
+- **False alarms** (`weeklyAlarms`): 0.6% a week for nuclear powers with a nuclear rival
+  (×1.3 with radar, ×0.6 with satellites).
+  - Computer powers under launch on warning fire 30% of the time (10% with satellites),
+    a mistaken launch that ignores no first use; the others stand down. Both outcomes go
+    to the news.
+  - For the player, `S.alarm` pauses the game and opens a modal (retaliate or stand down,
+    with a satellite hint). Under launch on warning the forces fire after 2 game hours
+    without an order (`alarmTick`).
+- **Nuclear tab** shows early-warning coverage. `launchNukes` gained `{ retaliation }` so a
+  perceived counter-strike isn't blocked by no first use.
+- **Tests:** detection by tech; a false alarm is reported; standing down clears the alarm.
+  UI test `tests/ui/nuclear.py` (doctrine cards, adopting no first use, alarm modal).

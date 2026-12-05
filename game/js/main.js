@@ -71,6 +71,7 @@ function attach(S) {
     if (ev.type === 'owner') map?.ownersChanged();
     if (ev.type === 'nuke-launch' && ev.to === P) ui?.toast(`Incoming nuclear missiles from ${nm(G, ev.a)}!`, true);
     if (ev.type === 'nuke-impact') map?.invalidate();
+    if (ev.type === 'alarm') { sfx('siren'); hooks.setSpeed(0); ui?.alarmModal(); } // early-warning alert: the game pauses for the decision
     if (ev.type === 'hits') map?.addHits(ev.hits);
     if (ev.type === 'supply' && ev.o === P && !catchingUp) { ui?.toast(ev.msg, true); sfx('alert'); }
     if (ev.type === 'works') { map?.invalidate(); if (!catchingUp) { if (ev.ev === 'built' && ev.c.o === P) { ui?.toast(`${ev.c.kind === 'rail' ? 'Railway' : ev.c.kind === 'tunnel' ? 'Tunnel' : ev.c.kind === 'bridge' ? 'Bridge' : 'Military road'} completed: ${G.W.provinces[ev.c.from].n} → ${G.W.provinces[ev.c.to].n}`); sfx('victory'); } else if ((ev.ev === 'struck' && ev.by !== P && [G.S.prov.o[ev.a], G.S.prov.o[ev.b]].includes(P)) || (ev.ev === 'sabotage' && ev.victim === P)) { ui?.toast(ev.msg, true); sfx('alert'); } } }

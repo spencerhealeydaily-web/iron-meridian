@@ -393,3 +393,14 @@ it when deciding whether to attack:
 
 A much larger arsenal weakens the deterrence an attacker feels. The player picks a doctrine
 in the Nuclear tab and can change it every 180 days.
+
+**Early warning.** Each launch is detected with a chance of 30%, plus 40% with Early
+Warning Radar and 25% with Early Warning Satellites.
+- An undetected strike gets little interception (missile defense at 40%) and can't trigger
+  launch on warning.
+- Nuclear powers facing a nuclear rival get occasional false alarms. More sensors mean more
+  alarms, though satellites filter many out.
+- A computer power under launch on warning may fire on a false alarm.
+- When the player gets a false alarm, the game pauses on a choice: retaliate or stand down.
+  Satellites hint that it is false. Under launch on warning, staying silent for two hours
+  means the missiles fly.

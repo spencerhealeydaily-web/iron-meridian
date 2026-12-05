@@ -37,3 +37,29 @@ export function deterrence(G, attacker, target) {
   return a.warheads > t.warheads * 2 ? base * 0.6 : base; // a much bigger arsenal emboldens
 }
 export function noteUse(G, a) { const S = G.S; (S.nukeUsers ||= []); if (!S.nukeUsers.includes(a)) S.nukeUsers.push(a); }
+
+// ---------- early warning ----------
+// chance that a nation detects a launch against it in time
+export function detection(G, b) { return Math.min(0.97, 0.3 + (G.hasT(b, 'ew1') ? 0.4 : 0) + (G.hasT(b, 'ews') ? 0.25 : 0)); }
+// a nuclear rival: someone nuclear-armed this nation has very bad relations with (or is at war with)
+function rival(G, i) { const { S, W } = G; let best = null, bo = -40; for (let j = 0; j < W.N; j++) { if (j === i || !(S.nations[j].warheads > 0)) continue; const o = G.atWar(i, j) ? -100 : S.op[i * W.N + j]; if (o < bo) { bo = o; best = j; } } return best; }
+// weekly: false alarms at nuclear powers facing a nuclear rival. Under launch on warning, one can start a war.
+export function weeklyAlarms(G, ctx) {
+  const { S, W } = G;
+  for (let i = 0; i < W.N; i++) {
+    const n = S.nations[i]; if (!n.alive || !(n.warheads > 0)) continue; const r = rival(G, i); if (r == null) continue;
+    const p = 0.006 * (G.hasT(i, 'ew1') ? 1.3 : 1) * (G.hasT(i, 'ews') ? 0.6 : 1); // more sensors, more alarms; satellites filter many out
+    if (G.rnd() >= p) continue;
+    if (i === S.player) { S.alarm = { from: r, t: S.t, n: 2 + Math.floor(G.rnd() * 8), sats: G.hasT(i, 'ews'), due: S.t + 2 }; ctx.emit({ type: 'alarm', from: r }); addLog(S, 'nuke', `EARLY WARNING: possible missile launch detected from ${nm(G, r)}. Decide now: retaliate or wait.`, { a: r }); continue; }
+    const mistake = doctrineOf(G, i) === 'low' && G.rnd() < (G.hasT(i, 'ews') ? 0.1 : 0.3);
+    if (mistake) { addNews(S, { kind: 'nuclear', a: i, b: r, head: `${nm(G, i)} launches on a false alarm`, text: `A faulty early-warning report led ${nm(G, i)} to fire nuclear missiles at ${nm(G, r)}.` }); ctx.mistake(i, r); }
+    else addNews(S, { kind: 'nuclear', a: i, b: r, head: `False alarm at ${nm(G, i)}'s early-warning centre`, text: `${nm(G, i)}'s forces briefly went on alert after sensors reported a launch from ${nm(G, r)}. Officers judged it a false alarm and stood down.` });
+  }
+}
+// the player's answer to an alarm: 'fire' or 'wait'. Under launch on warning with no answer, forces fire on their own
+export function resolveAlarm(G, choice, ctx) {
+  const { S } = G; const A = S.alarm; if (!A) return { ok: false, msg: 'No alarm' }; S.alarm = null;
+  if (choice === 'fire') { const r = ctx.fire(A.from); addNews(S, { kind: 'nuclear', a: S.player, b: A.from, head: `${nm(G, S.player)} fires on a false alarm`, text: `Responding to an early-warning report that turned out to be false, ${nm(G, S.player)} launched nuclear missiles at ${nm(G, A.from)}.` }); return { ok: true, msg: 'Missiles away. There was no attack: it was a false alarm.', r }; }
+  addLog(S, 'nuke', `It was a false alarm: no missiles were coming from ${nm(G, A.from)}. Forces stood down.`); return { ok: true, msg: 'Stood down. It was a false alarm.' };
+}
+export function alarmTick(G, ctx) { const A = G.S.alarm; if (A && G.S.t >= A.due) { if (doctrineOf(G, G.S.player) === 'low') { addLog(G.S, 'nuke', 'Launch on warning: with no order to stand down, your forces fired.'); resolveAlarm(G, 'fire', ctx); } else resolveAlarm(G, 'wait', ctx); } }

@@ -7,7 +7,7 @@ import { unDaily, onWar, unSanctionLoss, closeVotes } from './un.js';
 import { spyDaily, setSpyEmitter } from './spy.js';
 import { stabParts, homeFront, protestFactor, weeklyHomeFront, noteLosses, setPoliticsEmitter } from './politics.js';
 import { peaceDaily, puppetsOf, masterOf } from './peace.js';
-import { initDoctrine, firstUseBlocked, noteUse, doctrineOf } from './nuclear.js';
+import { initDoctrine, firstUseBlocked, noteUse, doctrineOf, detection, weeklyAlarms, alarmTick } from './nuclear.js';
 import { cyberDaily, setCyberEmitter, cyberIncomeLoss, cyberFire, cyberSpeed } from './cyber.js';
 import { aiDaily, aiOnWarDeclared, aiNuclearResponse } from './ai.js';
 import { armyMobility, moveMul, blockReason, exposed } from './terrain.js';
@@ -307,16 +307,22 @@ export const TREATY_NAME = { nap: 'Non-Aggression Pact', trade: 'Trade Agreement
 
 // ---------- nuclear ----------
 export function nukeDelivery(G, a) { const n = G.S.nations[a]; return hasT(n, 'icbm') || hasT(n, 'slbm') || G.S.armies.some(x => x.o === a && x.u.some(u => u.t === 'bomber')); }
+// hooks the nuclear module needs from the simulation
+export function nukeCtx(G) {
+  const { S } = G;
+  const strike = (a, b) => { if (!atWar(G, a, b)) declareWar(G, a, b, 'after an early-warning alert'); const r = launchNukes(G, a, S.nations[b].cap, Math.min(S.nations[a].warheads, 2), { retaliation: true }); return r; }; // they believe they are already under attack
+  return { emit: ev => emit(G, ev), mistake: (a, b) => strike(a, b), fire: b => strike(S.player, b) };
+}
 export function mdLevel(n) { return ['md1', 'md2', 'md3'].filter(t => hasT(n, t)).length; }
-export function launchNukes(G, a, target, w) {
+export function launchNukes(G, a, target, w, opts = {}) {
   const { S } = G; const n = S.nations[a]; const to = S.prov.o[target];
   if (!atWar(G, a, to)) return { ok: false, msg: 'You can only strike a nation you are at war with.' };
   if (!nukeDelivery(G, a)) return { ok: false, msg: 'No delivery system (needs Ballistic Missiles, SLBMs or bombers).' };
-  const nfu = firstUseBlocked(G, a, to); if (nfu) return { ok: false, msg: nfu };
+  const nfu = !opts.retaliation && firstUseBlocked(G, a, to); if (nfu) return { ok: false, msg: nfu };
   w = Math.max(1, Math.min(w, n.warheads)); if (!w) return { ok: false, msg: 'No warheads.' };
   noteUse(G, a);
   n.warheads -= w;
-  const m = { a, from: n.cap, to: target, w, t1: S.t + 1 };
+  const m = { a, from: n.cap, to: target, w, t1: S.t + 1, det: G.rnd() < detection(G, to) }; // seen coming?
   S.fx.push({ type: 'launch', from: n.cap, to: target, at: Date.now() });
   // detection & world reaction at launch
   for (let j = 0; j < G.W.N; j++) if (j !== a) addOp(G, j, a, j === to ? -80 : allied(G, j, to) ? -50 : -30);
@@ -326,7 +332,7 @@ export function launchNukes(G, a, target, w) {
   // the player's own strikes land right away (the animation shows the flight); AI launches arrive next hour
   if (a === S.player) nukeImpact(G, m, 2600); else S.missiles.push(m);
   // launch on warning: the target fires back before the warheads land
-  if (doctrineOf(G, to) === 'low' && S.nations[to].warheads > 0 && nukeDelivery(G, to) && !S._lowGuard) {
+  if (m.det && doctrineOf(G, to) === 'low' && S.nations[to].warheads > 0 && nukeDelivery(G, to) && !S._lowGuard) {
     S._lowGuard = true;
     try { if (to === S.player) { const tp = S.nations[a].cap; const r = launchNukes(G, to, tp, Math.min(S.nations[to].warheads, 1 + w)); if (r.ok) addLog(S, 'nuke', `Launch on warning: your forces fired back at ${nm(G, a)} automatically.`, { a: to, b: a }); } else aiNuclearResponse(G, a, to, 1); }
     finally { S._lowGuard = false; }
@@ -335,7 +341,7 @@ export function launchNukes(G, a, target, w) {
 }
 function nukeImpact(G, m, fxDelay = 0) {
   const { S, W } = G; const p = m.to; const to = S.prov.o[p]; const tn = S.nations[to];
-  const pInt = Math.min(0.6, 0.15 * mdLevel(tn)); let hits = 0;
+  const pInt = Math.min(0.6, 0.15 * mdLevel(tn)) * (m.det === false ? 0.4 : 1); let hits = 0; // undetected: interceptors barely get a shot
   for (let i = 0; i < m.w; i++) if (G.rnd() >= pInt) hits++;
   const intercepted = m.w - hits;
   if (hits > 0) {
@@ -365,6 +371,7 @@ export function tick(G) {
   for (const m of S.missiles.filter(m => m.t1 <= S.t)) nukeImpact(G, m);
   tickMissiles(G);
   if (S.un) closeVotes(G);
+  if (S.alarm) alarmTick(G, nukeCtx(G));
   S.missiles = S.missiles.filter(m => m.t1 > S.t);
   if (S.t % 24 === 0) daily(G);
   const h = S.t % 24;
@@ -584,7 +591,7 @@ function daily(G) {
   // supply lines: who is supplied, at what cost, and the hunger of those who are not
   tickDepots(G); dailySupply(G, allied, (S2, p) => getB(S2, p, 'port') > 0);
   updateBlockades(G);
-  if (S.t % (24 * 7) === 0) { weeklyDiplomacy(G); weeklyPolitics(G); weeklyHomeFront(G); } // blocs, demands, cables, elections: world news
+  if (S.t % (24 * 7) === 0) { weeklyDiplomacy(G); weeklyPolitics(G); weeklyHomeFront(G); weeklyAlarms(G, nukeCtx(G)); } // blocs, demands, cables, elections: world news
   unDaily(G); // UN votes, ceasefires, sanctions regimes, peacekeeping
   spyDaily(G); // spy networks and covert operations
   cyberDaily(G); // cyber attacks wear off; the AI attacks

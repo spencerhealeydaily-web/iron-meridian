@@ -11,7 +11,8 @@ import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing } from 
 import { LEADERS, isDemocracy } from './personality.js';
 import { stabParts, approval, protestIn } from './politics.js';
 import { masterOf, puppetsOf, reparationsOf } from './peace.js';
-import { DOCTRINES, setDoctrine, doctrineOf } from './nuclear.js';
+import { DOCTRINES, setDoctrine, doctrineOf, resolveAlarm, detection } from './nuclear.js';
+import { nukeCtx } from './sim.js';
 import { unSanctionLoss } from './un.js';
 import { ATTACKS, attackProblem, cyberAttack, chance as cyChance, fundDefense, defense as cyDefense, effectsOn } from './cyber.js';
 import { OPS, level as spyLevel, ci as ciLevel, seen, knowsArsenal, fundNetwork, fundProblem, fundCI, opChance, opProblem as spyProblem, runOp } from './spy.js';
@@ -705,6 +706,7 @@ export class UI {
     let h = `<div class="kick">Strategic forces</div><h2 class="ttl">${n.warheads ? n.warheads + ' warheads' : 'No nuclear arsenal'}</h2>`;
     h += `<div class="row"><span>Delivery systems</span><span>${[hasT(n, 'icbm') && 'ICBMs', hasT(n, 'slbm') && 'SLBMs', S.armies.some(a => a.o === this.P && a.u.some(u => u.t === 'bomber')) && 'Bombers'].filter(Boolean).join(', ') || 'None'}</span></div>`;
     h += `<div class="row"><span>Missile defense</span><span>${mdLevel(n) ? `Level ${mdLevel(n)} · ${15 * mdLevel(n)}% intercept` : 'None'}</span></div>`;
+    h += `<div class="row"><span>Early warning</span><span>${[hasT(n, 'ew1') && 'radar', hasT(n, 'ews') && 'satellites'].filter(Boolean).join(' + ') || 'none'} · detects ${Math.round(detection(this.G, this.P) * 100)}% of launches</span></div>`;
     h += `<div class="sec"><h3>Nuclear doctrine</h3><p class="note">What you declare to the world about using nuclear weapons. Other governments read it when deciding whether to attack you, and when judging you.</p>` + Object.entries(DOCTRINES).map(([k, D]) => `<div class="opcard"><div class="row"><span><b>${esc(D.name)}</b></span><span>${doctrineOf(this.G, this.P) === k ? '<span class="pill you">Current</span>' : `<button class="mini" data-act="doctrine" data-k="${k}">Adopt</button>`}</span></div><p class="note">${esc(D.desc)}</p></div>`).join('') + `</div>`;
     { const st = stock(n); h += `<div class="sec"><h3>Conventional missiles</h3>`;
       for (const k of MSL_ORDER) { const M = MSL[k]; const has = hasT(n, M.tech); h += `<div class="row wrow"><span><b>${esc(M.name)}s</b> · ${st[k]} <small title="${esc(M.desc)}">(${M.range.toLocaleString()} km, $${M.cost.money}B)</small></span><span>${has ? [1, 5].map(c => { const w = buyProblem(this.G, this.P, k, c); return `<button class="mini" data-act="mslbuy" data-k="${k}" data-n="${c}" ${w ? `disabled title="${esc(w)}"` : ''}>Build ${c}</button>`; }).join('') : '<small>research needed</small>'}</span></div>`; }
@@ -843,6 +845,12 @@ export class UI {
       }
       this.dealModal(ai, true);
     });
+  }
+  // early-warning alert: retaliate or wait (under launch on warning, silence means launch)
+  alarmModal() {
+    const G = this.G; const A = G.S.alarm; if (!A) return;
+    const h = `<div class="kick" style="color:var(--red)">Early warning</div><h2 class="ttl">Possible launch from ${esc(nm(G, A.from))}</h2><p>Radar reports ${A.n} missile${A.n > 1 ? 's' : ''} rising from ${esc(nm(G, A.from))}. ${A.sats ? 'Our satellites <b>see no launch plumes</b>.' : 'We have no satellites to confirm it.'}</p><p class="note">Your doctrine: ${esc(DOCTRINES[doctrineOf(G, this.P)].name)}.${doctrineOf(G, this.P) === 'low' ? ' Under launch on warning, your forces fire within two hours unless you order them to stand down.' : ''} Firing on a false alarm starts a nuclear war.</p><div class="actions"><button class="btn-red" data-m="fire">Retaliate now</button><button class="btn-blue" data-m="wait">Stand down and wait</button></div>`;
+    this.modal(h, k => { if (k !== 'fire' && k !== 'wait') return; const r = resolveAlarm(G, k, nukeCtx(G)); this.closeModal(); this.toast(r.msg, k === 'fire'); this.map.ownersChanged?.(); this.renderTop(); });
   }
   // ---------- modals ----------
   modal(html, onClick) { const m = $('#modal'); $('#modalCard').innerHTML = html; m.classList.remove('hidden'); m.onclick = e => { if (e.target === m) this.closeModal(); const b = e.target.closest('[data-m]'); if (b) onClick?.(b.dataset.m, b, e); }; }
