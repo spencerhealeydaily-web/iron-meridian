@@ -16,7 +16,7 @@ const NB = BLD_ORDER.length;
 export function makeG(W, S) {
   const G = { W, S, rnd: rng(S), warSet: new Set(), listeners: [], btl: new Set() };
   if (!S.op0) S.op0 = S.op.slice();
-  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
+  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.atWar = (x, y) => atWar(G, x, y); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
   return G;
 }
 export function emit(G, ev) { for (const f of G.listeners) try { f(ev); } catch (e) { console.error(e); } }
@@ -83,12 +83,13 @@ export function findPath(G, a, dest, opts = {}) {
   if (a.loc === dest) return [];
   const okNode = p => {
     if (dom === 'air') return true;
+    if (p >= W.P) return true; // open sea: fleets sail it, armies cross it on transports
     if (dom === 'naval' && !W.provinces[p].coast) return false;
     if (dom === 'naval') return true; // navies sail anywhere along coasts
     return canPass(G, a.o, S.prov.o[p]);
   };
   if (!okNode(dest)) return null;
-  const dist = new Float64Array(W.P).fill(Infinity), prev = new Int32Array(W.P).fill(-1);
+  const NN = W.NN || W.P; const dist = new Float64Array(NN).fill(Infinity), prev = new Int32Array(NN).fill(-1);
   const heap = new MinHeap(); heap.push(0, a.loc); dist[a.loc] = 0;
   const landSpd = Math.min(...a.u.map(x => UNITS[x.t].spd));
   while (heap.size) {
@@ -96,7 +97,7 @@ export function findPath(G, a, dest, opts = {}) {
     if (d > dist[u]) continue; if (u === dest) break;
     for (const e of W.edges[u]) {
       if (!okNode(e.to)) continue;
-      if (dom === 'naval' && !e.sea && !(W.provinces[u].coast && W.provinces[e.to].coast)) continue;
+      if (dom === 'naval' && (W.seas ? !e.sea || e.fixed >= 0 : !e.sea && !(W.provinces[u].coast && W.provinces[e.to].coast))) continue; // ships stay on the water
       // entering enemy territory is fine, but don't path *through* enemy armies' provinces cheaply
       const tm = mob ? moveMul(e, mob, S.nations[a.o], a) : 1; if (tm <= 0) continue; // terrain: vehicles can't cross mountains without a road
       const spd = dom === 'land' && e.sea ? 380 : landSpd * tm;
@@ -146,7 +147,7 @@ export function pathDays(G, a, path) {
 export function armyHolds(G, a) {
   const S = G.S; const dom = armyDomain(a);
   if (dom === 'land' && S.prov.o[a.loc] !== a.o && atWar(G, a.o, S.prov.o[a.loc])) return true;
-  if (dom === 'land' && a.o !== S.player && S.armies.some(b => b.loc === a.loc && b !== a && atWar(G, a.o, b.o) && armyDomain(b) !== 'air')) return true;
+  if (dom === 'land' && a.loc < G.W.P && a.o !== S.player && S.armies.some(b => b.loc === a.loc && b !== a && atWar(G, a.o, b.o) && armyDomain(b) !== 'air')) return true;
   return false;
 }
 // progress along the current edge for drawing: the stored hourly value plus the part of the
@@ -356,6 +357,7 @@ function processQueue(G, p, dt = 0) {
 
 function moveArmies(G) {
   const { S, W } = G;
+  for (const a of S.armies) if (a.loc >= W.P && !a.path.length && armyDomain(a) === 'land') landfall(G, a); // transports can't wait at sea (and run from warships)
   for (const a of S.armies) {
     if (!a.path.length) continue;
     // hold to finish capturing an enemy province (land armies)
@@ -369,13 +371,25 @@ function moveArmies(G) {
     if (mob === 'foot' && exposed(e, S.nations[a.o], a)) for (const u of a.u) u.hp -= maxHP(S.nations[a.o], u.t) * 0.015 / 24; // exposure on a high, trackless crossing
     if (a.prog >= e.km) {
       const owner = S.prov.o[next];
-      if (dom === 'land' && !canPass(G, a.o, owner)) { a.path = []; a.prog = 0; continue; }
+      if (dom === 'land' && next < W.P && !canPass(G, a.o, owner)) { a.path = []; a.prog = 0; continue; }
       const foesThere = dom === 'land' && S.armies.some(b => b.loc === next && atWar(G, a.o, b.o) && armyDomain(b) !== 'air');
       a.loc = next; a.path.shift(); a.prog = 0;
       if (foesThere) riverAssault(G, a, e, true); // straight off the river bank into defenders
       if (S.armies.some(b => b.loc === next && atWar(G, a.o, b.o))) a.path = []; // stop to fight
     }
   }
+}
+
+// a convoy left at sea (its way was blocked, or its landing province changed hands): nearest friendly coast
+export function landfall(G, a) {
+  const { S, W } = G; const seen = new Set([a.loc]); let fr = [a.loc];
+  for (let d = 0; d < 40 && fr.length; d++) { const nx = []; const hits = [];
+    for (const u of fr) for (const e of W.edges[u]) { if (seen.has(e.to)) continue; seen.add(e.to);
+      if (e.to >= W.P) { if (!S.armies.some(b => b.loc === e.to && atWar(G, a.o, b.o) && armyDomain(b) === 'naval')) nx.push(e.to); continue; }
+      const o = S.prov.o[e.to]; if (o === a.o || allied(G, a.o, o)) hits.push(e.to); }
+    for (const p of hits.sort((x, y) => (S.prov.o[y] === a.o) - (S.prov.o[x] === a.o))) if (moveArmy(G, a, p).ok) return p;
+    fr = nx; }
+  return null;
 }
 
 function combat(G) {
@@ -385,9 +399,11 @@ function combat(G) {
   for (const [loc, list] of byLoc) {
     if (list.length < 2) continue;
     const owners = [...new Set(list.map(a => a.o))]; if (owners.length < 2) continue;
+    const atSea = loc >= W.P;
     let any = false;
     for (const A of list) {
       const foes = list.filter(B => atWar(G, A.o, B.o)); if (!foes.length) continue; any = true;
+      if (atSea && armyDomain(A) === 'land') continue; // troops on transports can't fight ships
       const targets = foes.flatMap(B => B.u.map(u => [B, u]));
       const nA = S.nations[A.o]; const r = (0.85 + G.rnd() * 0.3) * (assaulting(G, A) ? 0.6 : 1) * supplyFire(A); // caught on the river bank; short of ammunition
       // fire per class
@@ -398,7 +414,8 @@ function combat(G) {
         const c = ['soft', 'hard', 'air', 'naval'].indexOf(UNITS[u.t].cls);
         let d = fire[c] / cnt[c] * UNITS[u.t].def;
         const owner = S.prov.o[loc];
-        if (B.o === owner || allied(G, B.o, owner)) d /= 1.1 + 0.15 * getB(S, loc, 'fort');
+        if (atSea) { if (armyDomain(B) === 'land') d *= 1.5; } // a troopship going down takes everyone with it
+        else if (B.o === owner || allied(G, B.o, owner)) d /= 1.1 + 0.15 * getB(S, loc, 'fort');
         if (UNITS[u.t].cls === 'air' && hasT(S.nations[B.o], 'jet2')) d *= 0.8;
         if (assaulting(G, B) && UNITS[u.t].cls !== 'air') d *= 1.5;
         dmg.set(u, (dmg.get(u) || 0) + d); const key = loc + '|' + A.o; dealt.set(key, (dealt.get(key) || 0) + d);
@@ -459,7 +476,7 @@ function trackBattles(G, byLoc, newBtl, dealt, dmg) {
 
 function occupation(G) {
   const { S, W } = G; const present = new Map();
-  for (const a of S.armies) if (armyDomain(a) === 'land') { let l = present.get(a.loc); if (!l) present.set(a.loc, l = []); l.push(a); }
+  for (const a of S.armies) if (armyDomain(a) === 'land' && a.loc < W.P) { let l = present.get(a.loc); if (!l) present.set(a.loc, l = []); l.push(a); }
   const touched = new Set();
   for (const [p, list] of present) {
     const owner = S.prov.o[p];
@@ -527,7 +544,7 @@ function daily(G) {
   // the season: passes close, mud comes and goes, and cold or heat wears down armies without the right gear
   updateSeasons(G);
   for (const a of S.armies) {
-    a._wear = 0; if (armyDomain(a) !== 'land') continue; const n = S.nations[a.o]; const w = wearToday(W, a.loc, S.t, n); if (!w.total) continue;
+    a._wear = 0; if (armyDomain(a) !== 'land' || a.loc >= W.P) continue; const n = S.nations[a.o]; const w = wearToday(W, a.loc, S.t, n); if (!w.total) continue;
     const owner = S.prov.o[a.loc]; const home = owner === a.o || allied(G, a.o, owner); a._wear = home ? 0.5 : 1; // winter quarters at home halve it
     for (const u of a.u) { const m = maxHP(n, u.t); const hard = UNITS[u.t].cls === 'hard' && w.hot ? 1.3 : 1; u.hp = Math.max(m * 0.2, u.hp - m * w.total * hard * a._wear); } // frostbite, heatstroke, equipment wear; never below 20%
   }

@@ -22,7 +22,7 @@ EOF
 ../tools/node_modules/.bin/mapshaper a1_slim.geojson -dissolve2 gid copy-fields=pname,adm0_a3,admin sum-fields=area_sqkm \
   -simplify 4% keep-shapes -filter-slivers min-area=50km2 -o format=topojson quantization=60000 prov.topo.json
 # Terrain sources: Natural Earth rivers, named regions (ranges, deserts, wetlands, tundra), lakes
-for f in ne_10m_rivers_lake_centerlines ne_10m_geography_regions_polys ne_10m_lakes; do
+for f in ne_10m_rivers_lake_centerlines ne_10m_geography_regions_polys ne_10m_lakes ne_10m_geography_marine_polys; do
   [ -f $f.geojson ] || curl -sSL -o $f.geojson "$NE/$f.geojson"
 done
 # NOAA ETOPO elevation at 20 arc-minutes, from matplotlib basemap's example data

@@ -138,7 +138,7 @@ export class UI {
     const r = add && a.path.length ? extendMove(this.G, a, p) : moveArmy(this.G, a, p); this.map.preview = null;
     if (!r.ok) {
       const o = this.G.S.prov.o[p];
-      sfx('error'); this.toast(r.terrain ? r.msg : o !== this.P && !atWar(this.G, this.P, o) && !allied(this.G, this.P, o) ? `Can't enter ${nm(this.G, o)} — you're not at war, allied, or granted access.` : r.msg, true);
+      sfx('error'); this.toast(r.terrain || p >= this.G.W.P || o == null ? r.msg : o !== this.P && !atWar(this.G, this.P, o) && !allied(this.G, this.P, o) ? `Can't enter ${nm(this.G, o)} — you're not at war, allied, or granted access.` : r.msg, true);
     } else { sfx('order'); this.toast(`${add && a.path.length ? 'Waypoint added:' : 'Moving to'} ${pn(this.G, p)}`); }
     this.renderSide();
   }
@@ -146,15 +146,15 @@ export class UI {
   // ---------- touch: long-press menu and draggable bottom sheets ----------
   ctxMenu(hit, x, y) {
     const { S, W } = this.G; const p = hit.army ? hit.army.loc : hit.prov; if (p == null || p < 0) return;
-    const o = S.prov.o[p]; const sel = this.selected(); const mineHere = S.armies.filter(a => a.o === this.P && a.loc === p);
+    const o = S.prov.o[p]; const sea = p >= W.P; const sel = this.selected(); const mineHere = S.armies.filter(a => a.o === this.P && a.loc === p);
     const items = [];
     if (sel.length && !sel.every(a => a.loc === p)) items.push(['move', `Move ${sel.length > 1 ? sel.length + ' armies' : 'army'} here`, true]);
     if (sel.some(a => a.path.length)) items.push(['wp', 'Add as waypoint']);
     if (mineHere.length) items.push(['sel', mineHere.length > 1 ? `Select ${mineHere.length} armies here` : 'Select army here']);
     if (S.battles?.[p]) items.push(['rep', 'Battle report']);
-    items.push(['prov', o === this.P ? 'Province: build & recruit' : 'Province details']);
-    if (o !== this.P) items.push(['dip', `Diplomacy with ${nm(this.G, o)}`]);
-    const el = $('#ctx'); el.innerHTML = `<div class="hd"><b>${esc(W.provinces[p].n)}</b><small>${esc(nm(this.G, o))}</small></div>` + items.map(([k, l, pri]) => `<button data-c="${k}" class="${pri ? 'pri' : ''}">${esc(l)}</button>`).join('') + '<button data-c="x">Cancel</button>';
+    items.push(['prov', sea ? 'Sea zone details' : o === this.P ? 'Province: build & recruit' : 'Province details']);
+    if (!sea && o !== this.P) items.push(['dip', `Diplomacy with ${nm(this.G, o)}`]);
+    const el = $('#ctx'); el.innerHTML = `<div class="hd"><b>${esc(W.provinces[p].n)}</b><small>${sea ? 'Open sea' : esc(nm(this.G, o))}</small></div>` + items.map(([k, l, pri]) => `<button data-c="${k}" class="${pri ? 'pri' : ''}">${esc(l)}</button>`).join('') + '<button data-c="x">Cancel</button>';
     el.classList.remove('hidden'); const r = this.map.cv.getBoundingClientRect(); const w = el.offsetWidth, h = el.offsetHeight;
     el.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + x - w / 2)) + 'px'; el.style.top = Math.max(r.top + 6, Math.min(innerHeight - h - 6, r.top + y - h - 18)) + 'px';
     el.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; const k = b.dataset.c; this.closeCtx();
@@ -204,7 +204,28 @@ export class UI {
     el.innerHTML = this.view.type === 'prov' ? this.provHTML(this.view.p) : this.view.type === 'group' ? this.groupHTML(this.groupList()) : this.armyHTML(this.view.a);
     el.scrollTop = st;
   }
+  // a sea zone: who sails it, whose coasts it washes, and what it means for convoys and supply
+  seaHTML(p) {
+    const { S, W } = this.G; const pr = W.provinces[p]; const G = this.G;
+    let h = `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">Sea zone</div><h2 class="ttl">${esc(pr.n)}</h2>`;
+    const st = (W.straits || []).find(x => x.a === p || x.b === p); if (st) h += `<div><span class="pill">${esc(st.n)}</span></div>`;
+    const bt = S.battles?.[p]; if (bt) h += `<div class="actions"><button class="btn-red" data-act="breport" data-id="${bt.id}">Battle under way — report</button></div>`;
+    const here = S.armies.filter(a => a.loc === p);
+    const foes = here.filter(a => atWar(G, a.o, this.P) && armyDomain(a) === 'naval'); const mine = here.filter(a => (a.o === this.P || allied(G, a.o, this.P)) && armyDomain(a) === 'naval');
+    h += `<div class="sec"><div class="row"><span>Sea lanes</span><span>${foes.length ? `<b style="color:var(--red)">Blockaded by ${esc(nm(G, foes[0].o))}</b>` : mine.length ? 'Held by your fleet' : 'Open'}</span></div>`;
+    const shores = W.edges[p].filter(e => e.to < W.P).map(e => e.to); const owners = [...new Set(shores.map(q => S.prov.o[q]))];
+    if (shores.length) h += `<div class="row"><span>Coasts</span><span>${owners.slice(0, 5).map(o => esc(nm(G, o))).join(', ')}${owners.length > 5 ? '…' : ''}</span></div>`;
+    h += `<div class="row"><span>Open sea next door</span><span>${W.edges[p].filter(e => e.to >= W.P).length} zones</span></div></div>`;
+    h += `<p class="note">Fleets can sail here and hold the zone. Enemy warships in a zone stop troop convoys passing through and sink them (troops on transports can't fight back), and cut supply by sea through it. Armies cross the sea on transports at about 380 km a day; they can't wait at sea and make for the nearest friendly coast if stopped.</p>`;
+    if (here.length) {
+      h += `<div class="sec"><h3>Ships and convoys here</h3>`;
+      for (const a of here) h += `<div class="nl" data-act="army" data-id="${a.id}"><i style="background:${a.o === this.P ? PLAYER_COLOR : this.map.colors[a.o]}"></i><span>${esc(nm(G, a.o))} · ${a.u.length} ${armyDomain(a) === 'naval' ? 'ship' : 'unit'}${a.u.length > 1 ? 's' : ''}${armyDomain(a) === 'land' ? ' on transports' : ''}</span><span class="note">${a.path.length ? 'sailing' : this.G.btl.has(p) ? 'fighting' : 'holding'}</span></div>`;
+      h += `</div>`;
+    }
+    return h;
+  }
   provHTML(p) {
+    if (p >= this.G.W.P) return this.seaHTML(p);
     const { S, W } = this.G; const pr = W.provinces[p]; const o = S.prov.o[p]; const mine = o === this.P; const core = W.cidx[pr.c];
     const occ = core !== o; const n = S.nations[o];
     let h = `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">Province · ${esc(nm(this.G, o))}</div><h2 class="ttl">${esc(pr.n)}</h2>`;
@@ -370,7 +391,7 @@ export class UI {
       h += this.opsSectionHTML(a);
       h += `<p class="note">Drag the army onto a province to move it, or right-click a province (hold Shift to add a waypoint). Shift-drag on empty map to box-select several armies. Hover to preview the route and arrival time. On touch, drag the marker or press Move and tap. Armies heal in your territory; hospitals speed it up${getB(S, a.loc, 'hospital') ? ` — this province has a level ${getB(S, a.loc, 'hospital')} hospital` : ''}.</p>`;
     }
-    h += `<div class="actions"><button data-act="prov" data-p="${a.loc}">Open province</button></div>`;
+    h += `<div class="actions"><button data-act="prov" data-p="${a.loc}">${a.loc >= W.P ? 'Open sea zone' : 'Open province'}</button></div>`;
     return h;
   }
   // crossing operations for one army: the active one, and roadless borders it could cross

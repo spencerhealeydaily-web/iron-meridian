@@ -809,3 +809,55 @@ overlay).
 Phase 1.5 is complete. The checkpoint is marked done and a playtest note with a suggested
 scenario and checklist is in FEEDBACK.md (non-blocking, per the player's standing
 instruction). Next: Phase 2, starting with ocean sea zones.
+
+## 2026-12-05: Session 23, v0.22 ocean sea zones
+
+**Built:**
+- **`tools/build_seas.py`** (new build step, after terrain) generates **3,565 sea zones**:
+  - a grid of ~400 km cells (40 map units) that are at least 35% water;
+  - neighbours link only where water really meets across the cell edge, so there's no
+    hopping over Panama or Suez; zones also link across the date line;
+  - straits and canals the grid is too coarse to see are linked by hand: Bosporus and
+    Dardanelles, Danish Straits, Åland Sea, Bab-el-Mandeb, Suez, Hormuz, Panama, Kerch;
+  - leftover splinter cells join the main ocean; the Caspian stays a landlocked sea;
+  - zone names come from Natural Earth's named seas (`ne_10m_geography_marine_polys`, now
+    in `fetch_data.sh`);
+  - 1,204 of 1,206 coastal provinces link to the zones their coast touches.
+- **Movement graph** (`state.js buildWorld`):
+  - zones are nodes at ids `W.P .. W.NN-1` after the land provinces (`p.zone`);
+  - direct coast-to-coast sea links over 150 km are dropped in favour of zones; short hops
+    (straits, nearby islands) and fixed bridges and tunnels stay;
+  - old world files without zones keep the old links.
+- **Fleets** sail only on water and can hold a zone. **Armies** cross on transports at
+  380 km a day (New York to Brittany: 18 zones, about 18 days).
+  - Transports can't wait at sea: if stopped, they make for the nearest friendly coast
+    (`landfall`).
+  - Enemy warships in a zone stop convoys passing through. Troops at sea can't fire back
+    and take ×1.5 damage.
+- **Supply by sea:**
+  - convoy lanes are cheap per km (×0.08), and loading or landing costs 60 + half the
+    shore leg;
+  - Hawaii held by an enemy can be reached from California at 40%;
+  - an **enemy fleet in a zone blockades it**, and supply can't pass.
+- **AI fleets** (`fleetOrders`):
+  - at war, hunt enemy ships and convoys within 10 zones that they can take on;
+  - otherwise blockade the sea off an enemy port;
+  - when below half strength, return to a port.
+  - The AI's target search can also cross up to 3 sea zones to an enemy shore.
+- **Map and UI:**
+  - a faint zone grid shows at zoom 2.2 and above;
+  - clicking open water selects the zone (highlighted cell) and opens a **Sea zone** panel:
+    sea lanes open, held or blockaded, the coasts it washes, any strait, and the ships and
+    convoys there;
+  - right-click sends a fleet there; the long-press menu works on zones.
+- **Fixed on the way:** AI armies cut off in *conquered* ground now fall back too, and can
+  fight back through enemy ground to reach their supply (the old test passed by luck).
+- **Tests:**
+  - `sim.test.mjs` sea block: straits connect; the Caspian is landlocked; the Atlantic
+    crossing; a fleet holds; a stranded convoy makes landfall; interception; supply by sea
+    and blockade;
+  - `tests/ui/sea_zones.py`;
+  - `terrain.test.mjs` checks land provinces only.
+  - Everything passes. Runs take about 140–170 ms per game day.
+
+**Next (Phase 2):** naval combat depth (carriers, submarine ambush, blockades cutting trade income).

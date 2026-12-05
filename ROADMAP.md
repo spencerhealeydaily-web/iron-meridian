@@ -56,7 +56,7 @@ before starting any item here.
 - [x] **CHECKPOINT:** playtest a mountain campaign (for example Italy vs Austria through the Alps)
 
 ## Phase 2: Oceans and air
-- [ ] Ocean sea-zone tiles (generated grid of sea regions) replacing coastal links. Navies move on sea zones, and transports carry armies
+- [x] Ocean sea-zone tiles (generated grid of sea regions) replacing coastal links. Navies move on sea zones, and transports carry armies
 - [ ] Naval combat: carrier groups project air power, submarines ambush, blockades cut trade income
 - [ ] Air missions: patrol, strike, interdiction, and air superiority over a province. Range rings drawn from air bases
 - [ ] Drone swarms and loitering munitions as cheap, attritable strike units

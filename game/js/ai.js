@@ -8,7 +8,7 @@ import { UNITS, BUILDINGS, NUKES } from './data.js';
 import { getB, addLog } from './state.js';
 import {
   op, addOp, atWar, allied, hasTreaty, enemiesOf, nationStrength, armyDomain, moveArmy, recruit, build, canRecruit, canBuild,
-  declareWar, makePeace, addTreaty, launchNukes, nukeDelivery, dailyIncome, hasT, nm, mergeAt,
+  declareWar, makePeace, addTreaty, launchNukes, nukeDelivery, dailyIncome, hasT, nm, mergeAt, maxHP,
 } from './sim.js';
 
 const AGGRESSIVE = new Set(['RUS', 'PRK', 'IRN', 'ISR', 'TUR', 'PAK', 'AZE', 'ERI', 'VEN']);
@@ -68,11 +68,11 @@ export function aiDaily(G, i) {
     for (const a of mine) {
       if (a.path.length) continue; if (G.btl.has(a.loc)) continue;
       const dom = armyDomain(a);
-      if (dom === 'naval') continue;
+      if (dom === 'naval') { fleetOrders(G, a, enemies); continue; }
       if (dom === 'air') { const b = nearestBattle(G, a, i); if (b != null) moveArmy(G, a, b); continue; }
       if (a.loc === n.cap && mine.filter(x => x.loc === n.cap && armyDomain(x) === 'land').length === 1 && mine.length > 2) continue; // keep a capital garrison
       // out of supply in enemy land: fall back to where the supply line still reaches
-      if ((a.sup ?? 1) < 0.35 && S.prov.o[a.loc] !== i) { const back = fallBack(G, a, D.smap()); if (back != null && moveArmy(G, a, back).ok) continue; }
+      if ((a.sup ?? 1) < 0.35 && (S.prov.o[a.loc] !== i || W.cidx[W.provinces[a.loc].c] !== i)) { const back = fallBack(G, a, D.smap()); if (back != null && moveArmy(G, a, back).ok) continue; }
       // a crossing operation, if this army is equipped for one and the way on is a roadless range
       if (tryOperation(G, a, enemies)) continue;
       // outnumbered: hold the passes and river lines instead of attacking
@@ -181,12 +181,13 @@ function pickBuilding(G, i, provs) {
 // enemy provinces nearest to this army (breadth-first through friendly ground), best first:
 // lightly defended first, capitals preferred, and cheap terrain before mountains
 function enemyTargets(G, a, enemies) {
-  const { S, W } = G; const seen = new Set([a.loc]); let frontier = [a.loc];
+  const { S, W } = G; const seen = new Set([a.loc]); let frontier = [a.loc]; const zh = new Map(); // zh: sea zones crossed so far
   for (let d = 0; d < 14 && frontier.length; d++) {
     const next = []; const hits = [];
     for (const u of frontier) for (const e of W.edges[u]) {
       if (seen.has(e.to)) continue; seen.add(e.to);
       const o = S.prov.o[e.to];
+      if (e.to >= W.P) { const z = (zh.get(u) || 0) + 1; if (z <= 3) { zh.set(e.to, z); next.push(e.to); } continue; } // short sea crossings to an enemy shore
       if (enemies.includes(o)) hits.push([e.to, e]);
       else if (o === a.o || allied(G, a.o, o) || hasTreaty(G, a.o, o, 'access')) next.push(e.to);
     }
@@ -198,6 +199,32 @@ function enemyTargets(G, a, enemies) {
     frontier = next;
   }
   return [];
+}
+// ---------- fleets ----------
+// At war a fleet hunts enemy ships and troop convoys within reach, otherwise blockades the sea off an
+// enemy port; badly damaged it goes home to a port to repair.
+function fleetOrders(G, a, enemies) {
+  const { S, W } = G; if (!W.seas) return;
+  const hp = a.u.reduce((t, u) => t + u.hp / maxHP(S.nations[a.o], u.t), 0) / a.u.length;
+  if (hp < 0.5) { if (a.loc >= W.P) { const port = nearestPort(G, a); if (port != null) moveArmy(G, a, port); } return; }
+  const foeAt = new Map(); for (const x of S.armies) if (x.loc >= W.P && enemies.includes(x.o)) foeAt.set(x.loc, (foeAt.get(x.loc) || 0) + x.u.length);
+  const seen = new Set([a.loc]); let fr = [a.loc]; let block = null;
+  for (let d = 0; d < 10 && fr.length; d++) { const nx = [];
+    for (const u of fr) for (const e of W.edges[u]) { if (seen.has(e.to)) continue; seen.add(e.to);
+      if (e.to < W.P) { if (block == null && u >= W.P && enemies.includes(S.prov.o[e.to]) && getB(S, e.to, 'port') > 0) block = u; continue; }
+      if (foeAt.has(e.to) && foeAt.get(e.to) <= a.u.length * 2) { moveArmy(G, a, e.to); return; }
+      nx.push(e.to); }
+    fr = nx; }
+  if (block != null && block !== a.loc) moveArmy(G, a, block);
+}
+function nearestPort(G, a) {
+  const { S, W } = G; const seen = new Set([a.loc]); let fr = [a.loc];
+  for (let d = 0; d < 30 && fr.length; d++) { const nx = [];
+    for (const u of fr) for (const e of W.edges[u]) { if (seen.has(e.to)) continue; seen.add(e.to);
+      if (e.to < W.P) { if ((S.prov.o[e.to] === a.o || allied(G, a.o, S.prov.o[e.to])) && getB(S, e.to, 'port') > 0) return e.to; continue; }
+      nx.push(e.to); }
+    fr = nx; }
+  return null;
 }
 function nearestEnemyProv(G, a, enemies) { return enemyTargets(G, a, enemies)[0] ?? null; }
 
@@ -227,12 +254,13 @@ function doctrine(G, i, enemies, myStr) {
       const free = chokes.find(p => !held.get(p)) ?? chokes[0]; held.set(free, (held.get(free) || 0) + 1); return free; },
   };
 }
-// nearest province (through ground we hold) where our supply line still reaches well
+// nearest province of ours where our supply line still reaches well (through enemy ground if we are cut off)
 function fallBack(G, a, sm) {
   const { S, W } = G; const seen = new Set([a.loc]); let fr = [a.loc];
   for (let d = 0; d < 8 && fr.length; d++) { const nx = [];
-    for (const u of fr) for (const e of W.edges[u]) { if (seen.has(e.to)) continue; seen.add(e.to); const o = S.prov.o[e.to];
-      if (o !== a.o && !allied(G, a.o, o)) continue; if (sm.lvl[e.to] >= 0.6) return e.to; nx.push(e.to); }
+    for (const u of fr) for (const e of W.edges[u]) { if (seen.has(e.to) || e.to >= W.P) continue; seen.add(e.to); const o = S.prov.o[e.to];
+      const ours = o === a.o || allied(G, a.o, o); if (!ours && !atWar(G, a.o, o)) continue; // cut off: fight our way back through enemy ground if we must
+      if (ours && sm.lvl[e.to] >= 0.6) return e.to; nx.push(e.to); }
     fr = nx; }
   return null;
 }

@@ -29,7 +29,7 @@ export class MapView {
     const q = W.q;
     this.arcs = W.arcs.map(d => { const out = new Float32Array(d.length); let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; out[i] = x / q; out[i + 1] = y / q; } return out; });
     this.arcSides = new Map();
-    this.paths = W.provinces.map(p => {
+    this.paths = W.provinces.slice(0, W.P).map(p => { // land only: sea zones are grid cells, drawn and picked by zoneRect()
       const path = new Path2D(); let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9; 
       for (const poly of p.g) for (const ring of poly) {
         let first = true;
@@ -77,7 +77,7 @@ export class MapView {
   rebuildLabels() {
     const { W, S } = this.G; const acc = W.codes.map(() => ({ x: 0, y: 0, w: 0, area: 0 }));
     for (const p of W.provinces) {
-      const o = S.prov.o[p.id]; const c = S.nations[o]?.cap; const cp = W.provinces[c];
+      if (p.zone) continue; const o = S.prov.o[p.id]; const c = S.nations[o]?.cap; const cp = W.provinces[c];
       if (cp && Math.hypot(cp.x - p.x, cp.y - p.y) > 620) continue;
       const w = Math.sqrt(p.area); const A = acc[o]; A.x += p.x * w; A.y += p.y * w; A.w += w; A.area += p.area;
     }
@@ -107,7 +107,21 @@ export class MapView {
     const [x, y] = this.toWorld(sx, sy); const ctx = this.ctx; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     let hit = -1;
     for (let i = 0; i < this.paths.length; i++) { const b = this.paths[i].bb; if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue; if (ctx.isPointInPath(this.paths[i].path, x, y, 'evenodd')) { hit = i; break; } }
-    ctx.restore(); return { prov: hit };
+    ctx.restore();
+    if (hit < 0 && this.G.W.seas) { const z = this.zoneAt(x, y); if (z != null) hit = z; } // open water: the sea zone under the pointer
+    return { prov: hit };
+  }
+  // sea zones are cells of a regular grid; the zone's centre lies inside its own cell
+  zoneRect(p) { const W = this.G.W, c = W.seas.size, pr = W.provinces[p]; return [Math.floor(pr.x / c) * c, Math.floor(pr.y / c) * c, c]; }
+  zoneAt(x, y) {
+    const W = this.G.W; if (!this._zg) { this._zg = new Map(); const c = W.seas.size; for (let p = W.P; p < W.NN; p++) { const pr = W.provinces[p]; this._zg.set(Math.floor(pr.x / c) + ',' + Math.floor(pr.y / c), p); } }
+    const c = W.seas.size; return this._zg.get(Math.floor(x / c) + ',' + Math.floor(y / c)) ?? null;
+  }
+  drawZones(ctx, k) { // faint sea-zone grid once zoomed in, so fleets have places to go
+    const W = this.G.W; if (!W.seas || k < 2.2) return; const c = this.cam, s = W.seas.size;
+    const x0 = -c.x / k - s, y0 = -c.y / k - s, x1 = (this.vw - c.x) / k, y1 = (this.vh - c.y) / k;
+    ctx.beginPath(); for (let p = W.P; p < W.NN; p++) { const pr = W.provinces[p]; if (pr.x < x0 || pr.x > x1 + s || pr.y < y0 || pr.y > y1 + s) continue; const [rx, ry] = this.zoneRect(p); ctx.rect(rx, ry, s, s); }
+    ctx.strokeStyle = 'rgba(190,225,240,0.07)'; ctx.lineWidth = 1 / k; ctx.stroke();
   }
 
   bindInput() {
@@ -306,8 +320,11 @@ export class MapView {
     this.blitBase(ctx);
     ctx.setTransform(d * k, 0, 0, d * k, d * this.cam.x, d * this.cam.y);
     // selection
-    if (this.sel != null && this.sel >= 0) { ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fill(this.paths[this.sel].path, 'evenodd'); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 / k; ctx.stroke(this.paths[this.sel].path); }
-    if (this.hover >= 0 && this.hover !== this.sel) { ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.2 / k; ctx.stroke(this.paths[this.hover].path); }
+    this.drawZones(ctx, k);
+    const zr = p => { const [x, y, s] = this.zoneRect(p); const r = new Path2D(); r.rect(x, y, s, s); return r; };
+    if (this.sel != null && this.sel >= W.P) { const r = zr(this.sel); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill(r); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6 / k; ctx.stroke(r); }
+    else if (this.sel != null && this.sel >= 0) { ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fill(this.paths[this.sel].path, 'evenodd'); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 / k; ctx.stroke(this.paths[this.sel].path); }
+    if (this.hover >= 0 && this.hover !== this.sel) { ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.2 / k; ctx.stroke(this.hover >= W.P ? zr(this.hover) : this.paths[this.hover].path); }
     // paths of player armies
     ctx.lineCap = 'round';
     for (const a of S.armies) {

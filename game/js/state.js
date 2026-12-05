@@ -19,13 +19,34 @@ export function buildWorld(W) {
   W.codes = Object.keys(W.countries).sort();
   W.cidx = Object.fromEntries(W.codes.map((c, i) => [c, i]));
   W.N = W.codes.length;
-  W.P = W.provinces.length;
+  W.P = W.provinces.length; // land provinces are ids 0..P-1; sea zones (if any) follow them
+  // sea zones: ~400 km ocean regions. Ships sail zone to zone; armies embark on transports from the coast.
+  // Without zone data (an old world.json) coastal provinces keep their direct sea links.
+  const SZ = W.seas; const shoreOf = new Map();
+  if (SZ && !W.provinces[W.P - 1].zone) {
+    SZ.z.forEach(([x, y, lon, lat, ni], k) => W.provinces.push({ id: W.P + k, zone: true, n: ni >= 0 ? SZ.names[ni] : 'Open sea', x, y, lon, lat, c: null, nb: [], coast: false, pop: 0, gdp: 0, area: 0, g: [] }));
+    for (const [p, ...zs] of SZ.shore) shoreOf.set(p, zs.map(k => W.P + k));
+    W.straits = (SZ.st || []).map(([a, b, n]) => ({ a: W.P + a, b: W.P + b, n }));
+  }
+  W.NN = W.provinces.length; W.isZone = p => p >= W.P;
   W.edges = W.provinces.map(p => {
     const e = [];
+    if (p.zone) { // zone to zone, and zone to every shore it washes
+      for (const k of SZ.nb[p.id - W.P]) e.push({ to: W.P + k, km: Math.max(40, hav(p, W.provinces[W.P + k]) * 1.1), sea: true, fixed: -1, zz: true });
+      return e;
+    }
     p.nb.forEach((q, i) => { const t = p.nbt?.[i]; e.push({ to: q, km: Math.max(30, hav(p, W.provinces[q]) * 1.15), sea: false, terr: t ? { kind: t[0], sev: t[1], pass: t[2], crest: t[3], rr: t[4], river: t[5], range: t[6], cross: t[7] || [] } : null }); });
-    for (const q of (p.sea || [])) { const fx = (p.seax || []).find(x => x[0] === q); e.push({ to: q, km: Math.max(60, hav(p, W.provinces[q]) * 1.2), sea: true, fixed: fx ? fx[1] : -1 }); } // fixed: a bridge or tunnel across the water
+    const zs = shoreOf.get(p.id);
+    for (const q of (p.sea || [])) {
+      const fx = (p.seax || []).find(x => x[0] === q); const km = hav(p, W.provinces[q]);
+      if (zs && !fx && km > 150) continue; // the open sea is crossed through the zones; short hops (straits, nearby islands) stay
+      e.push({ to: q, km: Math.max(60, km * 1.2), sea: true, fixed: fx ? fx[1] : -1 }); // fixed: a bridge or tunnel across the water
+    }
+    for (const z of zs || []) e.push({ to: z, km: Math.max(40, hav(p, W.provinces[z]) * 1.1), sea: true, fixed: -1, shore: true });
     return e;
   });
+  // shores: each zone links back to the coasts it washes
+  for (let p = 0; p < W.P; p++) for (const e of W.edges[p]) if (e.shore) W.edges[e.to].push({ to: p, km: e.km, sea: true, fixed: -1, shore: true });
   if (W.terrain) W.edges.forEach((es, from) => { for (const e of es) if (!e.sea) e.mv = edgeRule(W, from, e.to, e.terr); });
   W.dist = (a, b) => hav(W.provinces[a], W.provinces[b]);
   W.coreProvs = W.codes.map(c => W.provinces.filter(p => p.c === c).map(p => p.id));
@@ -49,7 +70,7 @@ export function createGame(W, playerCode, seed = Date.now() % 1e9) {
     log: [], msgs: {}, missiles: [], fx: [], stats: { battles: 0 }, ai: { enabled: false, lastCall: 0, calls: 0 },
   };
   const rnd = rng(S);
-  W.provinces.forEach((p, i) => { S.prov.o[i] = W.cidx[p.c]; S.prov.pop[i] = p.pop; S.prov.gdp[i] = p.gdp; });
+  for (let i = 0; i < P; i++) { const p = W.provinces[i]; S.prov.o[i] = W.cidx[p.c]; S.prov.pop[i] = p.pop; S.prov.gdp[i] = p.gdp; }
 
   for (let i = 0; i < N; i++) {
     const code = W.codes[i], c = W.countries[code];

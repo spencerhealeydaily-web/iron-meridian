@@ -3,7 +3,7 @@ import fs from 'fs';
 import { buildWorld } from '../game/js/state.js';
 const W = buildWorld(JSON.parse(fs.readFileSync(new URL('../game/data/world.json', import.meta.url))));
 let fails = 0; const check = (c, m) => { if (!c) { fails++; console.error('FAIL', m); } else console.log('ok  ', m); };
-const T = W.terrain; const P = W.provinces;
+const T = W.terrain; const P = W.provinces.slice(0, W.P); // land provinces (sea zones follow them)
 const prov = (n, c) => P.find(p => p.n === n && (!c || p.c === c));
 const edge = (a, b) => { const p = prov(a), q = prov(b); const e = W.edges[p.id].find(e => e.to === q.id); return e?.terr; };
 const kind = (a, b) => T.kinds[edge(a, b)?.kind];

@@ -374,6 +374,52 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   mine.u = []; S.armies = S.armies.filter(a => a.u.length);
 }
 
+// sea zones: fleets sail and hold the open sea, armies cross it on transports, warships sink convoys, supply goes by sea
+{
+  const { newArmy } = await import('../game/js/state.js'); const sim = await import('../game/js/sim.js'); const sp = await import('../game/js/supply.js');
+  const pv = n => W.provinces.find(p => p.n === n && p.id < W.P); const usa = W.cidx.USA, rus = W.cidx.RUS;
+  check(W.seas && W.NN - W.P > 3000, `sea zones loaded (${W.NN - W.P})`);
+  const reach = (a, b) => { const seen = new Set([a]); let fr = [a]; while (fr.length) { const nx = []; for (const u of fr) for (const e of W.edges[u]) if (e.to >= W.P && !seen.has(e.to)) { seen.add(e.to); nx.push(e.to); } fr = nx; } return seen.has(b); };
+  const zoneNamed = n => W.provinces.findIndex(p => p.zone && p.n === n);
+  check(reach(zoneNamed('Black Sea'), zoneNamed('Mediterranean Sea')) && reach(zoneNamed('Baltic Sea'), zoneNamed('North Sea')) && reach(zoneNamed('Persian Gulf'), zoneNamed('Arabian Sea')), 'straits join the Black Sea, Baltic and Gulf to the oceans');
+  check(!reach(zoneNamed('Caspian Sea'), zoneNamed('Black Sea')), 'the Caspian is landlocked');
+  // an army crosses the Atlantic on transports
+  const ny = pv('New York'), bz = pv('Bretagne');
+  const crossing = sim.findPath(G, { o: usa, loc: ny.id, u: [{ t: 'infantry', hp: 10 }], path: [] }, bz.id);
+  const zones = crossing ? crossing.filter(p => p >= W.P).length : 0; const days = crossing ? sim.pathDays(G, { o: usa, loc: ny.id, u: [{ t: 'infantry', hp: 10 }], path: [] }, crossing) : 0;
+  check(zones >= 8 && days > 8 && days < 30, `New York to Brittany by sea: ${zones} sea zones, ${days.toFixed(1)} days`);
+  // a fleet sails out and holds a sea zone
+  const coast = W.coreProvs[P].find(id => W.provinces[id].coast && W.edges[id].some(e => e.to >= W.P));
+  let far = null; { const seen = new Set([coast]); let fr = [coast]; for (let d = 0; d < 4; d++) { const nx = []; for (const u of fr) for (const e of W.edges[u]) if (e.to >= W.P && !seen.has(e.to)) { seen.add(e.to); nx.push(e.to); } if (nx.length) far = nx[0]; fr = nx; } }
+  const fleet = newArmy(S, P, coast, ['navy', 'navy']); const mv = sim.moveArmy(G, fleet, far);
+  for (let h = 0; h < 96 && fleet.path.length; h++) advance(G, 1);
+  advance(G, 12);
+  check(mv.ok && fleet.loc === far && !fleet.path.length, `a fleet sails to ${W.provinces[far].n} and holds the sea there (${mv.msg})`);
+  fleet.u = [];
+  // transports never wait at sea: an army left in a zone heads for the nearest friendly shore
+  const nyz = W.edges[ny.id].find(e => e.to >= W.P).to; const lost = newArmy(S, usa, nyz, ['infantry']); advance(G, 1);
+  check(lost.path.length > 0 || lost.loc < W.P, `a stranded convoy makes for land (${lost.loc < W.P ? 'landed' : lost.path.length + ' steps to go'})`);
+  lost.u = [];
+  // warships intercept a convoy: transports can't shoot back
+  const war = () => { if (!atWar(G, usa, rus)) declareWar(G, usa, rus, 'test'); }; war();
+  const convoy = newArmy(S, usa, ny.id, ['infantry', 'infantry', 'infantry', 'infantry']); sim.moveArmy(G, convoy, bz.id);
+  const mid = convoy.path.filter(p => p >= W.P)[4]; const hunter = newArmy(S, rus, mid, ['navy', 'navy', 'navy']); hunter.path = [];
+  const hp0 = convoy.u.reduce((t, u) => t + u.hp, 0), fhp0 = hunter.u.reduce((t, u) => t + u.hp, 0); let met = false;
+  for (let h = 0; h < 24 * 20 && convoy.u.length; h++) { war(); hunter.path = []; advance(G, 1); if (convoy.loc === mid) met = true; if (convoy.loc === bz.id) break; }
+  const hp1 = convoy.u.reduce((t, u) => t + u.hp, 0), fhp1 = hunter.u.reduce((t, u) => t + u.hp, 0);
+  check(met && hp1 < hp0 * 0.8, `an enemy fleet stops and savages a troop convoy (convoy ${Math.round(100 * hp1 / hp0)}% left)`);
+  check(fhp1 >= fhp0 * 0.95, `troops at sea can't fight warships (fleet ${Math.round(100 * fhp1 / fhp0)}%)`);
+  convoy.u = []; hunter.u = [];
+  // supply by sea, and blockade: Hawaii held by an enemy is supplied over the Pacific until warships sit off it
+  war(); const hi = pv('Hawaii'); const o0 = S.prov.o[hi.id]; S.prov.o[hi.id] = rus;
+  const m1 = sp.supplyMap(G, usa);
+  console.log('hawaii supply-km', Math.round(m1.cost[hi.id]));
+  check(m1.lvl[hi.id] > 0 && m1.how[hi.id] === 'sea', `supply reaches an island across the sea (Hawaii ${m1.lvl[hi.id].toFixed(2)}, by ${m1.how[hi.id]})`);
+  const block = W.edges[hi.id].filter(e => e.to >= W.P).map(e => newArmy(S, rus, e.to, ['navy']));
+  const m2 = sp.supplyMap(G, usa);
+  check(m2.lvl[hi.id] === 0, `a blockade cuts sea supply (Hawaii ${m2.lvl[hi.id].toFixed(2)} with ${block.length} enemy fleets offshore)`);
+  for (const b of block) b.u = []; S.prov.o[hi.id] = o0; S.armies = S.armies.filter(a => a.u.length);
+}
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
 console.log(`${days} days in ${ms} ms (${(ms / days).toFixed(1)} ms/day)`);

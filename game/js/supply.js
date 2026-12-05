@@ -4,7 +4,8 @@
 // carried forward through provinces you hold, at truck pace over the real terrain:
 //  - roadless mountains and snowed-shut passes mean pack trails (very costly), desert and mud cost more,
 //    railways and military roads cost less; enemy-held provinces block it (encirclement)
-//  - forward Supply Depots in held ground re-launch supply; overseas armies are fed by sea from your ports
+//  - forward Supply Depots in held ground re-launch supply; overseas armies are fed by sea from your ports,
+//    across the sea zones, unless an enemy fleet blockades a zone on the way
 // Out of supply (below 50%) an army fights weaker, its vehicles slow for lack of fuel, it loses
 // strength every day and cannot heal. Supplying armies far forward costs extra oil and money.
 import { UNITS } from './data.js';
@@ -22,6 +23,8 @@ class Heap { constructor() { this.k = []; this.v = []; } get size() { return thi
 
 // cost in supply-km of hauling supply along one border, and a word for how it's carried
 export function edgeCost(G, e, n) {
+  if (e.zz) return { c: e.km * 0.08, how: 'sea' };          // convoys across open sea are cheap per km (across the Pacific: island-hop with depots)
+  if (e.shore) return { c: 60 + e.km * 0.5, how: 'sea' };   // loading and landing over a beach or through a port
   if (e.sea) return { c: e.km * 1.6, how: 'sea' };
   const truck = moveMul(e, 'vehicle', n, { u: [] });
   let c, how;
@@ -44,13 +47,16 @@ export function supplyMap(G, nat) {
   const core = p => W.cidx[W.provinces[p].c];
   for (let p = 0; p < N; p++) if (friendly(S.prov.o[p]) && friendly(core(p)) && !(S.prov.occBy[p] >= 0 && S.prov.occBy[p] !== nat && S.prov.occ[p] > 0.5)) { cost[p] = 0; h.push(0, p); }
   const D = D_(G);
+  // blockade: an enemy fleet sitting in a sea zone cuts the sea lanes through it
+  const blk = new Set(); for (const x of S.armies) if (x.loc >= W.P && x.u.some(u => UNITS[u.t].cls === 'naval') && G.atWar?.(nat, x.o)) blk.add(x.loc);
   const run = () => {
     while (h.size) {
       const [c, u] = h.pop(); if (c > cost[u]) continue;
       if (c > range * 1.2) continue;
-      const ou = S.prov.o[u]; if (!(friendly(ou) || ou === nat) && cost[u] > 0) continue; // supply passes only through ground you hold
+      const sea = u >= W.P; if (sea && blk.has(u)) continue;
+      const ou = S.prov.o[u]; if (!sea && !(friendly(ou) || ou === nat) && cost[u] > 0) continue; // supply passes only through ground you hold (or open sea)
       for (const e of W.edges[u]) {
-        if (e.sea && !(G.portOf?.(u, nat))) continue; // by sea only from your own ports
+        if (e.sea && !sea && !(G.portOf?.(u, nat))) continue; // by sea only from your own ports
         const r = edgeCost(G, e, n); if (!r) continue; const nc = c + r.c;
         if (nc < cost[e.to]) { cost[e.to] = nc; how[e.to] = r.how === 'road' && how[u] && how[u] !== 'road' ? how[u] : r.how; from[e.to] = u; h.push(nc, e.to); }
       }

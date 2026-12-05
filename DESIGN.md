@@ -175,3 +175,14 @@ game/data/world.json map and country data
 tests/sim.test.mjs   headless simulation test
 tools/               data build scripts
 ```
+
+## Seas
+
+The oceans are a grid of about 3,500 sea zones, each roughly 400 km across and named after
+the real sea it lies in.
+- **Fleets** sail zone to zone and can hold a zone.
+- **Armies** cross on transports from the coast at about 380 km a day. They can't fight
+  back at sea, and they can't linger there.
+- **Straits and canals** (Bosporus, Danish Straits, Suez, Panama, Hormuz, Bab-el-Mandeb)
+  are the only ways between some seas, so they are natural choke points.
+- **Enemy warships** in a zone stop convoys and blockade it, cutting supply by sea through it.
