@@ -533,7 +533,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const r2 = ms.launchMissiles(G, usa, 'cruise', nl, 10, 'forces'); const pend = (S.cmsl || []).length; war(); advance(G, 2); const h2 = hp();
   check(r2.ok && pend > 0 && h2 < h1, `cruise missiles arrive two hours later (${Math.round(h1 - h2)} damage after interceptions)`);
   // infrastructure: an air base loses levels
-  ad.u = []; S.armies = S.armies.filter(a => a.u.length); setB(S, nl, 'airbase', 3); const a0 = getB(S, nl, 'airbase'); ms.buyMissiles(G, usa, 'hypersonic', 3); ms.launchMissiles(G, usa, 'hypersonic', nl, 3, 'infra');
+  ad.u = []; S.armies = S.armies.filter(a => a.u.length); setB(S, nl, 'airbase', 3); const a0 = getB(S, nl, 'airbase'); ms.buyMissiles(G, usa, 'hypersonic', 8); ms.launchMissiles(G, usa, 'hypersonic', nl, 8, 'infra');
   check(getB(S, nl, 'airbase') < a0, `missiles on infrastructure wreck an air base (level ${a0} → ${getB(S, nl, 'airbase')})`);
 }
 // negotiation: multi-item deals, rule valuation, counter-offers
@@ -762,6 +762,26 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const inc0 = sim.dailyIncome(G, P); while (S.t % 24 !== 23) advance(G, 1); advance(G, 1);
   check(sim.dailyIncome(G, P) < inc0 || inc0 === 0, `incomes fall (${inc0.toFixed(2)} → ${sim.dailyIncome(G, P).toFixed(2)})`);
   S.nw = nw0;
+}
+// non-proliferation: the NPT, secret programs, inspections, spies, tests
+{
+  const nu = await import('../game/js/nuclear.js'); const sim = await import('../game/js/sim.js');
+  const a = W.codes.map((c, i) => i).find(i => i !== P && S.nations[i].alive && S.nations[i].npt && !(S.nations[i].warheads > 0) && !S.nations[i].prog && W.coreProvs[i].length > 3);
+  check(S.nations[W.cidx.IND].npt === false && S.nations[W.cidx.DEU].npt === true, 'India is outside the NPT; Germany is in it');
+  const n = S.nations[a]; n.techs.push('nuke1'); nu.startProgram(G, a, sim.nukeCtx(G));
+  check(nu.secretProgram(G, a), `${W.countries[W.codes[a]].name} starts a secret program inside the NPT`);
+  n.prog.t = n.prog.insp = S.t - 24 * 91; n.uranium = 100; const r0 = G.rnd; G.rnd = () => 0.1; nu.weeklyNonProlif(G, sim.nukeCtx(G)); G.rnd = r0;
+  check(!nu.secretProgram(G, a) && S.news.some(x => /IAEA/.test(x.head)) && S.un.res.some(r => r.kind === 'sanctions' && r.a === a), 'IAEA inspectors uncover it, and a UN sanctions vote follows');
+  // a program that survives 18 months tests a bomb
+  n.prog.t = S.t - 24 * 541; nu.weeklyNonProlif(G, sim.nukeCtx(G));
+  check(n.warheads > 0 && S.news.some(x => /tests a nuclear weapon/.test(x.head)), `${W.countries[W.codes[a]].name} tests a nuclear weapon`);
+  n.warheads = 0; n.prog = null; n.techs = n.techs.filter(t => t !== 'nuke1' && t !== 'nuke2');
+  // spies uncover a secret program
+  const b = W.codes.map((c, i) => i).find(i => i !== P && i !== a && S.nations[i].npt && !(S.nations[i].warheads > 0) && !S.nations[i].prog);
+  S.nations[b].techs.push('nuke1'); nu.startProgram(G, b, sim.nukeCtx(G)); S.nations[b].prog.insp = S.t; S.spy ||= { net: {}, fund: {}, ci: {} }; S.spy.net[W.cidx.USA + ':' + b] = 80;
+  G.rnd = () => 0.1; nu.weeklyNonProlif(G, sim.nukeCtx(G)); G.rnd = r0;
+  check(!nu.secretProgram(G, b) && S.news.some(x => /intelligence service/.test(x.head)), `American spies uncover ${W.countries[W.codes[b]].name}'s program`);
+  S.nations[b].prog = null; S.nations[b].techs = S.nations[b].techs.filter(t => t !== 'nuke1');
 }
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;

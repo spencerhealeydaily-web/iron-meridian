@@ -330,9 +330,9 @@ export function aiNuclearResponse(G, attacker, victim, hits, yld = 'strategic') 
     const n = S.nations[who]; if (!n.alive || who === S.player || n.warheads <= 0 || !nukeDelivery(G, who)) return;
     const key = who + '>' + attacker; const prev = S.nukeResp[key] || { t: -1e9, k: 0 };
     if (S.t - prev.t < 48) return; // one retaliation per attacker per 2 days
-    if (G.rnd() > chance * Math.pow(0.55, prev.k)) return; // each round makes leaders more likely to stop
     // the rung of the answer: Claude's leaders decide when they have been consulted; otherwise the rule ladder
-    const plan = plannedResponse(G, who); const choice = plan?.decision || ruleResponse(G, who, attacker, lvl, leaderOf(G, who));
+    const plan = plannedResponse(G, who);
+    if (!plan && G.rnd() > chance * Math.pow(0.55, prev.k)) return; /* each round makes leaders more likely to stop */ const choice = plan?.decision || ruleResponse(G, who, attacker, lvl, leaderOf(G, who));
     if (plan?.message) pushMsg(G, who, 'them', plan.message);
     if (choice === 'none') { addLog(S, 'nuke', `${nm(G, who)} has chosen not to answer the nuclear strike in kind.`, { a: who, b: attacker }); return; }
     if (choice === 'peace') { if (atWar(G, who, attacker)) { if (attacker === S.player) offer(G, who, 'peace', `${nm(G, who)} asks for an immediate ceasefire and peace talks.`); else makePeace(G, who, attacker); } addLog(S, 'nuke', `${nm(G, who)} is seeking peace rather than nuclear retaliation.`, { a: who, b: attacker }); return; }

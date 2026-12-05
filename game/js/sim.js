@@ -3,11 +3,11 @@ import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL } from './
 import { rng, getB, setB, addLog, addNews, newArmy, fmtDate } from './state.js';
 import { weeklyDiplomacy, initBlocs } from './worlddip.js';
 import { initLeaders, weeklyPolitics, onAttacked } from './personality.js';
-import { unDaily, onWar, unSanctionLoss, closeVotes } from './un.js';
+import { unDaily, onWar, unSanctionLoss, closeVotes, propose as unPropose } from './un.js';
 import { spyDaily, setSpyEmitter } from './spy.js';
 import { stabParts, homeFront, protestFactor, weeklyHomeFront, noteLosses, setPoliticsEmitter } from './politics.js';
 import { peaceDaily, puppetsOf, masterOf } from './peace.js';
-import { initDoctrine, firstUseBlocked, noteUse, doctrineOf, detection, weeklyAlarms, alarmTick, counterforce, raise, rungOf, addSoot, winterFactor, winterDaily } from './nuclear.js';
+import { initDoctrine, firstUseBlocked, noteUse, doctrineOf, detection, weeklyAlarms, alarmTick, counterforce, raise, rungOf, addSoot, winterFactor, winterDaily, initNPT, startProgram, weeklyNonProlif } from './nuclear.js';
 import { cyberDaily, setCyberEmitter, cyberIncomeLoss, cyberFire, cyberSpeed } from './cyber.js';
 import { aiDaily, aiOnWarDeclared, aiNuclearResponse } from './ai.js';
 import { armyMobility, moveMul, blockReason, exposed } from './terrain.js';
@@ -27,7 +27,7 @@ const NB = BLD_ORDER.length;
 export function makeG(W, S) {
   const G = { W, S, rnd: rng(S), warSet: new Set(), listeners: [], btl: new Set(), btlT: new Map() };
   if (!S.op0) S.op0 = S.op.slice();
-  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.atWar = (x, y) => atWar(G, x, y); G.hasT = (o, t) => hasT(S.nations[o], t); setNavalEmitter(emit); setAirEmitter(emit); setMissileEmitter(emit); initBlocs(G); initLeaders(G); initDoctrine(G); setSpyEmitter(emit); setCyberEmitter(emit); setPoliticsEmitter(emit); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
+  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.atWar = (x, y) => atWar(G, x, y); G.hasT = (o, t) => hasT(S.nations[o], t); setNavalEmitter(emit); setAirEmitter(emit); setMissileEmitter(emit); initBlocs(G); initLeaders(G); initDoctrine(G); initNPT(G); setSpyEmitter(emit); setCyberEmitter(emit); setPoliticsEmitter(emit); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
   return G;
 }
 export function emit(G, ev) { for (const f of G.listeners) try { f(ev); } catch (e) { console.error(e); } }
@@ -227,7 +227,7 @@ export function buyTech(G, nat, id) {
   if (!t.req.every(r => hasT(n, r))) return { ok: false, msg: 'Prerequisites missing' };
   if (n.rp < t.cost) return { ok: false, msg: `Need ${t.cost} RP` };
   n.rp -= t.cost; n.techs.push(id);
-  if (id === 'nuke1') { for (let j = 0; j < G.W.N; j++) if (j !== nat && G.S.nations[j].tier <= 2) addOp(G, j, nat, -15); if (nat === G.S.player) addLog(G.S, 'diplo', 'World powers condemn your nuclear program.'); }
+  if (id === 'nuke1') { startProgram(G, nat, nukeCtx(G)); return { ok: true }; }
   return { ok: true };
 }
 
@@ -311,7 +311,8 @@ export function nukeDelivery(G, a) { const n = G.S.nations[a]; return hasT(n, 'i
 export function nukeCtx(G) {
   const { S } = G;
   const strike = (a, b) => { if (!atWar(G, a, b)) declareWar(G, a, b, 'after an early-warning alert'); const r = launchNukes(G, a, S.nations[b].cap, Math.min(S.nations[a].warheads, 2), { retaliation: true }); return r; }; // they believe they are already under attack
-  return { emit: ev => emit(G, ev), mistake: (a, b) => strike(a, b), fire: b => strike(S.player, b) };
+  const sanction = (i, why, by) => { const p5 = ['USA', 'GBR', 'FRA', 'RUS', 'CHN'].map(c => G.W.cidx[c]).filter(x => x !== i && !allied(G, x, i)); const sp = by != null && by !== i ? by : p5.sort((x, y) => op(G, x, i) - op(G, y, i))[0]; if (sp != null) unPropose(G, sp, 'sanctions', i, null, why); };
+  return { sanction, emit: ev => emit(G, ev), mistake: (a, b) => strike(a, b), fire: b => strike(S.player, b) };
 }
 export function mdLevel(n) { return ['md1', 'md2', 'md3'].filter(t => hasT(n, t)).length; }
 export function launchNukes(G, a, target, w, opts = {}) {
@@ -602,7 +603,7 @@ function daily(G) {
   // supply lines: who is supplied, at what cost, and the hunger of those who are not
   tickDepots(G); dailySupply(G, allied, (S2, p) => getB(S2, p, 'port') > 0);
   updateBlockades(G);
-  if (S.t % (24 * 7) === 0) { weeklyDiplomacy(G); weeklyPolitics(G); weeklyHomeFront(G); weeklyAlarms(G, nukeCtx(G)); } // blocs, demands, cables, elections: world news
+  if (S.t % (24 * 7) === 0) { weeklyDiplomacy(G); weeklyPolitics(G); weeklyHomeFront(G); weeklyAlarms(G, nukeCtx(G)); weeklyNonProlif(G, nukeCtx(G)); } // blocs, demands, cables, elections: world news
   unDaily(G); // UN votes, ceasefires, sanctions regimes, peacekeeping
   spyDaily(G); // spy networks and covert operations
   cyberDaily(G); // cyber attacks wear off; the AI attacks

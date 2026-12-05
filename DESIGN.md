@@ -443,3 +443,14 @@ over a million, 0.4 elsewhere, 0.1 for tactical weapons. Soot clears slowly, ove
 - Stability falls by up to 15.
 - The map darkens.
 - The news marks the thresholds: darkening skies, a deepening winter, then global famine.
+
+**Non-proliferation.** Every nation is in the NPT except India, Pakistan, Israel and North
+Korea.
+- **Secret programs:** a member that starts a nuclear program keeps it secret.
+- **Exposure:** IAEA inspections every 90 days may uncover it (more likely with a large
+  uranium stock), and so may a foreign spy network of 50 or more.
+- **Consequences:** an exposed program costs −20 opinion everywhere and brings a UN sanctions
+  vote. Leaving the NPT makes a program public, at a smaller opinion cost, but it still brings
+  the sanctions vote.
+- **Computer programs:** threatened, unarmed computer nations (hawks especially) sometimes
+  start one. A program that survives 18 months tests a bomb.

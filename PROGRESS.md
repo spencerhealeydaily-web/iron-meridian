@@ -1290,3 +1290,24 @@ nuke modal):
   - a grey overlay on the map, growing with soot;
   - news and log entries at 20, 60 and 120.
 - **Tests:** 30 burning cities bring winter (output ×0.43, stability −15); news; incomes fall.
+
+## 2026-12-05: Session 42, v0.40 non-proliferation
+
+**Built** (`nuclear.js`):
+- **NPT membership** (`n.npt`); India, Pakistan, Israel and North Korea are outside it.
+- `startProgram` replaces the old flat −15 opinion on researching Nuclear Program: members
+  run it secretly, while non-members get the public reaction and a sanctions vote.
+- **Weekly `weeklyNonProlif`:**
+  - IAEA inspections every 90 days (25% chance, +25% if uranium is above 50);
+  - spies with a network of 50+ uncover a program (20% a week);
+  - exposure: −20 opinion everywhere, news, and a UN sanctions vote tabled through
+    `nukeCtx().sanction` (the exposing nation, or the permanent member that likes the
+    target least);
+  - computer programs (0.2% a week for threatened, unarmed nations of tier ≤ 3 with
+    $30B+) test a bomb after 540 days and become nuclear powers.
+- **Nuclear tab:** an NPT section, whether the program is secret or public, and a
+  "Withdraw from the NPT" button (`leaveNPT`).
+- **Fixes:** a planned nuclear answer is no longer skipped by the chance roll; the missile
+  infrastructure test fires 8 missiles so it doesn't flake.
+- **Tests:** NPT membership; a secret program; the IAEA uncovers it and a sanctions vote
+  follows; an 18-month program tests a bomb; US spies uncover a program.

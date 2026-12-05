@@ -122,3 +122,53 @@ function announce(G, a, b) {
     if (a < t && b >= t) { addNews(S, { kind: 'nuclear', head, text }); addLog(S, 'nuke', `${head}: ${text}`); }
 }
 export function winterDaily(G) { const S = G.S; if (S.nw) { S.nw = Math.max(0, S.nw * 0.997 - 0.005); if (S.nw < 0.01) S.nw = 0; } }
+
+// ---------- non-proliferation ----------
+// Most nations are in the NPT. A member that starts a nuclear program does it in secret: IAEA inspections every
+// 90 days, and foreign spies with a deep network, may uncover it. A discovered program (or leaving the NPT)
+// brings world condemnation and a UN sanctions vote. Computer nations under threat sometimes try it too;
+// a program that survives about 18 months tests a bomb.
+const NON_NPT = ['IND', 'PAK', 'ISR', 'PRK'];
+export function initNPT(G) { const { S, W } = G; S.nations.forEach((n, i) => { if (n.npt == null) n.npt = !NON_NPT.includes(W.codes[i]); }); }
+export const secretProgram = (G, i) => !!G.S.nations[i].prog?.secret;
+// called when a nation acquires the Nuclear Program technology
+export function startProgram(G, i, ctx) {
+  const { S, W } = G; const n = S.nations[i]; n.prog = { t: S.t, secret: !!n.npt };
+  if (!n.npt) { for (let j = 0; j < W.N; j++) if (j !== i && S.nations[j].tier <= 2) S.op[j * W.N + i] = Math.max(-100, S.op[j * W.N + i] - 15); addNews(S, { kind: 'nuclear', a: i, head: `${nm(G, i)} starts a nuclear weapons program`, text: `${nm(G, i)}, outside the NPT, has begun enriching uranium for weapons.` }); ctx?.sanction?.(i, 'for its nuclear weapons program'); }
+  else if (i === S.player) addLog(S, 'diplo', 'Your nuclear program is secret: as an NPT member, IAEA inspections every 90 days and foreign spies may uncover it. Leaving the NPT makes it public.');
+}
+function expose(G, i, by, how, ctx) {
+  const { S, W } = G; const n = S.nations[i]; n.prog.secret = false;
+  for (let j = 0; j < W.N; j++) if (j !== i) S.op[j * W.N + i] = Math.max(-100, S.op[j * W.N + i] - 20);
+  addNews(S, { kind: 'nuclear', a: i, b: by, head: `${how}: secret nuclear program in ${nm(G, i)}`, text: `${nm(G, i)} has been running an undeclared weapons program while a member of the NPT.` });
+  if (i === S.player) addLog(S, 'diplo', `${how} has exposed your secret nuclear program. The world condemns you; a UN sanctions vote is coming.`);
+  ctx?.sanction?.(i, 'for its secret nuclear weapons program', by);
+}
+export function leaveNPT(G, i, ctx) {
+  const { S, W } = G; const n = S.nations[i]; if (!n.npt) return { ok: false, msg: 'Not an NPT member' };
+  n.npt = false; for (let j = 0; j < W.N; j++) if (j !== i) S.op[j * W.N + i] = Math.max(-100, S.op[j * W.N + i] - 10);
+  addNews(S, { kind: 'nuclear', a: i, head: `${nm(G, i)} withdraws from the NPT`, text: `${nm(G, i)} has left the Non-Proliferation Treaty, alarming its neighbours.` });
+  if (n.prog?.secret) { n.prog.secret = false; ctx?.sanction?.(i, 'after leaving the NPT to build nuclear weapons'); }
+  return { ok: true, msg: 'You have left the NPT' };
+}
+// weekly: inspections, spies, AI programs, and programs that reach a test
+export function weeklyNonProlif(G, ctx) {
+  const { S, W } = G;
+  for (let i = 0; i < W.N; i++) {
+    const n = S.nations[i]; if (!n.alive) continue;
+    if (n.prog?.secret) {
+      if (S.t - (n.prog.insp ?? n.prog.t) >= 24 * 90) { n.prog.insp = S.t; if (G.rnd() < 0.25 + (n.uranium > 50 ? 0.25 : 0)) { expose(G, i, null, 'IAEA inspectors', ctx); continue; } }
+      for (let j = 0; j < W.N; j++) if (j !== i && (S.spy?.net?.[j + ':' + i] || 0) >= 50 && G.rnd() < 0.2) { expose(G, i, j, `${nm(G, j)}'s intelligence service`, ctx); break; }
+    }
+    // computer programs: a threatened, unarmed nation may try; a program that lasts 18 months tests a bomb
+    if (i !== S.player && n.prog && !n.techs.includes('nuke2') && S.t - n.prog.t > 24 * 540) {
+      n.techs.push('nuke2'); n.warheads = Math.max(n.warheads || 0, 3); n.prog.secret = false;
+      addNews(S, { kind: 'nuclear', a: i, head: `${nm(G, i)} tests a nuclear weapon`, text: `Seismic stations detected an underground nuclear test in ${nm(G, i)}. It is now a nuclear power.` });
+      for (let j = 0; j < W.N; j++) if (j !== i) S.op[j * W.N + i] = Math.max(-100, S.op[j * W.N + i] - 10);
+    }
+    if (i !== S.player && !n.prog && !(n.warheads > 0) && n.tier <= 3 && n.money > 30 && G.rnd() < 0.002) {
+      const threat = W.codes.some((c, j) => S.nations[j].warheads > 0 && (G.atWar(i, j) || S.op[i * W.N + j] < -50));
+      if (threat && (n.lead?.type === 'hawk' || G.rnd() < 0.3)) { if (!n.techs.includes('nuke1')) n.techs.push('nuke1'); startProgram(G, i, ctx); }
+    }
+  }
+}
