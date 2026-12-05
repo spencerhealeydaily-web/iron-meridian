@@ -1327,3 +1327,20 @@ nuke modal):
   Nuclear tab has an "Arms control" section with caps and the next inspection.
 - **Tests:** a reduction caps Russia at 70%; dismantling; a cheat is caught; non-nuclear
   sides can't sign. The UI test checks the deal options and a counter-offer.
+
+## 2026-12-05: Session 44, v0.42 world market
+
+**Built** (`game/js/market.js`):
+- **Prices** (`S.mkt.p`, 90-day history): each day the target is base × (demand/supply)^0.6,
+  times an oil-war shock (+2% per OIL point of producers at war, up to +150%) and a blockade
+  shock, clamped to 0.3–5× base and smoothed 15% a day. Supply and demand are summed in
+  `daily()` from production, oil use, war count and warhead production.
+- **Trading** (`trade`): a 6% spread; a capacity of base × √(GDP $B)/3 per good per day,
+  ×(1 − 0.8 × blockade); a UN sanctions regime blocks it (`G.unRegime`). Net purchases
+  raise the next day's demand.
+- **AI trading:** buy oil and steel below 30 units, sell 2% of stocks above 3,000.
+- **Negotiation** values goods at market price (`goodsValue`) instead of fixed prices.
+- **Nation tab:** a World market section with prices, % against base, a 90-day sparkline,
+  Buy and Sell buttons (10/100, or 1/5 for uranium) and today's capacity.
+- **Tests:** prices tracked; buy and sell; capacity limit; an oil-producer war raises the
+  price; UN sanctions block trading. UI test `tests/ui/economy.py`.

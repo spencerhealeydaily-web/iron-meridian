@@ -83,7 +83,7 @@ before starting any item here.
 - [x] Arms control treaties: caps, reductions, verification
 
 ## Phase 5: Economy and development
-- [ ] Trade routes and a global market: buy and sell resources with prices that react to supply, war, and blockades
+- [x] Trade routes and a global market: buy and sell resources with prices that react to supply, war, and blockades
 - [ ] Development paths for small nations: tourism, manufacturing, tech hub, resource extraction
 - [ ] Debt and credit: borrow, default risk, IMF-style bailouts with conditions
 - [ ] Energy transition: renewables reduce oil dependence

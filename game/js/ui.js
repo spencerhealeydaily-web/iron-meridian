@@ -13,6 +13,7 @@ import { stabParts, approval, protestIn } from './politics.js';
 import { masterOf, puppetsOf, reparationsOf } from './peace.js';
 import { DOCTRINES, setDoctrine, doctrineOf, resolveAlarm, detection, basing, secondStrike, SURVIVE, siloSurvival, RUNGS, escLevel, rungOf, ruleResponse, leaveNPT, ARMS, armsProblem, armsOf } from './nuclear.js';
 import { leaderOf } from './personality.js';
+import { GOODS, price, buyPrice, sellPrice, BASE, capacity, trade, tradeProblem } from './market.js';
 import { nukeCtx } from './sim.js';
 import { unSanctionLoss } from './un.js';
 import { ATTACKS, attackProblem, cyberAttack, chance as cyChance, fundDefense, defense as cyDefense, effectsOn } from './cyber.js';
@@ -557,6 +558,11 @@ export class UI {
     let h = `<div class="kick">Your nation</div><h2 class="ttl">${esc(nm(this.G, this.P))}</h2>`;
     h += `<div class="row"><span>GDP</span><span>$${fmtB((d.gdp || 0) / 1000)}/yr</span></div><div class="row"><span>Population</span><span>${fmtPop(d.pop || 0)}</span></div><div class="row"><span>Provinces</span><span>${d.provs || 0}</span></div>`;
     h += `<div class="row"><span>Gross income</span><span>$${fmtB(inc)}/day</span></div><div class="row"><span>Military strength</span><span>${Math.round(nationStrength(this.G, this.P))}</span></div><div class="row"><span>Stability</span><span>${Math.round(n.stab)}%</span></div>`;
+    { const G = this.G; const M = S.mkt; h += `<div class="sec"><h3>World market</h3><p class="note">Prices move with world supply and demand, wars that hit producers, and blockades. You buy at +6% and sell at −6%.</p>`;
+      for (const k of GOODS) { const hist = M?.h?.[k] || []; const mx = Math.max(...hist, price(G, k)), mn = Math.min(...hist, price(G, k)); const pts = hist.map((v, j) => `${(j / Math.max(1, hist.length - 1) * 60).toFixed(1)},${(14 - (mx > mn ? (v - mn) / (mx - mn) : 0.5) * 12).toFixed(1)}`).join(' ');
+        const ch = price(G, k) / BASE[k] - 1; const cap = capacity(G, this.P, k); const lots = k === 'uranium' ? [1, 5] : [10, 100];
+        h += `<div class="row wrow"><span><b>${k[0].toUpperCase() + k.slice(1)}</b> $${(price(G, k) * 1000).toFixed(1)}M <small style="color:${ch > 0.1 ? 'var(--red)' : ch < -0.1 ? 'var(--green)' : 'inherit'}">${ch >= 0 ? '+' : ''}${Math.round(ch * 100)}%</small> ${hist.length > 1 ? `<svg width="62" height="16" style="vertical-align:middle"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>` : ''}</span><span>${lots.map(q => { const w1 = tradeProblem(G, this.P, k, q), w2 = tradeProblem(G, this.P, k, -q); return `<button class="mini" data-act="mkt" data-k="${k}" data-q="${q}" ${w1 ? `disabled title="${esc(w1)}"` : ''}>Buy ${q}</button><button class="mini" data-act="mkt" data-k="${k}" data-q="${-q}" ${w2 ? `disabled title="${esc(w2)}"` : ''}>Sell ${q}</button>`; }).join('')}</span></div>`; }
+      h += `<p class="note">Trade capacity per day: ${GOODS.map(k => `${capacity(G, this.P, k)} ${k}`).join(', ')}${S.blk?.[this.P] ? ' (cut by the blockade of your ports)' : ''}.</p></div>`; }
     { const G = this.G; const P = this.P; const wars = enemiesOf(G, P).length; const sanc = (S.sanctions || []).filter(x => x[1] === P).length; const sp = stabParts(G, P, { wars, sanc, unSanc: unSanctionLoss(G, P) > 0 });
       const prots = W.coreProvs[P].filter(p => protestIn(S, p));
       h += `<div class="sec"><h3>Home front</h3><div class="row"><span>Stability</span><span>${Math.round(n.stab)}% → heading for ${Math.round(sp.target)}%</span></div>`;
@@ -747,6 +753,7 @@ export class UI {
       case 'tech': r = buyTech(G, P, b.dataset.id); if (r.ok) this.toast(`Researched ${TECH_BY_ID[b.dataset.id].name}`); break;
       case 'nukeprod': this.me.nukeProd = b.checked; return;
       case 'leavenpt': r = leaveNPT(G, P, nukeCtx(G)); if (r.ok) this.toast(r.msg, true); break;
+      case 'mkt': r = trade(G, P, b.dataset.k, +b.dataset.q); if (r.ok) { sfx('build'); this.toast(r.msg); } break;
       case 'doctrine': r = setDoctrine(G, P, b.dataset.k); if (r.ok) this.toast(r.msg); break;
       case 'mslbuy': { const r = buyMissiles(this.G, this.P, b.dataset.k, +b.dataset.n); sfx(r.ok ? 'build' : 'error'); this.toast(r.msg, !r.ok); this.renderDrawer?.(); return; }
       case 'nat': this.openDiplo(+b.dataset.n); return;

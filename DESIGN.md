@@ -463,3 +463,15 @@ Korea.
 - Inspectors verify every 60 days. Computer hawks that distrust the other side may cheat; a
   side caught over its cap ends the treaty, and the other side's opinion of it drops by 25.
 - Doves welcome these treaties, hawks resist them, and the smaller arsenal is keener.
+
+## Economy
+
+**World market.** Steel, oil and uranium trade at world prices.
+- **Prices** follow world supply against demand (war eats steel; net buying counts). Oil
+  rises when producers are at war, and all prices rise with blockades. Prices are smoothed
+  day to day.
+- **Trading:** nations buy at +6% and sell at −6%.
+- **Volume:** daily trade capacity grows with the economy. Blockaded ports cut it, and a UN
+  sanctions regime shuts a nation out entirely.
+- **Computer nations** cover shortages and sell big surpluses.
+- **Deals** value goods at today's price.

@@ -11,6 +11,7 @@ import { op, addOp, atWar, allied, hasTreaty, addTreaty, makePeace, nationStreng
 import { ruleEvaluate, pushMsg } from './ai.js';
 import { trait } from './personality.js';
 import { ARMS, armsProblem, signArms } from './nuclear.js';
+import { goodsValue, price as mprice } from './market.js';
 import { PEACE_KINDS, peaceLabel, peaceProblem, peaceDays, desperation, applyPeaceItem } from './peace.js';
 
 export const PRICE = { money: 1, steel: 0.03, oil: 0.04, uranium: 0.6 }; // $B per unit
@@ -56,7 +57,7 @@ export function dealProblem(G, ai, d) {
 // value to `ai` (in $B) of one item it receives (+) or gives (-)
 function itemValue(G, ai, it, receiving) {
   const { S, W } = G; const P = S.player;
-  if (RES.includes(it.k)) return it.v * PRICE[it.k];
+  if (RES.includes(it.k)) return goodsValue(G, it.k, it.v); // at today's world price
   if (it.k === 'prov') {
     const core = W.cidx[W.provinces[it.p].c]; const base = S.prov.gdp[it.p] / 1000 * 1.5 + 2 + S.prov.pop[it.p] / 2e6;
     return receiving ? base * (core === ai ? 1.6 : 1) : base * (core === ai ? 3 : 1.2); // their own homeland is dear
@@ -93,7 +94,7 @@ export function ruleCounter(G, ai, d) {
   if (me.money - already >= need) { addMoney(Math.ceil(need * 10) / 10); return c; }
   // drop their most costly give and try again
   if (c.get.length) { const worst = c.get.map((it, k) => [k, itemValue(G, ai, it, false)]).sort((a, b) => b[1] - a[1])[0]; c.get.splice(worst[0], 1); const v2 = valueDeal(G, ai, c); if (v2.ok) return c; const n2 = -v2.days * v2.inc * 1.1; if (me.money - already >= n2) { addMoney(Math.ceil(n2 * 10) / 10); return c; } }
-  for (const k of ['oil', 'steel']) { const n = Math.ceil(need / PRICE[k]); if (me[k] >= n) { c.give.push({ k, v: n }); return c; } }
+  for (const k of ['oil', 'steel']) { const n = Math.ceil(need / mprice(G, k)); if (me[k] >= n) { c.give.push({ k, v: n }); return c; } }
   return null; // nothing the player can pay
 }
 

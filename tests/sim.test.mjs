@@ -798,6 +798,23 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   check(ng.dealProblem(G, W.cidx.DEU, { give: [], get: [], terms: ['arms_cap'] }) != null, 'arms control needs nuclear weapons on both sides');
   S.arms = []; cheat._cheat = false;
 }
+// world market: prices, trading, wars and blockades, sanctions
+{
+  const mk = await import('../game/js/market.js'); const sim = await import('../game/js/sim.js');
+  check(S.mkt && mk.GOODS.every(k => S.mkt.h[k].length > 0), `world prices are tracked (oil $${(mk.price(G, 'oil') * 1000).toFixed(1)}M)`);
+  const me = S.nations[P]; me.money += 50; const q = Math.max(2, Math.floor(mk.capacity(G, P, 'oil') / 3)); const o0 = me.oil, m0 = me.money; const r1 = mk.trade(G, P, 'oil', q);
+  check(r1.ok && me.oil === o0 + q && me.money < m0, `buying oil on the world market (${r1.msg})`);
+  const r2 = mk.trade(G, P, 'oil', -1); check(r2.ok && me.oil === o0 + q - 1, 'selling some back');
+  check(!!mk.tradeProblem(G, P, 'oil', 1e6), 'daily trade capacity limits volume');
+  // an oil war pushes prices up
+  const p0 = mk.price(G, 'oil'); const pairs = [['SAU', 'IRN'], ['IRQ', 'KWT'], ['ARE', 'QAT']].map(([a, b]) => [W.cidx[a], W.cidx[b]]); for (const [a, b] of pairs) if (!atWar(G, a, b)) declareWar(G, a, b, 'test');
+  for (let d = 0; d < 10; d++) { for (const [a, b] of pairs) if (!atWar(G, a, b)) declareWar(G, a, b, 'test'); advance(G, 24); }
+  check(mk.price(G, 'oil') > p0 * 1.05, `wars among oil producers drive up the price ($${(p0 * 1000).toFixed(1)}M → $${(mk.price(G, 'oil') * 1000).toFixed(1)}M)`);
+  for (const [a, b] of pairs) sim.makePeace(G, a, b);
+  // a UN sanctions regime shuts a nation out
+  const t = W.cidx.CUB; S.un.res.push({ id: 9999, kind: 'sanctions', a: t, status: 'passed', until: S.t + 100, t: S.t, by: W.cidx.USA }); S.nations[t].money += 10;
+  check(!mk.trade(G, t, 'oil', 1).ok, 'UN sanctions shut a nation out of the market'); S.un.res = S.un.res.filter(r => r.id !== 9999);
+}
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
 console.log(`${days} days in ${ms} ms (${(ms / days).toFixed(1)} ms/day)`);
