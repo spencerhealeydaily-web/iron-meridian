@@ -488,7 +488,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
 {
   const { newArmy } = await import('../game/js/state.js'); const aw = await import('../game/js/airwar.js');
   const usa = W.cidx.USA, mex = W.cidx.MEX; const war = () => { if (!atWar(G, usa, mex)) declareWar(G, usa, mex, 'test'); }; war();
-  let tx = null, nl = null; for (let p = 0; p < W.P && !nl; p++) if (S.prov.o[p] === mex) { const q = W.edges[p].find(e => !e.sea && S.prov.o[e.to] === usa); if (q) { nl = p; tx = q.to; } }
+  let tx = null, nl = null, bd = 1e9; for (let p = 0; p < W.P; p++) if (S.prov.o[p] === mex) for (const e of W.edges[p]) if (!e.sea && S.prov.o[e.to] === usa && W.dist(p, e.to) < bd) { bd = W.dist(p, e.to); nl = p; tx = e.to; } // the closest pair across the border
   const clear = () => { for (const a of S.armies) if (a.loc === nl || a.loc === tx || a.mis?.p === nl) a.u = []; S.armies = S.armies.filter(a => a.u.length); }; clear();
   check(!recruit(G, usa, tx, 'swarm').msg?.includes('Air Base'), 'drone swarms launch without an air base');
   // loitering munitions go for the air defense first and are used up
