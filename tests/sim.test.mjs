@@ -582,9 +582,9 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   check(ps.leaderOf(G, W.cidx.RUS) === 'hawk' && ps.leaderOf(G, W.cidx.CHE) === 'isolationist' && S.nations.every(n => n.lead), 'every nation has a leader (Russia a hawk, Switzerland an isolationist)');
   // a dove makes peace cheaper than a hawk
   const a = W.codes.map((c, i) => i).find(i => i !== P && S.nations[i].alive && !atWar(G, i, P) && W.coreProvs[i].length > 2 && S.nations[i].lead.elect != null);
-  declareWar(G, P, a, 'test'); const L = S.nations[a].lead; const t0 = L.type;
-  L.type = 'hawk'; const vh = ng.valueDeal(G, a, { give: [], get: [], terms: ['peace'] }).days; L.type = 'dove'; const vd = ng.valueDeal(G, a, { give: [], get: [], terms: ['peace'] }).days;
-  check(vd > vh, `a dove values peace more than a hawk (${vd.toFixed(0)} vs ${vh.toFixed(0)} days)`);
+  const L = S.nations[a].lead; const t0 = L.type; const op0 = S.op[a * W.N + P]; S.op[a * W.N + P] = 0; // an alliance they don't want yet
+  L.type = 'hawk'; const vh = ng.valueDeal(G, a, { give: [], get: [], terms: ['alliance'] }).days; L.type = 'dove'; const vd = ng.valueDeal(G, a, { give: [], get: [], terms: ['alliance'] }).days; S.op[a * W.N + P] = op0;
+  check(vd > vh, `a dove is easier to bring into a treaty than a hawk (${vd.toFixed(0)} vs ${vh.toFixed(0)} days)`); declareWar(G, P, a, 'test');
   check(ps.trait(G, a, 'war') < 1 && (L.type = 'hawk', ps.trait(G, a, 'war') > 1), 'hawks are readier for war than doves');
   sim.makePeace(G, P, a);
   // invasion rallies a dove nation behind a war government
