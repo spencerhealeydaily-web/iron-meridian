@@ -695,6 +695,23 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   pc.aiTerms(G, w2, l2); check(pc.masterOf(G, l2) === w2, `Russia makes a routed ${W.countries[W.codes[l2]].name} its puppet`);
   c2.forEach((p, k) => S.prov.o[p] = o2[k]); delete S.peace.puppets[l2];
 }
+// nuclear doctrine: no first use, flexible response, launch on warning
+{
+  const nu = await import('../game/js/nuclear.js'); const sim = await import('../game/js/sim.js');
+  const chn = W.cidx.CHN, ind = W.cidx.IND, prk = W.cidx.PRK, usa = W.cidx.USA, kor = W.cidx.KOR;
+  check(nu.doctrineOf(G, chn) === 'nfu' && nu.doctrineOf(G, prk) === 'low' && nu.doctrineOf(G, usa) === 'flex', 'starting doctrines: China no first use, North Korea launch on warning, US flexible');
+  if (!atWar(G, chn, ind)) declareWar(G, chn, ind, 'test'); const w0 = S.nations[chn].warheads;
+  const r = sim.launchNukes(G, chn, S.nations[ind].cap, 1);
+  check(!r.ok && S.nations[chn].warheads === w0, `no first use stops China striking first (${r.msg?.slice(0, 40)}…)`);
+  check(nu.deterrence(G, kor, prk) > nu.deterrence(G, kor, chn), `launch on warning deters more than no first use (${nu.deterrence(G, kor, prk)} vs ${nu.deterrence(G, kor, chn)})`);
+  // launch on warning: North Korea fires back before the US warheads land
+  if (!atWar(G, usa, prk)) declareWar(G, usa, prk, 'test'); const pk0 = S.nations[prk].warheads; const usaPlayer = usa === P;
+  if (!usaPlayer && S.nations[prk].warheads > 0) { const m0 = S.missiles.length; sim.launchNukes(G, usa, S.nations[prk].cap, 1);
+    check(S.nations[prk].warheads < pk0 || S.missiles.some(m => m.a === prk), 'North Korea launches on warning, before impact'); }
+  const me = S.nations[P]; me.docT = 0; const d0 = nu.doctrineOf(G, P); const rr = nu.setDoctrine(G, P, d0 === 'nfu' ? 'flex' : 'nfu'); const rr2 = nu.setDoctrine(G, P, 'low');
+  check(rr.ok && !rr2.ok, `doctrine changes, then is locked for 180 days (${rr2.msg})`);
+  sim.makePeace(G, chn, ind); sim.makePeace(G, usa, prk);
+}
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
 console.log(`${days} days in ${ms} ms (${(ms / days).toFixed(1)} ms/day)`);

@@ -74,7 +74,7 @@ before starting any item here.
 - [x] **CHECKPOINT:** playtest diplomacy depth
 
 ## Phase 4: Nuclear strategy depth
-- [ ] Nuclear doctrine choice (no first use, flexible response, launch on warning) that AI nations read and react to
+- [x] Nuclear doctrine choice (no first use, flexible response, launch on warning) that AI nations read and react to
 - [ ] Early warning satellites and radar, plus false-alarm events
 - [ ] Second-strike survivability: SSBN patrols, road-mobile launchers, hardened silos
 - [ ] Escalation ladder: tactical vs strategic weapons, and AI escalation reasoning via Claude

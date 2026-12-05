@@ -9,6 +9,7 @@ import { aiMissiles } from './missiles.js';
 import { trait, leaderOf } from './personality.js';
 import { guarded } from './un.js';
 import { aiTerms, masterOf } from './peace.js';
+import { deterrence, doctrineOf, usedNukes } from './nuclear.js';
 import { UNITS, BUILDINGS, NUKES } from './data.js';
 import { getB, addLog } from './state.js';
 import {
@@ -99,10 +100,10 @@ export function aiDaily(G, i) {
     if (n.warheads > 0 && nukeDelivery(G, i)) {
       const core = W.coreProvs[i]; const lost = core.filter(p => S.prov.o[p] !== i).length / core.length;
       if (lost > 0.4 && G.rnd() < 0.03 * (leaderOf(G, i) === 'hawk' ? 2 : 1)) {
-        const e = enemies.find(e => S.nations[e].alive);
-        const targets = S.armies.filter(a => a.o === e && W.provinces[a.loc].c === W.codes[i] && S.prov.o[a.loc] !== i).sort((x, y) => y.u.length - x.u.length); // invaders holding our land
+        const e = enemies.find(e => S.nations[e].alive && (doctrineOf(G, i) !== 'nfu' || usedNukes(G, e))); // no first use, unless they already have
+        if (e != null) { const targets = S.armies.filter(a => a.o === e && W.provinces[a.loc].c === W.codes[i] && S.prov.o[a.loc] !== i).sort((x, y) => y.u.length - x.u.length); // invaders holding our land
         const tp = targets[0]?.loc ?? S.nations[e].cap;
-        if (atWar(G, i, S.prov.o[tp])) launchNukes(G, i, tp, Math.min(n.warheads, 1 + Math.floor(G.rnd() * 3)));
+        if (atWar(G, i, S.prov.o[tp])) launchNukes(G, i, tp, Math.min(n.warheads, 1 + Math.floor(G.rnd() * 3))); }
       }
     }
   } else {
@@ -130,7 +131,7 @@ function aiDiplomacy(G, i, myStr) {
       let jStr = nationStrength(G, j);
       for (const t of S.treaties) if (t.type === 'alliance' && (t.a === j || t.b === j)) { const k = t.a === j ? t.b : t.a; jStr += nationStrength(G, k) * 0.6; }
       const ratio = myStr / (jStr + 1);
-      const deterred = S.nations[j].warheads > 0 && n.warheads === 0;
+      const deterred = G.rnd() < deterrence(G, i, j); // reading their nuclear doctrine
       const opp = leaderOf(G, i) === 'opportunist' && (enemiesOf(G, j).length > 0 || ratio > 3) ? 2 : 1; // opportunists pounce on the weak or distracted
       const p = 0.003 * aggr * opp * (j === S.player ? (S.aggr ?? 1) : 1);
       if (ratio > 1.8 && !deterred && !hasTreaty(G, i, j, 'nap') && G.rnd() < p) { declareWar(G, i, j, 'after months of rising tension'); return; }

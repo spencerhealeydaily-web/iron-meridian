@@ -379,3 +379,17 @@ holds them unless the deal returns them. The losing side can also give:
 A side that is being routed (much of its homeland occupied, or far weaker) values ending the
 war highly and accepts harsh terms. Computer nations impose terms on each other too:
 reparations after a clear defeat, or puppet status after a rout.
+
+## Nuclear strategy
+
+**Doctrine.** Each nuclear power declares one of three doctrines, and computer nations read
+it when deciding whether to attack:
+- **No first use** (China, India): it will never strike first. A conventional attack on it
+  is less risky (deterrence 0.5), and adopting it raises world opinion.
+- **Flexible response** (most powers): it may strike first if losing badly (deterrence 0.9).
+- **Launch on warning** (North Korea): it fires back the moment missiles are detected,
+  before they land (deterrence 1.0). Adopting it lowers world opinion, and a false alarm
+  can trigger a launch.
+
+A much larger arsenal weakens the deterrence an attacker feels. The player picks a doctrine
+in the Nuclear tab and can change it every 180 days.

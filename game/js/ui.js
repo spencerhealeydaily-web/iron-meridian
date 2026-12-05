@@ -11,6 +11,7 @@ import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing } from 
 import { LEADERS, isDemocracy } from './personality.js';
 import { stabParts, approval, protestIn } from './politics.js';
 import { masterOf, puppetsOf, reparationsOf } from './peace.js';
+import { DOCTRINES, setDoctrine, doctrineOf } from './nuclear.js';
 import { unSanctionLoss } from './un.js';
 import { ATTACKS, attackProblem, cyberAttack, chance as cyChance, fundDefense, defense as cyDefense, effectsOn } from './cyber.js';
 import { OPS, level as spyLevel, ci as ciLevel, seen, knowsArsenal, fundNetwork, fundProblem, fundCI, opChance, opProblem as spyProblem, runOp } from './spy.js';
@@ -704,13 +705,14 @@ export class UI {
     let h = `<div class="kick">Strategic forces</div><h2 class="ttl">${n.warheads ? n.warheads + ' warheads' : 'No nuclear arsenal'}</h2>`;
     h += `<div class="row"><span>Delivery systems</span><span>${[hasT(n, 'icbm') && 'ICBMs', hasT(n, 'slbm') && 'SLBMs', S.armies.some(a => a.o === this.P && a.u.some(u => u.t === 'bomber')) && 'Bombers'].filter(Boolean).join(', ') || 'None'}</span></div>`;
     h += `<div class="row"><span>Missile defense</span><span>${mdLevel(n) ? `Level ${mdLevel(n)} · ${15 * mdLevel(n)}% intercept` : 'None'}</span></div>`;
+    h += `<div class="sec"><h3>Nuclear doctrine</h3><p class="note">What you declare to the world about using nuclear weapons. Other governments read it when deciding whether to attack you, and when judging you.</p>` + Object.entries(DOCTRINES).map(([k, D]) => `<div class="opcard"><div class="row"><span><b>${esc(D.name)}</b></span><span>${doctrineOf(this.G, this.P) === k ? '<span class="pill you">Current</span>' : `<button class="mini" data-act="doctrine" data-k="${k}">Adopt</button>`}</span></div><p class="note">${esc(D.desc)}</p></div>`).join('') + `</div>`;
     { const st = stock(n); h += `<div class="sec"><h3>Conventional missiles</h3>`;
       for (const k of MSL_ORDER) { const M = MSL[k]; const has = hasT(n, M.tech); h += `<div class="row wrow"><span><b>${esc(M.name)}s</b> · ${st[k]} <small title="${esc(M.desc)}">(${M.range.toLocaleString()} km, $${M.cost.money}B)</small></span><span>${has ? [1, 5].map(c => { const w = buyProblem(this.G, this.P, k, c); return `<button class="mini" data-act="mslbuy" data-k="${k}" data-n="${c}" ${w ? `disabled title="${esc(w)}"` : ''}>Build ${c}</button>`; }).join('') : '<small>research needed</small>'}</span></div>`; }
       h += `<p class="note">Fire them from the panel of any enemy province in range. Air defense near the target stops cruise missiles, missile defense stops ballistic ones, and hypersonics mostly get through. See the Air defense map mode.</p></div>`; }
     h += `<p class="note">To strike, select a province of a nation you are at war with and choose Nuclear strike. Launches are detected worldwide: every nation's opinion of you collapses, trade partners may sanction you, and nuclear-armed targets or their allies are likely to retaliate.</p>`;
     if (!n.warheads) h += `<p class="note">Non-nuclear path: Research → Strategic → Nuclear Program, Warhead Production and Ballistic Missiles, then enable warhead production in the Nation tab. Expect international condemnation.</p>`;
     h += `<div class="sec"><h3>Nuclear powers</h3>`;
-    for (const i of W.codes.map((c, i) => i).filter(i => S.nations[i].warheads > 0).sort((a, b) => S.nations[b].warheads - S.nations[a].warheads)) h += `<div class="row"><span>${esc(nm(this.G, i))} ${i === this.P ? '(you)' : ''}</span><span>${S.nations[i].warheads}</span></div>`;
+    for (const i of W.codes.map((c, i) => i).filter(i => S.nations[i].warheads > 0).sort((a, b) => S.nations[b].warheads - S.nations[a].warheads)) h += `<div class="row"><span>${esc(nm(this.G, i))} ${i === this.P ? '(you)' : ''} <small>${esc(DOCTRINES[doctrineOf(this.G, i)].name)}</small></span><span>${knowsArsenal(this.G, this.P, i) ? S.nations[i].warheads : '?'}</span></div>`;
     return h + `</div>`;
   }
   logHTML() {
@@ -737,6 +739,7 @@ export class UI {
       case 'breport': this.battleReport(+b.dataset.id); return;
       case 'tech': r = buyTech(G, P, b.dataset.id); if (r.ok) this.toast(`Researched ${TECH_BY_ID[b.dataset.id].name}`); break;
       case 'nukeprod': this.me.nukeProd = b.checked; return;
+      case 'doctrine': r = setDoctrine(G, P, b.dataset.k); if (r.ok) this.toast(r.msg); break;
       case 'mslbuy': { const r = buyMissiles(this.G, this.P, b.dataset.k, +b.dataset.n); sfx(r.ok ? 'build' : 'error'); this.toast(r.msg, !r.ok); this.renderDrawer?.(); return; }
       case 'nat': this.openDiplo(+b.dataset.n); return;
       case 'back': this.dip = null; break;

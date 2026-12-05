@@ -1196,3 +1196,21 @@ weariness), then Peace deals, then the diplomacy checkpoint.
 Phase 3 is complete. v0.34 is published, and a playtest note with a checklist is in
 FEEDBACK.md (non-blocking, per the standing instruction). Next: Phase 4, starting with
 nuclear doctrine.
+
+## 2026-12-05: Session 37, v0.35 nuclear doctrine
+
+**Built** (`game/js/nuclear.js`):
+- **Doctrines** (`n.doc`): no first use, flexible response, launch on warning. Real-world
+  starting choices; flexible response by default.
+- **Changing doctrine** (`setDoctrine`): a 180-day cooldown; opinion shifts with the choice
+  (+6 for no first use, −6 for launch on warning, −4 for abandoning no first use); news.
+- **No first use** blocks `launchNukes` against anyone who hasn't used nuclear weapons
+  (`S.nukeUsers`), and the AI's desperate first use respects it.
+- **Launch on warning:** when a launch is detected, the target fires back immediately. The
+  AI runs its retaliation step; the player's forces auto-retaliate at the attacker's capital.
+- **AI war decisions** read the target's doctrine through `deterrence()`: 0.5, 0.9 or 1.0,
+  ×0.6 when the attacker's arsenal is more than twice the target's.
+- **Nuclear tab:** doctrine cards with an Adopt button; the nuclear powers list shows each
+  doctrine (and arsenals only when known through intelligence).
+- **Tests:** starting doctrines; China's no first use blocks a strike; deterrence ordering;
+  North Korea launches on warning; the doctrine change cooldown.

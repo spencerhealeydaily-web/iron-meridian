@@ -7,6 +7,7 @@ import { unDaily, onWar, unSanctionLoss, closeVotes } from './un.js';
 import { spyDaily, setSpyEmitter } from './spy.js';
 import { stabParts, homeFront, protestFactor, weeklyHomeFront, noteLosses, setPoliticsEmitter } from './politics.js';
 import { peaceDaily, puppetsOf, masterOf } from './peace.js';
+import { initDoctrine, firstUseBlocked, noteUse, doctrineOf } from './nuclear.js';
 import { cyberDaily, setCyberEmitter, cyberIncomeLoss, cyberFire, cyberSpeed } from './cyber.js';
 import { aiDaily, aiOnWarDeclared, aiNuclearResponse } from './ai.js';
 import { armyMobility, moveMul, blockReason, exposed } from './terrain.js';
@@ -26,7 +27,7 @@ const NB = BLD_ORDER.length;
 export function makeG(W, S) {
   const G = { W, S, rnd: rng(S), warSet: new Set(), listeners: [], btl: new Set(), btlT: new Map() };
   if (!S.op0) S.op0 = S.op.slice();
-  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.atWar = (x, y) => atWar(G, x, y); G.hasT = (o, t) => hasT(S.nations[o], t); setNavalEmitter(emit); setAirEmitter(emit); setMissileEmitter(emit); initBlocs(G); initLeaders(G); setSpyEmitter(emit); setCyberEmitter(emit); setPoliticsEmitter(emit); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
+  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.atWar = (x, y) => atWar(G, x, y); G.hasT = (o, t) => hasT(S.nations[o], t); setNavalEmitter(emit); setAirEmitter(emit); setMissileEmitter(emit); initBlocs(G); initLeaders(G); initDoctrine(G); setSpyEmitter(emit); setCyberEmitter(emit); setPoliticsEmitter(emit); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
   return G;
 }
 export function emit(G, ev) { for (const f of G.listeners) try { f(ev); } catch (e) { console.error(e); } }
@@ -311,7 +312,9 @@ export function launchNukes(G, a, target, w) {
   const { S } = G; const n = S.nations[a]; const to = S.prov.o[target];
   if (!atWar(G, a, to)) return { ok: false, msg: 'You can only strike a nation you are at war with.' };
   if (!nukeDelivery(G, a)) return { ok: false, msg: 'No delivery system (needs Ballistic Missiles, SLBMs or bombers).' };
+  const nfu = firstUseBlocked(G, a, to); if (nfu) return { ok: false, msg: nfu };
   w = Math.max(1, Math.min(w, n.warheads)); if (!w) return { ok: false, msg: 'No warheads.' };
+  noteUse(G, a);
   n.warheads -= w;
   const m = { a, from: n.cap, to: target, w, t1: S.t + 1 };
   S.fx.push({ type: 'launch', from: n.cap, to: target, at: Date.now() });
@@ -322,6 +325,12 @@ export function launchNukes(G, a, target, w) {
   emit(G, { type: 'nuke-launch', a, to, target, w });
   // the player's own strikes land right away (the animation shows the flight); AI launches arrive next hour
   if (a === S.player) nukeImpact(G, m, 2600); else S.missiles.push(m);
+  // launch on warning: the target fires back before the warheads land
+  if (doctrineOf(G, to) === 'low' && S.nations[to].warheads > 0 && nukeDelivery(G, to) && !S._lowGuard) {
+    S._lowGuard = true;
+    try { if (to === S.player) { const tp = S.nations[a].cap; const r = launchNukes(G, to, tp, Math.min(S.nations[to].warheads, 1 + w)); if (r.ok) addLog(S, 'nuke', `Launch on warning: your forces fired back at ${nm(G, a)} automatically.`, { a: to, b: a }); } else aiNuclearResponse(G, a, to, 1); }
+    finally { S._lowGuard = false; }
+  }
   return { ok: true };
 }
 function nukeImpact(G, m, fxDelay = 0) {
