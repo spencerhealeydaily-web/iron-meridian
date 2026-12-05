@@ -803,3 +803,9 @@ overlay).
   85 ms headless. Everything passes.
 
 **Next:** CHECKPOINT (mountain campaign playtest).
+
+## 2026-12-05: Session 22, CHECKPOINT: mountain campaign
+
+Phase 1.5 is complete. The checkpoint is marked done and a playtest note with a suggested
+scenario and checklist is in FEEDBACK.md (non-blocking, per the player's standing
+instruction). Next: Phase 2, starting with ocean sea zones.

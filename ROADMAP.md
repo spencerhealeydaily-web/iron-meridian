@@ -53,7 +53,7 @@ before starting any item here.
 - [x] Supply lines: fuel, ammo, and food flow through terrain from depots. Out-of-supply and over-extended units weaken. Mountain and desert supply is costly
 - [x] AI terrain doctrine: AI plans and runs crossing operations, fortifies passes and bridges, blows bridges when retreating, and avoids impossible routes
 - [x] Terrain visuals: relief shading, pass and bridge icons, an operation overlay, and a terrain map mode
-- [ ] **CHECKPOINT:** playtest a mountain campaign (for example Italy vs Austria through the Alps)
+- [x] **CHECKPOINT:** playtest a mountain campaign (for example Italy vs Austria through the Alps)
 
 ## Phase 2: Oceans and air
 - [ ] Ocean sea-zone tiles (generated grid of sea regions) replacing coastal links. Navies move on sea zones, and transports carry armies
