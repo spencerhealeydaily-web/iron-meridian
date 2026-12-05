@@ -635,6 +635,20 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const o0 = sim.op(G, t, v); S.spy.net[v + ':' + t] = 50; let k = 0; G.rnd = () => (k++ === 0 ? 0.99 : 0.01); r = sp.runOp(G, v, t, 'unrest'); G.rnd = r0; // fails, then exposed
   check(!r.success && r.exposed && sim.op(G, t, v) <= o0 - 20 && sp.level(G, v, t) < 30 && S.news.some(n => n.kind === 'intel'), `a failed plot is uncovered: opinion ${o0} → ${sim.op(G, t, v)}, network rolled up to ${Math.round(sp.level(G, v, t))}`);
 }
+// cyber warfare: attacks on grid, banks, comms and logistics; defense; attribution
+{
+  const cy = await import('../game/js/cyber.js'); const sim = await import('../game/js/sim.js');
+  const a = W.cidx.USA, b = W.cidx.IRN; S.nations[a].money += 20;
+  check(cy.chance(G, a, b) > cy.chance(G, b, a), `US cyber offense beats Iran's defense more often than the reverse (${Math.round(cy.chance(G, a, b) * 100)}% vs ${Math.round(cy.chance(G, b, a) * 100)}%)`);
+  const r0 = G.rnd; G.rnd = () => 0.01; // success, and traced
+  const m0 = S.nations[b].money; const r1 = cy.cyberAttack(G, a, b, 'finance'); const r2 = cy.cyberAttack(G, a, b, 'grid'); const r3 = cy.cyberAttack(G, a, b, 'comms'); const r4 = cy.cyberAttack(G, a, b, 'transport'); G.rnd = r0;
+  check(r1.success && S.nations[b].money < m0 && cy.cyberIncomeLoss(G, b) > 0.14 && cy.cyberFire(G, b) < 1 && cy.cyberSpeed(G, b) < 1 && cy.cyberSupply(G, b) > 1, `attacks hit banks, grid, comms and logistics (income −${Math.round(cy.cyberIncomeLoss(G, b) * 100)}%, fire ×${cy.cyberFire(G, b)}, speed ×${cy.cyberSpeed(G, b)})`);
+  check(r1.traced && S.news.some(n => n.kind === 'cyber'), 'a traced attack makes the news');
+  check(cy.attackProblem(G, a, b, 'grid'), `the same attack can't be repeated at once (${cy.attackProblem(G, a, b, 'grid')})`);
+  const d0 = cy.defense(G, b); S.nations[b].money += 5; cy.fundDefense(G, b); check(cy.defense(G, b) > d0, 'funding raises cyber defense');
+  for (let d = 0; d < 6; d++) advance(G, 24);
+  check(!cy.effectsOn(G, b).length, 'cyber damage wears off after a few days');
+}
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
 console.log(`${days} days in ${ms} ms (${(ms / days).toFixed(1)} ms/day)`);

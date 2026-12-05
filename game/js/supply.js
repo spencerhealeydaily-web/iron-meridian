@@ -12,6 +12,7 @@ import { UNITS } from './data.js';
 import { addLog } from './state.js';
 import { moveMul } from './terrain.js';
 import { interdicted } from './airwar.js';
+import { cyberSupply } from './cyber.js';
 
 export const RANGE = 900;   // supply-km at which supply runs out (Logistics Networks: +25%)
 export const DEPOT = { steel: 6, money: 0.4, hours: 48 };
@@ -47,7 +48,7 @@ export function supplyMap(G, nat) {
   // supply forward but does not create it: that is what forward depots are for.
   const core = p => W.cidx[W.provinces[p].c];
   for (let p = 0; p < N; p++) if (friendly(S.prov.o[p]) && friendly(core(p)) && !(S.prov.occBy[p] >= 0 && S.prov.occBy[p] !== nat && S.prov.occ[p] > 0.5)) { cost[p] = 0; h.push(0, p); }
-  const D = D_(G);
+  const D = D_(G); const cyb = cyberSupply(G, nat); // hacked logistics make every leg dearer
   // blockade: an enemy fleet sitting in a sea zone cuts the sea lanes through it
   const blk = new Set(); for (const x of S.armies) if (x.loc >= W.P && x.u.some(u => UNITS[u.t].cls === 'naval') && G.atWar?.(nat, x.o)) blk.add(x.loc);
   const run = () => {
@@ -58,7 +59,7 @@ export function supplyMap(G, nat) {
       const ou = S.prov.o[u]; if (!sea && !(friendly(ou) || ou === nat) && cost[u] > 0) continue; // supply passes only through ground you hold (or open sea)
       for (const e of W.edges[u]) {
         if (e.sea && !sea && !(G.portOf?.(u, nat))) continue; // by sea only from your own ports
-        const r = edgeCost(G, e, n); if (!r) continue; const nc = c + r.c * (e.to < W.P && interdicted(G, nat, e.to) ? 2 : 1); // air interdiction doubles the cost
+        const r = edgeCost(G, e, n); if (!r) continue; const nc = c + r.c * cyb * (e.to < W.P && interdicted(G, nat, e.to) ? 2 : 1); // air interdiction doubles the cost
         if (nc < cost[e.to]) { cost[e.to] = nc; how[e.to] = r.how === 'road' && how[u] && how[u] !== 'road' ? how[u] : r.how; from[e.to] = u; h.push(nc, e.to); }
       }
     }

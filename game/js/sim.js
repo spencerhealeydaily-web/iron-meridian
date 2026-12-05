@@ -5,6 +5,7 @@ import { weeklyDiplomacy, initBlocs } from './worlddip.js';
 import { initLeaders, weeklyPolitics, onAttacked } from './personality.js';
 import { unDaily, onWar, unSanctionLoss, closeVotes } from './un.js';
 import { spyDaily, setSpyEmitter } from './spy.js';
+import { cyberDaily, setCyberEmitter, cyberIncomeLoss, cyberFire, cyberSpeed } from './cyber.js';
 import { aiDaily, aiOnWarDeclared, aiNuclearResponse } from './ai.js';
 import { armyMobility, moveMul, blockReason, exposed } from './terrain.js';
 import { tickOps } from './ops.js';
@@ -23,7 +24,7 @@ const NB = BLD_ORDER.length;
 export function makeG(W, S) {
   const G = { W, S, rnd: rng(S), warSet: new Set(), listeners: [], btl: new Set(), btlT: new Map() };
   if (!S.op0) S.op0 = S.op.slice();
-  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.atWar = (x, y) => atWar(G, x, y); G.hasT = (o, t) => hasT(S.nations[o], t); setNavalEmitter(emit); setAirEmitter(emit); setMissileEmitter(emit); initBlocs(G); initLeaders(G); setSpyEmitter(emit); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
+  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.atWar = (x, y) => atWar(G, x, y); G.hasT = (o, t) => hasT(S.nations[o], t); setNavalEmitter(emit); setAirEmitter(emit); setMissileEmitter(emit); initBlocs(G); initLeaders(G); setSpyEmitter(emit); setCyberEmitter(emit); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
   return G;
 }
 export function emit(G, ev) { for (const f of G.listeners) try { f(ev); } catch (e) { console.error(e); } }
@@ -60,6 +61,7 @@ export function armySpeed(G, a, sea, loc = a.loc) {
   if (dom === 'land') {
     if (sea) s = 380;
     else { if (interdicted(G, a.o, loc) || (a.path?.[0] != null && interdicted(G, a.o, a.path[0]))) s *= 0.5; // roads under air attack
+      s *= cyberSpeed(G, a.o); // logistics systems hacked
       if (G.S.prov.o[loc] === a.o || allied(G, a.o, G.S.prov.o[loc])) s *= 1 + 0.2 * getB(G.S, loc, 'infra'); if (hasT(n, 'logi1')) s *= 1.15; if (a.u.some(u => UNITS[u.t].cls === 'hard')) s *= supplySpeed(a); } // no fuel, no speed
   }
   return s; // km per game day
@@ -419,7 +421,7 @@ function combat(G) {
       const foes = list.filter(B => atWar(G, A.o, B.o)); if (!foes.length) continue; any = true;
       if (atSea && armyDomain(A) === 'land') continue; // troops on transports can't fight ships
       const targets = foes.flatMap(B => B.u.map(u => [B, u]));
-      const nA = S.nations[A.o]; const r = (0.85 + G.rnd() * 0.3) * (assaulting(G, A) ? 0.6 : 1) * supplyFire(A) * airFire(G, A.o, loc); // and who holds the sky // caught on the river bank; short of ammunition
+      const nA = S.nations[A.o]; const r = (0.85 + G.rnd() * 0.3) * (assaulting(G, A) ? 0.6 : 1) * supplyFire(A) * airFire(G, A.o, loc) * cyberFire(G, A.o); // and who holds the sky, and whether its comms work // caught on the river bank; short of ammunition
       // fire per class
       const fire = [0, 0, 0, 0];
       const t0 = G.btlT.get(loc) ?? S.t; const ships = A.u.some(u => UNITS[u.t].cls === 'naval');
@@ -571,6 +573,7 @@ function daily(G) {
   if (S.t % (24 * 7) === 0) { weeklyDiplomacy(G); weeklyPolitics(G); } // blocs, demands, cables, elections: world news
   unDaily(G); // UN votes, ceasefires, sanctions regimes, peacekeeping
   spyDaily(G); // spy networks and covert operations
+  cyberDaily(G); // cyber attacks wear off; the AI attacks
   sabotageWorks(G, atWar);
   // upkeep
   const upk = new Array(N).fill(0), oilUse = new Array(N).fill(0);
@@ -581,7 +584,7 @@ function daily(G) {
     let mult = 1 + (hasT(n, 'econ1') ? 0.1 : 0) + (hasT(n, 'econ2') ? 0.1 : 0) + (hasT(n, 'econ3') ? 0.15 : 0);
     const trades = G.S.treaties.filter(t => t.type === 'trade' && (t.a === i || t.b === i)).length;
     mult += Math.min(0.3, trades * 0.03) * (hasT(n, 'dip2') ? 1.5 : 1) * (1 - (S.blk?.[i] || 0)); // blockaded ports carry less trade
-    mult -= blockadeLoss(G, i) + unSanctionLoss(G, i);
+    mult -= blockadeLoss(G, i) + unSanctionLoss(G, i) + cyberIncomeLoss(G, i);
     const sanc = (S.sanctions || []).filter(s => s[1] === i).length; mult -= Math.min(0.4, sanc * 0.04);
     for (const e of enemiesOf(G, i)) if (hasT(S.nations[e], 'cyber2')) mult -= 0.1;
     const gross = Math.max(0, A.money * mult); G._inc[i] = gross;

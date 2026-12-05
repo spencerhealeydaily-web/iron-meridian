@@ -1100,3 +1100,38 @@ instruction). Next: Phase 2, starting with ocean sea zones.
 - **Tests:** a distant army is unidentified without spies; funding grows a network; a network
   of 70 reveals armies and arsenal; fuel sabotage; tech theft; a failed plot is uncovered and
   rolled up. UI test `tests/ui/spy.py`.
+
+## 2026-12-05: Session 33, v0.32 cyber warfare
+
+**Built** (`game/js/cyber.js`):
+- **Four attacks** with costs, durations and per-target cooldowns:
+  - power grid: income −10% for 5 days;
+  - banks: 2% of the treasury lost (up to $5B) and income −5% for 5 days;
+  - military comms: forces fight at ×0.85 for 3 days;
+  - logistics: supply legs ×1.5 and land movement ×0.8 for 4 days.
+- **Offense and defense:**
+  - offense comes from Cyber Defense (now the base for any cyber force), Cyber Offense and
+    the new Advanced Persistent Threats (`cyber3`);
+  - defense comes from Cyber Defense, the new Hardened Networks (`cyd2`) and funded
+    reinforcement ($0.3B for +0.25, decaying);
+  - success = 1.25 × offense / (offense + defense), clamped between 5% and 90%.
+- **Attribution:** 35% of successes and 60% of failures are traced, scaled by the target's
+  defense. A traced attack costs −20 opinion in peace (−8 at war) and makes the news. The
+  player is told about attacks on them, with the attacker if traced.
+- **Wiring:** income (`cyberIncomeLoss`), combat fire (`cyberFire`), supply cost
+  (`cyberSupply`) and army speed (`cyberSpeed`). The AI attacks enemies daily (12% roll),
+  and cyber powers sometimes hit bitter rivals in peace. The major cyber powers start with
+  the new techs.
+- **UI:** a Cyber operations section in each nation's diplomacy panel (their defense, the
+  four attacks with odds and cost, any attacks they're under now), and a Cyber defense
+  section in the Nation tab (strength, attacks on you with end dates, Reinforce button).
+- **Tests:** US offense against Iran beats the reverse; all four attacks apply their effects;
+  a traced attack makes the news; cooldown; funding defense; the effects wear off. UI test
+  `tests/ui/cyber.py`.
+
+**Batch complete:** 10 tasks this session (Phase 2: naval combat, air missions, drones,
+missiles; Phase 3: negotiation, AI-to-AI diplomacy, personalities, UN, espionage, cyber).
+The full sim, terrain and UI suites pass, at about 110–160 ms per game day.
+
+**Next:** Internal politics (stability, protests, elections for the player, coups, war
+weariness), then Peace deals, then the diplomacy checkpoint.

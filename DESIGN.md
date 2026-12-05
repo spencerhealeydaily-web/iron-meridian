@@ -323,3 +323,21 @@ is public news: the target's opinion of you falls by 25 and the network is rolle
 
 **Counterintelligence** comes from Cyber Defense research and from funding. Computer nations
 spy on their rivals and enemies too, including you.
+
+## Cyber warfare
+
+Nations with Cyber Defense research can attack another nation's networks, in war or peace:
+
+| Target | Effect | Lasts |
+|---|---|---|
+| Power grid | income −10% | 5 days |
+| Banks | 2% of the treasury lost (up to $5B), income −5% | 5 days |
+| Military comms | its forces fight at −15% | 3 days |
+| Logistics | supply costs +50%, armies move −20% | 4 days |
+
+- **Success:** depends on offense (Cyber Defense, Cyber Offense, Advanced Persistent Threats)
+  against defense (Cyber Defense, Hardened Networks, funding).
+- **Cooldown:** each kind of attack has a few days' cooldown per target.
+- **Attribution:** attacks can be traced back, failures more often. Attribution costs opinion,
+  more in peacetime, and makes the news.
+- **AI:** computer nations attack their enemies and, with Cyber Offense, sometimes bitter rivals.

@@ -68,7 +68,7 @@ before starting any item here.
 - [x] AI personalities: leader profiles (hawk, dove, opportunist, isolationist) that shift with events and elections
 - [x] United Nations: resolutions, votes, sanctions regimes, peacekeeping missions
 - [x] Espionage: spy networks, intel on enemy armies and arsenals, sabotage, uncovering plots
-- [ ] Cyber warfare: attacks on infrastructure and economy, and cyber defense tech
+- [x] Cyber warfare: attacks on infrastructure and economy, and cyber defense tech
 - [ ] Internal politics: stability, protests, elections (democracies), coups (unstable states), and war weariness
 - [ ] Peace deals: annex provinces, puppets, reparations, demilitarized zones
 - [ ] **CHECKPOINT:** playtest diplomacy depth

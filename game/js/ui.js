@@ -9,6 +9,7 @@ import {
 import { neighborsOf } from './ai.js';
 import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing } from './claude.js';
 import { LEADERS, isDemocracy } from './personality.js';
+import { ATTACKS, attackProblem, cyberAttack, chance as cyChance, fundDefense, defense as cyDefense, effectsOn } from './cyber.js';
 import { OPS, level as spyLevel, ci as ciLevel, seen, knowsArsenal, fundNetwork, fundProblem, fundCI, opChance, opProblem as spyProblem, runOp } from './spy.js';
 import { KINDS as UNK, P5, council, propose as unPropose, problem as unProblem, liveTally, regime, keepers } from './un.js';
 import { RES, PRICE, itemLabel, dealProblem, valueDeal, acceptCounter, dealText } from './negotiate.js';
@@ -550,6 +551,7 @@ export class UI {
     let h = `<div class="kick">Your nation</div><h2 class="ttl">${esc(nm(this.G, this.P))}</h2>`;
     h += `<div class="row"><span>GDP</span><span>$${fmtB((d.gdp || 0) / 1000)}/yr</span></div><div class="row"><span>Population</span><span>${fmtPop(d.pop || 0)}</span></div><div class="row"><span>Provinces</span><span>${d.provs || 0}</span></div>`;
     h += `<div class="row"><span>Gross income</span><span>$${fmtB(inc)}/day</span></div><div class="row"><span>Military strength</span><span>${Math.round(nationStrength(this.G, this.P))}</span></div><div class="row"><span>Stability</span><span>${Math.round(n.stab)}%</span></div>`;
+    { const hit = effectsOn(this.G, this.P); h += `<div class="sec"><h3>Cyber defense</h3><div class="row"><span>Defense strength</span><span>${cyDefense(this.G, this.P).toFixed(1)}</span></div>${hit.length ? `<p class="note" style="color:var(--red)">Under attack: ${hit.map(f => `${esc(ATTACKS[f.k].name.toLowerCase())} until ${esc(fmtDate(f.until))}`).join('; ')}.</p>` : ''}<p class="note">Cyber Defense and Hardened Networks research raise it; funding adds a temporary boost.</p><div class="actions"><button class="mini" data-act="cydef">Reinforce cyber defenses ($0.3B)</button></div></div>`; }
     h += `<div class="sec"><h3>Counterintelligence</h3><div class="row"><span>Chance-weighted protection</span><span>${Math.round(ciLevel(this.G, this.P) * 100)}%</span></div><p class="note">Slows foreign spy networks and uncovers their plots. Cyber Defense research raises it; funding raises it further for a while.</p><div class="actions"><button class="mini" data-act="cifund">Fund counterintelligence ($0.3B)</button></div></div>`;
     h += `<div class="sec"><h3>National budget</h3><p class="note">Shares of gross income. What's left goes to the treasury for construction, recruitment and upkeep.</p>`;
     const sl = (k, label, help) => `<div class="slider"><label for="b_${k}"><span>${label}</span><span>${Math.round(b[k] * 100)}%</span></label><input id="b_${k}" type="range" min="0" max="50" value="${Math.round(b[k] * 100)}" data-bud="${k}"><small>${help}</small></div>`;
@@ -622,6 +624,9 @@ export class UI {
       h += `<p class="note">Their counterintelligence: ${Math.round(ciLevel(this.G, i) * 100)}%. At 30 you know their arsenal; at 40 you see all their armies.${knowsArsenal(this.G, P, i) && i !== P ? ` Arsenal: ${n.warheads} warheads, ${Object.entries(n.msl || {}).filter(([, v]) => v).map(([k, v]) => `${v} ${k}`).join(', ') || 'no conventional missiles'}.` : ''}</p>`;
       h += `<div class="actions"><button class="mini" data-act="spyfund" ${fp ? `disabled title="${esc(fp)}"` : ''}>Recruit agents ($0.2B)</button></div>`;
       h += Object.entries(OPS).map(([k, O]) => { const w = spyProblem(this.G, P, i, k); return `<div class="row wrow"><span>${esc(O.name)} <small>${w ? '' : `${Math.round(opChance(this.G, P, i, k) * 100)}% · $${O.cost}B`}</small></span><span><button class="mini" data-act="spyop" data-k="${k}" ${w ? `disabled title="${esc(w)}"` : `title="${esc(O.desc)}"`}>Run</button></span></div>`; }).join('') + `</div>`; }
+    { h += `<div class="sec"><h3>Cyber operations</h3><p class="note">Their cyber defense: ${cyDefense(this.G, i).toFixed(1)}. Attacks can be traced back to you; in peacetime that causes outrage.</p>`;
+      h += Object.entries(ATTACKS).map(([k, A]) => { const w = attackProblem(this.G, P, i, k); return `<div class="row wrow"><span>${esc(A.name)} <small>${w ? '' : `${Math.round(cyChance(this.G, P, i) * 100)}% · $${A.cost}B`}</small></span><span><button class="mini" data-act="cyb" data-k="${k}" ${w ? `disabled title="${esc(w)}"` : `title="${esc(A.desc)}"`}>Attack</button></span></div>`; }).join('');
+      const hit = effectsOn(this.G, i); if (hit.length) h += `<p class="note">Under cyber attack now: ${hit.map(f => esc(ATTACKS[f.k].name.toLowerCase())).join(', ')}.</p>`; h += `</div>`; }
     h += `<div class="sec"><h3>Actions</h3><div class="actions"><button data-act="aid">Send aid…</button>${(S.sanctions || []).some(s => s[0] === P && s[1] === i) ? '' : '<button data-act="sanction">Sanction</button>'}${war ? '' : '<button class="btn-red" data-act="war">Declare war</button>'}<button data-act="focus">Show on map</button></div></div>`;
     return h;
   }
@@ -748,6 +753,8 @@ export class UI {
       case 'spyfund': r = fundNetwork(G, P, i); if (r.ok) this.toast(r.msg); break;
       case 'spyop': { r = runOp(G, P, i, b.dataset.k); if (r.ok) { sfx(r.success ? 'build' : 'error'); this.toast(r.msg, !r.success); } break; }
       case 'cifund': r = fundCI(G, P); if (r.ok) this.toast(r.msg); break;
+      case 'cyb': { r = cyberAttack(G, P, i, b.dataset.k); if (r.ok) { sfx(r.success ? 'build' : 'error'); this.toast(r.msg, !r.success); } break; }
+      case 'cydef': r = fundDefense(G, P); if (r.ok) this.toast(r.msg); break;
       case 'unvote': { const r = (S.un?.res || []).find(x => x.id === +b.dataset.id); if (r) r.pv = +b.dataset.v; break; }
       case 'unprop': { const f = this._unf; r = unPropose(G, P, f.k, f.a, f.b, ''); if (r.ok) { sfx('order'); this.toast(r.msg); r.r.pv = 1; this._unf = { k: f.k, a: null, b: null }; } break; }
       case 'brief': { this.busy = true; this._dh = null; this.renderDrawer(); try { await briefing(G); } finally { this.busy = false; } this._dh = null; this.renderDrawer(); return; }
