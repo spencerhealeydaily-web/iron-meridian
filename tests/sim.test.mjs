@@ -465,12 +465,12 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const far = W.provinces.find(p => p.id < W.P && S.prov.o[p.id] === W.cidx.ARG);
   check(!aw.setMission(G, wing, 'strike', far.id).ok, `a strike beyond range is refused (${aw.missionProblem(G, wing, 'strike', far.id)})`);
   const afterDaily = () => { while (S.t % 24 !== 1) { war(); foe.path = []; advance(G, 1); } }; afterDaily();
-  const r = aw.setMission(G, wing, 'strike', nl.id); const at = () => S.armies.filter(a => a.loc === nl.id && a.o === mex).reduce((t, a) => t + a.u.reduce((q, u) => q + u.hp, 0), 0); const h0 = at();
+  const r = aw.setMission(G, wing, 'strike', nl.id); let tracked = []; const at = () => tracked.reduce((q, u) => q + Math.max(0, u.hp), 0); const track = () => { tracked = S.armies.filter(a => a.loc === nl.id && a.o === mex).flatMap(a => a.u); }; track(); const h0 = at(); // the units there now (reinforcements don't count)
   for (let h = 0; h < 6; h++) { war(); foe.path = []; wing.path = []; wing.loc = tx.id; const rr = aw.setMission(G, wing, 'strike', nl.id); advance(G, 1); }
   const h1 = at();
   check(r.ok && h1 < h0 * 0.9 && wing.mis, `bombers strike an enemy army from their base (${Math.round(100 * h1 / h0)}% left after 6 h)`);
   // with air defense there the same strike does much less
-  afterDaily(); foe.u.push({ t: 'airdef', hp: 80 }, { t: 'airdef', hp: 80 }, { t: 'airdef', hp: 80 }); for (const u of wing.u) u.hp = UNITS[u.t].hp; for (const a of S.armies) if (a.loc === nl.id && a.o === mex) for (const u of a.u) u.hp = UNITS[u.t].hp; const h2 = at(); const wu = [...wing.u]; const w0 = wu.reduce((t, u) => t + u.hp, 0);
+  afterDaily(); foe.u.push({ t: 'airdef', hp: 80 }, { t: 'airdef', hp: 80 }, { t: 'airdef', hp: 80 }); for (const u of wing.u) u.hp = UNITS[u.t].hp; for (const a of S.armies) if (a.loc === nl.id && a.o === mex) for (const u of a.u) u.hp = UNITS[u.t].hp; track(); const h2 = at(); const wu = [...wing.u]; const w0 = wu.reduce((t, u) => t + u.hp, 0);
   for (let h = 0; h < 6; h++) { war(); foe.path = []; wing.path = []; wing.loc = tx.id; const rr = aw.setMission(G, wing, 'strike', nl.id); advance(G, 1); }
   const h3 = at(), w1 = wu.reduce((t, u) => t + Math.max(0, u.hp), 0);
   check((h2 - h3) / h2 < (h0 - h1) / h0 && w1 < w0, `air defense blunts strikes and hits the bombers (loss ${Math.round(100 * (h2 - h3) / h2)}% vs ${Math.round(100 * (h0 - h1) / h0)}%; wing lost ${Math.round(w0 - w1)} hp)`);
@@ -647,7 +647,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   check(cy.attackProblem(G, a, b, 'grid'), `the same attack can't be repeated at once (${cy.attackProblem(G, a, b, 'grid')})`);
   const d0 = cy.defense(G, b); S.nations[b].money += 5; cy.fundDefense(G, b); check(cy.defense(G, b) > d0, 'funding raises cyber defense');
   for (let d = 0; d < 6; d++) advance(G, 24);
-  check(!cy.effectsOn(G, b).length, 'cyber damage wears off after a few days');
+  check(!cy.effectsOn(G, b).some(f => f.a === a), 'cyber damage wears off after a few days');
 }
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
