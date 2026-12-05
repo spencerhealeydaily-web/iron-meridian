@@ -77,7 +77,7 @@ before starting any item here.
 - [x] Nuclear doctrine choice (no first use, flexible response, launch on warning) that AI nations read and react to
 - [x] Early warning satellites and radar, plus false-alarm events
 - [x] Second-strike survivability: SSBN patrols, road-mobile launchers, hardened silos
-- [ ] Escalation ladder: tactical vs strategic weapons, and AI escalation reasoning via Claude
+- [x] Escalation ladder: tactical vs strategic weapons, and AI escalation reasoning via Claude
 - [ ] Nuclear winter (global production penalty when many detonations happen)
 - [ ] Non-proliferation: inspections, the NPT, sanctions for programs, and secret programs uncovered by spies
 - [ ] Arms control treaties: caps, reductions, verification

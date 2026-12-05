@@ -87,3 +87,25 @@ export function counterforce(G, to, p, hits) {
   if (p === n.cap) lost += Math.min(b.stored, hits * 25);
   lost = Math.min(n.warheads, lost); n.warheads -= lost; return lost;
 }
+
+// ---------- escalation ladder ----------
+// Each pair of nations climbs rungs: 0 conventional war, 1 nuclear alert, 2 tactical use on forces,
+// 3 strategic strikes on military targets, 4 strikes on cities. Computer leaders answer at a rung of their
+// choosing: tit for tat by default, harder for hawks and launch-on-warning states, softer for doves who may
+// sue for peace instead. When Claude plays them, their leaders decide (decided as the player gives the order).
+export const RUNGS = ['Conventional war', 'Nuclear alert', 'Tactical nuclear use', 'Strategic strikes on military targets', 'Strikes on cities'];
+const ek = (a, b) => (a < b ? a + ':' + b : b + ':' + a);
+export const escLevel = (G, a, b) => G.S.esc?.[ek(a, b)] || 0;
+export function raise(G, a, b, lvl) { const S = G.S; S.esc ||= {}; const k = ek(a, b); if (lvl > (S.esc[k] || 0)) { S.esc[k] = lvl; addNews(S, { kind: 'nuclear', a, b, head: `Escalation: ${RUNGS[lvl].toLowerCase()} between ${nm(G, a)} and ${nm(G, b)}`, text: `The confrontation between ${nm(G, a)} and ${nm(G, b)} has reached a new rung: ${RUNGS[lvl].toLowerCase()}.` }); } }
+// the rung a strike on province p represents
+export function rungOf(G, to, p, yld) { const { S } = G; if (yld === 'tactical') return 2; return S.prov.pop[p] > 1.5e6 || S.nations[to].cap === p ? 4 : 3; }
+// a computer leader's answer to a strike by `attacker` at rung `lvl`: 'none' | 'tactical' | 'military' | 'cities' | 'peace'
+export function ruleResponse(G, who, attacker, lvl, lead) {
+  const d = doctrineOf(G, who); let r = lvl; // tit for tat
+  if (lead === 'hawk' || d === 'low') r = Math.min(4, lvl + 1);
+  if (lead === 'dove' && G.rnd() < 0.5) return 'peace';
+  if (secondStrike(G, who) < 3 && G.S.nations[attacker].warheads > G.S.nations[who].warheads * 5 && G.rnd() < 0.6) return 'peace'; // outgunned: seek terms
+  return r <= 2 ? 'tactical' : r === 3 ? 'military' : 'cities';
+}
+// Claude's plan for a leader, if fresh (set by claude.js escalationPlans when the player orders a strike)
+export function plannedResponse(G, who) { const p = G.S.escPlan?.[who]; return p && G.S.t - p.t <= 24 ? p : null; }

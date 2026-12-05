@@ -419,3 +419,20 @@ warheads are the nation's **secure second strike**:
 - An arsenal with a small secure second strike deters less.
 - A hawkish power with a far bigger arsenal may try a disarming first strike on a nuclear
   enemy that has no secure second strike.
+
+**Escalation ladder.** Each pair of nations climbs five rungs:
+0. Conventional war
+1. Nuclear alert
+2. Tactical use (battlefield weapons on the forces in a province: armies shattered, the city
+   mostly spared, smaller world outrage)
+3. Strategic strikes on military targets
+4. Strikes on cities
+
+Computer leaders answer at a rung of their choosing:
+- by default tit for tat;
+- hawks and launch-on-warning states one rung higher;
+- doves often sue for peace, as does an outgunned power with no secure second strike.
+
+When the player orders a nuclear strike and Claude is on, the target and its nuclear-armed
+allies first decide their answer with Claude: none, tactical, military targets, cities, or
+peace. They also issue a public statement.

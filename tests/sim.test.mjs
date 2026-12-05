@@ -735,6 +735,23 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   check(lost > 0 && n.warheads === w0 - lost, `a strike on Israel's capital destroys stored and silo warheads on the ground (${lost} of ${w0})`);
   n.warheads = w0;
 }
+// escalation ladder: tactical weapons, rungs, rule and Claude-planned answers
+{
+  const nu = await import('../game/js/nuclear.js'); const sim = await import('../game/js/sim.js'); const { newArmy } = await import('../game/js/state.js'); const ai = await import('../game/js/ai.js');
+  const a = W.cidx.FRA, b = W.cidx.DZA; if (!atWar(G, a, b)) declareWar(G, a, b, 'test');
+  const p = W.coreProvs[b].find(q => q !== S.nations[b].cap && S.prov.o[q] === b); const foe = newArmy(S, b, p, ['infantry', 'infantry', 'armor', 'armor']);
+  const pop0 = S.prov.pop[p], u0 = foe.u.length; S.escPlan = {}; const r0 = G.rnd; G.rnd = () => 0.5;
+  const r = sim.launchNukes(G, a, p, 2, { yield: 'tactical', retaliation: true }); advance(G, 2); G.rnd = r0;
+  const left = S.armies.includes(foe) ? foe.u.length : 0;
+  check(r.ok && left < u0 && S.prov.pop[p] > pop0 * 0.9, `a tactical strike shatters the forces (${u0} → ${left} units) but spares most of the city (pop ${Math.round(100 * S.prov.pop[p] / pop0)}%)`);
+  check(nu.escLevel(G, a, b) === 2, `the ladder reaches rung 2 (${nu.RUNGS[nu.escLevel(G, a, b)]})`);
+  check(nu.ruleResponse(G, W.cidx.RUS, a, 2, 'hawk') === 'military', 'a hawk answers a tactical strike one rung higher');
+  // a planned answer (as Claude would set it) is followed: this leader absorbs the strike
+  const c = W.cidx.PAK, d = W.cidx.IND; if (!atWar(G, d, c)) declareWar(G, d, c, 'test'); S.escPlan = { [c]: { t: S.t, decision: 'none', message: 'We will not be drawn into madness.' } };
+  const pw = S.nations[c].warheads; ai.aiNuclearResponse(G, d, c, 1, 'tactical');
+  check(S.nations[c].warheads === pw && S.log.some(l => /chosen not to answer/.test(l.msg)), 'a leader who decided not to escalate holds fire');
+  S.escPlan = {}; sim.makePeace(G, a, b); sim.makePeace(G, d, c);
+}
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
 console.log(`${days} days in ${ms} ms (${(ms / days).toFixed(1)} ms/day)`);

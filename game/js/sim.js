@@ -7,7 +7,7 @@ import { unDaily, onWar, unSanctionLoss, closeVotes } from './un.js';
 import { spyDaily, setSpyEmitter } from './spy.js';
 import { stabParts, homeFront, protestFactor, weeklyHomeFront, noteLosses, setPoliticsEmitter } from './politics.js';
 import { peaceDaily, puppetsOf, masterOf } from './peace.js';
-import { initDoctrine, firstUseBlocked, noteUse, doctrineOf, detection, weeklyAlarms, alarmTick, counterforce } from './nuclear.js';
+import { initDoctrine, firstUseBlocked, noteUse, doctrineOf, detection, weeklyAlarms, alarmTick, counterforce, raise, rungOf } from './nuclear.js';
 import { cyberDaily, setCyberEmitter, cyberIncomeLoss, cyberFire, cyberSpeed } from './cyber.js';
 import { aiDaily, aiOnWarDeclared, aiNuclearResponse } from './ai.js';
 import { armyMobility, moveMul, blockReason, exposed } from './terrain.js';
@@ -322,12 +322,14 @@ export function launchNukes(G, a, target, w, opts = {}) {
   w = Math.max(1, Math.min(w, n.warheads)); if (!w) return { ok: false, msg: 'No warheads.' };
   noteUse(G, a);
   n.warheads -= w;
-  const m = { a, from: n.cap, to: target, w, t1: S.t + 1, det: G.rnd() < detection(G, to) }; // seen coming?
+  const yld = opts.yield === 'tactical' ? 'tactical' : 'strategic';
+  const m = { a, from: n.cap, to: target, w, t1: S.t + 1, det: G.rnd() < detection(G, to), y: yld }; // seen coming?
+  raise(G, a, to, rungOf(G, to, target, yld));
   S.fx.push({ type: 'launch', from: n.cap, to: target, at: Date.now() });
   // detection & world reaction at launch
-  for (let j = 0; j < G.W.N; j++) if (j !== a) addOp(G, j, a, j === to ? -80 : allied(G, j, to) ? -50 : -30);
+  const tac = yld === 'tactical'; for (let j = 0; j < G.W.N; j++) if (j !== a) addOp(G, j, a, j === to ? (tac ? -50 : -80) : allied(G, j, to) ? (tac ? -30 : -50) : (tac ? -15 : -30)); // tactical use shocks the world less, but it still crosses the line
   for (const t of [...S.treaties]) if ((t.a === a || t.b === a) && t.type === 'trade') { const o = t.a === a ? t.b : t.a; if (op(G, o, a) < -40) cancelTreaty(G, o, a, 'trade'); }
-  addLog(S, 'nuke', `☢ ${nm(G, a)} launched ${w} nuclear warhead${w > 1 ? 's' : ''} at ${pn(G, target)} (${nm(G, to)}).`, { a, b: to, p: target });
+  addLog(S, 'nuke', `☢ ${nm(G, a)} launched ${w} ${yld === 'tactical' ? 'tactical' : 'nuclear'} warhead${w > 1 ? 's' : ''} at ${pn(G, target)} (${nm(G, to)}).`, { a, b: to, p: target });
   emit(G, { type: 'nuke-launch', a, to, target, w });
   // the player's own strikes land right away (the animation shows the flight); AI launches arrive next hour
   if (a === S.player) nukeImpact(G, m, 2600); else S.missiles.push(m);
@@ -344,7 +346,15 @@ function nukeImpact(G, m, fxDelay = 0) {
   const pInt = Math.min(0.6, 0.15 * mdLevel(tn)) * (m.det === false ? 0.4 : 1); let hits = 0; // undetected: interceptors barely get a shot
   for (let i = 0; i < m.w; i++) if (G.rnd() >= pInt) hits++;
   const intercepted = m.w - hits;
-  if (hits > 0) {
+  if (hits > 0 && m.y === 'tactical') { // battlefield weapons: they shatter the forces there, the city mostly survives
+    const s = Math.sqrt(hits); const dead = Math.round(S.prov.pop[p] * Math.min(0.08, 0.02 * s));
+    S.prov.pop[p] -= dead; S.prov.gdp[p] *= 1 - Math.min(0.3, 0.06 * s); S.prov.fall[p] = Math.min(100, S.prov.fall[p] + 12 * s);
+    let killed = 0; for (const ar of S.armies) if (ar.loc === p && atWar(G, m.a, ar.o)) for (const u of ar.u) { const before = u.hp; u.hp *= Math.max(0, 1 - 0.75 * s); if (u.hp <= 1 && before > 1) killed++; }
+    S.armies = S.armies.filter(ar => (ar.u = ar.u.filter(u => u.hp > 1)).length);
+    tn.stab = Math.max(0, tn.stab - 6); S.casualties = (S.casualties || 0) + dead;
+    addLog(S, 'nuke', `☢ Tactical detonation at ${pn(G, p)}: ${killed} units destroyed, ${fmtPop(dead)} civilians killed${intercepted ? `, ${intercepted} intercepted` : ''}.`, { a: m.a, b: to, p });
+    S.fx.push({ type: 'nuke', p, at: Date.now() + fxDelay, hits: hits * 0.3 });
+  } else if (hits > 0) {
     const s = Math.sqrt(hits);
     const dead = Math.round(S.prov.pop[p] * Math.min(0.7, 0.15 * s));
     S.prov.pop[p] -= dead; S.prov.gdp[p] *= 1 - Math.min(0.85, 0.22 * s);
@@ -361,7 +371,7 @@ function nukeImpact(G, m, fxDelay = 0) {
     S.fx.push({ type: 'nuke', p, at: Date.now() + fxDelay, hits });
   } else addLog(S, 'nuke', `All ${m.w} warheads aimed at ${pn(G, p)} were intercepted.`, { a: m.a, b: to, p });
   emit(G, { type: 'nuke-impact', a: m.a, to, p, hits });
-  aiNuclearResponse(G, m.a, to, hits);
+  aiNuclearResponse(G, m.a, to, hits, m.y);
 }
 
 // ---------- simulation ----------

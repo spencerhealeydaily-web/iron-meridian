@@ -7,11 +7,12 @@ import {
   nukeDelivery, mdLevel, dailyIncome, hasT, nm, pn, fmtB, fmtPop, maxHP, TREATY_NAME, missing, findPath,
 } from './sim.js';
 import { neighborsOf } from './ai.js';
-import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing } from './claude.js';
+import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing, escalationPlans } from './claude.js';
 import { LEADERS, isDemocracy } from './personality.js';
 import { stabParts, approval, protestIn } from './politics.js';
 import { masterOf, puppetsOf, reparationsOf } from './peace.js';
-import { DOCTRINES, setDoctrine, doctrineOf, resolveAlarm, detection, basing, secondStrike, SURVIVE, siloSurvival } from './nuclear.js';
+import { DOCTRINES, setDoctrine, doctrineOf, resolveAlarm, detection, basing, secondStrike, SURVIVE, siloSurvival, RUNGS, escLevel, rungOf, ruleResponse } from './nuclear.js';
+import { leaderOf } from './personality.js';
 import { nukeCtx } from './sim.js';
 import { unSanctionLoss } from './un.js';
 import { ATTACKS, attackProblem, cyberAttack, chance as cyChance, fundDefense, defense as cyDefense, effectsOn } from './cyber.js';
@@ -871,10 +872,17 @@ export class UI {
       <div class="row"><span>Population at target</span><span>${fmtPop(S.prov.pop[p])}</span></div><div class="row"><span>Their missile defense</span><span>${mdLevel(tn) ? `${Math.min(60, 15 * mdLevel(tn))}% intercept per warhead` : 'None'}</span></div><div class="row"><span>Their arsenal</span><span>${tn.warheads ? `${tn.warheads} warheads — retaliation likely` : 'None'}</span></div>
       ${!deliv ? '<p style="color:var(--red)">You have no delivery system (Ballistic Missiles, SLBMs or bombers).</p>' : ''}
       <div class="slider"><label for="nw"><span>Warheads</span><span id="nwv">1</span></label><input type="range" id="nw" min="1" max="${Math.max(1, Math.min(50, n.warheads))}" value="1"></div>
-      <p class="note">Every nation will see the launch. Expect global condemnation, broken trade ties, and likely nuclear retaliation against your cities.</p>
-      <div class="actions"><button class="btn-red" data-m="ok" ${deliv && n.warheads ? '' : 'disabled'}>Launch</button><button data-m="no">Stand down</button></div>`, k => {
-      if (k === 'ok') { const r = launchNukes(this.G, this.P, p, +$('#nw').value); if (!r.ok) this.toast(r.msg, true); else this.toast('Launch detected worldwide', true); }
-      this.closeModal(); this.renderTop();
+      <div class="actions"><label class="chk"><input type="radio" name="ny" value="tactical" checked> Tactical: the forces in ${esc(pn(this.G, p))}</label><label class="chk"><input type="radio" name="ny" value="strategic"> Strategic: the province itself</label></div>
+      <div class="row"><span>Escalation ladder</span><span>now: ${esc(RUNGS[escLevel(this.G, this.P, o)])}</span></div>
+      <p class="note">A tactical strike is rung 2 (${esc(RUNGS[2])}); a strategic one is rung ${rungOf(this.G, o, p, 'strategic')} (${esc(RUNGS[rungOf(this.G, o, p, 'strategic')])}). ${tn.warheads ? `${esc(nm(this.G, o))}'s doctrine is ${esc(DOCTRINES[doctrineOf(this.G, o)].name.toLowerCase())}, with ${secondStrike(this.G, o)} warheads that would survive. Their advisers expect an answer at the same rung or higher.` : 'They have no nuclear weapons, but their allies may.'} ${claudeState() === 'ready' ? 'Their leaders decide their answer with Claude.' : ''}</p>
+      <p class="note">Every nation will see the launch. Expect global condemnation and broken trade ties.</p>
+      <div class="actions"><button class="btn-red" data-m="ok" ${deliv && n.warheads ? '' : 'disabled'}>Launch</button><button data-m="no">Stand down</button></div>`, async k => {
+      if (k === 'ok') {
+        const w = +$('#nw').value, y = document.querySelector('input[name=ny]:checked')?.value || 'strategic';
+        if (claudeState() === 'ready') { $('#modalCard').innerHTML = '<p>Their leaders are deciding how to respond…</p>'; try { await escalationPlans(this.G, o, w, y, p); } catch {} }
+        const r = launchNukes(this.G, this.P, p, w, { yield: y }); if (!r.ok) this.toast(r.msg, true); else this.toast('Launch detected worldwide', true);
+      }
+      if (k === 'ok' || k === 'no') { this.closeModal(); this.renderTop(); }
     });
     $('#nw').oninput = e => { $('#nwv').textContent = e.target.value; };
   }

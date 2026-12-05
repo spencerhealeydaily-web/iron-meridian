@@ -9,7 +9,7 @@ import { aiMissiles } from './missiles.js';
 import { trait, leaderOf } from './personality.js';
 import { guarded } from './un.js';
 import { aiTerms, masterOf } from './peace.js';
-import { deterrence, doctrineOf, usedNukes, secondStrike } from './nuclear.js';
+import { deterrence, doctrineOf, usedNukes, secondStrike, ruleResponse, plannedResponse, escLevel, rungOf } from './nuclear.js';
 import { UNITS, BUILDINGS, NUKES } from './data.js';
 import { getB, addLog } from './state.js';
 import {
@@ -322,20 +322,28 @@ function nearestBattle(G, a, i) {
 
 export function aiOnWarDeclared(G, a, b) { /* armies react on their next daily turn */ }
 
-export function aiNuclearResponse(G, attacker, victim, hits) {
+export function aiNuclearResponse(G, attacker, victim, hits, yld = 'strategic') {
   const { S, W } = G;
   S.nukeResp = S.nukeResp || {};
+  const lvl = Math.max(escLevel(G, attacker, victim), yld === 'tactical' ? 2 : 3);
   const respond = (who, chance, scale) => {
     const n = S.nations[who]; if (!n.alive || who === S.player || n.warheads <= 0 || !nukeDelivery(G, who)) return;
     const key = who + '>' + attacker; const prev = S.nukeResp[key] || { t: -1e9, k: 0 };
     if (S.t - prev.t < 48) return; // one retaliation per attacker per 2 days
     if (G.rnd() > chance * Math.pow(0.55, prev.k)) return; // each round makes leaders more likely to stop
+    // the rung of the answer: Claude's leaders decide when they have been consulted; otherwise the rule ladder
+    const plan = plannedResponse(G, who); const choice = plan?.decision || ruleResponse(G, who, attacker, lvl, leaderOf(G, who));
+    if (plan?.message) pushMsg(G, who, 'them', plan.message);
+    if (choice === 'none') { addLog(S, 'nuke', `${nm(G, who)} has chosen not to answer the nuclear strike in kind.`, { a: who, b: attacker }); return; }
+    if (choice === 'peace') { if (atWar(G, who, attacker)) { if (attacker === S.player) offer(G, who, 'peace', `${nm(G, who)} asks for an immediate ceasefire and peace talks.`); else makePeace(G, who, attacker); } addLog(S, 'nuke', `${nm(G, who)} is seeking peace rather than nuclear retaliation.`, { a: who, b: attacker }); return; }
     S.nukeResp[key] = { t: S.t, k: prev.k + 1 };
     if (!atWar(G, who, attacker)) declareWar(G, who, attacker, 'in response to nuclear aggression');
-    const targets = W.provinces.filter(p => S.prov.o[p.id] === attacker).sort((x, y) => S.prov.pop[y.id] - S.prov.pop[x.id]);
-    const tp = (G.rnd() < 0.5 ? S.nations[attacker].cap : targets[Math.floor(G.rnd() * Math.min(5, targets.length))]?.id) ?? S.nations[attacker].cap;
-    launchNukes(G, who, tp, Math.max(1, Math.min(n.warheads, 20, Math.round((hits + 1) * scale))));
-    addLog(S, 'nuke', `${nm(G, who)} has ordered nuclear retaliation against ${nm(G, attacker)}.`, { a: who, b: attacker });
+    let tp, y = 'strategic';
+    if (choice === 'tactical') { y = 'tactical'; const f = S.armies.filter(a => a.o === attacker && a.loc < W.P).sort((x, z) => (W.cidx[W.provinces[z.loc].c] === who) - (W.cidx[W.provinces[x.loc].c] === who) || z.u.length - x.u.length)[0]; tp = f?.loc ?? S.nations[attacker].cap; }
+    else if (choice === 'military') { const mil = W.coreProvs[attacker].filter(p => S.prov.o[p] === attacker && (getB(S, p, 'silo') > 0 || getB(S, p, 'airbase') > 0 || getB(S, p, 'port') > 0)); tp = mil[Math.floor(G.rnd() * mil.length)] ?? S.nations[attacker].cap; }
+    else { const targets = W.provinces.filter(p => p.id < W.P && S.prov.o[p.id] === attacker).sort((x, z) => S.prov.pop[z.id] - S.prov.pop[x.id]); tp = (G.rnd() < 0.5 ? S.nations[attacker].cap : targets[Math.floor(G.rnd() * Math.min(5, targets.length))]?.id) ?? S.nations[attacker].cap; }
+    launchNukes(G, who, tp, Math.max(1, Math.min(n.warheads, 20, Math.round((hits + 1) * scale))), { retaliation: true, yield: y });
+    addLog(S, 'nuke', `${nm(G, who)} has ordered nuclear retaliation against ${nm(G, attacker)} (${choice === 'tactical' ? 'tactical' : choice === 'military' ? 'military targets' : 'cities'}).`, { a: who, b: attacker });
   };
   respond(victim, hits > 0 ? 0.9 : 0.4, 2);
   for (const t of S.treaties) if (t.type === 'alliance' && (t.a === victim || t.b === victim)) { const c = t.a === victim ? t.b : t.a; if (c !== attacker && op(G, c, victim) > 30) respond(c, hits > 0 ? 0.5 : 0.15, 1); }

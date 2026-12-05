@@ -1254,3 +1254,26 @@ nuclear doctrine.
 - **Tests:** Russia's mobile and silo basing (secure second strike ~717); British subs at
   sea raise its second strike; a strike on Israel's capital destroys stored and silo
   warheads.
+
+## 2026-12-05: Session 40, v0.38 escalation ladder
+
+**Built** (`nuclear.js`, `aiNuclearResponse` in `ai.js`, `escalationPlans` in `claude.js`,
+nuke modal):
+- **Yields:** `launchNukes(..., { yield: 'tactical' })` hits enemy forces at 0.75 × √hits
+  (most units destroyed), kills 2% × √hits of civilians, and causes smaller fallout, GDP loss
+  and opinion outrage. Strategic strikes are unchanged.
+- **Rungs:** `S.esc` per pair, raised at launch by `rungOf` (tactical 2; strategic 3, or 4 for
+  a city over 1.5M people or a capital). Each new rung goes to the news.
+- **Answers:**
+  - `ruleResponse`: tit for tat, +1 for hawks and launch on warning, doves 50% peace,
+    outgunned powers without a second strike 60% peace;
+  - the answer chooses the target (enemy forces for tactical; silos, air bases and ports
+    for military; capital or big cities for cities) or sues for peace (an offer to the
+    player; immediate peace between computer nations);
+  - a "none" answer holds fire.
+- **Claude:** with Claude on, the nuke modal gets each leader's decision and statement
+  before the launch (`S.escPlan`, valid 24 h), and `aiNuclearResponse` follows it.
+- **Nuke modal:** a tactical/strategic choice, the current rung, what each choice means,
+  and the target's doctrine and second strike.
+- **Tests:** a tactical strike wipes out an army and spares 97% of the city; rung 2 is
+  recorded; a hawk escalates; a planned "none" holds fire.

@@ -11,6 +11,7 @@ import { ruleEvaluate, offer, pushMsg, neighborsOf } from './ai.js';
 import { proposeDeal } from './negotiate.js';
 import { ruleBrief } from './worlddip.js';
 import { LEADERS } from './personality.js';
+import { RUNGS, DOCTRINES, doctrineOf, secondStrike, escLevel } from './nuclear.js';
 
 let sample = null; let state = 'unknown'; // unknown | ready | off
 export async function initClaude() {
@@ -101,6 +102,27 @@ Reply with ONLY a JSON array: [{"headline": string (max 12 words), "analysis": s
   }
   if (!items) items = ruleBrief(G).map(h => ({ head: h, text: '' }));
   S.brief = { t: S.t, items, used }; return S.brief;
+}
+
+// Escalation reasoning: when the player orders a nuclear strike, the target (and its nuclear-armed allies)
+// decide with Claude how to answer: not at all, in kind, higher up the ladder, or by suing for peace.
+export async function escalationPlans(G, target, w, yld, province) {
+  const { S, W } = G; const P = S.player; if (!sample) return null;
+  const who = [target, ...S.treaties.filter(t => t.type === 'alliance' && (t.a === target || t.b === target)).map(t => t.a === target ? t.b : t.a)].filter(i => i !== P && S.nations[i].warheads > 0).slice(0, 4);
+  if (!who.length) return null;
+  const govs = who.map(i => ({ code: W.codes[i], ...profile(G, i), doctrine: DOCTRINES[doctrineOf(G, i)].name, secure_second_strike: secondStrike(G, i), character: S.nations[i].persona || undefined, opinion_of_player: op(G, i, P) }));
+  const prompt = `${RULES}
+
+NUCLEAR CRISIS on ${fmtDate(S.t)}. The player's nation ${nm(G, P)} (doctrine ${DOCTRINES[doctrineOf(G, P)].name}, ${S.nations[P].warheads} warheads, secure second strike ${secondStrike(G, P)}) is launching ${w} ${yld === 'tactical' ? 'TACTICAL (battlefield)' : 'STRATEGIC'} nuclear warhead${w > 1 ? 's' : ''} at ${W.provinces[province].n} in ${nm(G, target)}.
+The escalation ladder so far: ${RUNGS[escLevel(G, P, target)]}. Rungs: ${RUNGS.map((r, i) => i + ' ' + r).join('; ')}.
+Governments that must decide how to answer: ${JSON.stringify(govs)}
+Each decides as its real leadership would, weighing survival, credibility, deterrence, their doctrine, and the risk of all-out war. Options: "none" (absorb it, no nuclear answer), "tactical" (answer against the player's forces), "military" (strategic strike on military targets), "cities" (strike cities), "peace" (seek an immediate ceasefire).
+Reply with ONLY a JSON array: [{"code": string, "decision": "none"|"tactical"|"military"|"cities"|"peace", "message": string (public statement to the player, max 40 words), "reasoning": string (max 30 words)}]`;
+  let out = null; try { out = await sample.json(prompt, { cache: false }); } catch (e) { if (e && (e.code === 'not_granted' || e.code === 'sampling_disabled')) { state = 'off'; sample = null; } }
+  if (!Array.isArray(out)) return null;
+  S.escPlan ||= {}; const res = [];
+  for (const r of out) { const i = W.cidx[String(r.code || '').toUpperCase()]; if (i == null || !who.includes(i) || !['none', 'tactical', 'military', 'cities', 'peace'].includes(r.decision)) continue; S.escPlan[i] = { t: S.t, decision: r.decision, message: String(r.message || '').slice(0, 300), reasoning: String(r.reasoning || '').slice(0, 200) }; res.push({ i, ...S.escPlan[i] }); }
+  return res;
 }
 
 export const PROPOSAL_LABEL = { nap: 'Non-Aggression Pact', trade: 'Trade Agreement', access: 'Military Access', alliance: 'Defensive Alliance', peace: 'Peace Treaty' };
