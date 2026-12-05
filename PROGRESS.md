@@ -1234,3 +1234,23 @@ nuclear doctrine.
   perceived counter-strike isn't blocked by no first use.
 - **Tests:** detection by tech; a false alarm is reported; standing down clears the alarm.
   UI test `tests/ui/nuclear.py` (doctrine cards, adopting no first use, alarm modal).
+
+## 2026-12-05: Session 39, v0.37 second-strike survivability
+
+**Built** (`nuclear.js`):
+- **Basing** (`basing()`): sea (subs on patrol with Sea-Launched Deterrent), road-mobile
+  (new research `mobile1`), silos (silo buildings plus a base, with new research `hard1`
+  Hardened Silos), and stored.
+- **Secure second strike** (`secondStrike()`), from survival rates of 95% (sea), 80%
+  (mobile), 25% or 60% (silos) and 10% (stored).
+- **Counterforce:** nuclear hits on silo provinces or the capital destroy silo and stored
+  warheads (`counterforce()`), with a log line.
+- **Deterrence:** ×0.6 when the target's secure second strike is under 5.
+- **AI:** a hawkish, flexible-doctrine power with more than three times an enemy's arsenal
+  may (1% a day) strike the enemy's capital and silos when the enemy's secure second strike
+  is under 3.
+- **Nuclear tab:** a "Basing and second strike" table (count, capacity, survival) and the
+  secure second strike.
+- **Tests:** Russia's mobile and silo basing (secure second strike ~717); British subs at
+  sea raise its second strike; a strike on Israel's capital destroys stored and silo
+  warheads.

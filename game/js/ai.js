@@ -9,7 +9,7 @@ import { aiMissiles } from './missiles.js';
 import { trait, leaderOf } from './personality.js';
 import { guarded } from './un.js';
 import { aiTerms, masterOf } from './peace.js';
-import { deterrence, doctrineOf, usedNukes } from './nuclear.js';
+import { deterrence, doctrineOf, usedNukes, secondStrike } from './nuclear.js';
 import { UNITS, BUILDINGS, NUKES } from './data.js';
 import { getB, addLog } from './state.js';
 import {
@@ -95,6 +95,11 @@ export function aiDaily(G, i) {
       if (e === S.player) continue; // handled through diplomacy with the player
       const ratio = myStr / (nationStrength(G, e) + 1);
       if (days > 12 && (ratio < 0.5 || (ratio < 2 && days > 40)) && G.rnd() < 0.08 * trait(G, i, 'peace')) { makePeace(G, i, e); if (ratio < 0.5) aiTerms(G, e, i); } // doves settle sooner; the loser pays
+    }
+    // a disarming first strike: a hawk facing a nuclear enemy whose arsenal would not survive one
+    if (n.warheads > 50 && nukeDelivery(G, i) && leaderOf(G, i) === 'hawk' && doctrineOf(G, i) !== 'nfu') {
+      const e = enemies.find(e => S.nations[e].warheads > 0 && secondStrike(G, e) < 3 && n.warheads > S.nations[e].warheads * 3);
+      if (e != null && G.rnd() < 0.01) { const silo = W.coreProvs[e].filter(p => S.prov.o[p] === e && getB(S, p, 'silo') > 0); for (const p of [S.nations[e].cap, ...silo].slice(0, 3)) launchNukes(G, i, p, Math.min(n.warheads, 4)); }
     }
     // desperate nuclear use
     if (n.warheads > 0 && nukeDelivery(G, i)) {

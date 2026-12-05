@@ -4,7 +4,7 @@
 //  - flex (flexible response): it keeps the option to strike first if losing badly
 //  - low  (launch on warning): it fires back as soon as missiles are detected, before they land. The
 //         strongest deterrent, but a false alarm can start a nuclear war
-import { addLog, addNews } from './state.js';
+import { addLog, addNews, getB } from './state.js';
 
 export const DOCTRINES = {
   nfu: { name: 'No first use', desc: 'We will never use nuclear weapons first. Others fear us less and trust us more; a conventional attack on us is less risky for them.' },
@@ -33,7 +33,8 @@ export function firstUseBlocked(G, a, b) { return doctrineOf(G, a) === 'nfu' && 
 // how much a nuclear-armed target deters an attack (0 none .. 1 total), as the attacker reads its doctrine
 export function deterrence(G, attacker, target) {
   const { S } = G; const t = S.nations[target], a = S.nations[attacker]; if (!(t.warheads > 0)) return 0;
-  const d = doctrineOf(G, target); const base = d === 'low' ? 1 : d === 'flex' ? 0.9 : 0.5;
+  const d = doctrineOf(G, target); let base = d === 'low' ? 1 : d === 'flex' ? 0.9 : 0.5;
+  if (secondStrike(G, target) < 5) base *= 0.6; // an arsenal that would not survive a first strike deters less
   return a.warheads > t.warheads * 2 ? base * 0.6 : base; // a much bigger arsenal emboldens
 }
 export function noteUse(G, a) { const S = G.S; (S.nukeUsers ||= []); if (!S.nukeUsers.includes(a)) S.nukeUsers.push(a); }
@@ -63,3 +64,26 @@ export function resolveAlarm(G, choice, ctx) {
   addLog(S, 'nuke', `It was a false alarm: no missiles were coming from ${nm(G, A.from)}. Forces stood down.`); return { ok: true, msg: 'Stood down. It was a false alarm.' };
 }
 export function alarmTick(G, ctx) { const A = G.S.alarm; if (A && G.S.t >= A.due) { if (doctrineOf(G, G.S.player) === 'low') { addLog(G.S, 'nuke', 'Launch on warning: with no order to stand down, your forces fired.'); resolveAlarm(G, 'fire', ctx); } else resolveAlarm(G, 'wait', ctx); } }
+
+// ---------- second-strike survivability ----------
+// Warheads are based at sea (missile submarines on patrol), on road-mobile launchers, in silos, or stored.
+// A first strike destroys silos (unless hardened) and stored weapons; submarines at sea and mobile launchers
+// mostly survive. The warheads that would survive are the nation's secure second strike.
+export const SURVIVE = { sea: 0.95, mobile: 0.8, silo: 0.25, stored: 0.1 };
+export function basing(G, i) {
+  const { S, W } = G; const n = S.nations[i]; let left = Math.max(0, n.warheads || 0); const out = { sea: 0, mobile: 0, silo: 0, stored: 0 };
+  let silos = 0; for (let p = 0; p < W.P; p++) if (S.prov.o[p] === i) silos += getB(S, p, 'silo') || 0;
+  const subsAtSea = G.hasT(i, 'slbm') ? S.armies.filter(a => a.o === i && a.loc >= W.P).reduce((t, a) => t + a.u.filter(u => u.t === 'sub').length, 0) : 0;
+  const caps = { sea: subsAtSea * 16, mobile: G.hasT(i, 'mobile1') ? 40 + Math.round(W.coreProvs[i].length * 2) : 0, silo: silos * 20 + (G.hasT(i, 'icbm') ? 30 : 0) };
+  for (const k of ['sea', 'mobile', 'silo']) { const x = Math.min(left, caps[k]); out[k] = x; left -= x; }
+  out.stored = left; out.caps = caps; return out;
+}
+export function siloSurvival(G, i) { return SURVIVE.silo + (G.hasT(i, 'hard1') ? 0.35 : 0); }
+export function secondStrike(G, i) { const b = basing(G, i); return Math.round(b.sea * SURVIVE.sea + b.mobile * SURVIVE.mobile + b.silo * siloSurvival(G, i) + b.stored * SURVIVE.stored); }
+// counterforce: warheads destroyed on the ground when nation `to`'s province p is hit by `hits` warheads
+export function counterforce(G, to, p, hits) {
+  const { S } = G; const n = S.nations[to]; if (!(n.warheads > 0) || !hits) return 0; const b = basing(G, to); let lost = 0;
+  if ((getB(S, p, 'silo') || 0) > 0 || p === n.cap) lost += Math.min(b.silo, Math.round(hits * 12 * (1 - siloSurvival(G, to)) / (1 - SURVIVE.silo)));
+  if (p === n.cap) lost += Math.min(b.stored, hits * 25);
+  lost = Math.min(n.warheads, lost); n.warheads -= lost; return lost;
+}

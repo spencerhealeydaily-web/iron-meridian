@@ -11,7 +11,7 @@ import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing } from 
 import { LEADERS, isDemocracy } from './personality.js';
 import { stabParts, approval, protestIn } from './politics.js';
 import { masterOf, puppetsOf, reparationsOf } from './peace.js';
-import { DOCTRINES, setDoctrine, doctrineOf, resolveAlarm, detection } from './nuclear.js';
+import { DOCTRINES, setDoctrine, doctrineOf, resolveAlarm, detection, basing, secondStrike, SURVIVE, siloSurvival } from './nuclear.js';
 import { nukeCtx } from './sim.js';
 import { unSanctionLoss } from './un.js';
 import { ATTACKS, attackProblem, cyberAttack, chance as cyChance, fundDefense, defense as cyDefense, effectsOn } from './cyber.js';
@@ -706,6 +706,8 @@ export class UI {
     let h = `<div class="kick">Strategic forces</div><h2 class="ttl">${n.warheads ? n.warheads + ' warheads' : 'No nuclear arsenal'}</h2>`;
     h += `<div class="row"><span>Delivery systems</span><span>${[hasT(n, 'icbm') && 'ICBMs', hasT(n, 'slbm') && 'SLBMs', S.armies.some(a => a.o === this.P && a.u.some(u => u.t === 'bomber')) && 'Bombers'].filter(Boolean).join(', ') || 'None'}</span></div>`;
     h += `<div class="row"><span>Missile defense</span><span>${mdLevel(n) ? `Level ${mdLevel(n)} · ${15 * mdLevel(n)}% intercept` : 'None'}</span></div>`;
+    if (n.warheads > 0) { const B = basing(this.G, this.P); const sv = { ...SURVIVE, silo: siloSurvival(this.G, this.P) };
+      h += `<div class="sec"><h3>Basing and second strike</h3>` + [['sea', 'Missile submarines at sea'], ['mobile', 'Road-mobile launchers'], ['silo', 'Silos'], ['stored', 'Stored (vulnerable)']].map(([k, l]) => `<div class="row"><span>${l}</span><span>${B[k]}${k !== 'stored' ? ` / ${B.caps[k]} capacity` : ''} · ${Math.round(sv[k] * 100)}% survive</span></div>`).join('') + `<div class="row"><span><b>Secure second strike</b></span><span><b>${secondStrike(this.G, this.P)} warheads</b></span></div><p class="note">Submarines count only while at sea (Sea-Launched Deterrent research), and road-mobile launchers need research. Build missile silos and Hardened Silos research for more. Enemies weigh this when deciding whether to risk war, or a disarming first strike.</p></div>`; }
     h += `<div class="row"><span>Early warning</span><span>${[hasT(n, 'ew1') && 'radar', hasT(n, 'ews') && 'satellites'].filter(Boolean).join(' + ') || 'none'} · detects ${Math.round(detection(this.G, this.P) * 100)}% of launches</span></div>`;
     h += `<div class="sec"><h3>Nuclear doctrine</h3><p class="note">What you declare to the world about using nuclear weapons. Other governments read it when deciding whether to attack you, and when judging you.</p>` + Object.entries(DOCTRINES).map(([k, D]) => `<div class="opcard"><div class="row"><span><b>${esc(D.name)}</b></span><span>${doctrineOf(this.G, this.P) === k ? '<span class="pill you">Current</span>' : `<button class="mini" data-act="doctrine" data-k="${k}">Adopt</button>`}</span></div><p class="note">${esc(D.desc)}</p></div>`).join('') + `</div>`;
     { const st = stock(n); h += `<div class="sec"><h3>Conventional missiles</h3>`;

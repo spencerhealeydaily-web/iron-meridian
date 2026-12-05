@@ -404,3 +404,18 @@ Warning Radar and 25% with Early Warning Satellites.
 - When the player gets a false alarm, the game pauses on a choice: retaliate or stand down.
   Satellites hint that it is false. Under launch on warning, staying silent for two hours
   means the missiles fly.
+
+**Second strike.** Warheads are based where there is capacity, filled in this order:
+
+| Basing | Capacity | Share that survives a first strike |
+|---|---|---|
+| Missile submarines at sea (Sea-Launched Deterrent) | 16 per sub on patrol | 95% |
+| Road-mobile launchers (new research) | grows with the size of the homeland | 80% |
+| Silos | 20 per silo, plus 30 with Ballistic Missiles | 25%, or 60% with Hardened Silos |
+| Stored, at the capital | whatever is left | 10% |
+
+Strikes on silo provinces or the capital destroy warheads on the ground. The surviving
+warheads are the nation's **secure second strike**:
+- An arsenal with a small secure second strike deters less.
+- A hawkish power with a far bigger arsenal may try a disarming first strike on a nuclear
+  enemy that has no secure second strike.

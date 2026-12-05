@@ -7,7 +7,7 @@ import { unDaily, onWar, unSanctionLoss, closeVotes } from './un.js';
 import { spyDaily, setSpyEmitter } from './spy.js';
 import { stabParts, homeFront, protestFactor, weeklyHomeFront, noteLosses, setPoliticsEmitter } from './politics.js';
 import { peaceDaily, puppetsOf, masterOf } from './peace.js';
-import { initDoctrine, firstUseBlocked, noteUse, doctrineOf, detection, weeklyAlarms, alarmTick } from './nuclear.js';
+import { initDoctrine, firstUseBlocked, noteUse, doctrineOf, detection, weeklyAlarms, alarmTick, counterforce } from './nuclear.js';
 import { cyberDaily, setCyberEmitter, cyberIncomeLoss, cyberFire, cyberSpeed } from './cyber.js';
 import { aiDaily, aiOnWarDeclared, aiNuclearResponse } from './ai.js';
 import { armyMobility, moveMul, blockReason, exposed } from './terrain.js';
@@ -350,6 +350,7 @@ function nukeImpact(G, m, fxDelay = 0) {
     S.prov.pop[p] -= dead; S.prov.gdp[p] *= 1 - Math.min(0.85, 0.22 * s);
     for (let k = 0; k < NB; k++) S.prov.b[p * NB + k] = Math.max(0, S.prov.b[p * NB + k] - Math.min(3, hits));
     S.prov.fall[p] = Math.min(100, S.prov.fall[p] + 40 * s);
+    const cf = counterforce(G, to, p, hits); if (cf) addLog(S, 'nuke', `${cf} of ${nm(G, to)}'s warheads were destroyed on the ground in ${pn(G, p)}.`, { a: m.a, b: to, p });
     for (const q of W.provinces[p].nb) { S.prov.fall[q] = Math.min(100, S.prov.fall[q] + 8 * s); S.prov.pop[q] = Math.round(S.prov.pop[q] * 0.98); }
     for (const ar of S.armies) if (ar.loc === p) for (const u of ar.u) u.hp *= Math.max(0, 1 - 0.7 * s);
     S.armies = S.armies.filter(ar => (ar.u = ar.u.filter(u => u.hp > 1)).length);

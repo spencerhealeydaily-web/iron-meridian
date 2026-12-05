@@ -724,6 +724,17 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   S.alarm = { from: W.cidx.RUS === P ? W.cidx.USA : W.cidx.RUS, t: S.t, n: 3, sats: true, due: S.t + 2 }; const res = nu.resolveAlarm(G, 'wait', sim.nukeCtx(G));
   check(res.ok && !S.alarm, 'standing down after an alarm keeps the peace');
 }
+// second-strike survivability: basing, counterforce, deterrence
+{
+  const nu = await import('../game/js/nuclear.js'); const { newArmy, getB } = await import('../game/js/state.js');
+  const rus = W.cidx.RUS, prk = W.cidx.PRK; const br = nu.basing(G, rus);
+  check(br.mobile > 0 && br.silo > 0 && nu.secondStrike(G, rus) > 500, `Russia's arsenal is based on mobile launchers and silos (secure second strike ${nu.secondStrike(G, rus)})`);
+  const s0 = nu.secondStrike(G, W.cidx.GBR); const subs = newArmy(S, W.cidx.GBR, W.P + 10, ['sub', 'sub']); const s1 = nu.secondStrike(G, W.cidx.GBR);
+  check(s1 > s0, `missile submarines at sea raise Britain's secure second strike (${s0} → ${s1})`); subs.u = []; S.armies = S.armies.filter(a => a.u.length);
+  const isr = W.cidx.ISR; const n = S.nations[isr]; const w0 = n.warheads; const lost = nu.counterforce(G, isr, n.cap, 3);
+  check(lost > 0 && n.warheads === w0 - lost, `a strike on Israel's capital destroys stored and silo warheads on the ground (${lost} of ${w0})`);
+  n.warheads = w0;
+}
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
 console.log(`${days} days in ${ms} ms (${(ms / days).toFixed(1)} ms/day)`);
