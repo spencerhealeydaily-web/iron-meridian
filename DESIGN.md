@@ -245,3 +245,21 @@ them. Without Claude, a rule model values the deal in days of the other side's i
 - goodwill or grudges count too.
 
 The rule model's counter-offers ask for the shortfall in money or goods.
+
+## The world acts on its own
+
+The computer nations deal with each other every week:
+- **Opinions shift.** Fighting someone's ally makes enemies, and a shared enemy makes friends.
+- **Blocs change.** Alliance blocs (NATO and CSTO to start, plus the EU as a trade bloc)
+  take in threatened, friendly neighbours. They lose members who fall out with the leader or
+  fight a lasting war with a fellow member, and they dissolve when too few remain.
+- **New pacts form.** Nations that fear the same stronger neighbour form a new security pact
+  against it.
+- **Demands are made.** Strong nations make ultimatums to weak, hostile neighbours, who pay
+  up or defy them.
+- **Governments speak publicly.** They issue warnings, peace demands and declarations of
+  friendship.
+
+All of this, and every war and peace, goes into the **World news** tab. The tab also lists
+the blocs and has an intelligence briefing button: Claude writes a short digest of what
+matters for you, or the top stories are listed when Claude is off.

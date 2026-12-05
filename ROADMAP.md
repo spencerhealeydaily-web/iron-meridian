@@ -64,7 +64,7 @@ before starting any item here.
 
 ## Phase 3: Deep diplomacy
 - [x] Negotiation screen: multi-item deals (provinces, money, resources, treaties, tech sharing) with counter-offers from Claude
-- [ ] AI-to-AI diplomacy: blocs form and break, AI nations message each other, and the player sees world news
+- [x] AI-to-AI diplomacy: blocs form and break, AI nations message each other, and the player sees world news
 - [ ] AI personalities: leader profiles (hawk, dove, opportunist, isolationist) that shift with events and elections
 - [ ] United Nations: resolutions, votes, sanctions regimes, peacekeeping missions
 - [ ] Espionage: spy networks, intel on enemy armies and arsenals, sabotage, uncovering plots

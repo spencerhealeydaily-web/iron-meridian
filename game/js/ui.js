@@ -7,7 +7,7 @@ import {
   nukeDelivery, mdLevel, dailyIncome, hasT, nm, pn, fmtB, fmtPop, maxHP, TREATY_NAME, missing, findPath,
 } from './sim.js';
 import { neighborsOf } from './ai.js';
-import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate } from './claude.js';
+import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing } from './claude.js';
 import { RES, PRICE, itemLabel, dealProblem, valueDeal, acceptCounter, dealText } from './negotiate.js';
 import { symbolURL, stackType, echelon } from './symbols.js';
 import { sfx, sound } from './sound.js';
@@ -33,8 +33,9 @@ const ICONS = {
   military: '<path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/>',
   nuclear: '<circle cx="12" cy="12" r="2"/><path d="M12 10l-3-6a9 9 0 0 1 6 0zm1.7 3l6.4.6a9 9 0 0 1-3 5.2zm-3.4 0l-3.4 5.8a9 9 0 0 1-3-5.2z"/>',
   log: '<path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/>',
+  news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/>',
 };
-const TABS = [['nation', 'Nation'], ['research', 'Research'], ['diplo', 'Diplomacy'], ['military', 'Military'], ['nuclear', 'Nuclear'], ['log', 'Log']];
+const TABS = [['nation', 'Nation'], ['research', 'Research'], ['diplo', 'Diplomacy'], ['news', 'World news'], ['military', 'Military'], ['nuclear', 'Nuclear'], ['log', 'Log']];
 
 export class UI {
   constructor(G, map, hooks) {
@@ -118,6 +119,7 @@ export class UI {
   renderBadges() {
     const S = this.G.S; const unread = Object.values(S.unread || {}).reduce((a, b) => a + b, 0) + (S.offers || []).length + (S.demands || []).length;
     const b = $('#dock [data-tab=diplo] .badge'); b.textContent = unread; b.classList.toggle('hidden', !unread);
+    if (this.tab === 'news') S.newsSeen = (S.news || []).length; const nn = Math.min(99, (S.news || []).length - (S.newsSeen || 0)); const nb = $('#dock [data-tab=news] .badge'); if (nb) { nb.textContent = nn; nb.classList.toggle('hidden', nn <= 0); }
     for (const x of $('#dock').children) x.classList.toggle('on', x.dataset.tab === this.tab);
   }
 
@@ -532,7 +534,7 @@ export class UI {
   openTab(t) { this.tab = t; $('#drawer').classList.toggle('hidden', !t); if (t) { $('#drawer').scrollTop = 0; this.renderDrawer(); } this.renderBadges(); }
   openDiplo(i) { this.dip = i; const k = this.G.W.codes[i]; if (this.G.S.unread) delete this.G.S.unread[k]; this.openTab('diplo'); }
   renderDrawer() {
-    const el = $('#drawer'); const st = el.scrollTop; const f = { nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, log: this.logHTML }[this.tab];
+    const el = $('#drawer'); const st = el.scrollTop; const f = { nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, news: this.newsHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, log: this.logHTML }[this.tab];
     if (!f) return; const html = `<button class="x" data-act="closeTab" aria-label="Close">×</button>` + f.call(this);
     if (html !== this._dh) { el.innerHTML = html; this._dh = html; el.scrollTop = st; const th = el.querySelector('.thread'); if (th && this._scrollThread) { th.scrollTop = th.scrollHeight; this._scrollThread = false; } }
   }
@@ -610,6 +612,20 @@ export class UI {
     h += `<div class="sec"><h3>Actions</h3><div class="actions"><button data-act="aid">Send aid…</button>${(S.sanctions || []).some(s => s[0] === P && s[1] === i) ? '' : '<button data-act="sanction">Sanction</button>'}${war ? '' : '<button class="btn-red" data-act="war">Declare war</button>'}<button data-act="focus">Show on map</button></div></div>`;
     return h;
   }
+  // world news: what the governments of the world are doing to each other, blocs, and an intelligence briefing
+  newsHTML() {
+    const { S, W } = this.G; const G = this.G; const f = this._nf || 'all';
+    let h = `<div class="kick">World news</div><h2 class="ttl">The world this month</h2>`;
+    h += `<div class="sec"><h3>Intelligence briefing <span class="ai-tag">${claudeState() === 'ready' ? 'Written by Claude' : 'Top stories'}</span></h3>`;
+    if (S.brief) h += `<p class="note">${esc(fmtDate(S.brief.t))}</p>` + S.brief.items.map(x => `<div class="brief"><b>${esc(x.head)}</b>${x.text ? `<p>${esc(x.text)}</p>` : ''}</div>`).join('');
+    h += `<div class="actions"><button class="btn-blue" data-act="brief" ${this.busy ? 'disabled' : ''}>${this.busy ? 'Briefing…' : S.brief ? 'New briefing' : 'Brief me'}</button></div></div>`;
+    h += `<div class="sec"><h3>Blocs</h3>` + (S.blocs || []).map(b => `<div class="row"><span><b>${esc(b.name)}</b> <small>${b.kind === 'trade' ? 'trade bloc' : 'alliance'}${b.against != null ? ` · against ${esc(nm(G, b.against))}` : ''}</small></span><span title="${esc(b.m.map(i => nm(G, i)).join(', '))}">${b.m.length} members · led by ${esc(nm(G, b.lead))}</span></div>`).join('') + `</div>`;
+    const kinds = [['all', 'All'], ['war', 'Wars'], ['bloc', 'Blocs'], ['cable', 'Statements'], ['demand', 'Demands'], ['peace', 'Peace']];
+    h += `<div class="sec"><div class="actions">${kinds.map(([k, l]) => `<button class="mini${f === k ? ' btn-blue' : ''}" data-act="nf" data-k="${k}">${l}</button>`).join('')}</div>`;
+    const list = (S.news || []).filter(n => f === 'all' || n.kind === f).slice(-60).reverse();
+    h += list.length ? list.map(n => `<div class="news ${n.kind}"><small>${esc(fmtDate(n.t))}</small><b>${esc(n.head)}</b>${n.text ? `<p>${esc(n.text)}</p>` : ''}${n.quote ? `<q>${esc(n.quote)}</q>` : ''}</div>`).join('') : '<p class="note">Nothing yet. Governments act on each other week by week.</p>';
+    return h + `</div>`;
+  }
   militaryHTML() {
     const { S, W } = this.G; const mine = S.armies.filter(a => a.o === this.P);
     let h = `<div class="kick">Military</div><h2 class="ttl">${mine.reduce((s, a) => s + a.u.length, 0)} units in ${mine.length} formations</h2>`;
@@ -686,6 +702,8 @@ export class UI {
         return;
       }
       case 'deal': this.dealModal(i); return;
+      case 'nf': this._nf = b.dataset.k; break;
+      case 'brief': { this.busy = true; this._dh = null; this.renderDrawer(); try { await briefing(G); } finally { this.busy = false; } this._dh = null; this.renderDrawer(); return; }
       case 'consult': {
         this.busy = true; this._dh = null; this.renderDrawer();
         let res; try { res = await consult(G); } finally { this.busy = false; }

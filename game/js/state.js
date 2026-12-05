@@ -164,6 +164,7 @@ export function fmtDate(t) {
   const d = new Date(START_DATE + Math.floor(t / 24) * 86400000);
   return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }) + ` ${String(t % 24).padStart(2, '0')}:00`;
 }
+export function addNews(S, item) { (S.news ||= []).push({ t: S.t, ...item }); if (S.news.length > 300) S.news.splice(0, S.news.length - 300); }
 export function addLog(S, kind, msg, extra) { S.log.push({ t: S.t, kind, msg, ...(extra || {}) }); if (S.log.length > 400) S.log.splice(0, S.log.length - 400); }
 
 // ---- Save format: JSON -> gzip -> base64 ----

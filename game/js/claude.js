@@ -9,6 +9,7 @@ import {
 } from './sim.js';
 import { ruleEvaluate, offer, pushMsg, neighborsOf } from './ai.js';
 import { proposeDeal } from './negotiate.js';
+import { ruleBrief } from './worlddip.js';
 
 let sample = null; let state = 'unknown'; // unknown | ready | off
 export async function initClaude() {
@@ -82,6 +83,23 @@ export async function negotiate(G, ai, deal, text) {
   const r = await proposeDeal(G, ai, deal, text, sample, { rules: RULES, profile: i => profile(G, i) });
   if (r.used !== 'claude' && sample === null && state === 'ready') state = 'off';
   return r;
+}
+
+// World news briefing: Claude reads the recent feed and writes a short intelligence digest (player-triggered)
+export async function briefing(G) {
+  const { S } = G; const recent = (S.news || []).filter(n => n.t > S.t - 24 * 21).slice(-30).map(n => `${fmtDate(n.t)} [${n.kind}] ${n.head}. ${n.text || ''}`);
+  let items = null, used = 'rules';
+  if (sample && recent.length) {
+    const prompt = `You are the head of the foreign intelligence service of ${nm(G, S.player)} in "Iron Meridian", a present-day grand strategy game. Brief your leader on the world from these recent reports (newest last):
+${recent.join('\n')}
+Our nation: ${JSON.stringify(profile(G, S.player))}
+Write 3 to 5 items, most important first, each with a short headline and one or two sentences on what it means for us. Only use what the reports say.
+Reply with ONLY a JSON array: [{"headline": string (max 12 words), "analysis": string (max 45 words)}]`;
+    try { const r = await sample.json(prompt, { cache: false }); if (Array.isArray(r)) { items = r.slice(0, 5).map(x => ({ head: String(x.headline || '').slice(0, 120), text: String(x.analysis || '').slice(0, 400) })).filter(x => x.head); used = 'claude'; } }
+    catch (e) { if (e && (e.code === 'not_granted' || e.code === 'sampling_disabled')) { state = 'off'; sample = null; } }
+  }
+  if (!items) items = ruleBrief(G).map(h => ({ head: h, text: '' }));
+  S.brief = { t: S.t, items, used }; return S.brief;
 }
 
 export const PROPOSAL_LABEL = { nap: 'Non-Aggression Pact', trade: 'Trade Agreement', access: 'Military Access', alliance: 'Defensive Alliance', peace: 'Peace Treaty' };

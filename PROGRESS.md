@@ -990,3 +990,27 @@ instruction). Next: Phase 2, starting with ocean sea zones.
   accepted; asking for a province for nothing brings a counter-offer, and accepting it cedes
   the province; tech sharing; an unbalanced ask is valued negative. UI test
   `tests/ui/negotiate.py`.
+
+## 2026-12-05: Session 29, v0.28 AI-to-AI diplomacy and world news
+
+**Built** (`game/js/worlddip.js`, `addNews` in `state.js`):
+- **Blocs** (`S.blocs`): NATO, CSTO and the EU (trade) at the start, plus new ones that form.
+  Joining signs alliances (or trade treaties) with every member.
+- **Weekly world diplomacy** (from the daily step):
+  - opinion shifts from wars on allies and shared enemies;
+  - members leave a bloc after a lasting war with a fellow member (7 days, or 14 for
+    NATO, CSTO and the EU) or a collapse in relations with the leader, and blocs with fewer
+    than two members dissolve;
+  - friendly, threatened neighbours join alliance blocs;
+  - new "<Region> Security Pact" blocs form among nations that fear the same stronger power
+    and get along with each other;
+  - strong nations make ultimatums to weak, hostile neighbours, who pay or refuse;
+  - public statements are templated by situation (threat, war, friendship, defiance, pact).
+- **News feed** (`S.news`, last 300): war and peace from `declareWar`/`makePeace`, plus all
+  of the above.
+- **World news tab:** an intelligence briefing (Claude digest via `briefing()`, or the top
+  stories by rule), the list of blocs, and a feed filtered by kind (wars, blocs,
+  statements, demands, peace), with an unread badge.
+- **Tests:** blocs and news exist; neighbours of China made to fear it form a pact with
+  mutual alliances; a member at war with a fellow member leaves; the feed records blocs and
+  wars; the briefing builds. UI test `tests/ui/news.py`.

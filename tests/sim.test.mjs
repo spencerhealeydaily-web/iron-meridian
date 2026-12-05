@@ -557,6 +557,24 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const v = ng.valueDeal(G, j, { give: [], get: [{ k: 'money', v: them.money * 0.5 }], terms: ['alliance'] });
   check(!v.ok, `an unbalanced deal is valued as unfavourable (${v.days.toFixed(0)} days of their income)`);
 }
+// AI-to-AI diplomacy: blocs form against a threat, members at war leave, the world news feed fills
+{
+  const wd = await import('../game/js/worlddip.js'); const sim = await import('../game/js/sim.js');
+  check(S.blocs?.some(b => b.name === 'NATO') && S.news?.length > 0, `blocs and world news exist (${S.blocs.length} blocs, ${S.news.length} news items)`);
+  // a threat: make a strong nation hated by several of its neighbours, who like each other
+  const t = W.cidx.CHN; const near = new Set(wd.blocsOf ? [] : []); const nb = (await import('../game/js/ai.js')).neighborsOf(G, t).filter(j => j !== P && S.nations[j].alive && !S.blocs.some(b => b.kind === 'alliance' && b.m.includes(j)));
+  const N = W.N; for (const j of nb) { S.op[j * N + t] = -80; for (const k of nb) if (k !== j) { S.op[j * N + k] = 40; } }
+  const nb0 = S.blocs.length; const r0 = G.rnd; let k = 0; G.rnd = () => (k++ % 2 ? 0.01 : 0.02); // force the weekly dice
+  wd.weeklyDiplomacy(G); G.rnd = r0;
+  const nb1 = S.blocs.find(b => b.against === t);
+  check(nb1 && nb1.m.length >= 2 && nb1.m.every(a => nb1.m.every(b => a === b || sim.allied(G, a, b))), `neighbours afraid of China form an alliance bloc (${nb1 ? nb1.name + ': ' + nb1.m.map(i => W.codes[i]).join(', ') : 'none'})`);
+  // members who fight a lasting war against each other leave the bloc
+  if (nb1) { const [a, b] = nb1.m; S.wars.push([a, b, S.t - 24 * 10]); sim.refreshWars(G); wd.weeklyDiplomacy(G);
+    const still = S.blocs.find(x => x.id === nb1.id); check(!still || !(still.m.includes(a) && still.m.includes(b)), `a member at war with a fellow member leaves (${still ? still.m.length + ' left' : 'bloc dissolved'})`);
+    sim.makePeace(G, a, b); }
+  check(S.news.some(n => n.kind === 'bloc') && S.news.some(n => n.kind === 'war'), 'world news records blocs and wars');
+  check(wd.ruleBrief(G).length > 0, `a briefing of top stories can be built (${wd.ruleBrief(G)[0]})`);
+}
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
 console.log(`${days} days in ${ms} ms (${(ms / days).toFixed(1)} ms/day)`);
