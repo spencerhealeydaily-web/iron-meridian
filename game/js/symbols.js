@@ -15,7 +15,7 @@ export const AFF = {
 export function echelon(n) { return n >= 13 ? 'XXX' : n >= 7 ? 'XX' : n >= 4 ? 'X' : n >= 2 ? 'III' : 'II'; }
 
 // The type that best represents a stack: the most numerous, ties broken by combat weight.
-const WEIGHT = { armor: 9, mech: 8, artillery: 7, sof: 6, infantry: 5, airdef: 4, militia: 3, engineer: 2, bridging: 1.5, crane: 1, ropeway: 1, bomber: 9, fighter: 8, drone: 7, heli: 3, navy: 9, sub: 8, carrier: 10 };
+const WEIGHT = { armor: 9, mech: 8, artillery: 7, sof: 6, infantry: 5, airdef: 4, militia: 3, engineer: 2, bridging: 1.5, crane: 1, ropeway: 1, bomber: 9, fighter: 8, drone: 7, heli: 3, swarm: 6, loiter: 5, navy: 9, sub: 8, carrier: 10 };
 export function stackType(units) {
   const c = {}; for (const u of units) c[u.t] = (c[u.t] || 0) + 1;
   return Object.keys(c).sort((a, b) => c[b] - c[a] || (WEIGHT[b] || 0) - (WEIGHT[a] || 0))[0] || 'infantry';
@@ -51,6 +51,8 @@ function icon(ctx, t, cx, cy, w, h, col) {
     case 'fighter': txt('F'); break;
     case 'bomber': txt('B'); break;
     case 'drone': { ctx.beginPath(); ctx.moveTo(cx - w * 0.8, cy - h * 0.35); ctx.lineTo(cx, cy + h * 0.35); ctx.lineTo(cx + w * 0.8, cy - h * 0.35); ctx.stroke(); break; }
+    case 'swarm': { for (const dx of [-0.55, 0, 0.55]) { ctx.beginPath(); ctx.moveTo(cx + w * (dx - 0.3), cy - h * 0.25); ctx.lineTo(cx + w * dx, cy + h * 0.2); ctx.lineTo(cx + w * (dx + 0.3), cy - h * 0.25); ctx.stroke(); } break; }
+    case 'loiter': { ctx.beginPath(); ctx.moveTo(cx - w * 0.7, cy - h * 0.35); ctx.lineTo(cx, cy + h * 0.3); ctx.lineTo(cx + w * 0.7, cy - h * 0.35); ctx.stroke(); ctx.beginPath(); ctx.arc(cx, cy + h * 0.45, h * 0.13, 0, Math.PI * 2); ctx.fill(); break; }
     case 'navy': { ctx.beginPath(); ctx.moveTo(cx - w * 0.75, cy - h * 0.1); ctx.lineTo(cx + w * 0.75, cy - h * 0.1); ctx.lineTo(cx + w * 0.5, cy + h * 0.55); ctx.lineTo(cx - w * 0.5, cy + h * 0.55); ctx.closePath(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx, cy - h * 0.1); ctx.lineTo(cx, cy - h * 0.75); ctx.stroke(); break; }
     case 'carrier': { ctx.beginPath(); ctx.moveTo(cx - w * 0.85, cy + h * 0.1); ctx.lineTo(cx + w * 0.85, cy + h * 0.1); ctx.lineTo(cx + w * 0.6, cy + h * 0.5); ctx.lineTo(cx - w * 0.6, cy + h * 0.5); ctx.closePath(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx - w * 0.4, cy - h * 0.45); ctx.lineTo(cx + w * 0.4, cy - h * 0.45); ctx.moveTo(cx, cy - h * 0.7); ctx.lineTo(cx, cy - h * 0.15); ctx.stroke(); break; }
     case 'sub': { ctx.beginPath(); ctx.ellipse(cx, cy + h * 0.15, w * 0.8, h * 0.32, 0, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx - w * 0.1, cy - h * 0.15); ctx.lineTo(cx - w * 0.1, cy - h * 0.55); ctx.lineTo(cx + w * 0.25, cy - h * 0.55); ctx.lineTo(cx + w * 0.25, cy - h * 0.15); ctx.stroke(); break; }

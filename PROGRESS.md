@@ -915,3 +915,20 @@ instruction). Next: Phase 2, starting with ocean sea zones.
 - **Tests:** a strike out of range is refused; bombers strike; air defense blunts strikes
   and hits the bombers; interdiction halves movement; a fighter sweep wins air
   superiority. UI test `tests/ui/air.py`.
+
+## 2026-12-05: Session 26, v0.25 drone swarms and loitering munitions
+
+**Built:**
+- **Drone Swarm** unit (Drone Swarms tech): hp 40, about $0.12B, no air base needed,
+  800 km range.
+  - Swarms on a strike or interdiction divide the target's air defense by
+    1 + 0.25 × the number of swarms, for every friendly wing striking there.
+  - They lose 3% of strength an hour on mission and take extra hits from air defense.
+- **Loitering Munitions** unit (new tech `loiter1` after Strike Drones; drone powers start
+  with it): about $0.08B, no base, 700 km range.
+  - On a strike each one picks a single target by priority (air defense > artillery and
+    armor > ships > mech and engineering), deals about 45 damage, and is used up.
+  - Air defense shoots down 8% per launcher (at most 60%).
+- New map symbols; the AI recruits both, more at war.
+- **Tests:** swarms need no air base; loitering munitions hit air defense and artillery
+  first and are spent; a six-swarm escort cuts bomber losses to air defense by more than half.

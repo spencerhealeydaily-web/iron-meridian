@@ -16,6 +16,8 @@ export const UNITS = {
   sof:      { name: 'Special Forces',   cls: 'soft',  hp: 70,  atk: [9, 3, 0.5, 0],   def: 0.8,  spd: 160, cost: { money: 0.5, manpower: 2, steel: 1 },  days: 3,   upkeep: 0.003, tech: 'sof1',     sym: 'SOF' },
   fighter:  { name: 'Fighter Squadron', cls: 'air',   hp: 90,  atk: [2, 1, 12, 2],    def: 0.9,  spd: 1800,cost: { money: 2.5, manpower: 1, steel: 6, oil: 6 }, days: 5, upkeep: 0.015, tech: 'jet1',    sym: 'FTR', base: 'airbase' },
   drone:    { name: 'Strike Drones',    cls: 'air',   hp: 50,  atk: [7, 7, 0, 3],     def: 1.2,  spd: 900, cost: { money: 0.35, manpower: 0.5, steel: 2 }, days: 2, upkeep: 0.002, tech: 'drone1', sym: 'UAV', base: 'airbase' },
+  swarm:    { name: 'Drone Swarm',      cls: 'air',   hp: 40,  atk: [8, 6, 0, 2],     def: 1.4,  spd: 700, cost: { money: 0.12, manpower: 0.2, steel: 1 }, days: 1, upkeep: 0.0008, tech: 'drone2', sym: 'SWM', desc: 'Hundreds of cheap drones launched from trucks (no air base). Saturates air defense so every strike gets through better; spends itself as it strikes' },
+  loiter:   { name: 'Loitering Munitions', cls: 'air', hp: 30, atk: [10, 12, 0, 1],  def: 1.2,  spd: 600, cost: { money: 0.08, manpower: 0.1, steel: 0.5 }, days: 1, upkeep: 0.0004, tech: 'loiter1', sym: 'LM', desc: 'One-way attack drones: on a strike mission each one hunts a single high-value target (air defense, armor, artillery) and is used up' },
   bomber:   { name: 'Bomber Wing',      cls: 'air',   hp: 110, atk: [12, 10, 0, 6],   def: 1.0,  spd: 1500,cost: { money: 4, manpower: 1, steel: 8, oil: 10 }, days: 6, upkeep: 0.02, tech: 'bomber1',  sym: 'BMB', base: 'airbase' },
   navy:     { name: 'Naval Group',      cls: 'naval', hp: 220, atk: [5, 4, 6, 10],    def: 0.7,  spd: 650, cost: { money: 3, manpower: 4, steel: 20, oil: 8 }, days: 8, upkeep: 0.02, tech: 'navy1',   sym: 'NAV', base: 'port' },
   carrier:  { name: 'Carrier Strike Group', cls: 'naval', hp: 260, atk: [6, 6, 14, 8], def: 0.7, spd: 600, cost: { money: 9, manpower: 6, steel: 35, oil: 14 }, days: 14, upkeep: 0.05, tech: 'navy2', sym: 'CVN', base: 'port', desc: 'Its air wing strikes enemy forces on coasts within reach of its sea zone, and ships next to it. Coastal air defense shoots back' },
@@ -69,7 +71,8 @@ export const TECHS = [
   { id: 'drone1',  br: 'Air', name: 'Strike Drones',           cost: 35,  req: [],          eff: 'Unlocks Strike Drones' },
   { id: 'bomber1', br: 'Air', name: 'Strategic Bombers',       cost: 110, req: ['jet1'],    eff: 'Unlocks Bomber Wings' },
   { id: 'jet2',    br: 'Air', name: '5th-Gen Stealth',         cost: 200, req: ['jet1'],    eff: 'Air units +25% attack, harder to hit' },
-  { id: 'drone2',  br: 'Air', name: 'Drone Swarms',            cost: 120, req: ['drone1'],  eff: 'Drones +30% attack' },
+  { id: 'drone2',  br: 'Air', name: 'Drone Swarms',            cost: 120, req: ['drone1'],  eff: 'Unlocks Drone Swarms; drones +30% attack' },
+  { id: 'loiter1', br: 'Air', name: 'Loitering Munitions',     cost: 60,  req: ['drone1'],  eff: 'Unlocks Loitering Munitions (one-way attack drones)' },
   // Sea
   { id: 'navy1',   br: 'Sea', name: 'Blue-Water Navy',         cost: 60,  req: [],          eff: 'Unlocks Naval Groups' },
   { id: 'sub1',    br: 'Sea', name: 'Attack Submarines',       cost: 90,  req: ['navy1'],   eff: 'Unlocks Submarines' },
@@ -120,22 +123,22 @@ export const TECH_TIER = {
   5: [],
 };
 export const TECH_EXTRA = {
-  USA: ['bomber1', 'jet2', 'sub1', 'navy2', 'md1', 'md2', 'sat1', 'econ2', 'econ3', 'land2', 'armor2', 'land3', 'drone2', 'cyber2', 'dip2', 'med2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'energy1'],
-  RUS: ['bomber1', 'sub1', 'md1', 'md2', 'sat1', 'land2', 'armor2', 'cyber2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'econ1'],
-  CHN: ['bomber1', 'jet2', 'sub1', 'navy2', 'md1', 'sat1', 'econ2', 'econ3', 'land2', 'armor2', 'drone2', 'cyber2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'energy1'],
+  USA: ['loiter1', 'bomber1', 'jet2', 'sub1', 'navy2', 'md1', 'md2', 'sat1', 'econ2', 'econ3', 'land2', 'armor2', 'land3', 'drone2', 'cyber2', 'dip2', 'med2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'energy1'],
+  RUS: ['loiter1', 'bomber1', 'sub1', 'md1', 'md2', 'sat1', 'land2', 'armor2', 'cyber2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'econ1'],
+  CHN: ['loiter1', 'bomber1', 'jet2', 'sub1', 'navy2', 'md1', 'sat1', 'econ2', 'econ3', 'land2', 'armor2', 'drone2', 'cyber2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'energy1'],
   GBR: ['sub1', 'navy2', 'sat1', 'econ2', 'land2', 'armor2', 'cyber2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'md1'],
   FRA: ['sub1', 'navy2', 'sat1', 'econ2', 'land2', 'armor2', 'cyber2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'bomber1', 'md1'],
   IND: ['sub1', 'sat1', 'land2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'md1', 'navy1'],
   PAK: ['nuke1', 'nuke2', 'icbm', 'jet1', 'drone1'],
-  ISR: ['md1', 'md2', 'sat1', 'land2', 'armor2', 'land3', 'drone2', 'cyber2', 'nuke1', 'nuke2', 'icbm', 'jet2', 'sub1', 'econ2'],
+  ISR: ['loiter1', 'md1', 'md2', 'sat1', 'land2', 'armor2', 'land3', 'drone2', 'cyber2', 'nuke1', 'nuke2', 'icbm', 'jet2', 'sub1', 'econ2'],
   PRK: ['nuke1', 'nuke2', 'icbm', 'armor1', 'sub1', 'navy1', 'cyber2'],
   JPN: ['sub1', 'navy2', 'md1', 'md2', 'sat1', 'econ2', 'econ3', 'land2', 'armor2'],
   KOR: ['sub1', 'md1', 'sat1', 'econ2', 'econ3', 'land2', 'armor2'],
   DEU: ['econ2', 'land2', 'armor2', 'sub1', 'md1'],
-  TUR: ['drone2', 'land2', 'sub1'],
-  IRN: ['drone1', 'drone2', 'nuke1', 'ad1', 'sub1', 'navy1', 'cyber1', 'cyber2'],
+  TUR: ['loiter1', 'drone2', 'land2', 'sub1'],
+  IRN: ['loiter1', 'drone1', 'drone2', 'nuke1', 'ad1', 'sub1', 'navy1', 'cyber1', 'cyber2'],
   TWN: ['econ2', 'econ3', 'md1', 'ad1'],
-  UKR: ['drone1', 'drone2', 'ad1', 'land2'],
+  UKR: ['loiter1', 'drone1', 'drone2', 'ad1', 'land2'],
 };
 
 // Real mountain and high-altitude specialists (Alpine troops, Himalayan and Andean forces)

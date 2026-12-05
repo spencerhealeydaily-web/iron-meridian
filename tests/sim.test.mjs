@@ -484,6 +484,33 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   check(S.airsup?.[nl.id] === usa && aw.airFire(G, usa, nl.id) > 1 && aw.airFire(G, mex, nl.id) < 1, `US fighters win the skies over ${nl.n} (${S.airsup?.[nl.id] != null ? W.codes[S.airsup[nl.id]] : 'contested'}); Mexican fighters lost ${Math.round(100 - mf.u.reduce((t, u) => t + u.hp, 0) / 0.9)}%`);
   for (const a of [wing, foe, ftr, mf]) a.u = []; S.armies = S.armies.filter(a => a.u.length);
 }
+// drone swarms and loitering munitions: cheap, attritable strikes
+{
+  const { newArmy } = await import('../game/js/state.js'); const aw = await import('../game/js/airwar.js');
+  const usa = W.cidx.USA, mex = W.cidx.MEX; const war = () => { if (!atWar(G, usa, mex)) declareWar(G, usa, mex, 'test'); }; war();
+  let tx = null, nl = null; for (let p = 0; p < W.P && !nl; p++) if (S.prov.o[p] === mex) { const q = W.edges[p].find(e => !e.sea && S.prov.o[e.to] === usa); if (q) { nl = p; tx = q.to; } }
+  const clear = () => { for (const a of S.armies) if (a.loc === nl || a.loc === tx || a.mis?.p === nl) a.u = []; S.armies = S.armies.filter(a => a.u.length); }; clear();
+  check(!recruit(G, usa, tx, 'swarm').msg?.includes('Air Base'), 'drone swarms launch without an air base');
+  // loitering munitions go for the air defense first and are used up
+  const lm = newArmy(S, usa, tx, ['loiter', 'loiter', 'loiter']); const foe = newArmy(S, mex, nl, ['infantry', 'infantry', 'airdef', 'artillery']);
+  const r = aw.setMission(G, lm, 'strike', nl); war(); while (S.t % 24 === 0 || S.t % 24 === 23) advance(G, 1);
+  const here = S.armies.filter(a => a.loc === nl && a.o === mex).flatMap(a => a.u); const before = new Map(here.map(u => [u, u.hp])); aw.setMission(G, lm, 'strike', nl); advance(G, 1);
+  const lost = here.map(u => [u.t, before.get(u) - Math.max(0, u.hp)]);
+  const hiv = lost.filter(([t]) => t === 'airdef' || t === 'artillery').reduce((t, [, d]) => t + d, 0), inf = lost.filter(([t]) => t === 'infantry').reduce((t, [, d]) => t + d, 0);
+  check(r.ok && !S.armies.includes(lm) && hiv > inf, `loitering munitions hunt high-value targets and are spent (air defense/artillery −${Math.round(hiv)}, infantry −${Math.round(inf)})`);
+  // swarms saturate air defense: bombers lose less with a swarm flying alongside
+  const run = (withSwarm) => {
+    clear(); const f = newArmy(S, mex, nl, ['airdef', 'airdef', 'airdef', 'airdef', 'infantry']); const bw = newArmy(S, usa, tx, ['bomber', 'bomber']); const sw = withSwarm ? newArmy(S, usa, tx, ['swarm', 'swarm', 'swarm', 'swarm', 'swarm', 'swarm']) : null;
+    while (S.t % 24 === 0 || S.t % 24 > 18) advance(G, 1);
+    const b0 = bw.u.reduce((t, u) => t + u.hp, 0);
+    for (let h = 0; h < 4; h++) { war(); f.path = []; aw.setMission(G, bw, 'strike', nl); if (sw) aw.setMission(G, sw, 'strike', nl); advance(G, 1); }
+    const res = { bomberLoss: b0 - bw.u.reduce((t, u) => t + u.hp, 0), swarmLeft: sw ? sw.u.reduce((t, u) => t + u.hp, 0) / 240 : null };
+    for (const a of [f, bw, sw]) if (a) a.u = []; S.armies = S.armies.filter(a => a.u.length); return res;
+  };
+  const alone = run(false), sat = run(true);
+  check(sat.bomberLoss < alone.bomberLoss * 0.8 && sat.swarmLeft < 1, `a drone swarm saturates air defense (bomber losses ${alone.bomberLoss.toFixed(1)} → ${sat.bomberLoss.toFixed(1)}; swarm ${Math.round(sat.swarmLeft * 100)}% left)`);
+  clear();
+}
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
 console.log(`${days} days in ${ms} ms (${(ms / days).toFixed(1)} ms/day)`);

@@ -17,7 +17,8 @@ export const MISSIONS = {
   strike: { name: 'Strike', verb: 'striking', enemy: true, desc: 'Bomb enemy forces in the province. Air defense and enemy fighters there shoot back' },
   interdict: { name: 'Interdict', verb: 'interdicting', desc: 'Hit roads and railways: enemy armies move at half speed and take losses; enemy supply through here costs double' },
 };
-export const RANGE = { fighter: 1300, drone: 900, bomber: 4500, heli: 450 }; // km from base
+export const RANGE = { fighter: 1300, drone: 900, bomber: 4500, heli: 450, swarm: 800, loiter: 700 }; // km from base
+const PRIORITY = { airdef: 6, artillery: 5, armor: 5, carrier: 5, navy: 4, mech: 3, crane: 3, bridging: 3, engineer: 2 }; // what loitering munitions hunt first
 let emitFn = null; export function setAirEmitter(f) { emitFn = f; }
 const nm = (G, i) => G.W.countries[G.W.codes[i]]?.name || '?';
 const pn = (G, p) => G.W.provinces[p].n;
@@ -80,9 +81,11 @@ export function airMissions(G) {
   for (const a of M) {
     const k = a.mis.k; if (k !== 'strike' && k !== 'interdict') continue; const p = a.mis.p;
     const foes = S.armies.filter(x => x.loc === p && G.atWar(a.o, x.o));
-    const ad = foes.reduce((t, x) => t + x.u.filter(u => u.t === 'airdef').length, 0);
+    // drone swarms over the target saturate its air defense for everyone on our side striking there
+    const swarms = M.filter(b => b.mis.p === p && (b.mis.k === 'strike' || b.mis.k === 'interdict') && (b.o === a.o || G.allied(a.o, b.o))).reduce((t, b) => t + b.u.filter(u => u.t === 'swarm').length, 0);
+    const ad = foes.reduce((t, x) => t + x.u.filter(u => u.t === 'airdef').length, 0) / (1 + 0.25 * swarms);
     const owner = S.prov.o[p]; const deny = sup[p] != null && G.atWar(sup[p], a.o) ? 0.5 : 1; // flying into enemy-held skies
-    const pow = airUnits(a).reduce((t, u) => { const U = UNITS[u.t]; return t + (U.atk[0] + U.atk[1]) * 0.5 * (0.5 + 0.5 * u.hp / U.hp); }, 0) * (G.hasT(a.o, 'drone2') && a.u.some(u => u.t === 'drone') ? 1.2 : 1);
+    const pow = airUnits(a).filter(u => u.t !== 'loiter').reduce((t, u) => { const U = UNITS[u.t]; return t + (U.atk[0] + U.atk[1]) * 0.5 * (0.5 + 0.5 * u.hp / U.hp); }, 0) * (G.hasT(a.o, 'drone2') && a.u.some(u => u.t === 'drone') ? 1.2 : 1);
     const eff = Math.max(0.2, 1 - 0.12 * ad) * deny;
     if (k === 'strike' && foes.length) {
       const units = foes.flatMap(x => x.u.map(u => [x, u])); const per = pow * 0.3 * eff / units.length;
@@ -93,8 +96,18 @@ export function airMissions(G) {
       const moving = foes.filter(x => x.path.length); const units = moving.flatMap(x => x.u.map(u => [x, u]));
       for (const [, u] of units) { const d = pow * 0.12 * eff / units.length; u.hp -= d; hit(p, a.o, d); }
     }
+    // loitering munitions: each one picks a single high-value target and is used up
+    if (k === 'strike' && foes.length) for (const u of a.u) {
+      if (u.t !== 'loiter' || u.hp <= 0.5) continue;
+      const pool = foes.flatMap(x => x.u).filter(v => v.hp > 0.5); if (!pool.length) break;
+      const best = Math.max(...pool.map(v => PRIORITY[v.t] || 1)); const cand = pool.filter(v => (PRIORITY[v.t] || 1) === best); const v = cand[Math.floor(G.rnd() * cand.length)];
+      u.hp = 0; if (G.rnd() < Math.min(0.6, 0.08 * ad)) continue; // shot down on the way in
+      const d = 45 * (UNITS.loiter.atk[UNITS[v.t].cls === 'hard' ? 1 : 0] / 11) * UNITS[v.t].def; v.hp -= d; hit(p, a.o, d);
+    }
+    // swarms spend themselves as they strike
+    if (k === 'strike' || k === 'interdict') for (const u of a.u) if (u.t === 'swarm') u.hp -= UNITS.swarm.hp * 0.03;
     // losses to air defense on the ground
-    if (ad) for (const u of airUnits(a)) u.hp -= Math.min(5, 0.3 * ad) / airUnits(a).length;
+    if (ad) { const live = airUnits(a).filter(u => u.hp > 0.5); for (const u of live) u.hp -= Math.min(5, 0.3 * ad) / live.length * (u.t === 'swarm' ? 1.5 : 1); }
     if (a.o === S.player && a.mis.t === S.t - 1 && k === 'strike') addLog(S, 'war', `Your air wing is striking ${foes.length ? nm(G, foes[0].o) + ' forces' : 'targets'} in ${pn(G, p)}.`, { p });
   }
   if (hits.size) emitFn?.(G, { type: 'hits', hits: [...hits].map(([k, d]) => { const [p, o] = k.split('|').map(Number); return { loc: p, o, d }; }) });

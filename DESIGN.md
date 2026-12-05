@@ -207,3 +207,9 @@ about 1,300 km, drones 900 km, bombers 4,500 km. Missions resolve every hour.
   move, and doubles the cost of enemy supply through it.
 
 Air defense and enemy fighters make strikes costly. Moving a wing to a new base ends its mission.
+- **Drone swarms** (Drone Swarms tech) and **loitering munitions** (new Loitering Munitions
+  tech) are cheap, truck-launched air units that need no air base.
+  - A swarm striking a province saturates its air defense, so everything on its side striking
+    there gets through better. It wears itself out as it strikes.
+  - Each loitering munition on a strike hunts one high-value target and is used up. Air
+    defense comes first, then artillery and armor.

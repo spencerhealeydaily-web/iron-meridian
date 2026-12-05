@@ -153,7 +153,7 @@ export function pushMsg(G, nation, who, text, tag) {
 
 function pickUnit(G, i) {
   const n = G.S.nations[i];
-  const w = { militia: n.tier >= 4 ? 2 : 0, infantry: 4, mech: 3, armor: 2.5, artillery: 1.5, airdef: 1, drone: 1.5, fighter: 1, sof: 0.5, engineer: 0.4 };
+  const w = { militia: n.tier >= 4 ? 2 : 0, infantry: 4, mech: 3, armor: 2.5, artillery: 1.5, airdef: 1, drone: 1.5, fighter: 1, sof: 0.5, engineer: 0.4, swarm: enemiesOf(G, i).length ? 1 : 0.2, loiter: enemiesOf(G, i).length ? 1.2 : 0.2 };
   const bf = enemiesOf(G, i).length ? blockedFront(G, i) : null; // a mountain front needs engineers and lifting gear; a broken river, pontoons
   if (bf?.mountain) { w.engineer = 3; w.crane = 1.5; w.heli = 1; w.ropeway = 1; w.armor = 1; }
   if (bf?.river) w.bridging = 1.5;
