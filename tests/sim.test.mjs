@@ -493,8 +493,8 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   check(!recruit(G, usa, tx, 'swarm').msg?.includes('Air Base'), 'drone swarms launch without an air base');
   // loitering munitions go for the air defense first and are used up
   const lm = newArmy(S, usa, tx, ['loiter', 'loiter', 'loiter']); const foe = newArmy(S, mex, nl, ['infantry', 'infantry', 'airdef', 'artillery']);
-  const r = aw.setMission(G, lm, 'strike', nl); war(); while (S.t % 24 === 0 || S.t % 24 === 23) advance(G, 1);
-  const here = S.armies.filter(a => a.loc === nl && a.o === mex).flatMap(a => a.u); const before = new Map(here.map(u => [u, u.hp])); aw.setMission(G, lm, 'strike', nl); advance(G, 1);
+  war(); while (S.t % 24 === 0 || S.t % 24 === 23) advance(G, 1);
+  const here = S.armies.filter(a => a.loc === nl && a.o === mex).flatMap(a => a.u); const before = new Map(here.map(u => [u, u.hp])); const r = aw.setMission(G, lm, 'strike', nl); advance(G, 1);
   const lost = here.map(u => [u.t, before.get(u) - Math.max(0, u.hp)]);
   const hiv = lost.filter(([t]) => t === 'airdef' || t === 'artillery').reduce((t, [, d]) => t + d, 0), inf = lost.filter(([t]) => t === 'infantry').reduce((t, [, d]) => t + d, 0);
   check(r.ok && !S.armies.includes(lm) && hiv > inf, `loitering munitions hunt high-value targets and are spent (air defense/artillery −${Math.round(hiv)}, infantry −${Math.round(inf)})`);
