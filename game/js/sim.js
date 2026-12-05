@@ -3,6 +3,7 @@ import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL } from './
 import { rng, getB, setB, addLog, addNews, newArmy, fmtDate } from './state.js';
 import { weeklyDiplomacy, initBlocs } from './worlddip.js';
 import { initLeaders, weeklyPolitics, onAttacked } from './personality.js';
+import { unDaily, onWar, unSanctionLoss, closeVotes } from './un.js';
 import { aiDaily, aiOnWarDeclared, aiNuclearResponse } from './ai.js';
 import { armyMobility, moveMul, blockReason, exposed } from './terrain.js';
 import { tickOps } from './ops.js';
@@ -266,7 +267,7 @@ export function declareWar(G, a, b, reason) {
   for (let j = 0; j < W.N; j++) if (j !== a && j !== b) addOp(G, j, a, brokeNap ? -20 : -8);
   addLog(S, 'war', `${nm(G, a)} declared war on ${nm(G, b)}${reason ? ` — ${reason}` : ''}.`, { a, b });
   addNews(S, { kind: 'war', a, b, head: `${nm(G, a)} declares war on ${nm(G, b)}`, text: reason ? `${nm(G, a)} went to war ${reason}.` : '' });
-  emit(G, { type: 'war', a, b }); onAttacked(G, b, a);
+  emit(G, { type: 'war', a, b }); onAttacked(G, b, a); onWar(G, a, b);
   // defensive alliances
   for (const t of treatiesOf(G, b)) {
     if (t.type !== 'alliance') continue; const c = t.a === b ? t.b : t.a;
@@ -346,6 +347,7 @@ export function tick(G) {
   for (let p = 0; p < G.W.P; p++) if (S.prov.q[p].length) processQueue(G, p, 1);
   for (const m of S.missiles.filter(m => m.t1 <= S.t)) nukeImpact(G, m);
   tickMissiles(G);
+  if (S.un) closeVotes(G);
   S.missiles = S.missiles.filter(m => m.t1 > S.t);
   if (S.t % 24 === 0) daily(G);
   const h = S.t % 24;
@@ -566,6 +568,7 @@ function daily(G) {
   tickDepots(G); dailySupply(G, allied, (S2, p) => getB(S2, p, 'port') > 0);
   updateBlockades(G);
   if (S.t % (24 * 7) === 0) { weeklyDiplomacy(G); weeklyPolitics(G); } // blocs, demands, cables, elections: world news
+  unDaily(G); // UN votes, ceasefires, sanctions regimes, peacekeeping
   sabotageWorks(G, atWar);
   // upkeep
   const upk = new Array(N).fill(0), oilUse = new Array(N).fill(0);
@@ -576,7 +579,7 @@ function daily(G) {
     let mult = 1 + (hasT(n, 'econ1') ? 0.1 : 0) + (hasT(n, 'econ2') ? 0.1 : 0) + (hasT(n, 'econ3') ? 0.15 : 0);
     const trades = G.S.treaties.filter(t => t.type === 'trade' && (t.a === i || t.b === i)).length;
     mult += Math.min(0.3, trades * 0.03) * (hasT(n, 'dip2') ? 1.5 : 1) * (1 - (S.blk?.[i] || 0)); // blockaded ports carry less trade
-    mult -= blockadeLoss(G, i);
+    mult -= blockadeLoss(G, i) + unSanctionLoss(G, i);
     const sanc = (S.sanctions || []).filter(s => s[1] === i).length; mult -= Math.min(0.4, sanc * 0.04);
     for (const e of enemiesOf(G, i)) if (hasT(S.nations[e], 'cyber2')) mult -= 0.1;
     const gross = Math.max(0, A.money * mult); G._inc[i] = gross;

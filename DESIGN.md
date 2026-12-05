@@ -283,3 +283,21 @@ Leaders change in three ways:
 
 Changes appear in the world news, and the diplomacy panel shows each nation's leader and
 next election. Claude's leaders see their own outlook in their profile.
+
+## United Nations
+
+The Security Council is the five permanent members (with veto) and ten elected members,
+drawn every two years. A Council resolution needs nine yes votes and no veto; a General
+Assembly vote needs a simple majority. Votes stay open for three days.
+
+| Resolution | Body | Effect if it passes |
+|---|---|---|
+| Condemnation | Assembly | World opinion of the target falls; its stability dips |
+| Ceasefire | Council | Both sides are called to stop. Computer governments mostly comply (doves readily, hawks rarely). Defying it for 30 days brings a sanctions vote on the aggressor |
+| Sanctions regime | Council | Members cut trade with the target and its income falls 15%, for 180 days |
+| Peacekeeping | Council | Blue helmets on a border after a war, for 180 days. The AI won't attack across the line unless led by a hawk; anyone who does faces world outrage and a sanctions vote |
+
+Computer nations table condemnations and ceasefire demands after wars of aggression, and
+peacekeeping after long wars end. Nations vote by alliances, opinion, and their leader's
+outlook. The player can table any resolution and vote in the Assembly, and in the Council
+when they hold a seat.

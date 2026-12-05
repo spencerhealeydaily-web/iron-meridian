@@ -7,6 +7,7 @@ import { workProblem, startWork } from './works.js';
 import { setMission, missionProblem, clearMission, airRange } from './airwar.js';
 import { aiMissiles } from './missiles.js';
 import { trait, leaderOf } from './personality.js';
+import { guarded } from './un.js';
 import { UNITS, BUILDINGS, NUKES } from './data.js';
 import { getB, addLog } from './state.js';
 import {
@@ -122,6 +123,7 @@ function aiDiplomacy(G, i, myStr) {
   for (const j of nb) {
     if (atWar(G, i, j) || !S.nations[j].alive) continue;
     const o = op(G, i, j);
+    if (guarded(G, i, j) && leaderOf(G, i) !== 'hawk') continue; // UN peacekeepers on the border (only hawks would dare)
     if (o < -65) {
       let jStr = nationStrength(G, j);
       for (const t of S.treaties) if (t.type === 'alliance' && (t.a === j || t.b === j)) { const k = t.a === j ? t.b : t.a; jStr += nationStrength(G, k) * 0.6; }

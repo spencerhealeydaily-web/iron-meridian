@@ -1042,3 +1042,30 @@ instruction). Next: Phase 2, starting with ocean sea zones.
   power, and the next election.
 - **Tests:** leaders assigned; a dove prices peace cheaper than a hawk; trait ordering;
   an invaded dove turns hawk; an election after a losing war brings in a dove.
+
+## 2026-12-05: Session 31, v0.30 United Nations
+
+**Built** (`game/js/un.js`, a United Nations tab):
+- **Security Council:** the five permanent members plus ten elected members, re-drawn every
+  two years from nations with at least three provinces.
+- **Resolutions:** condemnation (Assembly majority), ceasefire, sanctions regime and
+  peacekeeping (Council: nine votes, no veto). Votes take three days and close hourly.
+- **Votes** (`voteOf`): alliances and strong opinions decide; otherwise the sponsor's
+  standing against the target's, the kind of resolution, and the leader's outlook (doves
+  lean yes, isolationists abstain).
+- **Effects:**
+  - condemnation: −5 opinion from non-allies, −2 stability;
+  - sanctions regime: members who voted yes cut trade, and the target's income falls 15%
+    for 180 days;
+  - ceasefire: the computer sides may make peace (by outlook); defying it for 30 days
+    brings a sanctions vote on the side that started the war;
+  - peacekeeping: a guarded line (`guarded()`) for 180 days. The AI won't cross it unless a
+    hawk leads; crossing it costs −20 opinion worldwide and triggers a sanctions vote.
+- **AI tabling:** condemnations 3–10 days into a war, ceasefire demands at 21–30 days,
+  peacekeeping after a war of 20+ days ends.
+- **UN tab:** the Council, votes under way with a projected tally and expected vetoes, your
+  vote, sanctions and missions in force, recent results, and a form to table a resolution.
+  A badge counts open votes you can cast. UN events go to the world news.
+- **Tests:** a 15-member Council; Russia vetoes sanctions on Belarus; sanctions on a nation
+  the world is furious with pass 15–0 and cut its income 15%; attacking across a UN line
+  brings outrage and a sanctions vote. UI test `tests/ui/un.py`.

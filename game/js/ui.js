@@ -9,6 +9,7 @@ import {
 import { neighborsOf } from './ai.js';
 import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing } from './claude.js';
 import { LEADERS, isDemocracy } from './personality.js';
+import { KINDS as UNK, P5, council, propose as unPropose, problem as unProblem, liveTally, regime, keepers } from './un.js';
 import { RES, PRICE, itemLabel, dealProblem, valueDeal, acceptCounter, dealText } from './negotiate.js';
 import { symbolURL, stackType, echelon } from './symbols.js';
 import { sfx, sound } from './sound.js';
@@ -34,9 +35,10 @@ const ICONS = {
   military: '<path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/>',
   nuclear: '<circle cx="12" cy="12" r="2"/><path d="M12 10l-3-6a9 9 0 0 1 6 0zm1.7 3l6.4.6a9 9 0 0 1-3 5.2zm-3.4 0l-3.4 5.8a9 9 0 0 1-3-5.2z"/>',
   log: '<path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/>',
+  un: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c-3 3-3 13 0 16M12 4c3 3 3 13 0 16"/>',
   news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/>',
 };
-const TABS = [['nation', 'Nation'], ['research', 'Research'], ['diplo', 'Diplomacy'], ['news', 'World news'], ['military', 'Military'], ['nuclear', 'Nuclear'], ['log', 'Log']];
+const TABS = [['nation', 'Nation'], ['research', 'Research'], ['diplo', 'Diplomacy'], ['news', 'World news'], ['un', 'United Nations'], ['military', 'Military'], ['nuclear', 'Nuclear'], ['log', 'Log']];
 
 export class UI {
   constructor(G, map, hooks) {
@@ -120,6 +122,7 @@ export class UI {
   renderBadges() {
     const S = this.G.S; const unread = Object.values(S.unread || {}).reduce((a, b) => a + b, 0) + (S.offers || []).length + (S.demands || []).length;
     const b = $('#dock [data-tab=diplo] .badge'); b.textContent = unread; b.classList.toggle('hidden', !unread);
+    const uv = (S.un?.res || []).filter(r => r.status === 'voting' && r.pv == null && (UNK[r.kind].body === 'GA' || (S.un.sc || []).includes(this.P))).length; const ub = $('#dock [data-tab=un] .badge'); if (ub) { ub.textContent = uv; ub.classList.toggle('hidden', !uv); }
     if (this.tab === 'news') S.newsSeen = (S.news || []).length; const nn = Math.min(99, (S.news || []).length - (S.newsSeen || 0)); const nb = $('#dock [data-tab=news] .badge'); if (nb) { nb.textContent = nn; nb.classList.toggle('hidden', nn <= 0); }
     for (const x of $('#dock').children) x.classList.toggle('on', x.dataset.tab === this.tab);
   }
@@ -535,7 +538,7 @@ export class UI {
   openTab(t) { this.tab = t; $('#drawer').classList.toggle('hidden', !t); if (t) { $('#drawer').scrollTop = 0; this.renderDrawer(); } this.renderBadges(); }
   openDiplo(i) { this.dip = i; const k = this.G.W.codes[i]; if (this.G.S.unread) delete this.G.S.unread[k]; this.openTab('diplo'); }
   renderDrawer() {
-    const el = $('#drawer'); const st = el.scrollTop; const f = { nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, news: this.newsHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, log: this.logHTML }[this.tab];
+    const el = $('#drawer'); const st = el.scrollTop; const f = { nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, news: this.newsHTML, un: this.unHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, log: this.logHTML }[this.tab];
     if (!f) return; const html = `<button class="x" data-act="closeTab" aria-label="Close">×</button>` + f.call(this);
     if (html !== this._dh) { el.innerHTML = html; this._dh = html; el.scrollTop = st; const th = el.querySelector('.thread'); if (th && this._scrollThread) { th.scrollTop = th.scrollHeight; this._scrollThread = false; } }
   }
@@ -628,6 +631,34 @@ export class UI {
     h += list.length ? list.map(n => `<div class="news ${n.kind}"><small>${esc(fmtDate(n.t))}</small><b>${esc(n.head)}</b>${n.text ? `<p>${esc(n.text)}</p>` : ''}${n.quote ? `<q>${esc(n.quote)}</q>` : ''}</div>`).join('') : '<p class="note">Nothing yet. Governments act on each other week by week.</p>';
     return h + `</div>`;
   }
+  // the United Nations: the Council, votes under way (and your vote), regimes in force, and tabling a resolution
+  unHTML() {
+    const G = this.G; const { S, W } = G; const P = this.P; const sc = council(G); const res = S.un?.res || [];
+    const nat = i => esc(nm(G, i));
+    let h = `<div class="kick">United Nations</div><h2 class="ttl">Security Council and General Assembly</h2>`;
+    h += `<div class="sec"><h3>Security Council</h3><p class="note">Permanent members (veto): ${P5.map(c => nat(W.cidx[c])).join(', ')}. Elected: ${sc.slice(5).map(nat).join(', ')}.${sc.includes(P) ? ' <b>You sit on the Council.</b>' : ''} A Council resolution needs nine votes and no veto.</p></div>`;
+    const voting = res.filter(r => r.status === 'voting');
+    h += `<div class="sec"><h3>Votes under way</h3>`;
+    if (!voting.length) h += `<p class="note">No votes at the moment.</p>`;
+    for (const r of voting) {
+      const v = liveTally(G, r); const K = UNK[r.kind]; const mine = K.body === 'GA' || sc.includes(P);
+      h += `<div class="opcard"><div class="row"><span><b>${esc(K.name)}</b>: ${nat(r.a)}${r.b != null ? ` / ${nat(r.b)}` : ''}</span><span>${K.body === 'SC' ? 'Council' : 'Assembly'}</span></div><p class="note">Tabled by ${nat(r.by)}${r.why ? ` ${esc(r.why)}` : ''}. Closes ${esc(fmtDate(r.due))}. Projected: ${v.yes.length} for, ${v.no.length} against, ${v.abst.length} abstaining${K.body === 'SC' && v.no.some(i => P5.includes(W.codes[i])) ? ` — <b style="color:var(--red)">veto expected (${v.no.filter(i => P5.includes(W.codes[i])).map(nat).join(', ')})</b>` : ''}.</p>`;
+      if (mine) h += `<div class="actions">${[[1, 'Vote for'], [-1, 'Against'], [0, 'Abstain']].map(([x, l]) => `<button class="mini${r.pv === x ? ' btn-blue' : ''}" data-act="unvote" data-id="${r.id}" data-v="${x}">${l}</button>`).join('')}</div>`;
+      h += `</div>`;
+    }
+    h += `</div><div class="sec"><h3>In force</h3>`;
+    const live = res.filter(r => r.status === 'passed' && (r.kind === 'sanctions' || r.kind === 'peacekeep') && r.until > S.t);
+    h += live.length ? live.map(r => `<div class="row"><span>${r.kind === 'sanctions' ? `Sanctions on ${nat(r.a)}` : `Peacekeepers between ${nat(r.a)} and ${nat(r.b)}`}</span><span>until ${esc(fmtDate(r.until))}</span></div>`).join('') : '<p class="note">No sanctions regimes or peacekeeping missions.</p>';
+    const past = res.filter(r => r.status !== 'voting').slice(-8).reverse();
+    if (past.length) h += `<h3 style="margin-top:8px">Recent votes</h3>` + past.map(r => `<div class="row"><span>${esc(UNK[r.kind].name)}: ${nat(r.a)}${r.b != null ? ` / ${nat(r.b)}` : ''}</span><span>${r.status === 'vetoed' ? `vetoed by ${nat(r.veto)}` : r.status} ${r.votes ? `(${r.votes.yes}–${r.votes.no})` : ''}</span></div>`).join('');
+    // table a resolution
+    const f = this._unf ||= { k: 'condemn', a: null, b: null }; const opts = sel => W.codes.map((c, i) => i).filter(i => S.nations[i].alive).sort((x, y) => nm(G, x).localeCompare(nm(G, y))).map(i => `<option value="${i}" ${sel === i ? 'selected' : ''}>${nat(i)}</option>`).join('');
+    const why = f.a == null ? 'Choose a target' : unProblem(G, P, f.k, f.a, f.b);
+    h += `</div><div class="sec"><h3>Table a resolution</h3><div class="dadd"><select data-in="unk">${Object.entries(UNK).map(([k, K]) => `<option value="${k}" ${f.k === k ? 'selected' : ''}>${esc(K.name)}</option>`).join('')}</select></div><p class="note">${esc(UNK[f.k].desc)}</p>`;
+    h += `<div class="dadd"><select data-in="una"><option value="">${UNK[f.k].two ? 'First nation…' : 'Target…'}</option>${opts(f.a)}</select>${UNK[f.k].two ? `<select data-in="unb"><option value="">Second nation…</option>${opts(f.b)}</select>` : ''}</div>`;
+    h += `<div class="actions"><button class="btn-blue" data-act="unprop" ${why ? `disabled title="${esc(why)}"` : ''}>Table it</button>${why && f.a != null ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
+    return h;
+  }
   militaryHTML() {
     const { S, W } = this.G; const mine = S.armies.filter(a => a.o === this.P);
     let h = `<div class="kick">Military</div><h2 class="ttl">${mine.reduce((s, a) => s + a.u.length, 0)} units in ${mine.length} formations</h2>`;
@@ -665,6 +696,7 @@ export class UI {
   onDrawerInput(e) {
     const t = e.target;
     if (t.dataset.bud) { const n = this.me; const k = t.dataset.bud; let v = +t.value / 100; const others = ['res', 'dev', 'wel'].filter(x => x !== k).reduce((s, x) => s + n.budget[x], 0); v = Math.min(v, 0.9 - others); n.budget[k] = Math.max(0, v); const lab = t.previousElementSibling?.lastElementChild; if (lab) lab.textContent = Math.round(n.budget[k] * 100) + '%'; }
+    if (t.dataset.in === 'unk' || t.dataset.in === 'una' || t.dataset.in === 'unb') { const f = this._unf ||= { k: 'condemn', a: null, b: null }; const v = t.value; if (t.dataset.in === 'unk') f.k = v; else f[t.dataset.in.slice(2)] = v === '' ? null : +v; this._dh = null; this.renderDrawer(); return; }
     if (t.dataset.in === 'dq') { this._dq = t.value; const pos = t.selectionStart; this._dh = null; this.renderDrawer(); const inp = $('#drawer input[data-in=dq]'); if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); } }
     if (t.id === 'msgBox') this._draft = t.value;
   }
@@ -705,6 +737,8 @@ export class UI {
       }
       case 'deal': this.dealModal(i); return;
       case 'nf': this._nf = b.dataset.k; break;
+      case 'unvote': { const r = (S.un?.res || []).find(x => x.id === +b.dataset.id); if (r) r.pv = +b.dataset.v; break; }
+      case 'unprop': { const f = this._unf; r = unPropose(G, P, f.k, f.a, f.b, ''); if (r.ok) { sfx('order'); this.toast(r.msg); r.r.pv = 1; this._unf = { k: f.k, a: null, b: null }; } break; }
       case 'brief': { this.busy = true; this._dh = null; this.renderDrawer(); try { await briefing(G); } finally { this.busy = false; } this._dh = null; this.renderDrawer(); return; }
       case 'consult': {
         this.busy = true; this._dh = null; this.renderDrawer();

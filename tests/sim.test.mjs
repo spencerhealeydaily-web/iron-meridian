@@ -596,6 +596,28 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   check(L.type === 'dove' && L.elect > S.t, `voters throw out a losing war government (${L.type}, next election in ${Math.round((L.elect - S.t) / 24)} days)`);
   core.forEach((p, k) => S.prov.o[p] = o0[k]); sim.makePeace(G, P, a); L.type = t0;
 }
+// the United Nations: council, votes, vetoes, sanctions regimes, peacekeeping
+{
+  const un = await import('../game/js/un.js'); const sim = await import('../game/js/sim.js');
+  const sc = un.council(G); check(sc.length === 15 && un.P5.every(c => sc.includes(W.cidx[c])), `a 15-member Security Council with the five permanent members`);
+  // a sanctions vote on Russia's ally Belarus: Russia vetoes
+  const blr = W.cidx.BLR; const r1 = un.propose(G, W.cidx.USA, 'sanctions', blr, null, 'test');
+  advance(G, 73); check(r1.ok && r1.r.status === 'vetoed' && W.codes[r1.r.veto] === 'RUS', `sanctions on Belarus: ${r1.r.status}${r1.r.veto != null ? ' by ' + W.codes[r1.r.veto] : ''}`);
+  // a sanctions vote on a nation no permanent member protects passes, and costs it income
+  const N = W.N; const tgt = W.codes.map((c, i) => i).find(i => i !== P && S.nations[i].alive && !sc.includes(i) && W.coreProvs[i].length > 2 && !un.P5.some(c => sim.allied(G, W.cidx[c], i)) && S.nations[i].lead);
+  for (let j = 0; j < N; j++) if (j !== tgt) { S.op[j * N + tgt] = -50; } // the world is furious with it
+  const r2 = un.propose(G, W.cidx.FRA, 'sanctions', tgt, null, 'test'); advance(G, 73);
+  check(r2.ok && r2.r.status === 'passed' && un.unSanctionLoss(G, tgt) === 0.15, `UN sanctions on ${W.countries[W.codes[tgt]].name} pass (${r2.r.votes.yes}-${r2.r.votes.no}) and cut its income 15%`);
+  // peacekeepers: attacking across their line brings outrage and a sanctions vote
+  const [x, y] = [W.cidx.ARM, W.cidx.AZE]; if (atWar(G, x, y)) sim.makePeace(G, x, y);
+  const pk = { id: 999, kind: 'peacekeep', a: y, b: x, by: x, t: S.t, status: 'passed', until: S.t + 24 * 100 }; S.un.res.push(pk);
+  check(un.guarded(G, y, x), 'blue helmets guard the Armenia–Azerbaijan line');
+  const o0 = sim.op(G, W.cidx.FRA, y); declareWar(G, y, x, 'test');
+  check(sim.op(G, W.cidx.FRA, y) < o0 - 15 && S.un.res.some(r => r.kind === 'sanctions' && r.a === y && r.status === 'voting'), 'attacking across a UN line brings world outrage and a sanctions vote');
+  sim.makePeace(G, y, x); pk.until = S.t;
+  // the AI tables a condemnation after a war of aggression
+  check(S.un.res.some(r => r.kind === 'condemn') || S.news.some(n => n.kind === 'un'), 'UN votes appear in the world news');
+}
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
 console.log(`${days} days in ${ms} ms (${(ms / days).toFixed(1)} ms/day)`);

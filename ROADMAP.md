@@ -66,7 +66,7 @@ before starting any item here.
 - [x] Negotiation screen: multi-item deals (provinces, money, resources, treaties, tech sharing) with counter-offers from Claude
 - [x] AI-to-AI diplomacy: blocs form and break, AI nations message each other, and the player sees world news
 - [x] AI personalities: leader profiles (hawk, dove, opportunist, isolationist) that shift with events and elections
-- [ ] United Nations: resolutions, votes, sanctions regimes, peacekeeping missions
+- [x] United Nations: resolutions, votes, sanctions regimes, peacekeeping missions
 - [ ] Espionage: spy networks, intel on enemy armies and arsenals, sabotage, uncovering plots
 - [ ] Cyber warfare: attacks on infrastructure and economy, and cyber defense tech
 - [ ] Internal politics: stability, protests, elections (democracies), coups (unstable states), and war weariness
