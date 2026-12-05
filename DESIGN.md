@@ -341,3 +341,27 @@ Nations with Cyber Defense research can attack another nation's networks, in war
 - **Attribution:** attacks can be traced back, failures more often. Attribution costs opinion,
   more in peacetime, and makes the news.
 - **AI:** computer nations attack their enemies and, with Cyber Offense, sometimes bitter rivals.
+
+## Home front
+
+Stability moves toward a target built from several parts:
+- welfare spending and research perks;
+- wars and war weariness;
+- sanctions (and UN regimes), blockades, and occupied homeland;
+- debt, protests, and an election mandate or a hostile parliament.
+
+The Nation tab lists each part. **War weariness** grows while at war, faster with losses and
+occupied homeland, and fades in peace.
+
+**Protests:** below 35% stability, protests break out in the largest cities and cut their
+output by 30%. Below 20% they become riots: output falls by half and GDP shrinks.
+
+**Elections:** democracies vote every four years, including the player's. Approval comes from
+stability, war weariness and the treasury.
+- A win gives a mandate: +6 stability for six months.
+- A loss gives a hostile parliament: −15 stability at once, then −6 stability and −10%
+  research for six months.
+
+**Coups:** unstable autocracies (below 20%) risk a coup, more so when losing a war. A
+computer nation gets a new junta. For the player, a coup purges a fifth of the army and
+loots the treasury.

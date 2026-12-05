@@ -69,7 +69,7 @@ before starting any item here.
 - [x] United Nations: resolutions, votes, sanctions regimes, peacekeeping missions
 - [x] Espionage: spy networks, intel on enemy armies and arsenals, sabotage, uncovering plots
 - [x] Cyber warfare: attacks on infrastructure and economy, and cyber defense tech
-- [ ] Internal politics: stability, protests, elections (democracies), coups (unstable states), and war weariness
+- [x] Internal politics: stability, protests, elections (democracies), coups (unstable states), and war weariness
 - [ ] Peace deals: annex provinces, puppets, reparations, demilitarized zones
 - [ ] **CHECKPOINT:** playtest diplomacy depth
 

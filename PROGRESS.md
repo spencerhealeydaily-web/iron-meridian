@@ -1135,3 +1135,28 @@ The full sim, terrain and UI suites pass, at about 110–160 ms per game day.
 
 **Next:** Internal politics (stability, protests, elections for the player, coups, war
 weariness), then Peace deals, then the diplomacy checkpoint.
+
+## 2026-12-05: Session 34, v0.33 internal politics
+
+**Built** (`game/js/politics.js`):
+- **Stability target** (`stabParts`): base 42; welfare; Cyber Defense and the med3 research
+  perk; −4 per war; war weariness ×0.3; sanctions (−8 more under a UN regime); blockade;
+  occupied homeland; debt; protests; mandate or lame duck. It replaces the old one-line formula.
+- **War weariness** (`n.ww`): grows by 0.12 a day at war, plus losses (via `noteLosses` from
+  combat) and occupied homeland; falls by 0.6 a day in peace.
+- **Protests and riots** (`S.prot`):
+  - they start in the largest cities below 35% stability, more often the lower it goes;
+  - protests last 6 days at ×0.7 output; riots (below 20%) last 10 days at ×0.5 output and
+    shrink GDP by 0.5% a day;
+  - they show as orange or red "!" markers on the map, in the player's log, and in the news
+    for other nations.
+- **Player elections** for democracies every four years (`approval()`). A win gives a 180-day
+  mandate (+6). A loss costs −15 stability and gives 180 days of hostile parliament (−6
+  stability, −10% research).
+- **Coups:** weekly in autocracies below 20% stability (3%, or 6% when losing a war). A new
+  outlook takes over at 40% stability; for the player, about 20% of units are purged and 10%
+  of the treasury is lost.
+- **Nation tab:** a Home front section with stability, its target and causes, a war
+  weariness bar, protests, the next election with approval, and mandate or parliament status.
+- **Tests:** war weariness grows; target parts; riots at low stability; an unpopular
+  democratic government loses its election; a coup in Myanmar.

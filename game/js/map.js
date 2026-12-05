@@ -8,6 +8,7 @@ import { opProgress, STAGES } from './ops.js';
 import { airRange, kmScale, isAir } from './airwar.js';
 import { MISSILES } from './missiles.js';
 import { seen } from './spy.js';
+import { protestIn } from './politics.js';
 import { atWar, allied, hasTreaty, op, armyDomain, findPath, extendMove, pathDays, displayProg, armyStrength, routeBlock } from './sim.js';
 
 const TAU = Math.PI * 2;
@@ -343,6 +344,7 @@ export class MapView {
       const last = W.provinces[a.path[a.path.length - 1]]; ctx.beginPath(); ctx.arc(last.x, last.y, 3.5 / k, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
     }
     this.drawAir(ctx, k, now);
+    if (S.prot) for (const [p, x] of Object.entries(S.prot)) { if (x.until <= S.t) continue; const q = W.provinces[+p]; ctx.beginPath(); ctx.arc(q.x, q.y + 6 / k, 4 / k, 0, TAU); ctx.fillStyle = x.riot ? '#d2473b' : '#e0a526'; ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `700 ${6 / k}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', q.x, q.y + 6.3 / k); } // protests and riots
     // screen space overlays
     ctx.setTransform(d, 0, 0, d, 0, 0);
     this.drawLabels(ctx);

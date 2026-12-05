@@ -9,6 +9,8 @@ import {
 import { neighborsOf } from './ai.js';
 import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing } from './claude.js';
 import { LEADERS, isDemocracy } from './personality.js';
+import { stabParts, approval, protestIn } from './politics.js';
+import { unSanctionLoss } from './un.js';
 import { ATTACKS, attackProblem, cyberAttack, chance as cyChance, fundDefense, defense as cyDefense, effectsOn } from './cyber.js';
 import { OPS, level as spyLevel, ci as ciLevel, seen, knowsArsenal, fundNetwork, fundProblem, fundCI, opChance, opProblem as spyProblem, runOp } from './spy.js';
 import { KINDS as UNK, P5, council, propose as unPropose, problem as unProblem, liveTally, regime, keepers } from './un.js';
@@ -551,6 +553,16 @@ export class UI {
     let h = `<div class="kick">Your nation</div><h2 class="ttl">${esc(nm(this.G, this.P))}</h2>`;
     h += `<div class="row"><span>GDP</span><span>$${fmtB((d.gdp || 0) / 1000)}/yr</span></div><div class="row"><span>Population</span><span>${fmtPop(d.pop || 0)}</span></div><div class="row"><span>Provinces</span><span>${d.provs || 0}</span></div>`;
     h += `<div class="row"><span>Gross income</span><span>$${fmtB(inc)}/day</span></div><div class="row"><span>Military strength</span><span>${Math.round(nationStrength(this.G, this.P))}</span></div><div class="row"><span>Stability</span><span>${Math.round(n.stab)}%</span></div>`;
+    { const G = this.G; const P = this.P; const wars = enemiesOf(G, P).length; const sanc = (S.sanctions || []).filter(x => x[1] === P).length; const sp = stabParts(G, P, { wars, sanc, unSanc: unSanctionLoss(G, P) > 0 });
+      const prots = W.coreProvs[P].filter(p => protestIn(S, p));
+      h += `<div class="sec"><h3>Home front</h3><div class="row"><span>Stability</span><span>${Math.round(n.stab)}% → heading for ${Math.round(sp.target)}%</span></div>`;
+      h += `<p class="note">${sp.parts.map(([k, v]) => `${esc(k)} ${v > 0 ? '+' : ''}${v}`).join(' · ')}</p>`;
+      h += `<div class="row"><span>War weariness</span><span>${Math.round(n.ww || 0)} / 100</span></div><div class="hp" style="margin:2px 0 6px"><i style="width:${Math.round(n.ww || 0)}%;background:var(--red)"></i></div>`;
+      if (prots.length) h += `<p class="note" style="color:var(--red)">${prots.map(p => `${protestIn(S, p).riot ? 'Riots' : 'Protests'} in ${esc(W.provinces[p].n)}`).join(' · ')}: output there is cut until they end.</p>`;
+      if (isDemocracy(G, P) && n.lead?.elect != null) h += `<div class="row"><span>Next election</span><span>${esc(fmtDate(n.lead.elect))} · approval ${Math.round(approval(G, P) * 100)}%</span></div>`;
+      else h += `<p class="note">No elections. Below 20% stability, unstable autocracies risk a coup, and a coup purges the army.</p>`;
+      if (n.mandate > S.t) h += `<p class="note">Fresh electoral mandate until ${esc(fmtDate(n.mandate))}.</p>`; if (n.lameDuck > S.t) h += `<p class="note" style="color:var(--red)">Hostile parliament until ${esc(fmtDate(n.lameDuck))}: research −10%.</p>`;
+      h += `<p class="note">Stability scales the output of every province. Below 35% protests break out in the largest cities, and below 20% they turn to riots.</p></div>`; }
     { const hit = effectsOn(this.G, this.P); h += `<div class="sec"><h3>Cyber defense</h3><div class="row"><span>Defense strength</span><span>${cyDefense(this.G, this.P).toFixed(1)}</span></div>${hit.length ? `<p class="note" style="color:var(--red)">Under attack: ${hit.map(f => `${esc(ATTACKS[f.k].name.toLowerCase())} until ${esc(fmtDate(f.until))}`).join('; ')}.</p>` : ''}<p class="note">Cyber Defense and Hardened Networks research raise it; funding adds a temporary boost.</p><div class="actions"><button class="mini" data-act="cydef">Reinforce cyber defenses ($0.3B)</button></div></div>`; }
     h += `<div class="sec"><h3>Counterintelligence</h3><div class="row"><span>Chance-weighted protection</span><span>${Math.round(ciLevel(this.G, this.P) * 100)}%</span></div><p class="note">Slows foreign spy networks and uncovers their plots. Cyber Defense research raises it; funding raises it further for a while.</p><div class="actions"><button class="mini" data-act="cifund">Fund counterintelligence ($0.3B)</button></div></div>`;
     h += `<div class="sec"><h3>National budget</h3><p class="note">Shares of gross income. What's left goes to the treasury for construction, recruitment and upkeep.</p>`;

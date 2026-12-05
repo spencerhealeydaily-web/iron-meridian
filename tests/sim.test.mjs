@@ -649,6 +649,24 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   for (let d = 0; d < 6; d++) advance(G, 24);
   check(!cy.effectsOn(G, b).some(f => f.a === a), 'cyber damage wears off after a few days');
 }
+// internal politics: war weariness, protests, the player's elections, coups
+{
+  const pol = await import('../game/js/politics.js'); const sim = await import('../game/js/sim.js');
+  const a = W.codes.map((c, i) => i).find(i => i !== P && S.nations[i].alive && W.coreProvs[i].length >= 4 && !sim.enemiesOf(G, i).length);
+  const n = S.nations[a]; n.ww = 0; pol.homeFront(G, a, 1); pol.homeFront(G, a, 1);
+  check(n.ww > 0, `war weariness grows at war (${n.ww.toFixed(2)})`);
+  const parts = pol.stabParts(G, a, { wars: 1 }); check(parts.parts.some(([k]) => k === 'War weariness' || k === 'Wars'), `stability target lists its causes (${parts.parts.map(x => x[0]).join(', ')})`);
+  n.stab = 10; const r0 = G.rnd; G.rnd = () => 0.01; pol.homeFront(G, a, 1); G.rnd = r0;
+  const pr = W.coreProvs[a].find(p => pol.protestIn(S, p)); check(pr != null && pol.protestFactor(S, pr) < 1, `riots break out at low stability (${pr != null ? W.provinces[pr].n : 'none'}, output ×${pr != null ? pol.protestFactor(S, pr) : 1})`);
+  // the player's election: lose it with low approval
+  const me = S.nations[P]; const st0 = me.stab; me.lead.elect = S.t; me.stab = 15; me.ww = 80; G.rnd = () => 0.99; pol.weeklyHomeFront(G); G.rnd = r0;
+  const isDem = (await import('../game/js/personality.js')).isDemocracy(G, P);
+  check(!isDem || (me.lameDuck > S.t && me.lead.elect > S.t), `an unpopular government loses its election (${isDem ? (me.lameDuck > S.t ? 'lost' : 'won') : 'not a democracy'})`);
+  me.stab = st0; me.ww = 0; me.lameDuck = 0;
+  // a coup in an unstable autocracy
+  const au = W.cidx.MMR; const L0 = S.nations[au].lead.type; pol.coup(G, au);
+  check(S.nations[au].lead.type !== L0 && S.news.some(x => x.head === `Coup in ${W.countries.MMR.name}`), `a coup topples the government of Myanmar (${L0} → ${S.nations[au].lead.type})`);
+}
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
 console.log(`${days} days in ${ms} ms (${(ms / days).toFixed(1)} ms/day)`);
