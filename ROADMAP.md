@@ -78,7 +78,7 @@ before starting any item here.
 - [x] Early warning satellites and radar, plus false-alarm events
 - [x] Second-strike survivability: SSBN patrols, road-mobile launchers, hardened silos
 - [x] Escalation ladder: tactical vs strategic weapons, and AI escalation reasoning via Claude
-- [ ] Nuclear winter (global production penalty when many detonations happen)
+- [x] Nuclear winter (global production penalty when many detonations happen)
 - [ ] Non-proliferation: inspections, the NPT, sanctions for programs, and secret programs uncovered by spies
 - [ ] Arms control treaties: caps, reductions, verification
 

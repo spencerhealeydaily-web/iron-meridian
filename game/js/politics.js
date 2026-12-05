@@ -7,6 +7,7 @@
 //  - Unstable autocracies face coups: a new leader takes power; for the player, the army is purged
 import { addLog, addNews } from './state.js';
 import { isDemocracy, LEADERS } from './personality.js';
+import { winterStab } from './nuclear.js';
 
 const nm = (G, i) => G.W.countries[G.W.codes[i]]?.name || '?';
 let emitFn = null; export function setPoliticsEmitter(f) { emitFn = f; }
@@ -25,6 +26,7 @@ export function stabParts(G, i, ctx = {}) {
     ['Sanctions', -3 * (ctx.sanc ?? 0) - (ctx.unSanc ? 8 : 0)], ['Blockade', -Math.round((S.blk?.[i] || 0) * 12)],
     ['Occupied homeland', -Math.round(occ * 40)], ['Debt crisis', n.money < 0 ? -15 : 0], ['Protests', -Math.min(12, nProt * 3)],
     ['Election mandate', n.mandate > S.t ? 6 : n.lameDuck > S.t ? -6 : 0],
+    ['Nuclear winter', winterStab(G)],
   ].filter(([, v]) => v);
   return { parts, target: Math.max(5, Math.min(100, parts.reduce((t, [, v]) => t + v, 0))) };
 }

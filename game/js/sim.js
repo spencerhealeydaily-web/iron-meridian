@@ -7,7 +7,7 @@ import { unDaily, onWar, unSanctionLoss, closeVotes } from './un.js';
 import { spyDaily, setSpyEmitter } from './spy.js';
 import { stabParts, homeFront, protestFactor, weeklyHomeFront, noteLosses, setPoliticsEmitter } from './politics.js';
 import { peaceDaily, puppetsOf, masterOf } from './peace.js';
-import { initDoctrine, firstUseBlocked, noteUse, doctrineOf, detection, weeklyAlarms, alarmTick, counterforce, raise, rungOf } from './nuclear.js';
+import { initDoctrine, firstUseBlocked, noteUse, doctrineOf, detection, weeklyAlarms, alarmTick, counterforce, raise, rungOf, addSoot, winterFactor, winterDaily } from './nuclear.js';
 import { cyberDaily, setCyberEmitter, cyberIncomeLoss, cyberFire, cyberSpeed } from './cyber.js';
 import { aiDaily, aiOnWarDeclared, aiNuclearResponse } from './ai.js';
 import { armyMobility, moveMul, blockReason, exposed } from './terrain.js';
@@ -353,7 +353,7 @@ function nukeImpact(G, m, fxDelay = 0) {
     S.armies = S.armies.filter(ar => (ar.u = ar.u.filter(u => u.hp > 1)).length);
     tn.stab = Math.max(0, tn.stab - 6); S.casualties = (S.casualties || 0) + dead;
     addLog(S, 'nuke', `☢ Tactical detonation at ${pn(G, p)}: ${killed} units destroyed, ${fmtPop(dead)} civilians killed${intercepted ? `, ${intercepted} intercepted` : ''}.`, { a: m.a, b: to, p });
-    S.fx.push({ type: 'nuke', p, at: Date.now() + fxDelay, hits: hits * 0.3 });
+    S.fx.push({ type: 'nuke', p, at: Date.now() + fxDelay, hits: hits * 0.3 }); addSoot(G, p, hits, 'tactical');
   } else if (hits > 0) {
     const s = Math.sqrt(hits);
     const dead = Math.round(S.prov.pop[p] * Math.min(0.7, 0.15 * s));
@@ -368,7 +368,7 @@ function nukeImpact(G, m, fxDelay = 0) {
     tn.stab = Math.max(0, tn.stab - 15);
     S.casualties = (S.casualties || 0) + dead;
     addLog(S, 'nuke', `☢ Detonation over ${pn(G, p)}: ${fmtPop(dead)} killed${intercepted ? `, ${intercepted} warhead${intercepted > 1 ? 's' : ''} intercepted` : ''}.`, { a: m.a, b: to, p });
-    S.fx.push({ type: 'nuke', p, at: Date.now() + fxDelay, hits });
+    S.fx.push({ type: 'nuke', p, at: Date.now() + fxDelay, hits }); addSoot(G, p, hits, 'strategic');
   } else addLog(S, 'nuke', `All ${m.w} warheads aimed at ${pn(G, p)} were intercepted.`, { a: m.a, b: to, p });
   emit(G, { type: 'nuke-impact', a: m.a, to, p, hits });
   aiNuclearResponse(G, m.a, to, hits, m.y);
@@ -619,10 +619,10 @@ function daily(G) {
     mult -= blockadeLoss(G, i) + unSanctionLoss(G, i) + cyberIncomeLoss(G, i);
     const sanc = (S.sanctions || []).filter(s => s[1] === i).length; mult -= Math.min(0.4, sanc * 0.04);
     for (const e of enemiesOf(G, i)) if (hasT(S.nations[e], 'cyber2')) mult -= 0.1;
-    const gross = Math.max(0, A.money * mult); G._inc[i] = gross;
+    const wf = winterFactor(G); const gross = Math.max(0, A.money * mult * wf); G._inc[i] = gross; // nuclear winter shrinks every economy
     const b = n.budget; const free = Math.max(0, 1 - b.res - b.dev - b.wel);
     n.money += gross * free - upk[i];
-    n.steel += A.steel; n.oil += A.oil - oilUse[i] * (hasT(n, 'energy1') ? 0.7 : 1); n.uranium += A.uranium;
+    n.steel += A.steel * wf; n.oil += A.oil * wf - oilUse[i] * (hasT(n, 'energy1') ? 0.7 : 1); n.uranium += A.uranium;
     n.manpower = Math.min(Math.max(n.manpower, A.mpCap), n.manpower + A.mp);
     const rpMult = (1 + (hasT(n, 'econ2') ? 0.1 : 0) + (hasT(n, 'econ3') ? 0.2 : 0)) * (n.lameDuck > S.t ? 0.9 : 1); // a hostile parliament
     const rpGain = (8 * Math.sqrt(gross * b.res) + A.labs * 1.5 + 0.3) * rpMult;
@@ -654,6 +654,7 @@ function daily(G) {
     if ((a.sup ?? 1) < 0.5) continue; // out of supply: no recovery
     for (const u of a.u) u.hp = Math.min(maxHP(n, u.t), u.hp + maxHP(n, u.t) * h / 100);
   }
+  winterDaily(G);
   peaceDaily(G, { sendHome: a => { a.path = []; if (!moveArmy(G, a, S.nations[a.o].cap).ok) a.loc = S.nations[a.o].cap; }, strength: i => nationStrength(G, i) }); // reparations, tribute, DMZs, puppets breaking free
   // opinion drift toward baseline; soft power
   const op0 = S.op0;

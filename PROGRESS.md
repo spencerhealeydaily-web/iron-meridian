@@ -1277,3 +1277,16 @@ nuke modal):
   and the target's doctrine and second strike.
 - **Tests:** a tactical strike wipes out an army and spares 97% of the city; rung 2 is
   recorded; a hawk escalates; a planned "none" holds fire.
+
+## 2026-12-05: Session 41, v0.39 nuclear winter
+
+**Built** (`nuclear.js`):
+- **Soot index** `S.nw`: raised by every detonation (city size and yield matter); decays
+  ×0.997 − 0.005 a day.
+- **Effects:**
+  - `winterFactor` (1 − (soot − 20)/150, floor 0.4) scales every nation's gross income,
+    steel and oil;
+  - `winterStab` (down to −15) is a part of the stability target;
+  - a grey overlay on the map, growing with soot;
+  - news and log entries at 20, 60 and 120.
+- **Tests:** 30 burning cities bring winter (output ×0.43, stability −15); news; incomes fall.

@@ -752,6 +752,17 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   check(S.nations[c].warheads === pw && S.log.some(l => /chosen not to answer/.test(l.msg)), 'a leader who decided not to escalate holds fire');
   S.escPlan = {}; sim.makePeace(G, a, b); sim.makePeace(G, d, c);
 }
+// nuclear winter: soot from burning cities shrinks every economy
+{
+  const nu = await import('../game/js/nuclear.js'); const sim = await import('../game/js/sim.js');
+  const nw0 = S.nw || 0; const big = W.provinces.filter(q => q.id < W.P).sort((x, y) => S.prov.pop[y.id] - S.prov.pop[x.id]).slice(0, 30);
+  for (const q of big) nu.addSoot(G, q.id, 3, 'strategic');
+  check(S.nw > 60 && nu.winterFactor(G) < 0.8 && nu.winterStab(G) < 0, `30 burning cities bring nuclear winter (soot ${S.nw.toFixed(0)}, output ×${nu.winterFactor(G).toFixed(2)}, stability ${nu.winterStab(G)})`);
+  check(S.news.some(n => /Nuclear winter/.test(n.head)), 'the world hears of it');
+  const inc0 = sim.dailyIncome(G, P); while (S.t % 24 !== 23) advance(G, 1); advance(G, 1);
+  check(sim.dailyIncome(G, P) < inc0 || inc0 === 0, `incomes fall (${inc0.toFixed(2)} → ${sim.dailyIncome(G, P).toFixed(2)})`);
+  S.nw = nw0;
+}
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
 console.log(`${days} days in ${ms} ms (${(ms / days).toFixed(1)} ms/day)`);

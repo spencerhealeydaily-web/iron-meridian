@@ -109,3 +109,16 @@ export function ruleResponse(G, who, attacker, lvl, lead) {
 }
 // Claude's plan for a leader, if fresh (set by claude.js escalationPlans when the player orders a strike)
 export function plannedResponse(G, who) { const p = G.S.escPlan?.[who]; return p && G.S.t - p.t <= 24 ? p : null; }
+
+// ---------- nuclear winter ----------
+// Cities burning after strategic strikes put soot into the stratosphere (S.nw). Past 20, harvests fail and
+// economies everywhere shrink; it takes years to clear.
+export const NW_START = 20;
+export function addSoot(G, p, hits, yld) { const S = G.S; const before = S.nw || 0; S.nw = before + (yld === 'tactical' ? 0.1 : S.prov.pop[p] > 1e6 ? 1 : 0.4) * hits; announce(G, before, S.nw); }
+export function winterFactor(G) { const x = (G.S.nw || 0) - NW_START; return x > 0 ? Math.max(0.4, 1 - x / 150) : 1; }
+export function winterStab(G) { const x = (G.S.nw || 0) - NW_START; return x > 0 ? -Math.min(15, Math.round(x / 5)) : 0; }
+function announce(G, a, b) {
+  const S = G.S; for (const [t, head, text] of [[NW_START, 'Nuclear winter: the skies darken', 'Smoke from burning cities is spreading through the upper atmosphere. Temperatures are falling and harvests are failing worldwide.'], [60, 'Nuclear winter deepens', 'Crops fail across the northern hemisphere. Economies everywhere are contracting sharply.'], [120, 'A global famine', 'The world economy has collapsed to a fraction of its size. It will take years to recover.']])
+    if (a < t && b >= t) { addNews(S, { kind: 'nuclear', head, text }); addLog(S, 'nuke', `${head}: ${text}`); }
+}
+export function winterDaily(G) { const S = G.S; if (S.nw) { S.nw = Math.max(0, S.nw * 0.997 - 0.005); if (S.nw < 0.01) S.nw = 0; } }

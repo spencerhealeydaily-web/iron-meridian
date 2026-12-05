@@ -344,6 +344,7 @@ export class MapView {
       const last = W.provinces[a.path[a.path.length - 1]]; ctx.beginPath(); ctx.arc(last.x, last.y, 3.5 / k, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
     }
     this.drawAir(ctx, k, now);
+    if ((S.nw || 0) > 20) { ctx.save(); ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.fillStyle = `rgba(60,58,55,${Math.min(0.45, ((S.nw || 0) - 20) / 200)})`; ctx.fillRect(0, 0, this.vw, this.vh); ctx.restore(); } // nuclear winter darkens the world
     if (S.prot) for (const [p, x] of Object.entries(S.prot)) { if (x.until <= S.t) continue; const q = W.provinces[+p]; ctx.beginPath(); ctx.arc(q.x, q.y + 6 / k, 4 / k, 0, TAU); ctx.fillStyle = x.riot ? '#d2473b' : '#e0a526'; ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `700 ${6 / k}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', q.x, q.y + 6.3 / k); } // protests and riots
     // screen space overlays
     ctx.setTransform(d, 0, 0, d, 0, 0);

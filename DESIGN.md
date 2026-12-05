@@ -436,3 +436,10 @@ Computer leaders answer at a rung of their choosing:
 When the player orders a nuclear strike and Claude is on, the target and its nuclear-armed
 allies first decide their answer with Claude: none, tactical, military targets, cities, or
 peace. They also issue a public statement.
+
+**Nuclear winter.** Strategic hits put soot into the stratosphere: 1 per warhead on a city of
+over a million, 0.4 elsewhere, 0.1 for tactical weapons. Soot clears slowly, over years.
+- Past 20 soot, every nation's money, steel and oil output shrinks, down to 40% at worst.
+- Stability falls by up to 15.
+- The map darkens.
+- The news marks the thresholds: darkening skies, a deepening winter, then global famine.
