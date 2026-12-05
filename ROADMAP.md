@@ -70,7 +70,7 @@ before starting any item here.
 - [x] Espionage: spy networks, intel on enemy armies and arsenals, sabotage, uncovering plots
 - [x] Cyber warfare: attacks on infrastructure and economy, and cyber defense tech
 - [x] Internal politics: stability, protests, elections (democracies), coups (unstable states), and war weariness
-- [ ] Peace deals: annex provinces, puppets, reparations, demilitarized zones
+- [x] Peace deals: annex provinces, puppets, reparations, demilitarized zones
 - [ ] **CHECKPOINT:** playtest diplomacy depth
 
 ## Phase 4: Nuclear strategy depth

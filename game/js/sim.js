@@ -6,6 +6,7 @@ import { initLeaders, weeklyPolitics, onAttacked } from './personality.js';
 import { unDaily, onWar, unSanctionLoss, closeVotes } from './un.js';
 import { spyDaily, setSpyEmitter } from './spy.js';
 import { stabParts, homeFront, protestFactor, weeklyHomeFront, noteLosses, setPoliticsEmitter } from './politics.js';
+import { peaceDaily, puppetsOf, masterOf } from './peace.js';
 import { cyberDaily, setCyberEmitter, cyberIncomeLoss, cyberFire, cyberSpeed } from './cyber.js';
 import { aiDaily, aiOnWarDeclared, aiNuclearResponse } from './ai.js';
 import { armyMobility, moveMul, blockReason, exposed } from './terrain.js';
@@ -97,6 +98,7 @@ export function findPath(G, a, dest, opts = {}) {
     if (p >= W.P) return !(opts.noSea && dom === 'land'); // open sea: fleets sail it, armies cross it on transports (noSea: stay on land)
     if (dom === 'naval' && !W.provinces[p].coast) return false;
     if (dom === 'naval') return true; // navies sail anywhere along coasts
+    if (dom === 'land' && S.peace?.dmz?.[p] && S.peace.dmz[p].o === a.o && S.peace.dmz[p].until > S.t) return false; // a demilitarized zone of our own
     return canPass(G, a.o, S.prov.o[p]);
   };
   if (!okNode(dest)) return null;
@@ -272,6 +274,8 @@ export function declareWar(G, a, b, reason) {
   addLog(S, 'war', `${nm(G, a)} declared war on ${nm(G, b)}${reason ? ` — ${reason}` : ''}.`, { a, b });
   addNews(S, { kind: 'war', a, b, head: `${nm(G, a)} declares war on ${nm(G, b)}`, text: reason ? `${nm(G, a)} went to war ${reason}.` : '' });
   emit(G, { type: 'war', a, b }); onAttacked(G, b, a); onWar(G, a, b);
+  for (const q of puppetsOf(G, a)) if (q !== b && !atWar(G, q, b)) declareWar(G, q, b, `following ${nm(G, a)} into war`); // puppets follow their master
+  for (const q of puppetsOf(G, b)) if (q !== a && !atWar(G, q, a)) declareWar(G, a, q, `as ${nm(G, b)}'s puppet`);
   // defensive alliances
   for (const t of treatiesOf(G, b)) {
     if (t.type !== 'alliance') continue; const c = t.a === b ? t.b : t.a;
@@ -623,6 +627,7 @@ function daily(G) {
     if ((a.sup ?? 1) < 0.5) continue; // out of supply: no recovery
     for (const u of a.u) u.hp = Math.min(maxHP(n, u.t), u.hp + maxHP(n, u.t) * h / 100);
   }
+  peaceDaily(G, { sendHome: a => { a.path = []; if (!moveArmy(G, a, S.nations[a.o].cap).ok) a.loc = S.nations[a.o].cap; }, strength: i => nationStrength(G, i) }); // reparations, tribute, DMZs, puppets breaking free
   // opinion drift toward baseline; soft power
   const op0 = S.op0;
   for (let k = 0; k < S.op.length; k++) { const d = op0[k] - S.op[k]; if (d) S.op[k] += Math.abs(d) < 1 ? d : Math.round(d * 0.02) || Math.sign(d); }

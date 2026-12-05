@@ -8,6 +8,7 @@ import { setMission, missionProblem, clearMission, airRange } from './airwar.js'
 import { aiMissiles } from './missiles.js';
 import { trait, leaderOf } from './personality.js';
 import { guarded } from './un.js';
+import { aiTerms, masterOf } from './peace.js';
 import { UNITS, BUILDINGS, NUKES } from './data.js';
 import { getB, addLog } from './state.js';
 import {
@@ -92,7 +93,7 @@ export function aiDaily(G, i) {
       const w = S.wars.find(w => (w[0] === i && w[1] === e) || (w[0] === e && w[1] === i)); const days = (S.t - w[2]) / 24;
       if (e === S.player) continue; // handled through diplomacy with the player
       const ratio = myStr / (nationStrength(G, e) + 1);
-      if (days > 12 && (ratio < 0.5 || (ratio < 2 && days > 40)) && G.rnd() < 0.08 * trait(G, i, 'peace')) makePeace(G, i, e); // doves settle sooner
+      if (days > 12 && (ratio < 0.5 || (ratio < 2 && days > 40)) && G.rnd() < 0.08 * trait(G, i, 'peace')) { makePeace(G, i, e); if (ratio < 0.5) aiTerms(G, e, i); } // doves settle sooner; the loser pays
     }
     // desperate nuclear use
     if (n.warheads > 0 && nukeDelivery(G, i)) {
@@ -123,6 +124,7 @@ function aiDiplomacy(G, i, myStr) {
   for (const j of nb) {
     if (atWar(G, i, j) || !S.nations[j].alive) continue;
     const o = op(G, i, j);
+    if (masterOf(G, i) != null) continue; // puppets don't start wars of their own
     if (guarded(G, i, j) && leaderOf(G, i) !== 'hawk') continue; // UN peacekeepers on the border (only hawks would dare)
     if (o < -65) {
       let jStr = nationStrength(G, j);

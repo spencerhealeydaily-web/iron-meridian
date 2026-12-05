@@ -10,6 +10,7 @@ import { neighborsOf } from './ai.js';
 import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing } from './claude.js';
 import { LEADERS, isDemocracy } from './personality.js';
 import { stabParts, approval, protestIn } from './politics.js';
+import { masterOf, puppetsOf, reparationsOf } from './peace.js';
 import { unSanctionLoss } from './un.js';
 import { ATTACKS, attackProblem, cyberAttack, chance as cyChance, fundDefense, defense as cyDefense, effectsOn } from './cyber.js';
 import { OPS, level as spyLevel, ci as ciLevel, seen, knowsArsenal, fundNetwork, fundProblem, fundCI, opChance, opProblem as spyProblem, runOp } from './spy.js';
@@ -618,6 +619,7 @@ export class UI {
     let h = `<button data-act="back" style="min-height:30px;padding:2px 10px">← All nations</button><div class="kick" style="margin-top:8px">${esc(W.countries[W.codes[i]].sub || W.countries[W.codes[i]].cont)}</div><h2 class="ttl">${esc(nm(this.G, i))}</h2><div>${this.relPill(i)} ${n.warheads ? `<span class="pill">Nuclear power</span>` : ''}</div>`;
     const me = S.lastDaily?.[P] || {};
     h += `<div class="sec cmp"><span></span><b>Them</b><b>You</b><span>GDP</span><span>$${fmtB((d.gdp || 0) / 1000)}</span><span>$${fmtB((me.gdp || 0) / 1000)}</span><span>Military</span><span>${Math.round(nationStrength(this.G, i))}</span><span>${Math.round(nationStrength(this.G, P))}</span><span>Warheads</span><span>${knowsArsenal(this.G, P, i) ? n.warheads : '?'}</span><span>${this.me.warheads}</span><span>Stability</span><span>${Math.round(n.stab)}%</span><span>${Math.round(this.me.stab)}%</span></div>`;
+    { const m = masterOf(this.G, i), pp = puppetsOf(this.G, i), rp = reparationsOf(this.G, i); if (m != null || pp.length || rp.length) h += `<div class="sec"><h3>Peace terms in force</h3>${m != null ? `<div class="row"><span>Puppet of</span><span>${esc(nm(this.G, m))}</span></div>` : ''}${pp.length ? `<div class="row"><span>Puppets</span><span>${pp.map(x => esc(nm(this.G, x))).join(', ')}</span></div>` : ''}${rp.map(r => `<div class="row"><span>Reparations ${r.from === i ? 'to' : 'from'} ${esc(nm(this.G, r.from === i ? r.to : r.from))}</span><span>${Math.round(r.share * 100)}% of income until ${esc(fmtDate(r.until))}</span></div>`).join('')}</div>`; }
     if (n.lead) { const L = LEADERS[n.lead.type]; h += `<div class="sec"><h3>Leadership</h3><div class="row"><span>Outlook</span><span><b>${esc(L.name)}</b></span></div><p class="note">${esc(L.desc[0].toUpperCase() + L.desc.slice(1))}.${n.lead.since ? ` In power since ${esc(fmtDate(n.lead.since))}.` : ''} ${isDemocracy(this.G, i) && n.lead.elect != null ? `Next election ${esc(fmtDate(n.lead.elect))}.` : 'No free elections.'}</p></div>`; }
     const tr = treatiesOf(this.G, i).filter(t => t.a === P || t.b === P);
     h += `<div class="sec"><h3>With you</h3><div class="row"><span>Their opinion of you</span><span>${op(this.G, i, P)}</span></div>${tr.map(t => `<div class="row"><span>${TREATY_NAME[t.type]}</span><span><button data-act="cancelT" data-t="${t.type}" style="min-height:26px;padding:1px 8px;font-size:12px">Cancel</button></span></div>`).join('')}`;
@@ -796,6 +798,10 @@ export class UI {
       const n = S.nations[from];
       h += `<div class="dadd"><select id="${side}Res">${RES.map(r => `<option value="${r}">${r === 'money' ? `Money ($B, has ${fmtB(n.money)})` : `${r[0].toUpperCase() + r.slice(1)} (has ${Math.round(n[r]).toLocaleString()})`}</option>`).join('')}</select><input id="${side}Amt" type="number" min="0" step="any" placeholder="amount"><button class="mini" data-m="addres" data-side="${side}">Add</button></div>`;
       const po = provOpts(from, to); if (po.length) h += `<div class="dadd"><select id="${side}Prov">${po.map(([id, far, n2]) => `<option value="${id}">${esc(n2)}${far ? '' : ' (border)'}</option>`).join('')}</select><button class="mini" data-m="addprov" data-side="${side}">Add province</button></div>`;
+      if (war) { const has = k => d[side].some(it => it.k === k); const bord = W.provinces.filter(q => q.id < W.P && S.prov.o[q.id] === from && W.edges[q.id].some(e => S.prov.o[e.to] === to) && !d[side].some(it => it.k === 'dmz' && it.p === q.id)).slice(0, 80);
+        h += `<div class="dadd"><b style="font-size:12px;align-self:center">Peace terms:</b>${has('puppet') ? '' : `<button class="mini" data-m="addpup" data-side="${side}" title="Becomes a puppet: tribute, alliance, follows its master to war">Puppet state</button>`}</div>`;
+        if (!has('repar')) h += `<div class="dadd"><select id="${side}Rep">${[0.05, 0.1, 0.2, 0.3].map(v => `<option value="${v}">${v * 100}% of income</option>`).join('')}</select><button class="mini" data-m="addrep" data-side="${side}">Reparations (1 year)</button></div>`;
+        if (bord.length) h += `<div class="dadd"><select id="${side}Dmz">${bord.map(q => `<option value="${q.id}">${esc(q.n)}</option>`).join('')}</select><button class="mini" data-m="adddmz" data-side="${side}">Demilitarize</button></div>`; }
       const to2 = techOpts(from, to); if (to2.length) h += `<div class="dadd"><select id="${side}Tech">${to2.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select><button class="mini" data-m="addtech" data-side="${side}">Share tech</button></div>`;
       return h + `</div>`;
     };
@@ -820,6 +826,10 @@ export class UI {
       if (k === 'addres') { const r = $(`#${side}Res`).value, a = +$(`#${side}Amt`).value; if (a > 0) { const ex = d[side].find(x => x.k === r); if (ex) ex.v += a; else d[side].push({ k: r, v: a }); } }
       if (k === 'addprov') d[side].push({ k: 'prov', p: +$(`#${side}Prov`).value });
       if (k === 'addtech') d[side].push({ k: 'tech', id: $(`#${side}Tech`).value });
+      if (k === 'addpup') d[side].push({ k: 'puppet' });
+      if (k === 'addrep') d[side].push({ k: 'repar', v: +$(`#${side}Rep`).value });
+      if (k === 'adddmz') d[side].push({ k: 'dmz', p: +$(`#${side}Dmz`).value });
+      if (['addpup', 'addrep', 'adddmz'].includes(k) && !d.terms.includes('peace')) d.terms.push('peace');
       if (k === 'term') { const t = b.dataset.t; if (b.checked) { if (!d.terms.includes(t)) d.terms.push(t); } else d.terms = d.terms.filter(x => x !== t); }
       if (k === 'takecounter') { const r = acceptCounter(G, ai, D.resp.counter); sfx(r.ok ? 'build' : 'error'); this.toast(r.msg, !r.ok); if (r.ok) { this.closeModal(); this._deal = null; this.map.ownersChanged(); this._dh = null; this.renderDrawer(); this.renderTop(); return; } }
       if (k === 'editcounter') { D.d = D.resp.counter; D.resp = null; }

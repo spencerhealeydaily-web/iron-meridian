@@ -585,7 +585,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const L = S.nations[a].lead; const t0 = L.type; const op0 = S.op[a * W.N + P]; S.op[a * W.N + P] = 0; // an alliance they don't want yet
   L.type = 'hawk'; const vh = ng.valueDeal(G, a, { give: [], get: [], terms: ['alliance'] }).days; L.type = 'dove'; const vd = ng.valueDeal(G, a, { give: [], get: [], terms: ['alliance'] }).days; S.op[a * W.N + P] = op0;
   check(vd > vh, `a dove is easier to bring into a treaty than a hawk (${vd.toFixed(0)} vs ${vh.toFixed(0)} days)`); declareWar(G, P, a, 'test');
-  check(ps.trait(G, a, 'war') < 1 && (L.type = 'hawk', ps.trait(G, a, 'war') > 1), 'hawks are readier for war than doves');
+  L.type = 'dove'; check(ps.trait(G, a, 'war') < 1 && (L.type = 'hawk', ps.trait(G, a, 'war') > 1), 'hawks are readier for war than doves');
   sim.makePeace(G, P, a);
   // invasion rallies a dove nation behind a war government
   L.type = 'dove'; const r0 = G.rnd; G.rnd = () => 0.01; ps.onAttacked(G, a, P); G.rnd = r0;
@@ -666,6 +666,34 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   // a coup in an unstable autocracy
   const au = W.cidx.MMR; const L0 = S.nations[au].lead.type; pol.coup(G, au);
   check(S.nations[au].lead.type !== L0 && S.news.some(x => x.head === `Coup in ${W.countries.MMR.name}`), `a coup topples the government of Myanmar (${L0} → ${S.nations[au].lead.type})`);
+}
+// peace deals: puppets, reparations, demilitarized zones, terms imposed by computer winners
+{
+  const ng = await import('../game/js/negotiate.js'); const pc = await import('../game/js/peace.js'); const sim = await import('../game/js/sim.js'); const { newArmy } = await import('../game/js/state.js');
+  const a = W.codes.map((c, i) => i).find(i => i !== P && S.nations[i].alive && W.coreProvs[i].length >= 6 && !sim.enemiesOf(G, i).length && pc.masterOf(G, i) == null && !pc.puppetsOf(G, i).length && !sim.allied(G, i, P));
+  const myCore = W.coreProvs[P]; const myO = myCore.map(p => S.prov.o[p]); myCore.forEach(p => S.prov.o[p] = P); // our own homeland in our hands for this test
+  if (!atWar(G, P, a)) declareWar(G, P, a, 'test');
+  const core = W.coreProvs[a].filter(p => p !== S.nations[a].cap); const o0 = core.map(p => S.prov.o[p]); core.slice(0, Math.ceil(core.length * 0.7)).forEach(p => S.prov.o[p] = P); // a rout
+  const dz = W.coreProvs[a].find(p => S.prov.o[p] === a && p !== S.nations[a].cap) ?? S.nations[a].cap;
+  const deal = { give: [], get: [{ k: 'puppet' }, { k: 'repar', v: 0.2 }], terms: ['peace'] };
+  check(ng.dealProblem(G, a, { give: [], get: [{ k: 'puppet' }], terms: [] }), 'a puppet needs a peace treaty');
+  const v = ng.valueDeal(G, a, deal); const r = await ng.proposeDeal(G, a, deal, '', null);
+  check(r.decision === 'accept' && pc.masterOf(G, a) === P && !atWar(G, P, a), `a routed nation accepts puppet status and reparations to end the war (${r.decision}, ${v.days.toFixed(0)} days)`);
+  const m0 = S.nations[P].money; while (S.t % 24 !== 23) advance(G, 1); const ma = S.nations[P].money; advance(G, 1);
+  check(pc.reparationsOf(G, a).length === 1, 'reparations are in force for a year');
+  // the puppet follows its master into war
+  const x = W.codes.map((c, i) => i).find(i => i !== P && i !== a && S.nations[i].alive && !atWar(G, P, i) && !sim.allied(G, P, i) && !sim.allied(G, a, i));
+  S.peace.puppets[a] = P; declareWar(G, P, x, 'test'); check(atWar(G, a, x), `the puppet joins its master's war on ${W.countries[W.codes[x]].name}`); sim.makePeace(G, P, x); sim.makePeace(G, a, x);
+  // a demilitarized zone: its owner's armies leave and cannot return
+  pc.applyPeaceItem(G, a, P, { k: 'dmz', p: dz }); const sol = newArmy(S, a, dz, ['infantry']); while (S.t % 24 !== 23) advance(G, 1); advance(G, 2);
+  const back = sim.findPath(G, { o: a, loc: S.nations[a].cap, u: [{ t: 'infantry', hp: 100 }], path: [] }, dz);
+  check(sol.loc !== dz || sol.path.length > 0, `armies leave the demilitarized ${W.provinces[dz].n}`); check(!back || dz === S.nations[a].cap, 'and cannot march back in');
+  core.forEach((p, k) => S.prov.o[p] = o0[k]); myCore.forEach((p, k) => S.prov.o[p] = myO[k]); delete S.peace.puppets[a]; S.peace.repar = []; S.peace.dmz = {};
+  // computer winners impose terms
+  const w2 = W.cidx.RUS, l2 = W.codes.map((c, i) => i).find(i => i !== P && i !== a && S.nations[i].alive && W.coreProvs[i].length >= 3 && pc.masterOf(G, i) == null && !pc.puppetsOf(G, i).length);
+  const c2 = W.coreProvs[l2]; const o2 = c2.map(p => S.prov.o[p]); c2.forEach(p => { if (p !== S.nations[l2].cap) S.prov.o[p] = w2; });
+  pc.aiTerms(G, w2, l2); check(pc.masterOf(G, l2) === w2, `Russia makes a routed ${W.countries[W.codes[l2]].name} its puppet`);
+  c2.forEach((p, k) => S.prov.o[p] = o2[k]); delete S.peace.puppets[l2];
 }
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;

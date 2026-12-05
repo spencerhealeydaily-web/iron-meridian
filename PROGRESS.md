@@ -1160,3 +1160,33 @@ weariness), then Peace deals, then the diplomacy checkpoint.
   weariness bar, protests, the next election with approval, and mandate or parliament status.
 - **Tests:** war weariness grows; target parts; riots at low stability; an unpopular
   democratic government loses its election; a coup in Myanmar.
+
+## 2026-12-05: Session 35, v0.34 peace deals
+
+**Built** (`game/js/peace.js`, plus negotiation and UI wiring):
+- **New deal items:** puppet, reparations (5–30%) and demilitarized zone. They need a peace
+  treaty in the same deal (adding one ticks peace automatically).
+- **Puppets** (`S.peace.puppets`):
+  - 8% of income in daily tribute;
+  - they join their master's wars, and an attack on a puppet brings in its master;
+  - the AI won't start wars while a puppet;
+  - weekly 8% chance to break free when stability is above 50 and the master is less than
+    1.6× stronger.
+- **Reparations:** the share of gross income is paid daily for 365 days.
+- **Demilitarized zones:** for 730 days the owner's armies are sent home and pathfinding
+  won't let them back in.
+- **Valuation:**
+  - `desperation()` = occupied homeland × 800 − own occupation of the enemy × 300, plus
+    weakness, in days of income;
+  - a losing side no longer charges for the peace treaty itself;
+  - puppet status costs 250 days, reparations share × 365, a DMZ 12.
+- **Claude** negotiates in the same grammar (puppet, reparations with a share, demilitarize
+  with a province name).
+- **AI-to-AI:** when a losing computer nation makes peace, the winner takes reparations, or
+  makes it a puppet if more than 60% of its homeland is lost.
+- **UI:** "Peace terms" controls in the deal editor when at war (Puppet state, reparations
+  share, demilitarize a border province), and a "Peace terms in force" section in the
+  diplomacy panel.
+- **Tests:** a puppet needs a peace treaty; a routed nation accepts puppet status and
+  reparations; reparations in force; a puppet joins its master's war; a DMZ empties and
+  can't be re-entered; Russia makes a routed nation its puppet. UI test `tests/ui/peace.py`.

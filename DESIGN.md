@@ -365,3 +365,17 @@ stability, war weariness and the treasury.
 **Coups:** unstable autocracies (below 20%) risk a coup, more so when losing a war. A
 computer nation gets a new junta. For the player, a coup purges a fifth of the army and
 loots the treasury.
+
+## Peace deals
+
+A peace treaty is negotiated like any other deal. Conquered provinces stay with whoever
+holds them unless the deal returns them. The losing side can also give:
+- **Puppet status:** it pays 8% of its income as tribute, follows its master into every
+  war, and cannot start wars of its own. It may break free when it grows stable and strong
+  relative to its master.
+- **Reparations:** 5–30% of its income for a year.
+- **Demilitarized zones:** border provinces where its armies may not stand for two years.
+
+A side that is being routed (much of its homeland occupied, or far weaker) values ending the
+war highly and accepts harsh terms. Computer nations impose terms on each other too:
+reparations after a clear defeat, or puppet status after a rout.
