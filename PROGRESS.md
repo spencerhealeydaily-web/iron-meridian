@@ -932,3 +932,29 @@ instruction). Next: Phase 2, starting with ocean sea zones.
 - New map symbols; the AI recruits both, more at war.
 - **Tests:** swarms need no air base; loitering munitions hit air defense and artillery
   first and are spent; a six-swarm escort cuts bomber losses to air defense by more than half.
+
+## 2026-12-05: Session 27, v0.26 missile system expansion
+
+**Built** (`game/js/missiles.js`):
+- **Three conventional missiles** with new research (Strategic branch): Cruise Missiles
+  (`cm1`, which all high-income nations start with), Tactical Ballistic Missiles (`srbm1`)
+  and Hypersonic Weapons (`hyp1`). The major powers and the regional missile states start
+  with the ones they field.
+- **Arsenal:** `n.msl` stocks are built from the Strategic tab (cost in money and steel).
+- **Firing:** from any province the nation holds, if within range (ballistic is global with
+  Ballistic Missiles), at forces or at infrastructure.
+  - Flight times are 2 h, 1 h and none, and incoming missiles are announced.
+  - Hits deal 18, 28 or 40 damage to random enemy units, or knock levels off buildings
+    (air base first).
+- **Interception per province:** Air Defense units of the owner and its allies within 300 km,
+  plus Missile Defense levels, weighted by missile type (cruise up to 85%, ballistic 70%,
+  hypersonic 30%).
+- **Air defense map mode** with a legend: grey for open sky, blue for air-defense density,
+  purple where missile defense also stops ballistic missiles. Each province panel has a
+  "Missile defense" section with the exact odds and, at war, strike buttons (Fire 1, Fire 3,
+  At infrastructure).
+- **AI** builds missiles at war and fires them at the biggest enemy stacks in range.
+- **Tests:** building the arsenal; ballistic missiles reach where cruise missiles can't;
+  dense air defense stops cruise but not ballistic or hypersonic missiles; hypersonic
+  missiles hit at once; cruise missiles land two hours later; an air base gets wrecked.
+  UI test `tests/ui/missiles.py`.

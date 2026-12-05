@@ -511,6 +511,30 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   check(sat.bomberLoss < alone.bomberLoss * 0.8 && sat.swarmLeft < 1, `a drone swarm saturates air defense (bomber losses ${alone.bomberLoss.toFixed(1)} → ${sat.bomberLoss.toFixed(1)}; swarm ${Math.round(sat.swarmLeft * 100)}% left)`);
   clear();
 }
+// conventional missiles: arsenal, range, interception by air and missile defense, strikes on forces and infrastructure
+{
+  const { newArmy, getB, setB } = await import('../game/js/state.js'); const ms = await import('../game/js/missiles.js');
+  const usa = W.cidx.USA, mex = W.cidx.MEX, rus = W.cidx.RUS; const us = S.nations[usa];
+  const war = () => { for (const e of [mex, rus]) if (!atWar(G, usa, e)) declareWar(G, usa, e, 'test'); }; war();
+  us.money += 50; us.steel += 100;
+  const b1 = ms.buyMissiles(G, usa, 'cruise', 10), b2 = ms.buyMissiles(G, usa, 'hypersonic', 3), b3 = ms.buyMissiles(G, usa, 'ballistic', 2);
+  check(b1.ok && b2.ok && b3.ok && ms.stock(us).cruise >= 10, `missiles built into the arsenal (${JSON.stringify(ms.stock(us))})`);
+  let moscow = S.nations[rus].cap, fd = 0; for (let p = 0; p < W.P; p++) if (S.prov.o[p] === rus) { const d = ms.launchSite(G, usa, p)[1]; if (d > fd) { fd = d; moscow = p; } } // the Russian province farthest from any US launch site
+  check(ms.launchProblem(G, usa, 'cruise', moscow) && !ms.launchProblem(G, usa, 'ballistic', moscow), `cruise missiles can't reach ${W.provinces[moscow].n} (${ms.launchProblem(G, usa, 'cruise', moscow)}), ballistic ones can`);
+  let nl = null, bd = 1e9; for (let p = 0; p < W.P; p++) if (S.prov.o[p] === mex) for (const e of W.edges[p]) if (!e.sea && S.prov.o[e.to] === usa && W.dist(p, e.to) < bd) { bd = W.dist(p, e.to); nl = p; }
+  for (const a of S.armies) if (a.loc === nl) a.u = []; S.armies = S.armies.filter(a => a.u.length);
+  const ad = newArmy(S, mex, nl, ['airdef', 'airdef', 'airdef', 'airdef', 'airdef', 'airdef', 'airdef', 'airdef', 'infantry', 'infantry']);
+  const ic = ms.interceptChance(G, 'cruise', nl), ih = ms.interceptChance(G, 'hypersonic', nl), ib = ms.interceptChance(G, 'ballistic', nl);
+  check(ic > 0.4 && ih < 0.1 && ib < ic, `dense air defense stops cruise missiles (${Math.round(ic * 100)}%) but not ballistic (${Math.round(ib * 100)}%) or hypersonic ones (${Math.round(ih * 100)}%)`);
+  const hp = () => ad.u.reduce((t, u) => t + Math.max(0, u.hp), 0);
+  const h0 = hp(); const r1 = ms.launchMissiles(G, usa, 'hypersonic', nl, 3, 'forces'); const h1 = hp();
+  check(r1.ok && h1 < h0 - 60, `hypersonic missiles strike at once (${Math.round(h0 - h1)} damage)`);
+  const r2 = ms.launchMissiles(G, usa, 'cruise', nl, 10, 'forces'); const pend = (S.cmsl || []).length; war(); advance(G, 2); const h2 = hp();
+  check(r2.ok && pend > 0 && h2 < h1, `cruise missiles arrive two hours later (${Math.round(h1 - h2)} damage after interceptions)`);
+  // infrastructure: an air base loses levels
+  ad.u = []; S.armies = S.armies.filter(a => a.u.length); setB(S, nl, 'airbase', 3); const a0 = getB(S, nl, 'airbase'); ms.buyMissiles(G, usa, 'hypersonic', 3); ms.launchMissiles(G, usa, 'hypersonic', nl, 3, 'infra');
+  check(getB(S, nl, 'airbase') < a0, `missiles on infrastructure wreck an air base (level ${a0} → ${getB(S, nl, 'airbase')})`);
+}
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
 console.log(`${days} days in ${ms} ms (${(ms / days).toFixed(1)} ms/day)`);

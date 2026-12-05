@@ -84,6 +84,9 @@ export const TECHS = [
   { id: 'md3',     br: 'Strategic', name: 'Space-Based Interceptors', cost: 500, req: ['md2', 'sat1'], eff: '+15% interception' },
   { id: 'nuke1',   br: 'Strategic', name: 'Nuclear Program',    cost: 300, req: [],         eff: 'Start enrichment. World powers will notice.' },
   { id: 'nuke2',   br: 'Strategic', name: 'Warhead Production', cost: 400, req: ['nuke1'],  eff: 'Build warheads from uranium' },
+  { id: 'cm1',     br: 'Strategic', name: 'Cruise Missiles',       cost: 70,  req: [],         eff: 'Build and fire conventional cruise missiles (2,000 km)' },
+  { id: 'srbm1',   br: 'Strategic', name: 'Tactical Ballistic Missiles', cost: 110, req: ['cm1'], eff: 'Conventional ballistic missiles (2,500 km; global with Ballistic Missiles): too fast for most air defense' },
+  { id: 'hyp1',    br: 'Strategic', name: 'Hypersonic Weapons',    cost: 260, req: ['srbm1'],  eff: 'Hypersonic missiles: strike at once, nearly impossible to intercept' },
   { id: 'icbm',    br: 'Strategic', name: 'Ballistic Missiles', cost: 250, req: ['nuke1'],  eff: 'Missile silos; launch anywhere' },
   { id: 'slbm',    br: 'Strategic', name: 'Sea-Launched Deterrent', cost: 350, req: ['icbm', 'sub1'], eff: 'Survivable second strike' },
   // Economy
@@ -116,29 +119,29 @@ export const PRICE = { '1. High income: OECD': 1, '2. High income: nonOECD': 0.9
 
 // Starting tech by income tier, plus specific extras
 export const TECH_TIER = {
-  1: ['mech1', 'armor1', 'arty1', 'jet1', 'drone1', 'navy1', 'ad1', 'econ1', 'logi1', 'med1', 'dip1', 'cyber1', 'dev1', 'sof1', 'eng1', 'mtn1', 'bridge1', 'hlift1', 'cold1', 'desert1'],
+  1: ['mech1', 'armor1', 'arty1', 'jet1', 'drone1', 'navy1', 'ad1', 'cm1', 'econ1', 'logi1', 'med1', 'dip1', 'cyber1', 'dev1', 'sof1', 'eng1', 'mtn1', 'bridge1', 'hlift1', 'cold1', 'desert1'],
   2: ['mech1', 'armor1', 'arty1', 'jet1', 'drone1', 'navy1', 'ad1', 'econ1', 'med1', 'eng1', 'bridge1'],
   3: ['mech1', 'armor1', 'arty1', 'ad1', 'jet1', 'drone1', 'eng1'],
   4: ['mech1', 'arty1'],
   5: [],
 };
 export const TECH_EXTRA = {
-  USA: ['loiter1', 'bomber1', 'jet2', 'sub1', 'navy2', 'md1', 'md2', 'sat1', 'econ2', 'econ3', 'land2', 'armor2', 'land3', 'drone2', 'cyber2', 'dip2', 'med2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'energy1'],
-  RUS: ['loiter1', 'bomber1', 'sub1', 'md1', 'md2', 'sat1', 'land2', 'armor2', 'cyber2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'econ1'],
-  CHN: ['loiter1', 'bomber1', 'jet2', 'sub1', 'navy2', 'md1', 'sat1', 'econ2', 'econ3', 'land2', 'armor2', 'drone2', 'cyber2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'energy1'],
+  USA: ['srbm1', 'hyp1', 'loiter1', 'bomber1', 'jet2', 'sub1', 'navy2', 'md1', 'md2', 'sat1', 'econ2', 'econ3', 'land2', 'armor2', 'land3', 'drone2', 'cyber2', 'dip2', 'med2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'energy1'],
+  RUS: ['srbm1', 'hyp1', 'loiter1', 'bomber1', 'sub1', 'md1', 'md2', 'sat1', 'land2', 'armor2', 'cyber2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'econ1'],
+  CHN: ['srbm1', 'hyp1', 'loiter1', 'bomber1', 'jet2', 'sub1', 'navy2', 'md1', 'sat1', 'econ2', 'econ3', 'land2', 'armor2', 'drone2', 'cyber2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'energy1'],
   GBR: ['sub1', 'navy2', 'sat1', 'econ2', 'land2', 'armor2', 'cyber2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'md1'],
   FRA: ['sub1', 'navy2', 'sat1', 'econ2', 'land2', 'armor2', 'cyber2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'bomber1', 'md1'],
-  IND: ['sub1', 'sat1', 'land2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'md1', 'navy1'],
-  PAK: ['nuke1', 'nuke2', 'icbm', 'jet1', 'drone1'],
-  ISR: ['loiter1', 'md1', 'md2', 'sat1', 'land2', 'armor2', 'land3', 'drone2', 'cyber2', 'nuke1', 'nuke2', 'icbm', 'jet2', 'sub1', 'econ2'],
-  PRK: ['nuke1', 'nuke2', 'icbm', 'armor1', 'sub1', 'navy1', 'cyber2'],
+  IND: ['cm1', 'srbm1', 'sub1', 'sat1', 'land2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'md1', 'navy1'],
+  PAK: ['cm1', 'srbm1', 'nuke1', 'nuke2', 'icbm', 'jet1', 'drone1'],
+  ISR: ['srbm1', 'loiter1', 'md1', 'md2', 'sat1', 'land2', 'armor2', 'land3', 'drone2', 'cyber2', 'nuke1', 'nuke2', 'icbm', 'jet2', 'sub1', 'econ2'],
+  PRK: ['cm1', 'srbm1', 'nuke1', 'nuke2', 'icbm', 'armor1', 'sub1', 'navy1', 'cyber2'],
   JPN: ['sub1', 'navy2', 'md1', 'md2', 'sat1', 'econ2', 'econ3', 'land2', 'armor2'],
-  KOR: ['sub1', 'md1', 'sat1', 'econ2', 'econ3', 'land2', 'armor2'],
+  KOR: ['srbm1', 'sub1', 'md1', 'sat1', 'econ2', 'econ3', 'land2', 'armor2'],
   DEU: ['econ2', 'land2', 'armor2', 'sub1', 'md1'],
-  TUR: ['loiter1', 'drone2', 'land2', 'sub1'],
-  IRN: ['loiter1', 'drone1', 'drone2', 'nuke1', 'ad1', 'sub1', 'navy1', 'cyber1', 'cyber2'],
-  TWN: ['econ2', 'econ3', 'md1', 'ad1'],
-  UKR: ['loiter1', 'drone1', 'drone2', 'ad1', 'land2'],
+  TUR: ['cm1', 'srbm1', 'loiter1', 'drone2', 'land2', 'sub1'],
+  IRN: ['cm1', 'srbm1', 'loiter1', 'drone1', 'drone2', 'nuke1', 'ad1', 'sub1', 'navy1', 'cyber1', 'cyber2'],
+  TWN: ['cm1', 'econ2', 'econ3', 'md1', 'ad1'],
+  UKR: ['cm1', 'loiter1', 'drone1', 'drone2', 'ad1', 'land2'],
 };
 
 // Real mountain and high-altitude specialists (Alpine troops, Himalayan and Andean forces)

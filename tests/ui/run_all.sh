@@ -3,6 +3,6 @@
 # Each script prints its findings and an ERRORS list; screenshots go to tests/ui/out/.
 # A "Failed to load resource" error for Google Fonts is expected in sandboxed sessions.
 cd "$(dirname "$0")"
-for f in move_preview hover_waypoints counters_groups map_visuals battle sound perf_pan_zoom mobile terrain_panel crossings_map traversal research_eng eng_units crossing_op op_threats bridges works seasons supply map_modes sea_zones air; do
+for f in move_preview hover_waypoints counters_groups map_visuals battle sound perf_pan_zoom mobile terrain_panel crossings_map traversal research_eng eng_units crossing_op op_threats bridges works seasons supply map_modes sea_zones air missiles; do
   echo "== $f"; timeout 240 python3 -I "$f.py" 2>&1 | tail -3
 done

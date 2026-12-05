@@ -14,6 +14,7 @@ import { isRiver, hasBridge, demolishProblem, demolish, strikeProblem, strike, s
 import { WORKS, WORK_ORDER, workProblem, startWork, cancelWork, strikeWork, buildTime } from './works.js';
 import { provSeason } from './seasons.js';
 import { depotProblem, buildDepot, DEPOT } from './supply.js';
+import { MISSILES as MSL, MSL_ORDER, stock, launchMissiles, launchProblem, buyMissiles, buyProblem, coverage } from './missiles.js';
 import { MISSIONS, setMission, clearMission, missionProblem, airRange, isAir } from './airwar.js';
 import { opProblem, opEstimate, startOp, cancelOp, opProgress, STAGES, opThreats, threatLevel, pushThrough } from './ops.js';
 import { PLAYER_COLOR } from './map.js';
@@ -74,7 +75,8 @@ export class UI {
   focusInside(el) { const a = document.activeElement; return a && el.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName); }
   // legend for the terrain and supply map modes
   legend() {
-    const el = $('#legend'); const m = this.map.mode; if (m !== 'terrain' && m !== 'supply') { el.classList.add('hidden'); return; }
+    const el = $('#legend'); const m = this.map.mode; if (m !== 'terrain' && m !== 'supply' && m !== 'airdef') { el.classList.add('hidden'); return; }
+    if (m === 'airdef') { const sw = (c, t) => `<span><i style="background:${c}"></i>${t}</span>`; el.innerHTML = `<b>Missile defense</b><div class="k">${sw('#d9d6cf', 'Open sky')}${sw('hsl(205 45% 70%)', 'Some air defense')}${sw('hsl(205 75% 40%)', 'Dense air defense')}${sw('hsl(255 55% 60%)', 'Plus missile defense')}</div><div style="margin-top:4px;color:var(--mute)">Chance to shoot down cruise missiles comes from Air Defense units within 300 km; ballistic missiles need national Missile Defense. Hypersonics mostly get through. Tap a province for exact odds.</div>`; el.classList.remove('hidden'); return; }
     const sw = (c, t) => `<span><i style="background:${c}"></i>${t}</span>`, ln = (c, t) => `<span><i class="ln" style="border-color:${c}"></i>${t}</span>`;
     el.innerHTML = m === 'terrain'
       ? `<b>Terrain</b><div class="k">${sw('rgb(28,96,44)', 'Jungle')}${sw('rgb(62,128,66)', 'Forest')}${sw('rgb(178,202,118)', 'Farmland')}${sw('rgb(206,186,128)', 'Steppe')}${sw('rgb(236,214,160)', 'Desert')}${sw('rgb(170,188,186)', 'Tundra')}${sw('rgb(246,249,252)', 'Ice / snow')}${sw('rgb(146,136,128)', 'Rock')}${sw('rgb(176,72,150)', 'Urban')}${sw('rgb(130,100,70)', 'Mud now')}</div><div class="k" style="margin-top:4px">${ln('rgba(122,32,24,.9)', 'Mountains')}${ln('rgba(160,130,90,.9)', 'Hills')}${ln('rgba(40,110,210,.9)', 'River')}</div>`
@@ -280,6 +282,7 @@ export class UI {
       if (atWar(this.G, this.P, o) && this.me.warheads > 0) h += `<button class="btn-red" data-act="nuke" data-p="${p}">Nuclear strike…</button>`;
       h += `</div>`;
     }
+    h += this.missileHTML(p);
     const here = S.armies.filter(a => a.loc === p);
     if (here.length) {
       h += `<div class="sec"><h3>Forces here</h3>`;
@@ -287,6 +290,22 @@ export class UI {
       h += `</div>`;
     }
     return h;
+  }
+  // missiles: the province's defenses, and (at war) your strike options
+  missileHTML(p) {
+    const G = this.G; const { S } = G; const o = S.prov.o[p]; const cv = coverage(G, p); const kinds = MSL_ORDER.filter(k => hasT(this.me, MSL[k].tech));
+    const pct = x => Math.round(x * 100) + '%';
+    let h = `<div class="sec"><h3>Missile defense</h3><div class="row"><span>Shoots down</span><span>cruise ${pct(cv.cruise)} · ballistic ${pct(cv.ballistic)} · hypersonic ${pct(cv.hyper)}</span></div>`;
+    if (atWar(G, this.P, o) && kinds.length) {
+      const st = stock(this.me);
+      h += `<div class="note" style="margin:6px 0 4px">Fire from your arsenal at the forces here, or at its air bases, ports and industry.</div>`;
+      for (const k of kinds) {
+        const why = launchProblem(G, this.P, k, p, 1);
+        h += `<div class="row wrow"><span>${esc(MSL[k].name)}s <small>(${st[k]} in stock)</small></span><span>` + [[1, 'forces', 'Fire 1'], [3, 'forces', 'Fire 3'], [2, 'infra', 'At infrastructure']].map(([n, mode, l]) => { const w = launchProblem(G, this.P, k, p, n); return `<button class="mini" data-act="msl" data-k="${k}" data-n="${n}" data-mode="${mode}" ${w ? `disabled title="${esc(w)}"` : ''}>${l}</button>`; }).join('') + `</span></div>`;
+        if (why && st[k]) h += `<div class="note">${esc(why)}</div>`;
+      }
+    }
+    return h + `</div>`;
   }
   // terrain summary for a province: elevation, relief, climate, land cover, and its hardest borders
   terrainHTML(p) {
@@ -483,6 +502,7 @@ export class UI {
       case 'prov': this.openProvince(+b.dataset.p); return;
       case 'move': this.setMove(true); return;
       case 'mission': this.setMove(true, b.dataset.k); return;
+      case 'msl': r = launchMissiles(G, this.P, b.dataset.k, v.p, +b.dataset.n, b.dataset.mode); if (r.ok) { sfx('order'); this.toast(r.msg); } break;
       case 'mend': clearMission(v.a); break;
       case 'stop': v.a.path = []; v.a.prog = 0; break;
       case 'opplan': this.opPlanModal(v.a, +b.dataset.to); return;
@@ -606,6 +626,9 @@ export class UI {
     let h = `<div class="kick">Strategic forces</div><h2 class="ttl">${n.warheads ? n.warheads + ' warheads' : 'No nuclear arsenal'}</h2>`;
     h += `<div class="row"><span>Delivery systems</span><span>${[hasT(n, 'icbm') && 'ICBMs', hasT(n, 'slbm') && 'SLBMs', S.armies.some(a => a.o === this.P && a.u.some(u => u.t === 'bomber')) && 'Bombers'].filter(Boolean).join(', ') || 'None'}</span></div>`;
     h += `<div class="row"><span>Missile defense</span><span>${mdLevel(n) ? `Level ${mdLevel(n)} · ${15 * mdLevel(n)}% intercept` : 'None'}</span></div>`;
+    { const st = stock(n); h += `<div class="sec"><h3>Conventional missiles</h3>`;
+      for (const k of MSL_ORDER) { const M = MSL[k]; const has = hasT(n, M.tech); h += `<div class="row wrow"><span><b>${esc(M.name)}s</b> · ${st[k]} <small title="${esc(M.desc)}">(${M.range.toLocaleString()} km, $${M.cost.money}B)</small></span><span>${has ? [1, 5].map(c => { const w = buyProblem(this.G, this.P, k, c); return `<button class="mini" data-act="mslbuy" data-k="${k}" data-n="${c}" ${w ? `disabled title="${esc(w)}"` : ''}>Build ${c}</button>`; }).join('') : '<small>research needed</small>'}</span></div>`; }
+      h += `<p class="note">Fire them from the panel of any enemy province in range. Air defense near the target stops cruise missiles, missile defense stops ballistic ones, and hypersonics mostly get through. See the Air defense map mode.</p></div>`; }
     h += `<p class="note">To strike, select a province of a nation you are at war with and choose Nuclear strike. Launches are detected worldwide: every nation's opinion of you collapses, trade partners may sanction you, and nuclear-armed targets or their allies are likely to retaliate.</p>`;
     if (!n.warheads) h += `<p class="note">Non-nuclear path: Research → Strategic → Nuclear Program, Warhead Production and Ballistic Missiles, then enable warhead production in the Nation tab. Expect international condemnation.</p>`;
     h += `<div class="sec"><h3>Nuclear powers</h3>`;
@@ -635,6 +658,7 @@ export class UI {
       case 'breport': this.battleReport(+b.dataset.id); return;
       case 'tech': r = buyTech(G, P, b.dataset.id); if (r.ok) this.toast(`Researched ${TECH_BY_ID[b.dataset.id].name}`); break;
       case 'nukeprod': this.me.nukeProd = b.checked; return;
+      case 'mslbuy': { const r = buyMissiles(this.G, this.P, b.dataset.k, +b.dataset.n); sfx(r.ok ? 'build' : 'error'); this.toast(r.msg, !r.ok); this.renderDrawer?.(); return; }
       case 'nat': this.openDiplo(+b.dataset.n); return;
       case 'back': this.dip = null; break;
       case 'focus': this.map.focus(S.nations[i].cap, 2.5); return;

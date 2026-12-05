@@ -60,7 +60,7 @@ before starting any item here.
 - [x] Naval combat: carrier groups project air power, submarines ambush, blockades cut trade income
 - [x] Air missions: patrol, strike, interdiction, and air superiority over a province. Range rings drawn from air bases
 - [x] Drone swarms and loitering munitions as cheap, attritable strike units
-- [ ] Missile system expansion: cruise missiles, ballistic missiles, hypersonics, and per-province air-defense coverage maps
+- [x] Missile system expansion: cruise missiles, ballistic missiles, hypersonics, and per-province air-defense coverage maps
 
 ## Phase 3: Deep diplomacy
 - [ ] Negotiation screen: multi-item deals (provinces, money, resources, treaties, tech sharing) with counter-offers from Claude

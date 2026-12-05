@@ -213,3 +213,19 @@ Air defense and enemy fighters make strikes costly. Moving a wing to a new base 
     there gets through better. It wears itself out as it strikes.
   - Each loitering munition on a strike hunts one high-value target and is used up. Air
     defense comes first, then artillery and armor.
+
+## Missiles
+
+Conventional missiles are built into a national arsenal and fired from any province you hold
+at an enemy province in range. A missile can be aimed at the forces there or at its
+infrastructure (air bases, ports, silos, industry, forts).
+
+| Missile | Range | Speed | Stopped by |
+|---|---|---|---|
+| Cruise | 2,000 km | arrives in 2 hours | air defense, easily |
+| Ballistic | 2,500 km, or global with Ballistic Missiles | arrives in 1 hour | mostly missile defense |
+| Hypersonic | 3,500 km | arrives at once | almost nothing |
+
+Each province's coverage depends on its owner's (and allies') Air Defense units within
+300 km, plus national Missile Defense. The Air defense map mode shows this coverage, and
+each province panel lists the exact odds.

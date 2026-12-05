@@ -6,6 +6,7 @@ import { supplyMapCached } from './supply.js';
 import { provSeason } from './seasons.js';
 import { opProgress, STAGES } from './ops.js';
 import { airRange, kmScale, isAir } from './airwar.js';
+import { MISSILES } from './missiles.js';
 import { atWar, allied, hasTreaty, op, armyDomain, findPath, extendMove, pathDays, displayProg, armyStrength, routeBlock } from './sim.js';
 
 const TAU = Math.PI * 2;
@@ -182,6 +183,11 @@ export class MapView {
   fillColor(p) {
     const { S, W } = this.G; const o = S.prov.o[p]; const P = S.player;
     switch (this.mode) {
+      case 'airdef': { // each province's defense against missiles: air defense within 300 km and national missile defense
+        const c = this.adCover(p); const t = c.cruise / MISSILES.cruise.cap;
+        if (c.cruise < 0.01 && c.ballistic < 0.01) return '#d9d6cf';
+        return c.ballistic >= 0.2 ? `hsl(${265 - t * 30} ${40 + t * 30}% ${76 - t * 34}%)` : `hsl(205 ${35 + t * 40}% ${80 - t * 40}%)`;
+      }
       case 'diplomatic': {
         if (o === P) return PLAYER_COLOR;
         if (atWar(this.G, o, P)) return '#d2473b';
@@ -315,7 +321,7 @@ export class MapView {
   }
 
   draw(now) {
-    if ((this.mode === 'terrain' || this.mode === 'supply') && this._day !== Math.floor(this.G.S.t / 24)) { this._day = Math.floor(this.G.S.t / 24); this.invalidate(); } // seasons and supply change daily
+    if ((this.mode === 'terrain' || this.mode === 'supply' || this.mode === 'airdef') && this._day !== Math.floor(this.G.S.t / 24)) { this._day = Math.floor(this.G.S.t / 24); this._ad = null; this.invalidate(); } // seasons, supply and air defense change daily
     const ctx = this.ctx, d = this.dpr; const { S, W } = this.G; const k = this.cam.k;
     if (this.fling) { const f = this.fling; const dt = Math.min(50, now - f.t); f.t = now; this.cam.x += f.vx * dt; this.cam.y += f.vy * dt; this.clampCam(); this.camMoved(); const decay = Math.pow(0.0035, dt / 1000); f.vx *= decay; f.vy *= decay; if (Math.hypot(f.vx, f.vy) < 0.02) this.fling = null; }
     this.blitBase(ctx);
@@ -564,6 +570,15 @@ export class MapView {
       const rr = (a.mis.k === 'patrol' ? 9 : 5) / k; ctx.beginPath(); ctx.arc(t.x, t.y, rr, 0, TAU); ctx.strokeStyle = `rgba(${col},0.9)`; ctx.lineWidth = 1.6 / k; ctx.stroke();
       if (a.mis.k === 'strike' || a.mis.k === 'interdict') { ctx.beginPath(); ctx.moveTo(t.x - rr * 1.4, t.y); ctx.lineTo(t.x + rr * 1.4, t.y); ctx.moveTo(t.x, t.y - rr * 1.4); ctx.lineTo(t.x, t.y + rr * 1.4); ctx.stroke(); }
     }
+  }
+  // missile-defense coverage of a province, from its owner's view (air defense positions cached per redraw day)
+  adCover(p) {
+    const { S, W } = this.G; const day = Math.floor(S.t / 24);
+    if (!this._ad || this._adDay !== day) { this._adDay = day; this._ad = { list: S.armies.filter(a => a.loc < W.P).map(a => [a.o, a.loc, a.u.filter(u => u.t === 'airdef').length]).filter(x => x[2]), cache: new Map() }; }
+    let c = this._ad.cache.get(p); if (c) return c;
+    const o = S.prov.o[p]; let ad = 0; for (const [ao, loc, k] of this._ad.list) if ((ao === o || allied(this.G, ao, o)) && (loc === p || W.dist(loc, p) <= 300)) ad += k;
+    const md = ['md1', 'md2', 'md3'].filter(t => S.nations[o].techs.includes(t)).length; const f = k => Math.min(MISSILES[k].cap, ad * MISSILES[k].vsAD + md * MISSILES[k].vsMD);
+    c = { cruise: f('cruise'), ballistic: f('ballistic'), hyper: f('hypersonic'), ad, md }; this._ad.cache.set(p, c); return c;
   }
   isSel(a) { return a === this.selArmy || this.selArmies.has(a); }
   drawArmies(ctx) {
