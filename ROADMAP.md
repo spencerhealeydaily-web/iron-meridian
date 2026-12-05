@@ -58,7 +58,7 @@ before starting any item here.
 ## Phase 2: Oceans and air
 - [x] Ocean sea-zone tiles (generated grid of sea regions) replacing coastal links. Navies move on sea zones, and transports carry armies
 - [x] Naval combat: carrier groups project air power, submarines ambush, blockades cut trade income
-- [ ] Air missions: patrol, strike, interdiction, and air superiority over a province. Range rings drawn from air bases
+- [x] Air missions: patrol, strike, interdiction, and air superiority over a province. Range rings drawn from air bases
 - [ ] Drone swarms and loitering munitions as cheap, attritable strike units
 - [ ] Missile system expansion: cruise missiles, ballistic missiles, hypersonics, and per-province air-defense coverage maps
 

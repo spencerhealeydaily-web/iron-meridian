@@ -11,6 +11,7 @@
 import { UNITS } from './data.js';
 import { addLog } from './state.js';
 import { moveMul } from './terrain.js';
+import { interdicted } from './airwar.js';
 
 export const RANGE = 900;   // supply-km at which supply runs out (Logistics Networks: +25%)
 export const DEPOT = { steel: 6, money: 0.4, hours: 48 };
@@ -57,7 +58,7 @@ export function supplyMap(G, nat) {
       const ou = S.prov.o[u]; if (!sea && !(friendly(ou) || ou === nat) && cost[u] > 0) continue; // supply passes only through ground you hold (or open sea)
       for (const e of W.edges[u]) {
         if (e.sea && !sea && !(G.portOf?.(u, nat))) continue; // by sea only from your own ports
-        const r = edgeCost(G, e, n); if (!r) continue; const nc = c + r.c;
+        const r = edgeCost(G, e, n); if (!r) continue; const nc = c + r.c * (e.to < W.P && interdicted(G, nat, e.to) ? 2 : 1); // air interdiction doubles the cost
         if (nc < cost[e.to]) { cost[e.to] = nc; how[e.to] = r.how === 'road' && how[u] && how[u] !== 'road' ? how[u] : r.how; from[e.to] = u; h.push(nc, e.to); }
       }
     }

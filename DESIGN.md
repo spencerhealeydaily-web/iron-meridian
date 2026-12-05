@@ -194,3 +194,16 @@ the real sea it lies in.
 - **Blockade:** an enemy warship off one of your ports shuts it. Up to a quarter of a
   nation's income rides on sea trade, so it loses that in proportion to the ports shut, and
   its trade treaties are worth less.
+
+## Air war
+
+Air wings stay at a base in your or allied territory and fly missions within range: fighters
+about 1,300 km, drones 900 km, bombers 4,500 km. Missions resolve every hour.
+- **Patrol** intercepts enemy aircraft over a province and its neighbours.
+- **Air superiority** sweeps the sky. The side that dominates it gets +15% in the ground
+  battles below, and the other side −10%.
+- **Strike** bombs enemy forces in a province.
+- **Interdiction** halves enemy movement through a province, wears down armies on the
+  move, and doubles the cost of enemy supply through it.
+
+Air defense and enemy fighters make strikes costly. Moving a wing to a new base ends its mission.

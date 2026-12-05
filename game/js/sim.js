@@ -8,6 +8,7 @@ import { syncBridges, riverAssault, assaulting, setEmitter } from './bridges.js'
 import { syncWorks, tickWorks, sabotageWorks, railIncome, setWorksEmitter } from './works.js';
 import { updateSeasons, wearToday } from './seasons.js';
 import { dailySupply, tickDepots, supplyFire, supplySpeed, setMaxHP, setSupplyEmitter } from './supply.js';
+import { airMissions, airFire, interdicted, setAirEmitter } from './airwar.js';
 import { carrierStrikes, navalFire, navalTaken, updateBlockades, blockadeLoss, hiddenSubs, setNavalEmitter } from './naval.js';
 
 export const PRICE_T = [0, 1, 0.9, 0.6, 0.4, 0.25];
@@ -17,7 +18,7 @@ const NB = BLD_ORDER.length;
 export function makeG(W, S) {
   const G = { W, S, rnd: rng(S), warSet: new Set(), listeners: [], btl: new Set(), btlT: new Map() };
   if (!S.op0) S.op0 = S.op.slice();
-  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.atWar = (x, y) => atWar(G, x, y); G.hasT = (o, t) => hasT(S.nations[o], t); setNavalEmitter(emit); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
+  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.atWar = (x, y) => atWar(G, x, y); G.hasT = (o, t) => hasT(S.nations[o], t); setNavalEmitter(emit); setAirEmitter(emit); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
   return G;
 }
 export function emit(G, ev) { for (const f of G.listeners) try { f(ev); } catch (e) { console.error(e); } }
@@ -53,7 +54,8 @@ export function armySpeed(G, a, sea, loc = a.loc) {
   let s = Math.min(...a.u.map(x => UNITS[x.t].spd));
   if (dom === 'land') {
     if (sea) s = 380;
-    else { if (G.S.prov.o[loc] === a.o || allied(G, a.o, G.S.prov.o[loc])) s *= 1 + 0.2 * getB(G.S, loc, 'infra'); if (hasT(n, 'logi1')) s *= 1.15; if (a.u.some(u => UNITS[u.t].cls === 'hard')) s *= supplySpeed(a); } // no fuel, no speed
+    else { if (interdicted(G, a.o, loc) || (a.path?.[0] != null && interdicted(G, a.o, a.path[0]))) s *= 0.5; // roads under air attack
+      if (G.S.prov.o[loc] === a.o || allied(G, a.o, G.S.prov.o[loc])) s *= 1 + 0.2 * getB(G.S, loc, 'infra'); if (hasT(n, 'logi1')) s *= 1.15; if (a.u.some(u => UNITS[u.t].cls === 'hard')) s *= supplySpeed(a); } // no fuel, no speed
   }
   return s; // km per game day
 }
@@ -84,7 +86,7 @@ export function findPath(G, a, dest, opts = {}) {
   if (a.loc === dest) return [];
   const okNode = p => {
     if (dom === 'air') return true;
-    if (p >= W.P) return true; // open sea: fleets sail it, armies cross it on transports
+    if (p >= W.P) return !(opts.noSea && dom === 'land'); // open sea: fleets sail it, armies cross it on transports (noSea: stay on land)
     if (dom === 'naval' && !W.provinces[p].coast) return false;
     if (dom === 'naval') return true; // navies sail anywhere along coasts
     return canPass(G, a.o, S.prov.o[p]);
@@ -119,8 +121,11 @@ export function routeBlock(G, a, dest) {
   let loc = a.loc; for (const q of free) { const e = G.W.edges[loc].find(x => x.to === q); const r = e && blockReason(G.W, a, loc, e); if (r) return r; loc = q; }
   return null;
 }
-export function moveArmy(G, army, dest) {
-  const path = findPath(G, army, dest);
+export function moveArmy(G, army, dest, opts = {}) {
+  if (army.mis) army.mis = null; // rebasing ends an air mission
+  let path = findPath(G, army, dest, opts.noSea ? { noSea: true } : {});
+  if (!path && opts.noSea && opts.seaFallback) path = findPath(G, army, dest);
+  if (!path && opts.quiet) return { ok: false, msg: 'No route' }; // the AI doesn't need the reason
   if (!path) { const tb = routeBlock(G, army, dest); return tb ? { ok: false, terrain: tb, msg: tb.msg } : { ok: false, msg: 'No route — you need war, an alliance or military access to enter that territory.' }; }
   army.path = path; army.prog = 0; return { ok: true, msg: `${path.length} provinces` };
 }
@@ -333,7 +338,7 @@ function nukeImpact(G, m, fxDelay = 0) {
 // ---------- simulation ----------
 export function tick(G) {
   const { S } = G; S.t++;
-  moveArmies(G); combat(G); carrierStrikes(G); occupation(G); tickOps(G); tickWorks(G);
+  moveArmies(G); combat(G); airMissions(G); carrierStrikes(G); occupation(G); tickOps(G); tickWorks(G);
   for (let p = 0; p < G.W.P; p++) if (S.prov.q[p].length) processQueue(G, p, 1);
   for (const m of S.missiles.filter(m => m.t1 <= S.t)) nukeImpact(G, m);
   S.missiles = S.missiles.filter(m => m.t1 > S.t);
@@ -406,7 +411,7 @@ function combat(G) {
       const foes = list.filter(B => atWar(G, A.o, B.o)); if (!foes.length) continue; any = true;
       if (atSea && armyDomain(A) === 'land') continue; // troops on transports can't fight ships
       const targets = foes.flatMap(B => B.u.map(u => [B, u]));
-      const nA = S.nations[A.o]; const r = (0.85 + G.rnd() * 0.3) * (assaulting(G, A) ? 0.6 : 1) * supplyFire(A); // caught on the river bank; short of ammunition
+      const nA = S.nations[A.o]; const r = (0.85 + G.rnd() * 0.3) * (assaulting(G, A) ? 0.6 : 1) * supplyFire(A) * airFire(G, A.o, loc); // and who holds the sky // caught on the river bank; short of ammunition
       // fire per class
       const fire = [0, 0, 0, 0];
       const t0 = G.btlT.get(loc) ?? S.t; const ships = A.u.some(u => UNITS[u.t].cls === 'naval');

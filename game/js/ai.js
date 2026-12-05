@@ -4,6 +4,7 @@ import { hasBridge, demolish, isRiver } from './bridges.js';
 import { opProblem, startOp } from './ops.js';
 import { supplyMapCached } from './supply.js';
 import { workProblem, startWork } from './works.js';
+import { setMission, missionProblem, clearMission, airRange } from './airwar.js';
 import { UNITS, BUILDINGS, NUKES } from './data.js';
 import { getB, addLog } from './state.js';
 import {
@@ -69,18 +70,18 @@ export function aiDaily(G, i) {
       if (a.path.length) continue; if (G.btl.has(a.loc)) continue;
       const dom = armyDomain(a);
       if (dom === 'naval') { fleetOrders(G, a, enemies); continue; }
-      if (dom === 'air') { const b = nearestBattle(G, a, i); if (b != null) moveArmy(G, a, b); continue; }
+      if (dom === 'air') { airOrders(G, a, i, enemies); continue; }
       if (a.loc === n.cap && mine.filter(x => x.loc === n.cap && armyDomain(x) === 'land').length === 1 && mine.length > 2) continue; // keep a capital garrison
       // out of supply in enemy land: fall back to where the supply line still reaches
-      if ((a.sup ?? 1) < 0.35 && (S.prov.o[a.loc] !== i || W.cidx[W.provinces[a.loc].c] !== i)) { const back = fallBack(G, a, D.smap()); if (back != null && moveArmy(G, a, back).ok) continue; }
+      if ((a.sup ?? 1) < 0.35 && (S.prov.o[a.loc] !== i || W.cidx[W.provinces[a.loc].c] !== i)) { const back = fallBack(G, a, D.smap()); if (back != null && moveArmy(G, a, back, LAND).ok) continue; }
       // a crossing operation, if this army is equipped for one and the way on is a roadless range
       if (tryOperation(G, a, enemies)) continue;
       // outnumbered: hold the passes and river lines instead of attacking
-      if (D.defensive) { const c = D.takeChoke(a); if (c != null) { if (c !== a.loc) moveArmy(G, a, c); continue; } }
+      if (D.defensive) { const c = D.takeChoke(a); if (c != null) { if (c !== a.loc) moveArmy(G, a, c, LAND); continue; } }
       // attack: try the best targets in turn; skip ones that can't be reached or supplied
       for (const target of enemyTargets(G, a, enemies).slice(0, 5)) {
         const sm = D.smap(); if (sm.lvl[target] < 0.2 && G.W.provinces[target].nb.every(q => S.prov.o[q] !== i)) continue; // too far to supply
-        if (moveArmy(G, a, target).ok) break;
+        if (moveArmy(G, a, target, G._oversea?.has(target) ? QUIET : LAND).ok) break;
       }
     }
     // peace with other AIs
@@ -102,7 +103,7 @@ export function aiDaily(G, i) {
     }
   } else {
     // bring armies home, merge
-    for (const a of mine) if (!a.path.length && S.prov.o[a.loc] !== i && armyDomain(a) === 'land') moveArmy(G, a, n.cap);
+    for (const a of mine) if (!a.path.length && S.prov.o[a.loc] !== i && armyDomain(a) === 'land') moveArmy(G, a, n.cap, { quiet: true, noSea: true, seaFallback: true });
     // repair blown bridges at home with whatever engineers are around
     for (const a of mine) { if (a.path.length || !a.u.some(u => u.t === 'engineer')) continue; for (const e of W.edges[a.loc]) if (e.blown && S.prov.o[e.to] === i && !workProblem(G, i, a.loc, e.to, 'bridge')) { startWork(G, i, a.loc, e.to, 'bridge'); break; } }
     if (G.rnd() < 0.2) for (const p of new Set(mine.map(a => a.loc))) mergeAt(G, i, p);
@@ -189,7 +190,7 @@ function enemyTargets(G, a, enemies) {
       if (seen.has(e.to)) continue; seen.add(e.to);
       const o = S.prov.o[e.to];
       if (e.to >= W.P) { const z = (zh.get(u) || 0) + 1; if (z <= 3) { zh.set(e.to, z); next.push(e.to); } continue; } // short sea crossings to an enemy shore
-      if (enemies.includes(o)) hits.push([e.to, e]);
+      if (enemies.includes(o)) { hits.push([e.to, e]); if (zh.has(u) || u >= W.P) (G._oversea ||= new Set()).add(e.to); }
       else if (o === a.o || allied(G, a.o, o) || hasTreaty(G, a.o, o, 'access')) next.push(e.to);
     }
     if (hits.length) {
@@ -200,6 +201,23 @@ function enemyTargets(G, a, enemies) {
     frontier = next;
   }
   return [];
+}
+const LAND = { quiet: true, noSea: true }, QUIET = { quiet: true }; // AI orders: no reasons needed; most moves stay on land
+// ---------- air wings ----------
+// Keep a good mission; otherwise support our battles in range, hit invaders, or guard the capital.
+function airOrders(G, a, i, enemies) {
+  const { S, W } = G; const n = S.nations[i];
+  const o = S.prov.o[a.loc]; if (!(o === i || allied(G, i, o))) { clearMission(a); moveArmy(G, a, n.cap); return; }
+  if (a.mis && !missionProblem(G, a, a.mis.k, a.mis.p) && (a.mis.k !== 'patrol' || G.rnd() < 0.7)) return;
+  const fighters = a.u.some(u => UNITS[u.t].atk[2] > 3), bombs = a.u.some(u => UNITS[u.t].atk[0] + UNITS[u.t].atk[1] > 6);
+  const r = airRange(a); const near = p => W.dist(a.loc, p) <= r;
+  const battles = [...G.btl].filter(p => p < W.P && near(p) && S.armies.some(x => x.loc === p && x.o === i)).sort((x, y) => W.dist(a.loc, x) - W.dist(a.loc, y));
+  for (const p of battles) if (setMission(G, a, bombs ? 'strike' : 'superiority', p).ok) return;
+  const foes = S.armies.filter(x => enemies.includes(x.o) && x.loc < W.P && near(x.loc) && x.u.length).sort((x, y) => y.u.length - x.u.length);
+  if (bombs) for (const x of foes.slice(0, 4)) if (setMission(G, a, 'strike', x.loc).ok) return;
+  const moving = foes.find(x => x.path.length); if (moving && bombs && setMission(G, a, 'interdict', moving.path[0]).ok) return;
+  if (fighters) { const home = S.armies.filter(x => x.o === i && x.loc < W.P && S.prov.o[x.loc] === i && W.edges[x.loc].some(e => enemies.includes(S.prov.o[e.to]))).map(x => x.loc).find(near) ?? n.cap; if (setMission(G, a, 'patrol', home).ok) return; }
+  const b = nearestBattle(G, a, i); if (b != null && !near(b)) moveArmy(G, a, n.cap);
 }
 // ---------- fleets ----------
 // At war a fleet hunts enemy ships and troop convoys within reach, otherwise blockades the sea off an

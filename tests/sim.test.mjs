@@ -451,6 +451,39 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   blk.u = []; S.armies = S.armies.filter(a => a.u.length); nv.updateBlockades(G);
   check(!S.blk[usa], 'the blockade lifts when the ships leave');
 }
+// air missions: strike, out of range, air superiority, interdiction
+{
+  const { newArmy } = await import('../game/js/state.js'); const sim = await import('../game/js/sim.js'); const aw = await import('../game/js/airwar.js'); const sp = await import('../game/js/supply.js');
+  const pv = n => W.provinces.find(p => p.n === n && p.id < W.P); const usa = W.cidx.USA, mex = W.cidx.MEX;
+  const war = () => { if (!atWar(G, usa, mex)) declareWar(G, usa, mex, 'test'); }; war();
+  let tx = null, nl = null; for (let p = 0; p < W.P && !nl; p++) if (S.prov.o[p] === mex) { const q = W.edges[p].find(e => !e.sea && S.prov.o[e.to] === usa && W.cidx[W.provinces[e.to].c] === usa); if (q) { nl = W.provinces[p]; tx = W.provinces[q.to]; } }
+  const so = W.provinces[W.edges[nl.id].find(e => !e.sea && S.prov.o[e.to] === mex)?.to ?? nl.id];
+  const noMexAir = () => { for (const a of S.armies) if (a.o === mex && a.mis && a !== mf0) a.mis = null; }; let mf0 = null;
+  for (const a of S.armies) if ([tx.id, nl.id].includes(a.loc)) a.u = []; S.armies = S.armies.filter(a => a.u.length);
+  const wing = newArmy(S, usa, tx.id, ['bomber', 'bomber', 'drone']); const foe = newArmy(S, mex, nl.id, ['infantry', 'infantry', 'infantry']);
+  const far = W.provinces.find(p => p.id < W.P && S.prov.o[p.id] === W.cidx.ARG);
+  check(!aw.setMission(G, wing, 'strike', far.id).ok, `a strike beyond range is refused (${aw.missionProblem(G, wing, 'strike', far.id)})`);
+  const afterDaily = () => { while (S.t % 24 !== 1) { war(); foe.path = []; advance(G, 1); } }; afterDaily();
+  const r = aw.setMission(G, wing, 'strike', nl.id); const at = () => S.armies.filter(a => a.loc === nl.id && a.o === mex).reduce((t, a) => t + a.u.reduce((q, u) => q + u.hp, 0), 0); const h0 = at();
+  for (let h = 0; h < 6; h++) { war(); foe.path = []; wing.path = []; wing.loc = tx.id; const rr = aw.setMission(G, wing, 'strike', nl.id); advance(G, 1); }
+  const h1 = at();
+  check(r.ok && h1 < h0 * 0.9 && wing.mis, `bombers strike an enemy army from their base (${Math.round(100 * h1 / h0)}% left after 6 h)`);
+  // with air defense there the same strike does much less
+  afterDaily(); foe.u.push({ t: 'airdef', hp: 80 }, { t: 'airdef', hp: 80 }, { t: 'airdef', hp: 80 }); for (const u of wing.u) u.hp = UNITS[u.t].hp; for (const a of S.armies) if (a.loc === nl.id && a.o === mex) for (const u of a.u) u.hp = UNITS[u.t].hp; const h2 = at(); const w0 = wing.u.reduce((t, u) => t + u.hp, 0);
+  for (let h = 0; h < 6; h++) { war(); foe.path = []; wing.path = []; wing.loc = tx.id; const rr = aw.setMission(G, wing, 'strike', nl.id); advance(G, 1); }
+  const h3 = at(), w1 = wing.u.reduce((t, u) => t + u.hp, 0);
+  check((h2 - h3) / h2 < (h0 - h1) / h0 && w1 < w0, `air defense blunts strikes and hits the bombers (loss ${Math.round(100 * (h2 - h3) / h2)}% vs ${Math.round(100 * (h0 - h1) / h0)}%; wing lost ${Math.round(w0 - w1)} hp)`);
+  // interdiction: armies moving through the province go at half speed, and supply through it costs double
+  aw.setMission(G, wing, 'interdict', nl.id); foe.path = [so.id]; advance(G, 1); foe.path = [W.edges[nl.id].find(e => e.to < W.P && S.prov.o[e.to] === mex).to];
+  const sp0 = sim.armySpeed(G, { ...foe, path: foe.path }, false, nl.id); G.interdict = new Map(); const sp1 = sim.armySpeed(G, foe, false, nl.id); advance(G, 1);
+  check(sp0 < sp1 * 0.6, `interdiction halves enemy movement (${Math.round(sp0)} vs ${Math.round(sp1)} km/day)`);
+  // air superiority: our fighter sweep against their patrol; the winner's ground forces fight harder below
+  const ftr = newArmy(S, usa, tx.id, ['fighter', 'fighter', 'fighter', 'fighter', 'fighter', 'fighter']); const mf = newArmy(S, mex, so.id, ['fighter']); mf0 = mf;
+  aw.setMission(G, ftr, 'superiority', nl.id); aw.setMission(G, mf, 'patrol', nl.id);
+  for (let h = 0; h < 4; h++) { war(); aw.setMission(G, ftr, 'superiority', nl.id); aw.setMission(G, mf, 'patrol', nl.id); noMexAir(); advance(G, 1); }
+  check(S.airsup?.[nl.id] === usa && aw.airFire(G, usa, nl.id) > 1 && aw.airFire(G, mex, nl.id) < 1, `US fighters win the skies over ${nl.n} (${S.airsup?.[nl.id] != null ? W.codes[S.airsup[nl.id]] : 'contested'}); Mexican fighters lost ${Math.round(100 - mf.u.reduce((t, u) => t + u.hp, 0) / 0.9)}%`);
+  for (const a of [wing, foe, ftr, mf]) a.u = []; S.armies = S.armies.filter(a => a.u.length);
+}
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
 console.log(`${days} days in ${ms} ms (${(ms / days).toFixed(1)} ms/day)`);

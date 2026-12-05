@@ -14,6 +14,7 @@ import { isRiver, hasBridge, demolishProblem, demolish, strikeProblem, strike, s
 import { WORKS, WORK_ORDER, workProblem, startWork, cancelWork, strikeWork, buildTime } from './works.js';
 import { provSeason } from './seasons.js';
 import { depotProblem, buildDepot, DEPOT } from './supply.js';
+import { MISSIONS, setMission, clearMission, missionProblem, airRange, isAir } from './airwar.js';
 import { opProblem, opEstimate, startOp, cancelOp, opProgress, STAGES, opThreats, threatLevel, pushThrough } from './ops.js';
 import { PLAYER_COLOR } from './map.js';
 
@@ -57,7 +58,7 @@ export class UI {
       if (e.pointerType !== 'mouse' || map.dragArmy) return; const h = map.pick(e.offsetX, e.offsetY); const p = h.prov ?? -1; if (p !== map.hover) { map.hover = p; }
       // hovering with one of your armies selected previews its route and arrival time
       const sel = this.selected();
-      if (sel.length && e.buttons === 0) map.setPreview(sel, h.army ? h.army.loc : p, e.shiftKey); else if (!map.dragArmy) map.preview = null;
+      if (sel.length && e.buttons === 0 && !this.missionMode) map.setPreview(sel, h.army ? h.army.loc : p, e.shiftKey); else if (!map.dragArmy) map.preview = null;
     });
     map.cv.addEventListener('pointerleave', () => { if (!map.dragArmy) map.preview = null; map.hover = -1; });
     document.addEventListener('keydown', e => { if (e.target.closest('input,textarea')) return; if (e.key === 'Escape') { this.setMove(false); this.setBoxMode(false); this.close(); } if (e.key === ' ') { e.preventDefault(); hooks.togglePause(); this.renderTop(); } if (e.key === 'm' || e.key === 'M') { sound.setOn(!sound.on); this.toast(sound.on ? 'Sound on' : 'Sound muted'); } });
@@ -81,7 +82,11 @@ export class UI {
     el.classList.remove('hidden');
   }
   setBoxMode(on) { this.map.boxMode = on; const b = $('#boxBtn'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
-  setMove(on) { this.moveMode = on; $('#movehint').classList.toggle('hidden', !on); }
+  setMove(on, mission) {
+    this.moveMode = on; this.missionMode = on ? mission || null : null; $('#movehint').classList.toggle('hidden', !on);
+    const h = $('#movehint'); if (h.firstChild?.nodeType === 3) h.firstChild.textContent = mission ? `Tap a province for the ${MISSIONS[mission].name.toLowerCase()} mission ` : 'Tap a province to send this army there ';
+    this.map.missionMode = this.missionMode;
+  }
 
   // ---------- periodic refresh ----------
   refresh() {
@@ -118,6 +123,7 @@ export class UI {
     const S = this.G.S;
     if (hit.battle != null && !this.moveMode) { const b = S.battles?.[hit.battle]; if (b) { this.battleReport(b.id); return; } }
     const dest = hit.army ? hit.army.loc : hit.prov;
+    if (this.missionMode && this.view?.type === 'army' && dest != null && dest >= 0) { const r = setMission(this.G, this.view.a, this.missionMode, dest); sfx(r.ok ? 'order' : 'error'); this.toast(r.msg, !r.ok); if (r.ok) this.setMove(false); this.renderSide(); return; }
     if (this.moveMode && this.selected().length && dest != null && dest >= 0) { this.orderMoves(this.selected(), dest); this.setMove(false); this.map.preview = null; return; }
     if (hit.army) { this.openArmy(hit.army); return; }
     if (hit.prov >= 0) this.openProvince(hit.prov); else this.close();
@@ -380,7 +386,13 @@ export class UI {
     a.u.forEach(u => { const f = u.hp / maxHP(n, u.t); h += `<div class="unit"><span></span><div><b>${esc(UNITS[u.t].name)}</b><div class="hp"><i style="width:${Math.round(f * 100)}%;background:${f > 0.6 ? 'var(--green)' : f > 0.3 ? 'var(--amber)' : 'var(--red)'}"></i></div></div><span class="note">${Math.round(u.hp)}/${Math.round(maxHP(n, u.t))}</span></div>`; });
     h += `</details></div>`;
     if (mine) {
-      h += `<div class="actions"><button class="btn-blue" data-act="move">Move…</button>${a.path.length ? '<button data-act="stop">Stop</button>' : ''}</div>`;
+      h += `<div class="actions"><button class="btn-blue" data-act="move">${isAir(a) ? 'Rebase…' : 'Move…'}</button>${a.path.length ? '<button data-act="stop">Stop</button>' : ''}</div>`;
+      if (isAir(a)) {
+        h += `<div class="sec"><h3>Air missions</h3><p class="note">Range ${airRange(a).toLocaleString()} km from its base in ${esc(pn(this.G, a.loc))} (the ring on the map). ${a.mis ? `Now <b>${esc(MISSIONS[a.mis.k].verb)} ${esc(pn(this.G, a.mis.p))}</b>.` : 'No mission: the wing is grounded at its base.'}</p><div class="actions">`;
+        for (const [k, M] of Object.entries(MISSIONS)) h += `<button class="mini${a.mis?.k === k ? ' btn-blue' : ''}" data-act="mission" data-k="${k}" title="${esc(M.desc)}">${esc(M.name)}</button>`;
+        if (a.mis) h += `<button class="mini" data-act="mend">End mission</button>`;
+        h += `</div></div>`;
+      }
       if (a.u.length > 1) h += `<div class="sec"><h3>Split</h3><div class="actions"><button data-act="split" ${nTake && nTake < a.u.length ? '' : 'disabled'}>Split off ${nTake || ''} ${nTake === 1 ? 'unit' : 'units'}</button><button data-act="half">Split in half</button>${types.length > 1 ? '<button data-act="bytype">One army per type</button>' : ''}</div>${a.path.length ? '<p class="note">Split-off units keep the current orders.</p>' : ''}</div>`;
       const mates = S.armies.filter(b => canMerge(a, b, this.G));
       if (mates.length) {
@@ -470,6 +482,8 @@ export class UI {
       case 'army': { const a = G.S.armies.find(x => x.id === +b.dataset.id); if (a) this.openArmy(a); return; }
       case 'prov': this.openProvince(+b.dataset.p); return;
       case 'move': this.setMove(true); return;
+      case 'mission': this.setMove(true, b.dataset.k); return;
+      case 'mend': clearMission(v.a); break;
       case 'stop': v.a.path = []; v.a.prog = 0; break;
       case 'opplan': this.opPlanModal(v.a, +b.dataset.to); return;
       case 'depot': r = buildDepot(G, this.P, v.p); if (r.ok) { sfx('build'); this.toast(r.msg); } break;

@@ -5,6 +5,7 @@ import { drawSymbol, stackType, echelon } from './symbols.js';
 import { supplyMapCached } from './supply.js';
 import { provSeason } from './seasons.js';
 import { opProgress, STAGES } from './ops.js';
+import { airRange, kmScale, isAir } from './airwar.js';
 import { atWar, allied, hasTreaty, op, armyDomain, findPath, extendMove, pathDays, displayProg, armyStrength, routeBlock } from './sim.js';
 
 const TAU = Math.PI * 2;
@@ -334,6 +335,7 @@ export class MapView {
       ctx.strokeStyle = this.isSel(a) ? '#fff' : 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2 / k; ctx.setLineDash([5 / k, 4 / k]); ctx.lineDashOffset = -now / 60 / k; ctx.stroke(); ctx.setLineDash([]);
       const last = W.provinces[a.path[a.path.length - 1]]; ctx.beginPath(); ctx.arc(last.x, last.y, 3.5 / k, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
     }
+    this.drawAir(ctx, k, now);
     // screen space overlays
     ctx.setTransform(d, 0, 0, d, 0, 0);
     this.drawLabels(ctx);
@@ -546,6 +548,23 @@ export class MapView {
   }
 
   affOf(o) { const P = this.G.S.player; return o === P || allied(this.G, o, P) ? 'friend' : atWar(this.G, o, P) ? 'hostile' : 'neutral'; }
+  // air: the selected wing's range ring, and lines from bases to mission targets (yours, and enemy strikes on you)
+  drawAir(ctx, k, now) {
+    const { S, W } = this.G; const sel = this.selArmy;
+    if (sel && isAir(sel) && !sel.path.length) {
+      const b = W.provinces[sel.loc]; const r = airRange(sel) * kmScale(W, sel.loc);
+      ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, TAU); ctx.fillStyle = 'rgba(255,210,63,0.05)'; ctx.fill();
+      ctx.setLineDash([6 / k, 5 / k]); ctx.strokeStyle = 'rgba(255,210,63,0.75)'; ctx.lineWidth = 1.6 / k; ctx.stroke(); ctx.setLineDash([]);
+    }
+    for (const a of S.armies) {
+      if (!a.mis) continue; const mine = a.o === S.player; const vsMe = !mine && S.prov.o[a.mis.p] === S.player;
+      if (!mine && !vsMe && !this.isSel(a)) continue;
+      const b = W.provinces[a.loc], t = W.provinces[a.mis.p]; const col = mine ? (a.mis.k === 'patrol' ? '120,200,255' : a.mis.k === 'superiority' ? '160,230,160' : '255,170,60') : '255,90,80';
+      ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(t.x, t.y); ctx.strokeStyle = `rgba(${col},${this.isSel(a) ? 0.95 : 0.55})`; ctx.lineWidth = 1.4 / k; ctx.setLineDash([2 / k, 4 / k]); ctx.lineDashOffset = -now / 40 / k; ctx.stroke(); ctx.setLineDash([]);
+      const rr = (a.mis.k === 'patrol' ? 9 : 5) / k; ctx.beginPath(); ctx.arc(t.x, t.y, rr, 0, TAU); ctx.strokeStyle = `rgba(${col},0.9)`; ctx.lineWidth = 1.6 / k; ctx.stroke();
+      if (a.mis.k === 'strike' || a.mis.k === 'interdict') { ctx.beginPath(); ctx.moveTo(t.x - rr * 1.4, t.y); ctx.lineTo(t.x + rr * 1.4, t.y); ctx.moveTo(t.x, t.y - rr * 1.4); ctx.lineTo(t.x, t.y + rr * 1.4); ctx.stroke(); }
+    }
+  }
   isSel(a) { return a === this.selArmy || this.selArmies.has(a); }
   drawArmies(ctx) {
     const { S, W } = this.G; const k = this.cam.k; this.armyRects = [];

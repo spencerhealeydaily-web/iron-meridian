@@ -883,3 +883,35 @@ instruction). Next: Phase 2, starting with ocean sea zones.
 - **AI** recruits naval groups, submarines and carriers when it has ports.
 - **Tests:** a carrier strikes a coast; a convoy sails into hidden submarines and is sunk;
   California is blockaded and the blockade lifts.
+
+## 2026-12-05: Session 25, v0.24 air missions
+
+**Built** (`game/js/airwar.js`):
+- **Missions** for air wings, flown every hour from their base within range (fighters
+  1,300 km, drones 900, bombers 4,500):
+  - patrol (also covers the neighbouring provinces), air superiority, strike, interdict;
+  - air-to-air combat between wings over the same province;
+  - air superiority (`S.airsup`): +15% ground fire for the side holding the sky, −10%
+    for its enemy;
+  - strikes are reduced by air defense (and by flying into enemy-held skies), and air
+    defense hits the attackers;
+  - interdiction (`G.interdict`) halves enemy speed, wears down armies on the move, and
+    doubles enemy supply cost through the province.
+- **AI air wings:**
+  - keep a valid mission;
+  - otherwise strike or sweep over their own battles in range, hit nearby invaders,
+    interdict enemies on the move, or patrol the front or capital;
+  - rebase home if their base is lost.
+- **UI:**
+  - an Air missions section in the wing panel (current mission, a button per mission,
+    End mission; "Move" becomes "Rebase");
+  - pick-a-province mode with a hint;
+  - map: the selected wing's range ring (local km scale), and mission lines from base to
+    target (yours coloured by mission, enemy strikes on you in red).
+- **Performance fix:** sea zones had made failed AI pathfinding search the whole ocean
+  (540 ms/day in the test). AI land orders now path on land unless the target was found
+  across the sea, and skip the "why no route" analysis. The test is back to about
+  150 ms/day.
+- **Tests:** a strike out of range is refused; bombers strike; air defense blunts strikes
+  and hits the bombers; interdiction halves movement; a fighter sweep wins air
+  superiority. UI test `tests/ui/air.py`.
