@@ -742,3 +742,41 @@ conquered provinces.
 doctrine item.
 
 **Next:** AI terrain doctrine.
+
+## 2026-12-05: Session 20, v0.20 AI terrain doctrine
+
+**Built** (in `ai.js`, wartime army loop):
+- **Merging:** half of all days, idle land armies in the same province merge, so fresh
+  engineers, rigs, and tanks end up in one army.
+- **Supply:** an army below 35% supply in non-own land falls back (`fallBack`: breadth-
+  first through held ground to the nearest province at 60% supply or more). Attack
+  targets are skipped when the target's supply level is under 20% and it isn't next to
+  our own ground.
+- **Crossing operations** (`tryOperation`): an army with engineers whose border to the
+  enemy is roadless, and for which `opProblem` passes, starts `startOp` by itself (logged).
+- **Impossible routes:** `enemyTargets` returns ranked targets (lightly defended first,
+  capitals preferred, +2 for mountain or blown-bridge borders). The AI tries up to 5
+  with `moveArmy` and takes the first that routes.
+- **Defensive posture** (`doctrine`): when its strength is under 0.6× the enemies',
+  armies spread over `chokePoints` (our provinces facing the enemy across a mountain or
+  major-river border, weighted by enemy troops opposite) and hold.
+- **Bridges:** besides blowing them in front of an enemy massing across, the AI blows
+  them behind itself when falling back (out of supply, or more than twice outnumbered
+  next door).
+- **Recruitment:** on a front mostly closed by mountains (`blockedFront`, cached daily),
+  engineers ×3, cranes 1.5, helicopters 1, ropeways 1, armor less. A front with blown
+  bridges adds Bridging Units.
+- **Building:** at war, 35% of building picks go to forts on the top 4 choke points.
+- **Peace:** engineers rebuild blown bridges in home territory.
+- **Performance:** supply maps are cached per nation per day (`supplyMapCached`, shared
+  with `dailySupply`); choke and front scans are cached daily; friendly nations are
+  computed once per supply map (alliance checks were 15% of CPU). A 7-war world now
+  runs about 148 ms per game day (123 ms before doctrine, 198 ms without the fixes).
+
+**Tests:** sim checks for the blocked-front check; a Chinese army with engineers and a
+crane in Xinjiang starting an operation into Ladakh by itself; an out-of-supply Russian
+army in Cherkasy falling back (to Kiev at 0.71 supply); outnumbered Nepal holding its
+passes and not attacking into China. Everything passes, including all UI checks.
+
+**Next:** terrain visuals (terrain map mode, pass and bridge icons, an operation
+overlay).

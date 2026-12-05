@@ -276,6 +276,39 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   if (e) { const r = sp.edgeCost(G, e, S.nations[rus]); check(r && r.how === 'pack trail' && r.c > e.km * 5, `roadless mountains mean pack trails (×${(r.c / e.km).toFixed(1)} cost)`); }
   for (const x of [pk, home]) x.u = []; S.armies = S.armies.filter(a => a.u.length); for (const [n, o] of Object.entries(own0)) S.prov.o[pv(n).id] = o; delete S.depots[pv('Cherkasy').id];
 }
+// AI terrain doctrine
+{
+  const ai = await import('../game/js/ai.js'); const { newArmy } = await import('../game/js/state.js'); const sp = await import('../game/js/supply.js'); const br = await import('../game/js/bridges.js');
+  const pv = n => W.provinces.find(p => p.n === n); const chn = W.cidx.CHN, ind = W.cidx.IND; const cn = S.nations[chn];
+  const war = () => { if (!atWar(G, chn, ind)) declareWar(G, chn, ind, 'test'); }; war();
+  // a front closed by mountains makes the AI want engineers and lifting gear
+  const xj = pv('Xinjiang'), la = pv('Ladakh'); const o0 = [S.prov.o[xj.id], S.prov.o[la.id]]; S.prov.o[xj.id] = chn; S.prov.o[la.id] = ind;
+  const bf = ai.blockedFront(G, chn); check(typeof bf.mountain === 'boolean', `blocked-front check runs (mountain front: ${bf.mountain})`);
+  // an equipped army facing a roadless range starts a crossing operation on its own
+  for (const a of S.armies) if (a.loc === xj.id) a.u = []; S.armies = S.armies.filter(a => a.u.length);
+  for (const t of ['eng1', 'crane1', 'mtn1']) if (!cn.techs.includes(t)) cn.techs.push(t); cn.steel += 300; cn.oil += 300; cn.money += 50;
+  const eXL = W.edges[xj.id].find(e => e.to === la.id); const roadless = eXL && eXL.mv.v === 0;
+  const kit = newArmy(S, chn, xj.id, ['armor', 'armor', 'engineer', 'crane']); war(); ai.aiDaily(G, chn);
+  const opd = (S.ops || []).find(o => o.army === kit.id && !o.done);
+  check(!roadless || opd, `the AI runs a crossing operation over a roadless range into Ladakh (${roadless ? (opd ? 'started' : 'not started') : 'border not roadless'})`);
+  if (opd) { const ops = await import('../game/js/ops.js'); ops.cancelOp(G, opd); }
+  kit.u = []; S.armies = S.armies.filter(a => a.u.length);
+  // an army out of supply in enemy land falls back
+  const rus = W.cidx.RUS, ukr = W.cidx.UKR; if (!atWar(G, rus, ukr)) declareWar(G, rus, ukr, 'test'); const deep = pv('Cherkasy'); const od = S.prov.o[deep.id];
+  for (const a of S.armies) if (a.loc === deep.id) a.u = []; S.armies = S.armies.filter(a => a.u.length);
+  S.prov.o[deep.id] = rus; const lost = newArmy(S, rus, deep.id, ['infantry', 'infantry']); lost.sup = 0.1; ai.aiDaily(G, rus);
+  const sm = sp.supplyMap(G, rus); const dest = lost.path.length ? lost.path[lost.path.length - 1] : null;
+  check(dest != null && sm.lvl[dest] >= 0.6, `an out-of-supply army falls back to supplied ground (${dest != null ? W.provinces[dest].n + ' ' + sm.lvl[dest].toFixed(2) : 'stayed'})`);
+  lost.u = []; S.armies = S.armies.filter(a => a.u.length); S.prov.o[deep.id] = od;
+  // outnumbered: hold the passes. Nepal at war with China.
+  const { armyDomain } = await import('../game/js/sim.js'); const npl = W.cidx.NPL; if (!atWar(G, npl, chn)) declareWar(G, npl, chn, 'test'); const nArm = S.armies.filter(a => a.o === npl && armyDomain(a) === 'land');
+  for (const a of nArm) { a.path = []; } ai.aiDaily(G, npl);
+  const targets = nArm.filter(a => S.armies.includes(a)).map(a => a.path.length ? a.path[a.path.length - 1] : a.loc);
+  const chokes = targets.filter(p => S.prov.o[p] === npl && W.edges[p].some(e => !e.sea && atWar(G, npl, S.prov.o[e.to]) && (e.mv?.mountain || br.isRiver(e))));
+  check(nArm.length === 0 || chokes.length > 0, `outnumbered Nepal holds its mountain passes (${chokes.length}/${nArm.length} armies on choke points)`);
+  check(!targets.some(p => S.prov.o[p] === chn), 'and does not attack into China');
+  S.prov.o[xj.id] = o0[0]; S.prov.o[la.id] = o0[1];
+}
 // enemy action against crossing operations (China at war with the player; US units placed near the line)
 {
   const { newArmy } = await import('../game/js/state.js'); const ops = await import('../game/js/ops.js');

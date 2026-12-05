@@ -1,6 +1,9 @@
 // Rule-based AI for all computer nations. Claude-driven reasoning lives in claude.js
 // and layers on top of this for nations engaged with the player.
-import { hasBridge, demolish } from './bridges.js';
+import { hasBridge, demolish, isRiver } from './bridges.js';
+import { opProblem, startOp } from './ops.js';
+import { supplyMapCached } from './supply.js';
+import { workProblem, startWork } from './works.js';
 import { UNITS, BUILDINGS, NUKES } from './data.js';
 import { getB, addLog } from './state.js';
 import {
@@ -49,21 +52,36 @@ export function aiDaily(G, i) {
     for (const e of W.edges[from]) {
       if (!hasBridge(e) || e.blown) continue;
       const threat = S.armies.some(b => b.loc === e.to && atWar(G, i, b.o) && armyDomain(b) === 'land');
-      if (threat && G.rnd() < (e.mv.big ? 0.6 : 0.3)) demolish(G, i, from, e.to);
+      // blow them when the enemy masses across the river, or when we're falling back and they're on our heels
+      const behind = (a.sup ?? 1) < 0.5 || S.armies.some(b => W.edges[e.to].some(f => f.to === b.loc) && atWar(G, i, b.o) && armyDomain(b) === 'land' && b.u.length > a.u.length * 2);
+      if ((threat || (behind && S.prov.o[e.to] !== i)) && G.rnd() < (e.mv.big ? 0.6 : 0.3)) demolish(G, i, from, e.to);
     }
   }
   // --- armies ---
   const busy = new Set((S.ops || []).filter(o => !o.done).map(o => o.army)); // armies running a crossing operation hold position
-  const mine = S.armies.filter(a => a.o === i && !busy.has(a.id));
+  let mine = S.armies.filter(a => a.o === i && !busy.has(a.id));
   if (war) {
+    // terrain doctrine: supply, impossible routes, crossings, choke points (see doctrine() below)
+    const D = doctrine(G, i, enemies, myStr);
+    if (G.rnd() < 0.5) for (const p of new Set(mine.filter(a => !a.path.length && armyDomain(a) === 'land').map(a => a.loc))) mergeAt(G, i, p); // fresh recruits join the army at the front (engineers, rigs and tanks together)
+    mine = S.armies.filter(a => a.o === i && !busy.has(a.id)); // after merging
     for (const a of mine) {
       if (a.path.length) continue; if (G.btl.has(a.loc)) continue;
       const dom = armyDomain(a);
       if (dom === 'naval') continue;
       if (dom === 'air') { const b = nearestBattle(G, a, i); if (b != null) moveArmy(G, a, b); continue; }
       if (a.loc === n.cap && mine.filter(x => x.loc === n.cap && armyDomain(x) === 'land').length === 1 && mine.length > 2) continue; // keep a capital garrison
-      const target = nearestEnemyProv(G, a, enemies);
-      if (target != null) moveArmy(G, a, target);
+      // out of supply in enemy land: fall back to where the supply line still reaches
+      if ((a.sup ?? 1) < 0.35 && S.prov.o[a.loc] !== i) { const back = fallBack(G, a, D.smap()); if (back != null && moveArmy(G, a, back).ok) continue; }
+      // a crossing operation, if this army is equipped for one and the way on is a roadless range
+      if (tryOperation(G, a, enemies)) continue;
+      // outnumbered: hold the passes and river lines instead of attacking
+      if (D.defensive) { const c = D.takeChoke(a); if (c != null) { if (c !== a.loc) moveArmy(G, a, c); continue; } }
+      // attack: try the best targets in turn; skip ones that can't be reached or supplied
+      for (const target of enemyTargets(G, a, enemies).slice(0, 5)) {
+        const sm = D.smap(); if (sm.lvl[target] < 0.2 && G.W.provinces[target].nb.every(q => S.prov.o[q] !== i)) continue; // too far to supply
+        if (moveArmy(G, a, target).ok) break;
+      }
     }
     // peace with other AIs
     for (const e of enemies) {
@@ -85,6 +103,8 @@ export function aiDaily(G, i) {
   } else {
     // bring armies home, merge
     for (const a of mine) if (!a.path.length && S.prov.o[a.loc] !== i && armyDomain(a) === 'land') moveArmy(G, a, n.cap);
+    // repair blown bridges at home with whatever engineers are around
+    for (const a of mine) { if (a.path.length || !a.u.some(u => u.t === 'engineer')) continue; for (const e of W.edges[a.loc]) if (e.blown && S.prov.o[e.to] === i && !workProblem(G, i, a.loc, e.to, 'bridge')) { startWork(G, i, a.loc, e.to, 'bridge'); break; } }
     if (G.rnd() < 0.2) for (const p of new Set(mine.map(a => a.loc))) mergeAt(G, i, p);
   }
 
@@ -133,6 +153,9 @@ export function pushMsg(G, nation, who, text, tag) {
 function pickUnit(G, i) {
   const n = G.S.nations[i];
   const w = { militia: n.tier >= 4 ? 2 : 0, infantry: 4, mech: 3, armor: 2.5, artillery: 1.5, airdef: 1, drone: 1.5, fighter: 1, sof: 0.5, engineer: 0.4 };
+  const bf = enemiesOf(G, i).length ? blockedFront(G, i) : null; // a mountain front needs engineers and lifting gear; a broken river, pontoons
+  if (bf?.mountain) { w.engineer = 3; w.crane = 1.5; w.heli = 1; w.ropeway = 1; w.armor = 1; }
+  if (bf?.river) w.bridging = 1.5;
   const avail = Object.entries(w).filter(([t, v]) => v > 0 && (!UNITS[t].tech || hasT(n, UNITS[t].tech)));
   const affordable = avail.filter(([t]) => { const c = UNITS[t].cost; return n.manpower >= c.manpower && n.steel >= (c.steel || 0) && n.oil >= (c.oil || 0); });
   if (!affordable.length) return null;
@@ -149,29 +172,88 @@ function pickBuilding(G, i, provs) {
   const { S } = G; const n = S.nations[i];
   const top = provs.filter(p => G.W.provinces[p].c === G.W.codes[i]).sort((a, b) => S.prov.gdp[b] - S.prov.gdp[a]).slice(0, 6);
   const r = G.rnd();
+  const enemies = enemiesOf(G, i);
+  if (enemies.length && r < 0.35) { for (const p of chokePoints(G, i, enemies).slice(0, 4)) if (!canBuild(G, i, p, 'fort') && S.prov.q[p].length < 1) return [p, 'fort']; } // fortify the passes and river lines
   const order = r < 0.45 ? ['industry', 'infra', 'lab', 'hospital'] : r < 0.75 ? ['infra', 'industry', 'hospital'] : r < 0.9 ? ['lab', 'industry'] : ['hospital', 'fort'];
   for (const k of order) for (const p of top) if (!canBuild(G, i, p, k) && S.prov.q[p].length < 1) return [p, k];
   return null;
 }
-function nearestEnemyProv(G, a, enemies) {
+// enemy provinces nearest to this army (breadth-first through friendly ground), best first:
+// lightly defended first, capitals preferred, and cheap terrain before mountains
+function enemyTargets(G, a, enemies) {
   const { S, W } = G; const seen = new Set([a.loc]); let frontier = [a.loc];
   for (let d = 0; d < 14 && frontier.length; d++) {
     const next = []; const hits = [];
     for (const u of frontier) for (const e of W.edges[u]) {
       if (seen.has(e.to)) continue; seen.add(e.to);
       const o = S.prov.o[e.to];
-      if (enemies.includes(o)) hits.push(e.to);
+      if (enemies.includes(o)) hits.push([e.to, e]);
       else if (o === a.o || allied(G, a.o, o) || hasTreaty(G, a.o, o, 'access')) next.push(e.to);
     }
     if (hits.length) {
-      // prefer lightly defended, then capitals
-      const score = p => S.armies.filter(x => x.loc === p && atWar(G, a.o, x.o)).reduce((s, x) => s + x.u.length, 0) - (S.nations[S.prov.o[p]].cap === p ? 2 : 0) + G.rnd();
-      return hits.sort((x, y) => score(x) - score(y))[0];
+      const score = ([p, e]) => S.armies.filter(x => x.loc === p && atWar(G, a.o, x.o)).reduce((s, x) => s + x.u.length, 0) - (S.nations[S.prov.o[p]].cap === p ? 2 : 0)
+        + (e.mv?.mountain ? 2 : 0) + (e.blown ? 2 : 0) + G.rnd();
+      return hits.sort((x, y) => score(x) - score(y)).map(h => h[0]);
     }
     frontier = next;
   }
+  return [];
+}
+function nearestEnemyProv(G, a, enemies) { return enemyTargets(G, a, enemies)[0] ?? null; }
+
+// ---------- terrain doctrine ----------
+// choke points: our provinces facing the enemy across a mountain border or a major river
+const daily = (G, key, i, f) => { const day = Math.floor(G.S.t / 24); const c = (G._aiDay === day ? G._aiCache : (G._aiDay = day, G._aiCache = new Map())); const k = key + i; if (!c.has(k)) c.set(k, f()); return c.get(k); };
+function chokePoints(G, i, enemies) { return daily(G, 'choke', i, () => {
+  const { S, W } = G; const out = []; const foeAt = new Map();
+  for (const x of S.armies) if (enemies.includes(x.o)) foeAt.set(x.loc, (foeAt.get(x.loc) || 0) + x.u.length);
+  for (let p = 0; p < W.P; p++) {
+    if (S.prov.o[p] !== i) continue; let v = 0;
+    for (const e of W.edges[p]) { if (e.sea || !enemies.includes(S.prov.o[e.to])) continue; const hard = e.mv?.mountain || (isRiver(e) && e.mv.big); v += (hard ? 3 : 1) + (foeAt.get(e.to) || 0); }
+    if (v) out.push([p, v]);
+  }
+  return out.sort((a, b) => b[1] - a[1]).map(x => x[0]);
+}); }
+function doctrine(G, i, enemies, myStr) {
+  const foe = enemies.reduce((s, e) => s + nationStrength(G, e), 0);
+  const defensive = myStr < 0.6 * foe;
+  let sm = null; const chokes = defensive ? chokePoints(G, i, enemies) : []; const held = new Map();
+  for (const a of G.S.armies) if (a.o === i && chokes.includes(a.loc)) held.set(a.loc, (held.get(a.loc) || 0) + 1);
+  return {
+    defensive, chokes,
+    smap: () => sm ||= supplyMapCached(G, i),
+    takeChoke(a) { if (!chokes.length || armyDomain(a) !== 'land') return null;
+      if (chokes.includes(a.loc) && (held.get(a.loc) || 0) <= 1) return a.loc; // already holding one
+      const free = chokes.find(p => !held.get(p)) ?? chokes[0]; held.set(free, (held.get(free) || 0) + 1); return free; },
+  };
+}
+// nearest province (through ground we hold) where our supply line still reaches well
+function fallBack(G, a, sm) {
+  const { S, W } = G; const seen = new Set([a.loc]); let fr = [a.loc];
+  for (let d = 0; d < 8 && fr.length; d++) { const nx = [];
+    for (const u of fr) for (const e of W.edges[u]) { if (seen.has(e.to)) continue; seen.add(e.to); const o = S.prov.o[e.to];
+      if (o !== a.o && !allied(G, a.o, o)) continue; if (sm.lvl[e.to] >= 0.6) return e.to; nx.push(e.to); }
+    fr = nx; }
   return null;
 }
+// run a crossing operation where the way to the enemy is a roadless range and this army can do it
+function tryOperation(G, a, enemies) {
+  const { S, W } = G; if (!a.u.some(u => u.t === 'engineer')) return false;
+  for (const e of W.edges[a.loc]) {
+    if (e.sea || !enemies.includes(S.prov.o[e.to]) && S.prov.o[e.to] !== a.o) continue;
+    if (opProblem(G, a, e.to)) continue;
+    const r = startOp(G, a, e.to); if (r.ok) { addLog(S, 'op', `${nm(G, a.o)} began a crossing operation over the mountains into ${W.provinces[e.to].n}.`, { p: a.loc, a: a.o }); return true; }
+  }
+  return false;
+}
+// is our way to the enemy blocked by terrain? then engineers and lifting gear are worth recruiting
+export function blockedFront(G, i) { return daily(G, 'front', i, () => blockedFront0(G, i)); }
+function blockedFront0(G, i) {
+  const { S, W } = G; let open = 0, shut = 0, river = 0;
+  for (let p = 0; p < W.P; p++) { if (S.prov.o[p] !== i) continue; for (const e of W.edges[p]) { if (e.sea || !atWar(G, i, S.prov.o[e.to])) continue; const closed = e.mv && (e.mv.v === 0 || e.sn?.closed) && !(e.wk && (e.wk.road || e.wk.tunnel)); if (closed) shut++; else open++; if (e.blown) river++; } }
+  return { mountain: shut > 0 && shut >= open * 2, river: river > 0 };
+}
+
 function nearestBattle(G, a, i) {
   let best = null, bd = Infinity;
   for (const p of G.btl) if (G.S.armies.some(x => x.loc === p && x.o === i)) { const d = G.W.dist(a.loc, p); if (d < bd && d < 2500) { bd = d; best = p; } }

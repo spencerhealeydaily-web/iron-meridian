@@ -37,7 +37,7 @@ export function edgeCost(G, e, n) {
 // province beyond. Forward depots in held ground restart the count.
 export function supplyMap(G, nat) {
   const { S, W } = G; const N = W.provinces.length; const n = S.nations[nat]; const range = RANGE * (n.techs.includes('logi1') ? 1.25 : 1);
-  const friendly = o => o === nat || G.allied?.(nat, o);
+  const fr = S.nations.map((_, o) => o === nat || !!G.allied?.(nat, o)); const friendly = o => o >= 0 && fr[o]; // once per map: alliance checks scan the treaty list
   const cost = new Float64Array(N).fill(Infinity), how = new Array(N).fill(null), from = new Int32Array(N).fill(-1); const h = new Heap();
   // sources: home ground only (your own or allies' original provinces, still in friendly hands). Conquered ground carries
   // supply forward but does not create it: that is what forward depots are for.
@@ -65,18 +65,23 @@ export function supplyMap(G, nat) {
   return { lvl, cost, how, range };
 }
 
+// once per game day per nation: the AI and the daily supply step share it
+export function supplyMapCached(G, nat) {
+  const day = Math.floor(G.S.t / 24); if (G._smDay !== day) { G._smDay = day; G._sm = new Map(); }
+  let m = G._sm.get(nat); if (!m) G._sm.set(nat, m = supplyMap(G, nat)); return m;
+}
 // Daily: every land army gets a.sup (0..1) and a short description; out of supply it wears down.
 // Returns per-nation supply costs, which the economy deducts.
 export function dailySupply(G, allied, hasPort) {
   const { S, W } = G; G.allied = (a, b) => allied(G, a, b); G.portOf = (p, nat) => S.prov.o[p] === nat && hasPort(S, p);
-  const maps = new Map(); const costs = {};
+  const costs = {};
   for (const a of S.armies) {
     if (!a.u.length || !a.u.some(u => UNITS[u.t].cls === 'soft' || UNITS[u.t].cls === 'hard')) { a.sup = 1; continue; }
     const owner = S.prov.o[a.loc], core = W.cidx[W.provinces[a.loc].c]; const fr = o => o === a.o || allied(G, a.o, o); const home = fr(owner) && fr(core); // conquered ground needs supplying
     const prev = a.sup ?? 1;
     if (home) { a.sup = 1; a.supHow = null; a.supKm = 0; }
     else {
-      let m = maps.get(a.o); if (!m) maps.set(a.o, m = supplyMap(G, a.o));
+      const m = supplyMapCached(G, a.o);
       a.sup = +m.lvl[a.loc].toFixed(2); a.supKm = Number.isFinite(m.cost[a.loc]) ? Math.round(m.cost[a.loc]) : null; a.supHow = m.how[a.loc];
       // carrying it costs: oil for the trucks and the vehicles, money for everything
       const n = S.nations[a.o]; const far = 1 + (a.supKm ?? m.range) / m.range; const veh = a.u.filter(u => UNITS[u.t].cls === 'hard').length;
