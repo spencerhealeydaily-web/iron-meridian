@@ -612,3 +612,24 @@ have it: −15%, or −25% when three or more do.
 - **Feed:** news items now carry a capital-city dateline ("PARIS —"), as wire reports do.
 - **UI:** a newspaper panel in the World tab with a masthead, month paging (‹ ›), and a
   "Written by Claude" tag. A toast announces each new issue.
+
+## Statistics
+
+`game/js/stats.js` and the Statistics tab in the dock (bar-chart icon).
+
+- **Measures** (`nationStats`):
+  - **GDP:** the sum of owned provinces' GDP, in $B;
+  - **Military power:** every unit's mean attack, scaled by health, plus health/40, as for
+    `nationStrength`;
+  - **Territory:** provinces held;
+  - **Population:** millions.
+- **Rankings** (`ranking`, `rankOf`) cover living nations only.
+- **History:** `recordStats` runs weekly and stores every nation's four figures, rounded.
+  Past 120 samples, every other sample is dropped, which keeps the latest; the history
+  keeps its full span at half the resolution, so saves stay small.
+- **UI:**
+  - four rank tiles that also select the measure;
+  - a line graph of you (always blue, thicker) and the five current leaders, with a hover
+    crosshair and tooltip and a legend;
+  - a ranking table (top 15 plus your row) with change since records began, which also
+    serves as the table view of the graph.

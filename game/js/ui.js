@@ -9,6 +9,7 @@ import {
 import { neighborsOf } from './ai.js';
 import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing, escalationPlans, chronicleClaude, chronicleAuto } from './claude.js';
 import { chronicles, dateline } from './chronicle.js';
+import { METRICS, nationStats, ranking, history, growth } from './stats.js';
 import { LEADERS, isDemocracy } from './personality.js';
 import { stabParts, approval, protestIn } from './politics.js';
 import { masterOf, puppetsOf, reparationsOf } from './peace.js';
@@ -54,9 +55,10 @@ const ICONS = {
   nuclear: '<circle cx="12" cy="12" r="2"/><path d="M12 10l-3-6a9 9 0 0 1 6 0zm1.7 3l6.4.6a9 9 0 0 1-3 5.2zm-3.4 0l-3.4 5.8a9 9 0 0 1-3-5.2z"/>',
   log: '<path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/>',
   un: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c-3 3-3 13 0 16M12 4c3 3 3 13 0 16"/>',
+  stats: '<path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/>',
   news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/>',
 };
-const TABS = [['nation', 'Nation'], ['research', 'Research'], ['diplo', 'Diplomacy'], ['news', 'World news'], ['un', 'United Nations'], ['military', 'Military'], ['nuclear', 'Nuclear'], ['log', 'Log']];
+const TABS = [['nation', 'Nation'], ['research', 'Research'], ['diplo', 'Diplomacy'], ['news', 'World news'], ['un', 'United Nations'], ['military', 'Military'], ['nuclear', 'Nuclear'], ['stats', 'Statistics'], ['log', 'Log']];
 
 // research tree layout: one band per branch, column = depth in the prerequisite chain (computed once)
 let _tl = null;
@@ -87,6 +89,11 @@ export class UI {
     { // pan and zoom the research tree
       const dr = $('#drawer'); let drag = null; const apply = () => { const v = this._tt, g = $('#ttg'); if (g && v) g.setAttribute('transform', `translate(${v.x},${v.y}) scale(${v.k})`); };
       dr.addEventListener('wheel', e => { const tt = e.target.closest?.('#techtree'); if (!tt || !this._tt) return; e.preventDefault(); const r = tt.getBoundingClientRect(); const v = this._tt; const f = e.deltaY < 0 ? 1.12 : 1 / 1.12; const k2 = Math.max(0.25, Math.min(2.5, v.k * f)); const mx = e.clientX - r.left, my = e.clientY - r.top; v.x = mx - (mx - v.x) * k2 / v.k; v.y = my - (my - v.y) * k2 / v.k; v.k = k2; apply(); }, { passive: false });
+      dr.addEventListener('pointermove', e => { const sv = e.target.closest?.('#sgraph'); const tip = $('#sgtip'); const gx = $('#sgx'); const sg = this._sg; if (!tip || !gx || !sg) return; if (!sv) { tip.classList.add('hidden'); gx.setAttribute('x1', -10); gx.setAttribute('x2', -10); return; }
+        const r = sv.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * sg.Wd; let j = 0, best = 1e9; sg.ts.forEach((t, k) => { const d = Math.abs(sg.X(t) - x); if (d < best) { best = d; j = k; } });
+        const px = sg.X(sg.ts[j]); gx.setAttribute('x1', px); gx.setAttribute('x2', px);
+        tip.innerHTML = `<b>${esc(fmtDate(sg.ts[j]).replace(/ \d\d:\d\d$/, ''))}</b>` + [...sg.rows].sort((a, b) => b.v[j] - a.v[j]).map(q => `<div><i style="background:${q.col}"></i>${esc(q.name)} <span>${esc(sg.fmt(q.v[j]))}</span></div>`).join('');
+        tip.classList.remove('hidden'); const left = px / sg.Wd * r.width; tip.style.left = `${Math.max(0, Math.min(r.width - tip.offsetWidth, left > r.width / 2 ? left - tip.offsetWidth - 10 : left + 10))}px`; });
       dr.addEventListener('pointerdown', e => { if (!e.target.closest?.('#techtree') || e.target.closest('button')) return; drag = { x: e.clientX, y: e.clientY, ox: this._tt.x, oy: this._tt.y, moved: false }; this._ttMoved = false; });
       window.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) { drag.moved = true; this._ttMoved = true; } this._tt.x = drag.ox + dx; this._tt.y = drag.oy + dy; apply(); });
       window.addEventListener('pointerup', () => { drag = null; });
@@ -580,7 +587,7 @@ export class UI {
   openTab(t) { this.tab = t; $('#drawer').classList.toggle('hidden', !t); if (t) { $('#drawer').scrollTop = 0; this.renderDrawer(); } this.renderBadges(); }
   openDiplo(i) { this.dip = i; const k = this.G.W.codes[i]; if (this.G.S.unread) delete this.G.S.unread[k]; this.openTab('diplo'); }
   renderDrawer() {
-    const el = $('#drawer'); const st = el.scrollTop; const f = { nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, news: this.newsHTML, un: this.unHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, log: this.logHTML }[this.tab];
+    const el = $('#drawer'); const st = el.scrollTop; const f = { nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, news: this.newsHTML, un: this.unHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, stats: this.statsHTML, log: this.logHTML }[this.tab];
     if (!f) return; const html = `<button class="x" data-act="closeTab" aria-label="Close">×</button>` + f.call(this);
     if (html !== this._dh) { el.innerHTML = html; this._dh = html; el.scrollTop = st; const th = el.querySelector('.thread'); if (th && this._scrollThread) { th.scrollTop = th.scrollHeight; this._scrollThread = false; } }
   }
@@ -798,6 +805,40 @@ export class UI {
     for (const i of W.codes.map((c, i) => i).filter(i => S.nations[i].warheads > 0).sort((a, b) => S.nations[b].warheads - S.nations[a].warheads)) h += `<div class="row"><span>${esc(nm(this.G, i))} ${i === this.P ? '(you)' : ''} <small>${esc(DOCTRINES[doctrineOf(this.G, i)].name)}</small></span><span>${knowsArsenal(this.G, this.P, i) ? S.nations[i].warheads : '?'}</span></div>`;
     return h + `</div>`;
   }
+  // statistics: where you rank on GDP, military power, territory and population, with history graphs
+  statsHTML() {
+    const G = this.G; const { S } = G; const P = this.P; const st = nationStats(G); const key = this._sk || 'gdp'; const M = METRICS[key];
+    const COL = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17'];
+    const alive = S.nations.filter(n => n.alive).length;
+    let h = `<div class="kick">Statistics</div><h2 class="ttl">How the nations measure up</h2><p class="note">Your rank among ${alive} nations. Pick a measure to graph it.</p><div class="tiles">`;
+    for (const [k, m] of Object.entries(METRICS)) { const rk = ranking(G, k, st); const me = rk.find(x => x.i === P);
+      h += `<button class="tile${k === key ? ' on' : ''}" data-act="sk" data-k="${k}"><small>${esc(m.name.replace(' power', ''))}</small><b>${me ? `#${me.rank}` : '—'}</b><span>${esc(m.fmt(st[k][P]))}</span></button>`; }
+    h += `</div>`;
+    const rk = ranking(G, key, st); const hs = history(G);
+    // the graph: you and the five leaders on this measure (colour follows the nation: you are always blue)
+    const ids = [P, ...rk.filter(x => x.i !== P).slice(0, 5).map(x => x.i)];
+    h += `<div class="sec"><h3>${esc(M.name)} over time</h3>`;
+    if (hs.t.length < 2) h += `<p class="note">History builds up week by week. Come back after a couple of weeks of play.</p>`;
+    else {
+      const Wd = 380, Ht = 220, L = 50, R = 8, T = 8, B = 22; const ts = hs.t; const t0 = ts[0], t1 = ts.at(-1);
+      const rows = ids.map((i, k) => ({ i, name: nm(G, i), col: COL[k], v: hs[key].map(a => a[i] ?? 0) }));
+      const vmax = Math.max(1e-9, ...rows.flatMap(r => r.v)) * 1.05; const X = t => L + (t - t0) / Math.max(1, t1 - t0) * (Wd - L - R); const Y = v => T + (1 - v / vmax) * (Ht - T - B);
+      let g = ''; for (let q = 0; q <= 4; q++) { const v = vmax * q / 4; g += `<line class="sgr" x1="${L}" x2="${Wd - R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="sax" x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${esc(M.fmt(v))}</text>`; }
+      for (const t of [t0, (t0 + t1) / 2, t1]) g += `<text class="sax" x="${X(t)}" y="${Ht - 6}" text-anchor="${t === t0 ? 'start' : t === t1 ? 'end' : 'middle'}">${esc(fmtDate(t).replace(/ \d\d:\d\d$/, ''))}</text>`;
+      for (const r of [...rows].reverse()) g += `<polyline class="sln${r.i === P ? ' me' : ''}" stroke="${r.col}" points="${r.v.map((v, j) => `${X(ts[j]).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}"/>`;
+      g += `<line id="sgx" class="sgx" y1="${T}" y2="${Ht - B}" x1="-10" x2="-10"/>`;
+      this._sg = { ts, rows, X, L, R, Wd, fmt: M.fmt };
+      h += `<div class="sgw"><svg id="sgraph" viewBox="0 0 ${Wd} ${Ht}" role="img" aria-label="${esc(M.name)} history">${g}</svg><div id="sgtip" class="sgtip hidden"></div></div>`;
+      h += `<div class="slg">${rows.map(r => `<span><i style="background:${r.col}"></i>${r.i === P ? '<b>' : ''}${esc(r.name)}${r.i === P ? '</b>' : ''}</span>`).join('')}</div>`;
+    }
+    h += `</div>`;
+    // the ranking table (also the accessible view of the graph)
+    const top = rk.slice(0, 15); const mine = rk.find(x => x.i === P); if (mine && !top.includes(mine)) top.push(mine);
+    h += `<div class="sec"><h3>${esc(M.name)} ranking</h3><table class="stab"><tr><th>#</th><th>Nation</th><th>${esc(M.name)}</th><th>Change</th></tr>`;
+    h += top.map(x => { const gr = growth(G, key, x.i); return `<tr class="${x.i === P ? 'me' : ''}"><td>${x.rank}</td><td>${esc(nm(G, x.i))}</td><td>${esc(M.fmt(x.v))}</td><td class="${gr == null ? '' : gr >= 0 ? 'up' : 'dn'}">${gr == null ? '—' : `${gr >= 0 ? '+' : ''}${(gr * 100).toFixed(1)}%`}</td></tr>`; }).join('');
+    h += `</table><p class="note">Change is since records began${hs.t.length ? ` (${esc(fmtDate(hs.t[0]).replace(/ \d\d:\d\d$/, ''))})` : ''}. Military power counts every unit's strength, scaled by its health.</p></div>`;
+    return h;
+  }
   logHTML() {
     const S = this.G.S; const P = this.P; const f = this.logFilter;
     const ok = l => f === 'all' ? true : f === 'mine' ? (l.a === P || l.b === P || ['build', 'loss', 'capture', 'battle', 'msg'].includes(l.kind)) : f === 'war' ? ['war', 'nuke', 'battle', 'loss', 'capture', 'peace'].includes(l.kind) : ['diplo', 'peace', 'msg'].includes(l.kind);
@@ -866,6 +907,7 @@ export class UI {
       case 'cydef': r = fundDefense(G, P); if (r.ok) this.toast(r.msg); break;
       case 'unvote': { const r = (S.un?.res || []).find(x => x.id === +b.dataset.id); if (r) r.pv = +b.dataset.v; break; }
       case 'unprop': { const f = this._unf; r = unPropose(G, P, f.k, f.a, f.b, ''); if (r.ok) { sfx('order'); this.toast(r.msg); r.r.pv = 1; this._unf = { k: f.k, a: null, b: null }; } break; }
+      case 'sk': this._sk = b.dataset.k; this._dh = null; this.renderDrawer(); return;
       case 'chi': this._chi = +b.dataset.k; this._dh = null; this.renderDrawer(); return;
       case 'chronai': { const e = chronicles(G)[+b.dataset.k]; this.busy = true; this._dh = null; this.renderDrawer(); let r = null; try { r = await chronicleClaude(G, e); } finally { this.busy = false; } if (!r) this.toast('Claude could not write the review just now'); this._dh = null; this.renderDrawer(); return; }
       case 'brief': { this.busy = true; this._dh = null; this.renderDrawer(); try { await briefing(G); } finally { this.busy = false; } this._dh = null; this.renderDrawer(); return; }

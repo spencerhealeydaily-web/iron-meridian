@@ -965,6 +965,15 @@ if (pn.warheads) {
   check(S.prov.fall[S.nations[ru].cap] > 0 || S.log.some(l => /intercepted/.test(l.msg)), 'nuke impact handled');
   console.log('opinion of player avg', (W.codes.reduce((s, c, i) => s + op(G, i, P), 0) / W.N).toFixed(1));
 }
+// statistics: rankings and history
+{
+  const stt = await import('../game/js/stats.js'); const st = stt.nationStats(G);
+  const rk = stt.ranking(G, 'gdp', st); check(rk[0].v >= rk[1].v && rk.every(x => S.nations[x.i].alive), `GDP ranking is ordered (#1 ${nm(G, rk[0].i)} ${stt.METRICS.gdp.fmt(rk[0].v)})`);
+  const who = S.nations[P].alive ? P : rk[3].i; const mr = stt.rankOf(G, 'mil', who, st); check(mr >= 1 && mr <= rk.length && stt.rankOf(G, 'mil', -1, st) === null, `a living nation has a military rank (${nm(G, who)} #${mr})`);
+  const h = stt.history(G); check(h.t.length >= 2 && h.gdp.at(-1).length === W.N, `weekly history is recorded (${h.t.length} samples)`);
+  const n0 = h.t.length; for (let k = 0; k < 150; k++) stt.recordStats(G); check(stt.history(G).t.length <= 120 && stt.history(G).t.at(-1) === S.t, 'long histories are thinned and keep the latest sample');
+  check(stt.series(G, 'land', P).at(-1)[1] === st.land[P], 'a nation\'s series ends at its current figure');
+}
 // the monthly chronicle
 {
   const ch = await import('../game/js/chronicle.js');

@@ -99,7 +99,7 @@ before starting any item here.
 ## Phase 7: World simulation and long game
 - [x] World events: disasters, pandemics, financial crises, regime changes
 - [x] Historical-style news feed and monthly world summary written by Claude
-- [ ] Statistics screens: GDP rank, military rank, history graphs
+- [x] Statistics screens: GDP rank, military rank, history graphs
 - [ ] Achievements and milestones (no win condition, but personal goals)
 - [ ] Multiple save slots and a scenario editor (start from a different year or tension level)
 

@@ -1542,3 +1542,15 @@ Next: Phase 6, starting with the ~150-tech tree view.
   - sim: a review is filed on the 1st, ends with the reader's nation and leads with the
     biggest story; datelines are right;
   - UI: `tests/ui/chronicle.py`.
+
+## 2026-12-06: Session 54, v0.53 statistics
+
+**Built:**
+- **`game/js/stats.js`:** GDP, military power, territory and population for every nation;
+  rankings; a weekly history thinned past 120 samples.
+- **Statistics tab:** rank tiles, a history graph (you plus the top five) with a hover
+  tooltip, and a ranking table with change since records began.
+- **Tests:**
+  - sim: the ranking is ordered, living nations have ranks, history is recorded and thinned
+    with the latest sample kept, and a series ends at the current figure;
+  - UI: `tests/ui/stats.py` (tiles, six lines, tooltip, switching measure, table, your row).
