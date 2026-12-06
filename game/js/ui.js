@@ -17,6 +17,7 @@ import { PATHS, choosePath, devScale } from './devpath.js';
 import { renewShare, civOil } from './energy.js';
 import { techCost, knownBy, transferable } from './techtrade.js';
 import { asatProblem, asatStrike, spaceUp } from './space.js';
+import { activeEvents, finCrisis } from './events.js';
 import { maxLevel, armyUpgrade, upgradeProblem, upgradeArmy } from './upgrade.js';
 import { refugeesIn, refugeesFrom, nationPop, refugeeStrain } from './pop.js';
 import { rating, rate, interestDaily, borrowLimit, borrowProblem, borrow, repay, imfOffer, acceptIMF, underIMF, annualGDP } from './debt.js';
@@ -718,8 +719,10 @@ export class UI {
     h += `<div class="sec"><h3>Intelligence briefing <span class="ai-tag">${claudeState() === 'ready' ? 'Written by Claude' : 'Top stories'}</span></h3>`;
     if (S.brief) h += `<p class="note">${esc(fmtDate(S.brief.t))}</p>` + S.brief.items.map(x => `<div class="brief"><b>${esc(x.head)}</b>${x.text ? `<p>${esc(x.text)}</p>` : ''}</div>`).join('');
     h += `<div class="actions"><button class="btn-blue" data-act="brief" ${this.busy ? 'disabled' : ''}>${this.busy ? 'Briefing…' : S.brief ? 'New briefing' : 'Brief me'}</button></div></div>`;
+    { const E = activeEvents(G); const items = []; if (E.pan) items.push(`<b>Pandemic</b>: ${esc(E.pan.name)}, in ${E.pan.hit.length} countries${E.pan.hit.includes(this.P) ? ' <b style="color:var(--red)">including yours</b>' : ''}. A vaccine is expected around ${esc(fmtDate(E.pan.vac))}.`); if (finCrisis(G)) items.push(`<b>Global financial crisis</b> until about ${esc(fmtDate(E.fin.until))}: incomes are down and borrowing costs up.`); for (const d of (E.dis || []).filter(d => d.until > S.t).slice(-4)) items.push(`${esc({ quake: 'Earthquake', hurricane: 'Hurricane', flood: 'Floods', drought: 'Drought', wildfire: 'Wildfires' }[d.kind])} recovery in ${esc(W.provinces[d.p].n)} (${esc(nm(G, d.i))})`);
+      if (items.length) h += `<div class="sec"><h3>World events</h3>${items.map(x => `<p class="note">${x}</p>`).join('')}</div>`; }
     h += `<div class="sec"><h3>Blocs</h3>` + (S.blocs || []).map(b => `<div class="row"><span><b>${esc(b.name)}</b> <small>${b.kind === 'trade' ? 'trade bloc' : 'alliance'}${b.against != null ? ` · against ${esc(nm(G, b.against))}` : ''}</small></span><span title="${esc(b.m.map(i => nm(G, i)).join(', '))}">${b.m.length} members · led by ${esc(nm(G, b.lead))}</span></div>`).join('') + `</div>`;
-    const kinds = [['all', 'All'], ['war', 'Wars'], ['bloc', 'Blocs'], ['cable', 'Statements'], ['demand', 'Demands'], ['politics', 'Politics'], ['peace', 'Peace']];
+    const kinds = [['all', 'All'], ['war', 'Wars'], ['bloc', 'Blocs'], ['cable', 'Statements'], ['demand', 'Demands'], ['politics', 'Politics'], ['event', 'Events'], ['peace', 'Peace']];
     h += `<div class="sec"><div class="actions">${kinds.map(([k, l]) => `<button class="mini${f === k ? ' btn-blue' : ''}" data-act="nf" data-k="${k}">${l}</button>`).join('')}</div>`;
     const list = (S.news || []).filter(n => f === 'all' || n.kind === f).slice(-60).reverse();
     h += list.length ? list.map(n => `<div class="news ${n.kind}"><small>${esc(fmtDate(n.t))}</small><b>${esc(n.head)}</b>${n.text ? `<p>${esc(n.text)}</p>` : ''}${n.quote ? `<q>${esc(n.quote)}</q>` : ''}</div>`).join('') : '<p class="note">Nothing yet. Governments act on each other week by week.</p>';

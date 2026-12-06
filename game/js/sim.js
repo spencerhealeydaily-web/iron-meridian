@@ -13,6 +13,7 @@ import { debtDaily, underIMF } from './debt.js';
 import { burn, shortageLoss, civOil } from './energy.js';
 import { refugeeDaily, popWeekly } from './pop.js';
 import { techCost, weeklyTechTrade } from './techtrade.js';
+import { weeklyEvents, eventLoss, revolution } from './events.js';
 import { maxLevel, lvlAtk, lvlDef, upgradeArmy, upgradeProblem } from './upgrade.js';
 import { devEffects, aiPaths, industryDiscount } from './devpath.js';
 import { cyberDaily, setCyberEmitter, cyberIncomeLoss, cyberFire, cyberSpeed } from './cyber.js';
@@ -615,7 +616,7 @@ function daily(G) {
   // supply lines: who is supplied, at what cost, and the hunger of those who are not
   tickDepots(G); dailySupply(G, allied, (S2, p) => getB(S2, p, 'port') > 0);
   updateBlockades(G);
-  if (S.t % (24 * 7) === 0) { weeklyDiplomacy(G); weeklyPolitics(G); weeklyHomeFront(G); weeklyAlarms(G, nukeCtx(G)); weeklyNonProlif(G, nukeCtx(G)); weeklyTechTrade(G); } // blocs, demands, cables, elections: world news
+  if (S.t % (24 * 7) === 0) { weeklyDiplomacy(G); weeklyPolitics(G); weeklyHomeFront(G); weeklyAlarms(G, nukeCtx(G)); weeklyNonProlif(G, nukeCtx(G)); weeklyTechTrade(G); weeklyEvents(G, { emit: ev => emit(G, ev), neighbors: i => neighborsOf(G, i), revolution: i => revolution(G, i) }); } // blocs, demands, cables, elections: world news
   unDaily(G); // UN votes, ceasefires, sanctions regimes, peacekeeping
   spyDaily(G); // spy networks and covert operations
   cyberDaily(G); // cyber attacks wear off; the AI attacks
@@ -633,7 +634,7 @@ function daily(G) {
     let mult = 1 + (hasT(n, 'econ1') ? 0.1 : 0) + (hasT(n, 'econ2') ? 0.1 : 0) + (hasT(n, 'econ3') ? 0.15 : 0);
     const trades = G.S.treaties.filter(t => t.type === 'trade' && (t.a === i || t.b === i)).length;
     mult += Math.min(0.3, trades * 0.03) * (hasT(n, 'dip2') ? 1.5 : 1) * (1 - (S.blk?.[i] || 0)); // blockaded ports carry less trade
-    mult -= blockadeLoss(G, i) + unSanctionLoss(G, i) + cyberIncomeLoss(G, i); mult += DV.income + techFx(n, 'inc'); mult -= shortageLoss(G, i); // energy shortage
+    mult -= blockadeLoss(G, i) + unSanctionLoss(G, i) + cyberIncomeLoss(G, i); mult += DV.income + techFx(n, 'inc'); mult -= eventLoss(G, i); // pandemics, financial crises mult -= shortageLoss(G, i); // energy shortage
     const sanc = (S.sanctions || []).filter(s => s[1] === i).length; mult -= Math.min(0.4, sanc * 0.04);
     for (const e of enemiesOf(G, i)) if (hasT(S.nations[e], 'cyber2')) mult -= 0.1;
     const wf = winterFactor(G); const gross = Math.max(0, A.money * mult * wf); G._inc[i] = gross; // nuclear winter shrinks every economy

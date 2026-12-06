@@ -1506,3 +1506,26 @@ Next: Phase 6, starting with the ~150-tech tree view.
 - **Tests:** lasers raise interception by 25 points; AI command raises attack; an
   anti-satellite strike cuts US launch detection from 98% to 70%; no repeat while they're
   down.
+
+## 2026-12-06: Session 54, v0.51 world events
+
+**Built:**
+- **`game/js/events.js`:**
+  - disasters (quake, hurricane, flood, drought, wildfire) chosen by real geography and land
+    cover;
+  - pandemics that spread over borders and trade routes until a vaccine arrives, softened by
+    medical techs;
+  - global financial crises;
+  - revolutions in collapsing computer nations.
+- **Wiring:**
+  - the income multiplier, the stability breakdown ("World events") and the debt rate
+    (+2% in a crisis);
+  - a World events section in the World tab, with an "event" news filter.
+- **Test fixes:** the supply-pocket tests no longer depend on earlier world drift. They
+  normalise ring ownership and run three real days so the daily supply map is fresh.
+- **Tests:**
+  - a quake hits a seismic country;
+  - a pandemic cuts income, and less so with medicine;
+  - a crisis raises borrowing costs;
+  - a revolution changes the leader;
+  - a UI check that the World events panel lists the pandemic.

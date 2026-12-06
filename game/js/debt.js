@@ -16,7 +16,7 @@ export function creditScore(G, i) {
   return Math.max(0, Math.min(100, s));
 }
 export const rating = (G, i) => RATINGS.find(([m]) => creditScore(G, i) >= m)[1];
-export const rate = (G, i) => (G.S.nations[i].imf?.until > G.S.t ? 0.01 : 0.02 + (100 - creditScore(G, i)) * 0.0012); // annual
+export const rate = (G, i) => (G.S.nations[i].imf?.until > G.S.t ? 0.01 : 0.02 + (100 - creditScore(G, i)) * 0.0012 + (G.S.ev?.fin?.until > G.S.t ? 0.02 : 0)); // annual; dearer in a financial crisis
 export const interestDaily = (G, i) => (G.S.nations[i].debt || 0) * rate(G, i) / 365;
 export function borrowLimit(G, i) { return Math.max(0, annualGDP(G, i) * 0.9 - (G.S.nations[i].debt || 0)); }
 

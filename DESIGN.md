@@ -558,3 +558,33 @@ have it: −15%, or −25% when three or more do.
 - **Anti-satellite strikes** (in war, $2B): the target loses its satellites' benefits for
   60 days (overhead intelligence, early-warning satellites, the constellation). The debris
   angers everyone. With Resilient Satellites, 60% of such strikes fail.
+
+## World events
+
+`game/js/events.js` runs weekly (`weeklyEvents`) and rolls for events the player doesn't control.
+
+- **Natural disasters** happen about 0.8 times a week worldwide, each in a province of over
+  200k people that fits the hazard:
+  - earthquakes in seismic countries;
+  - hurricanes on coasts inside the real cyclone basins;
+  - floods along rivers;
+  - droughts in dry steppe or desert below 40°;
+  - wildfires in mid-latitude forest.
+
+  Severity is 0.3–1. A disaster kills people (quakes hit hardest), cuts that province's GDP
+  by up to 15%, and severe ones damage infrastructure. The country loses 3 stability for a
+  month. Friendly nations may send relief money (+3 opinion).
+- **Pandemics** have a 0.3% weekly chance to start in a mid-tier or larger nation. They
+  spread to neighbours and trade partners (18% a week each) until a vaccine arrives after
+  220 days, or 140 if anyone has advanced medicine. A hit nation loses up to 8% of its
+  income, some stability and a little population. Medical techs and public health cut all
+  of this.
+- **Global financial crises** have a 0.4% weekly chance and last 90–180 days. They cost 6% of
+  income (×1.4 for debtors), 3 stability, and +2% on borrowing rates.
+- **Revolutions:** a computer nation below 15 stability has a 2% weekly chance of a
+  revolution. It brings a new leader personality, stability resets to 45, and each alliance
+  has a 50% chance to break.
+- **Surfaces:**
+  - `eventLoss` feeds the income multiplier;
+  - `eventStab` shows as "World events" in the stability breakdown;
+  - the World tab shows active events and has an "event" news filter.

@@ -97,7 +97,7 @@ before starting any item here.
 - [x] Late tech: AI-assisted command, directed-energy air defense, space assets
 
 ## Phase 7: World simulation and long game
-- [ ] World events: disasters, pandemics, financial crises, regime changes
+- [x] World events: disasters, pandemics, financial crises, regime changes
 - [ ] Historical-style news feed and monthly world summary written by Claude
 - [ ] Statistics screens: GDP rank, military rank, history graphs
 - [ ] Achievements and milestones (no win condition, but personal goals)

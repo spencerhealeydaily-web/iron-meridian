@@ -255,6 +255,8 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   const sp = await import('../game/js/supply.js'); const { newArmy } = await import('../game/js/state.js');
   const pv = n => W.provinces.find(p => p.n === n); const rus = W.cidx.RUS, ukr = W.cidx.UKR; const own0 = {};
   const chain = ['Kharkiv', 'Poltava', 'Cherkasy', 'Kirovohrad']; for (const n of [...chain, 'Vinnytsya']) own0[n] = S.prov.o[pv(n).id];
+  const around = new Set(); for (const n of [...chain, 'Vinnytsya']) for (const q of pv(n).nb) if (W.cidx[W.provinces[q].c] === ukr && !chain.includes(W.provinces[q].n)) around.add(q);
+  const ukrAll = [...around].map(p => [p, S.prov.o[p]]); for (const [p] of ukrAll) S.prov.o[p] = ukr; /* the Ukrainian provinces around the test area in Ukrainian hands (earlier tests may have changed them) */
   for (const n of chain) S.prov.o[pv(n).id] = rus;
   const lv = n => sp.supplyMap(G, rus).lvl[pv(n).id];
   check(lv('Kharkiv') > lv('Poltava') && lv('Poltava') > lv('Cherkasy') && lv('Vinnytsya') < 0.2, `supply thins with depth into conquered land (${['Kharkiv', 'Poltava', 'Cherkasy', 'Vinnytsya'].map(n => lv(n).toFixed(2)).join(' → ')})`);
@@ -265,7 +267,8 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   if (!atWar(G, rus, ukr)) declareWar(G, rus, ukr, 'test');
   for (const a of S.armies) if (a.loc === pv('Cherkasy').id) a.u = []; S.armies = S.armies.filter(a => a.u.length);
   const pk = newArmy(S, rus, pv('Cherkasy').id, ['armor', 'infantry']); const hp0 = pk.u.reduce((t, u) => t + u.hp, 0);
-  for (let d = 0; d < 3; d++) { S.prov.o[pv('Poltava').id] = ukr; if (!atWar(G, rus, ukr)) declareWar(G, rus, ukr, 'test'); S.t = Math.ceil(S.t / 24) * 24 - 1; advance(G, 1); }
+  const ring = pv('Cherkasy').nb.map(q => [q, S.prov.o[q]]);
+  for (let h = 0; h < 72; h++) { for (const [q] of ring) { for (const a of S.armies) if (a.o === rus && a.loc === q) a.u = []; S.prov.o[q] = ukr; S.prov.occ[q] = 0; } S.armies = S.armies.filter(a => a.u.length); /* the pocket stays closed */ if (!atWar(G, rus, ukr)) declareWar(G, rus, ukr, 'test'); pk.path = []; advance(G, 1); } // three real days, so the daily supply map is fresh
   const hp1 = pk.u.reduce((t, u) => t + u.hp, 0);
   check(pk.sup < 0.5 && hp1 < hp0, `a cut-off army loses strength (supply ${Math.round((pk.sup ?? 1) * 100)}%, ${Math.round(hp0)} → ${Math.round(hp1)})`);
   check(sp.supplyFire(pk) < 1 && sp.supplySpeed(pk) < 1, 'and fights weaker, with vehicles slowed for lack of fuel');
@@ -274,7 +277,7 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   // a pack trail over a roadless range is very costly
   const e = W.edges.flat().find(e => !e.sea && e.mv?.v === 0 && e.mv.f > 0 && !e.sn?.closed);
   if (e) { const r = sp.edgeCost(G, e, S.nations[rus]); check(r && r.how === 'pack trail' && r.c > e.km * 5, `roadless mountains mean pack trails (×${(r.c / e.km).toFixed(1)} cost)`); }
-  for (const x of [pk, home]) x.u = []; S.armies = S.armies.filter(a => a.u.length); for (const [n, o] of Object.entries(own0)) S.prov.o[pv(n).id] = o; delete S.depots[pv('Cherkasy').id];
+  for (const x of [pk, home]) x.u = []; S.armies = S.armies.filter(a => a.u.length); for (const [n, o] of Object.entries(own0)) S.prov.o[pv(n).id] = o; delete S.depots[pv('Cherkasy').id]; for (const [p, o] of ukrAll) S.prov.o[p] = o;
 }
 // AI terrain doctrine
 {
@@ -922,6 +925,25 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   check(r.ok && r.success && !sp.spaceUp(G, b) && nu.detection(G, b) < d0, `an anti-satellite strike blinds the US in orbit (detection ${Math.round(d0 * 100)}% → ${Math.round(nu.detection(G, b) * 100)}%)`);
   check(!!sp.asatProblem(G, a, b), 'no second strike while their satellites are down');
   delete S.spaceDown[b]; nb.techs = t0; ca.techs = ta; sim.makePeace(G, a, b);
+}
+// world events: disasters, pandemics, financial crises, revolutions
+{
+  const ev = await import('../game/js/events.js'); const sim = await import('../game/js/sim.js');
+  const r0 = G.rnd; const ctx = { emit: () => {}, neighbors: i => (sim.neighborsOf ? [] : []), revolution: i => ev.revolution(G, i) };
+  const AI = await import('../game/js/ai.js'); ctx.neighbors = i => AI.neighborsOf(G, i);
+  S.ev = { dis: [] }; let k = 0; G.rnd = () => (k++ < 2 ? 0.1 : 0.5); ev.weeklyEvents(G, ctx); G.rnd = r0;
+  check(S.ev.dis.length > 0 && S.news.some(n => n.kind === 'event'), `a natural disaster strikes (${S.news.filter(n => n.kind === 'event').slice(-1)[0]?.head})`);
+  // a pandemic starts, spreads and ends with a vaccine
+  S.ev.pan = { name: 'test flu', o: W.cidx.ITA, t: S.t, sev: 1, hit: [W.cidx.ITA], vac: S.t + 24 * 30 };
+  const loss = ev.eventLoss(G, W.cidx.ITA); G.rnd = () => 0.01; ev.weeklyEvents(G, ctx); G.rnd = r0;
+  check(loss > 0.03 && S.ev.pan.hit.length > 1, `a pandemic cuts output (−${Math.round(loss * 100)}%) and spreads (${S.ev.pan.hit.length} countries)`);
+  S.ev.pan.vac = S.t; G.rnd = () => 0.99; ev.weeklyEvents(G, ctx); G.rnd = r0; check(!S.ev.pan, 'a vaccine ends it');
+  // a financial crisis
+  S.ev.fin = { t: S.t, until: S.t + 24 * 90 }; check(ev.finCrisis(G) && ev.eventLoss(G, W.cidx.USA) > 0.05, 'a financial crisis cuts incomes everywhere'); S.ev.fin = null;
+  // a revolution in a collapsing nation
+  const x = W.codes.map((c, i) => i).find(i => i !== P && S.nations[i].alive && S.nations[i].lead); const L0 = S.nations[x].lead.type; S.nations[x].stab = 5; ev.revolution(G, x);
+  check(S.nations[x].lead.type !== L0 && S.nations[x].stab === 45 && S.news.some(n => /Revolution/.test(n.head)), `a revolution brings a new government to ${W.countries[W.codes[x]].name}`);
+  S.ev = { dis: [] };
 }
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
