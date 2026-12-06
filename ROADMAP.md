@@ -88,7 +88,7 @@ before starting any item here.
 - [x] Debt and credit: borrow, default risk, IMF-style bailouts with conditions
 - [x] Energy transition: renewables reduce oil dependence
 - [x] Population growth and migration, plus refugee flows from war zones
-- [ ] **CHECKPOINT:** playtest a Haiti growth run
+- [x] **CHECKPOINT:** playtest a Haiti growth run
 
 ## Phase 6: Research expansion
 - [ ] Expand to ~150 techs in 8 branches with visual tree view (zoomable graph)

@@ -1424,3 +1424,13 @@ debt). The full sim, terrain and UI suites pass, at about 150–190 ms per game 
   sheltered (with cost and stability) and refugees abroad.
 - **Tests:** a poor nation grows; civilians flee across the border; refugees go home after
   the war. The UI test checks the section.
+
+## 2026-12-06: Session 49, CHECKPOINT: Haiti growth run
+
+Phase 5 is complete.
+- **Headless check:** a year as Haiti on the tourism path with no other input ran with no
+  errors. GDP went from $15.9B to $21.8B a year, money from $0.5B to $4.7B, and stability
+  from 40 to 55, with oil stocks building up and no shortage.
+- **Playtest note:** a checklist is in FEEDBACK.md (non-blocking). v0.46 is published.
+
+Next: Phase 6, starting with the ~150-tech tree view.

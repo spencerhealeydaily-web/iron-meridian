@@ -8,6 +8,15 @@ short note when they're handled.
 
 ## Open
 
+- [ ] 2026-12-06: Playtest suggested (Phase 5 "Haiti growth run" checkpoint, v0.46). Start as Haiti and play a year or two:
+  - pick a development path (tourism suits Haiti);
+  - balance the budget, and buy oil or build wind and solar so the energy shortage never hits;
+  - borrow (or take the IMF loan) to invest, and watch your credit rating;
+  - trade on the world market.
+  A headless year as Haiti on tourism, with no other choices, went from $15.9B to $21.8B GDP
+  with stability 40 → 55, no debt and no shortage. Tell me whether growth feels too fast or
+  too slow, and whether the economy screens make sense.
+
 - [ ] 2026-12-05: Playtest suggested (Phase 3 "diplomacy depth" checkpoint, v0.34). Try:
   - open World news and press "Brief me";
   - check the blocs and leaders (Diplomacy → a nation: Leadership);
