@@ -20,9 +20,10 @@ import {
 
 
 export function neighborsOf(G, i) {
-  const { W, S } = G; const set = new Set();
+  const { W, S } = G; const hr = S.t; if (G._nbT !== hr) { G._nbT = hr; G._nb = new Map(); } const c = G._nb.get(i); if (c) return c; // cached for the hour: ownership barely moves
+  const set = new Set();
   for (let p = 0; p < W.P; p++) if (S.prov.o[p] === i) for (const q of W.provinces[p].nb) { const o = S.prov.o[q]; if (o !== i) set.add(o); }
-  return [...set];
+  const out = [...set]; G._nb.set(i, out); return out;
 }
 
 export function aiDaily(G, i) {

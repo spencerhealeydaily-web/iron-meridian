@@ -56,7 +56,7 @@ export function opProblem(G, a, b, k) {
   if (k === 'tech' && !G.S.nations[b].techs.some(t => !G.S.nations[a].techs.includes(t))) return 'They have nothing you lack';
   return null;
 }
-export function runOp(G, a, b, k) {
+export function runOp(G, a, b, k, techId) {
   const why = opProblem(G, a, b, k); if (why) return { ok: false, msg: why };
   const { S, W } = G; const n = S.nations[a], t = S.nations[b]; n.money -= OPS[k].cost;
   const N = net(G); const ok = G.rnd() < opChance(G, a, b, k); let what = '';
@@ -64,7 +64,8 @@ export function runOp(G, a, b, k) {
     if (k === 'industry') { const ps = W.coreProvs[b].filter(p => S.prov.o[p] === b && getB(S, p, 'industry') > 0).sort((x, y) => S.prov.gdp[y] - S.prov.gdp[x]); const p = ps[0]; if (p != null) { setB(S, p, 'industry', getB(S, p, 'industry') - 1); what = `a factory in ${W.provinces[p].n} was wrecked`; } else what = 'no factory worth hitting was found'; }
     if (k === 'fuel') { const lost = t.oil * 0.15; t.oil -= lost; what = `${Math.round(lost)} oil went up in flames`; }
     if (k === 'unrest') { t.stab = Math.max(0, t.stab - 8); what = 'protests broke out across the country'; }
-    if (k === 'tech') { const c = t.techs.filter(x => !n.techs.includes(x) && (TECH_BY_ID[x]?.req || []).every(r => n.techs.includes(r))); const pick = c.length ? c[Math.floor(G.rnd() * c.length)] : t.techs.find(x => !n.techs.includes(x)); if (pick) { n.techs.push(pick); what = `the plans for ${TECH_BY_ID[pick]?.name || pick} were copied`; } }
+    if (k === 'tech' && techId && t.techs.includes(techId) && !n.techs.includes(techId)) { n.techs.push(techId); what = `the plans for ${TECH_BY_ID[techId]?.name || techId} were copied`; }
+    else if (k === 'tech') { const c = t.techs.filter(x => !n.techs.includes(x) && (TECH_BY_ID[x]?.req || []).every(r => n.techs.includes(r))); const pick = c.length ? c[Math.floor(G.rnd() * c.length)] : t.techs.find(x => !n.techs.includes(x)); if (pick) { n.techs.push(pick); what = `the plans for ${TECH_BY_ID[pick]?.name || pick} were copied`; } }
     N.net[key(a, b)] = Math.max(0, level(G, a, b) - 5); // every operation risks agents
   }
   // a failed operation may be uncovered (and a successful one, more rarely)

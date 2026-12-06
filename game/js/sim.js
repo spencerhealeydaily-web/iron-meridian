@@ -12,6 +12,7 @@ import { marketDaily } from './market.js';
 import { debtDaily, underIMF } from './debt.js';
 import { burn, shortageLoss, civOil } from './energy.js';
 import { refugeeDaily, popWeekly } from './pop.js';
+import { techCost, weeklyTechTrade } from './techtrade.js';
 import { maxLevel, lvlAtk, lvlDef, upgradeArmy, upgradeProblem } from './upgrade.js';
 import { devEffects, aiPaths, industryDiscount } from './devpath.js';
 import { cyberDaily, setCyberEmitter, cyberIncomeLoss, cyberFire, cyberSpeed } from './cyber.js';
@@ -235,8 +236,9 @@ export function buyTech(G, nat, id) {
   const n = G.S.nations[nat]; const t = TECH_BY_ID[id];
   if (hasT(n, id)) return { ok: false, msg: 'Already researched' };
   if (!t.req.every(r => hasT(n, r))) return { ok: false, msg: 'Prerequisites missing' };
-  if (n.rp < t.cost) return { ok: false, msg: `Need ${t.cost} RP` };
-  n.rp -= t.cost; n.techs.push(id);
+  const cost = techCost(G, nat, id); // cheaper when allies and trade partners already know it
+  if (n.rp < cost) return { ok: false, msg: `Need ${cost} RP` };
+  n.rp -= cost; n.techs.push(id);
   if (id === 'nuke1') { startProgram(G, nat, nukeCtx(G)); return { ok: true }; }
   return { ok: true };
 }
@@ -613,7 +615,7 @@ function daily(G) {
   // supply lines: who is supplied, at what cost, and the hunger of those who are not
   tickDepots(G); dailySupply(G, allied, (S2, p) => getB(S2, p, 'port') > 0);
   updateBlockades(G);
-  if (S.t % (24 * 7) === 0) { weeklyDiplomacy(G); weeklyPolitics(G); weeklyHomeFront(G); weeklyAlarms(G, nukeCtx(G)); weeklyNonProlif(G, nukeCtx(G)); } // blocs, demands, cables, elections: world news
+  if (S.t % (24 * 7) === 0) { weeklyDiplomacy(G); weeklyPolitics(G); weeklyHomeFront(G); weeklyAlarms(G, nukeCtx(G)); weeklyNonProlif(G, nukeCtx(G)); weeklyTechTrade(G); } // blocs, demands, cables, elections: world news
   unDaily(G); // UN votes, ceasefires, sanctions regimes, peacekeeping
   spyDaily(G); // spy networks and covert operations
   cyberDaily(G); // cyber attacks wear off; the AI attacks

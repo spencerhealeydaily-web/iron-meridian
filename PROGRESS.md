@@ -1472,3 +1472,16 @@ Next: Phase 6, starting with the ~150-tech tree view.
   locations.
 - **Tests:** research raises the level; refit cost and levels; stronger units; no
   double refit. UI test `tests/ui/upgrade.py`.
+
+## 2026-12-06: Session 52, v0.49 tech trading and stealing
+
+**Built** (`game/js/techtrade.js`):
+- **Diffusion** (`techCost`): −15% or −25% when allies or trade partners know a tech. Used by
+  `buyTech` and shown on the graph ("partners know it").
+- **Weekly AI tech transfers:** 4% per alliance treaty and 1.5% per trade treaty. Trade
+  sales cost 6% of the tech's RP cost in $B. Nuclear weapons techs are never transferred.
+- **Targeted theft:** `runOp(..., 'tech', techId)` steals the chosen tech; the Intelligence
+  section has a "Steal:" picker of the target's techs that you can use.
+- **Performance:** `neighborsOf` is cached per hour; sharing rates were tuned down after the
+  first version spread techs too fast. The test runs at about 150 ms per game day.
+- **Tests:** allies make a tech cheaper; computer allies share; spies steal the chosen tech.

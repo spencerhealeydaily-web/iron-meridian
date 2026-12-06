@@ -15,6 +15,7 @@ import { DOCTRINES, setDoctrine, doctrineOf, resolveAlarm, detection, basing, se
 import { leaderOf } from './personality.js';
 import { PATHS, choosePath, devScale } from './devpath.js';
 import { renewShare, civOil } from './energy.js';
+import { techCost, knownBy, transferable } from './techtrade.js';
 import { maxLevel, armyUpgrade, upgradeProblem, upgradeArmy } from './upgrade.js';
 import { refugeesIn, refugeesFrom, nationPop, refugeeStrain } from './pop.js';
 import { rating, rate, interestDaily, borrowLimit, borrowProblem, borrow, repay, imfOffer, acceptIMF, underIMF, annualGDP } from './debt.js';
@@ -647,8 +648,8 @@ export class UI {
     let edges = '', nodes = '', labels = '';
     for (const t of TECHS) { const a = L.pos[t.id]; for (const r of t.req) { const b = L.pos[r]; if (!b) continue; const own = hasT(n, r); edges += `<path d="M${b.x + L.w},${b.y + L.h / 2} C${b.x + L.w + 30},${b.y + L.h / 2} ${a.x - 30},${a.y + L.h / 2} ${a.x},${a.y + L.h / 2}" class="te${own ? ' own' : ''}"/>`; } }
     for (const t of TECHS) {
-      const p = L.pos[t.id]; const own = hasT(n, t.id); const ok = t.req.every(r => hasT(n, r)); const cls = own ? 'own' : ok ? (n.rp >= t.cost ? 'buy' : 'ok') : 'lock';
-      nodes += `<g class="tn ${cls}" ${!own && ok ? `data-act="tech" data-id="${t.id}"` : ''} transform="translate(${p.x},${p.y})"><title>${esc(t.name)}: ${esc(t.eff)}${own ? ' (researched)' : ` · ${t.cost} RP${!ok ? ' · needs ' + t.req.filter(r => !hasT(n, r)).map(r => TECH_BY_ID[r].name).join(', ') : ''}`}</title><rect width="${L.w}" height="${L.h}" rx="6"/><text x="8" y="16">${esc(t.name.length > 26 ? t.name.slice(0, 25) + '…' : t.name)}</text><text x="8" y="30" class="tc">${own ? '✓ researched' : t.cost + ' RP'}</text></g>`;
+      const p = L.pos[t.id]; const own = hasT(n, t.id); const ok = t.req.every(r => hasT(n, r)); const cls = own ? 'own' : ok ? (n.rp >= techCost(this.G, this.P, t.id) ? 'buy' : 'ok') : 'lock';
+      nodes += `<g class="tn ${cls}" ${!own && ok ? `data-act="tech" data-id="${t.id}"` : ''} transform="translate(${p.x},${p.y})"><title>${esc(t.name)}: ${esc(t.eff)}${own ? ' (researched)' : ` · ${t.cost} RP${!ok ? ' · needs ' + t.req.filter(r => !hasT(n, r)).map(r => TECH_BY_ID[r].name).join(', ') : ''}`}</title><rect width="${L.w}" height="${L.h}" rx="6"/><text x="8" y="16">${esc(t.name.length > 26 ? t.name.slice(0, 25) + '…' : t.name)}</text><text x="8" y="30" class="tc">${own ? '✓ researched' : techCost(this.G, this.P, t.id) + ' RP' + (knownBy(this.G, this.P, t.id) ? ' · partners know it' : '')}</text></g>`;
     }
     for (const [br, y] of Object.entries(L.bands)) labels += `<text x="-12" y="${y + 18}" class="tb" text-anchor="end">${esc(br)}</text><line x1="-150" x2="${L.W}" y1="${y - 8}" y2="${y - 8}" class="tl"/>`;
     return `<div id="techtree" class="tt"><svg width="100%" height="100%"><g id="ttg" transform="translate(${v.x},${v.y}) scale(${v.k})"><g transform="translate(160,0)">${labels}${edges}${nodes}</g></g></svg><div class="ttz"><button class="mini" data-act="ttz" data-k="1.25">+</button><button class="mini" data-act="ttz" data-k="0.8">−</button></div></div><p class="note">Drag to pan, scroll or use +/− to zoom, tap a tech to research it. Gold outlines mark the ones you can afford now; green ones are done.</p>`;
@@ -701,6 +702,7 @@ export class UI {
       h += `<p class="note">Their counterintelligence: ${Math.round(ciLevel(this.G, i) * 100)}%. At 30 you know their arsenal; at 40 you see all their armies.${knowsArsenal(this.G, P, i) && i !== P ? ` Arsenal: ${n.warheads} warheads, ${Object.entries(n.msl || {}).filter(([, v]) => v).map(([k, v]) => `${v} ${k}`).join(', ') || 'no conventional missiles'}.` : ''}</p>`;
       h += `<div class="actions"><button class="mini" data-act="spyfund" ${fp ? `disabled title="${esc(fp)}"` : ''}>Recruit agents ($0.2B)</button></div>`;
       h += Object.entries(OPS).map(([k, O]) => { const w = spyProblem(this.G, P, i, k); return `<div class="row wrow"><span>${esc(O.name)} <small>${w ? '' : `${Math.round(opChance(this.G, P, i, k) * 100)}% · $${O.cost}B`}</small></span><span><button class="mini" data-act="spyop" data-k="${k}" ${w ? `disabled title="${esc(w)}"` : `title="${esc(O.desc)}"`}>Run</button></span></div>`; }).join('') + `</div>`; }
+      { const st = transferable(this.G, i, P); if (st.length) h += `<div class="dadd"><span class="note">Steal:</span><select id="stealTech">${st.map(id => `<option value="${id}">${esc(TECH_BY_ID[id].name)}</option>`).join('')}</select></div>`; }
     { h += `<div class="sec"><h3>Cyber operations</h3><p class="note">Their cyber defense: ${cyDefense(this.G, i).toFixed(1)}. Attacks can be traced back to you; in peacetime that causes outrage.</p>`;
       h += Object.entries(ATTACKS).map(([k, A]) => { const w = attackProblem(this.G, P, i, k); return `<div class="row wrow"><span>${esc(A.name)} <small>${w ? '' : `${Math.round(cyChance(this.G, P, i) * 100)}% · $${A.cost}B`}</small></span><span><button class="mini" data-act="cyb" data-k="${k}" ${w ? `disabled title="${esc(w)}"` : `title="${esc(A.desc)}"`}>Attack</button></span></div>`; }).join('');
       const hit = effectsOn(this.G, i); if (hit.length) h += `<p class="note">Under cyber attack now: ${hit.map(f => esc(ATTACKS[f.k].name.toLowerCase())).join(', ')}.</p>`; h += `</div>`; }
@@ -843,7 +845,7 @@ export class UI {
       case 'deal': this.dealModal(i); return;
       case 'nf': this._nf = b.dataset.k; break;
       case 'spyfund': r = fundNetwork(G, P, i); if (r.ok) this.toast(r.msg); break;
-      case 'spyop': { r = runOp(G, P, i, b.dataset.k); if (r.ok) { sfx(r.success ? 'build' : 'error'); this.toast(r.msg, !r.success); } break; }
+      case 'spyop': { r = runOp(G, P, i, b.dataset.k, b.dataset.k === 'tech' ? $('#stealTech')?.value : undefined); if (r.ok) { sfx(r.success ? 'build' : 'error'); this.toast(r.msg, !r.success); } break; }
       case 'cifund': r = fundCI(G, P); if (r.ok) this.toast(r.msg); break;
       case 'cyb': { r = cyberAttack(G, P, i, b.dataset.k); if (r.ok) { sfx(r.success ? 'build' : 'error'); this.toast(r.msg, !r.success); } break; }
       case 'cydef': r = fundDefense(G, P); if (r.ok) this.toast(r.msg); break;

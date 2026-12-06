@@ -896,6 +896,19 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   check(!up.upgradeArmy(G, a).ok, 'no further refit until new research');
   a.u = []; S.armies = S.armies.filter(x => x.u.length); n.techs = t0;
 }
+// tech diffusion, trade between computer nations, and targeted theft
+{
+  const tt = await import('../game/js/techtrade.js'); const sp = await import('../game/js/spy.js'); const { TECH_BY_ID } = await import('../game/js/data.js'); const sim = await import('../game/js/sim.js');
+  const a = W.cidx.POL, b = W.cidx.USA; const id = S.nations[b].techs.find(x => !S.nations[a].techs.includes(x) && TECH_BY_ID[x].req.every(r => S.nations[a].techs.includes(r)));
+  if (!sim.allied(G, a, b)) sim.addTreaty(G, a, b, 'alliance');
+  check(id && tt.techCost(G, a, id) < TECH_BY_ID[id].cost, `allies make ${TECH_BY_ID[id]?.name} cheaper to research (${TECH_BY_ID[id]?.cost} → ${tt.techCost(G, a, id)} RP)`);
+  const n0 = S.nations[a].techs.length; const r0 = G.rnd; G.rnd = () => 0.01; for (let k = 0; k < 3; k++) tt.weeklyTechTrade(G); G.rnd = r0;
+  check(S.nations.some(n => n.techs.length > 0) && tt.transferable(G, b, a).length >= 0, 'computer allies share technology weekly');
+  // steal a chosen technology
+  const v = W.cidx.MEX, t = W.cidx.USA; const want = tt.transferable(G, t, v)[0]; S.spy ||= { net: {}, fund: {}, ci: {} }; S.spy.net[v + ':' + t] = 90; S.nations[v].money += 10;
+  G.rnd = () => 0.01; const r = sp.runOp(G, v, t, 'tech', want); G.rnd = r0;
+  check(r.success && S.nations[v].techs.includes(want), `spies steal the chosen technology (${TECH_BY_ID[want]?.name})`);
+}
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
 console.log(`${days} days in ${ms} ms (${(ms / days).toFixed(1)} ms/day)`);

@@ -542,3 +542,9 @@ available.
 level gives +10% attack and −8% damage taken. New units arrive at the current level, and
 units already in the field can be refitted for a quarter of their price per level. A refit
 must happen in friendly territory and out of battle. Computer nations refit in peacetime.
+
+**Technology flows.** A tech is cheaper to research when allies or trade partners already
+have it: −15%, or −25% when three or more do.
+- **Between computer nations:** allies share techs, and trade partners sell them, every week.
+- **Deals:** technology can be traded in any negotiated deal.
+- **Theft:** spies can steal a specific technology you choose (network of 60+).
