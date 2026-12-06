@@ -1634,6 +1634,6 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
   players in one nation.
 - **Written, with no code yet:**
   - **CITIZENS.md:** the full design;
-  - **Phases 8–15 in ROADMAP.md:** 59 tasks and 4 playtest checkpoints. The order is solo
+  - **Phases 8–15 in ROADMAP.md:** 53 tasks and 4 playtest checkpoints. The order is solo
     citizen and companies, then semiconductors, then real estate and finance, then shared
     worlds, then espionage, then courts, then politics and society.
