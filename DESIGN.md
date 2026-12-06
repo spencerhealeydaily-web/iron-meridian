@@ -633,3 +633,28 @@ have it: −15%, or −25% when three or more do.
     crosshair and tooltip and a legend;
   - a ranking table (top 15 plus your row) with change since records began, which also
     serves as the table view of the graph.
+
+## Achievements
+
+`game/js/achievements.js`. There is no win condition, so achievements are personal goals
+measured against where your nation began.
+
+- **Goals:** 28 achievements in four groups.
+  - **Economy:** GDP +25% and ×2, top 10 and #1 GDP, an AAA rating, a war chest of half a
+    year's GDP, half the grid on renewables.
+  - **Military:** 1 and 25 battles won, 5 and 25 provinces held beyond your start, a
+    foreign capital taken, top 10 and #1 military, a ★★★ unit, the Bomb.
+  - **Diplomacy:** a peace agreement, 5 alliances, 10 trade deals, liked by 30 nations,
+    10 successful spy operations, 100,000 refugees sheltered.
+  - **Nation:** stability 80, 50 and 100 techs, satellites in orbit, 1 and 5 years in
+    office.
+- **Starting point:** `achStart` records it on the first day: GDP, ranks, warheads, and the
+  list of goals already met (`pre`). Those goals are hidden and can't be earned, so the US
+  can't "become the largest economy".
+- **Counters:** `S.tally` counts battles won (battle end), peace deals (`makePeace`) and
+  successful spy operations (`runOp`).
+- **Checking:** `checkAchievements` runs daily. Each goal is awarded once and stored with its
+  game hour in `S.ach`; it writes a log line and emits `achievement`, which the UI shows as
+  a toast with a fanfare.
+- **UI:** an Achievements section in the Statistics tab, grouped by category, with progress
+  bars and the date each was earned.

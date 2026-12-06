@@ -16,6 +16,7 @@ import { techCost, weeklyTechTrade } from './techtrade.js';
 import { weeklyEvents, eventLoss, revolution } from './events.js';
 import { chronicleDaily } from './chronicle.js';
 import { recordStats } from './stats.js';
+import { checkAchievements } from './achievements.js';
 import { maxLevel, lvlAtk, lvlDef, upgradeArmy, upgradeProblem } from './upgrade.js';
 import { devEffects, aiPaths, industryDiscount } from './devpath.js';
 import { cyberDaily, setCyberEmitter, cyberIncomeLoss, cyberFire, cyberSpeed } from './cyber.js';
@@ -303,6 +304,7 @@ export function declareWar(G, a, b, reason) {
 export function makePeace(G, a, b) {
   const { S } = G; const before = S.wars.length;
   S.wars = S.wars.filter(w => !((w[0] === a && w[1] === b) || (w[0] === b && w[1] === a))); refreshWars(G);
+  if (S.wars.length !== before && (a === S.player || b === S.player)) { S.tally ||= {}; S.tally.peace = (S.tally.peace || 0) + 1; }
   if (S.wars.length !== before) { addOp(G, a, b, 15); addOp(G, b, a, 15); addLog(S, 'peace', `${nm(G, a)} and ${nm(G, b)} signed a peace agreement.`, { a, b }); addNews(S, { kind: 'peace', a, b, head: `Peace between ${nm(G, a)} and ${nm(G, b)}`, text: `${nm(G, a)} and ${nm(G, b)} signed a peace agreement.` }); expel(G, a, b); expel(G, b, a); }
 }
 // armies standing in territory they may no longer enter go home
@@ -400,7 +402,7 @@ export function tick(G) {
   if (S.un) closeVotes(G);
   if (S.alarm) alarmTick(G, nukeCtx(G));
   S.missiles = S.missiles.filter(m => m.t1 > S.t);
-  if (S.t % 24 === 0) { daily(G); chronicleDaily(G, { emit: ev => emit(G, ev) }); }
+  if (S.t % 24 === 0) { daily(G); chronicleDaily(G, { emit: ev => emit(G, ev) }); checkAchievements(G, { emit: ev => emit(G, ev) }); }
   const h = S.t % 24;
   for (let i = h; i < G.W.N; i += 24) if (S.nations[i].alive && i !== S.player) aiDaily(G, i);
 }
@@ -536,6 +538,7 @@ function trackBattles(G, byLoc, newBtl, dealt, dmg) {
     const sum = o => Object.values(o || {}).reduce((t, v) => t + v, 0); const me = b.sides[P] || {};
     const theirs = Object.entries(b.sides).filter(([o]) => atWar(G, +o, P)).reduce((t, [, sd]) => t + sum(sd.lost), 0);
     const msg = `${b.res === 'won' ? 'Victory' : b.res === 'lost' ? 'Defeat' : 'Battle over'} in ${pn(G, loc)}: you lost ${sum(me.lost)} unit${sum(me.lost) === 1 ? '' : 's'}, the enemy lost ${theirs}.`;
+    if (b.res === 'won' && b.sides[P]) { S.tally ||= {}; S.tally.won = (S.tally.won || 0) + 1; }
     addLog(S, 'battle', msg, { p: loc, bid: b.id }); S.battleLog.push(b); if (S.battleLog.length > 30) S.battleLog.shift();
     emit(G, { type: 'battle-end', b, msg });
   }

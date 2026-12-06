@@ -1554,3 +1554,16 @@ Next: Phase 6, starting with the ~150-tech tree view.
   - sim: the ranking is ordered, living nations have ranks, history is recorded and thinned
     with the latest sample kept, and a series ends at the current figure;
   - UI: `tests/ui/stats.py` (tiles, six lines, tooltip, switching measure, table, your row).
+
+## 2026-12-06: Session 55, v0.54 achievements
+
+**Built:**
+- **`game/js/achievements.js`:** 28 goals measured from your starting point. Goals already
+  met at the start are excluded.
+- **Tallies:** battles won, peace deals and spy successes.
+- **UI:** a daily check with a toast and log line, and an Achievements list with progress
+  bars in the Statistics tab.
+- **Tests:**
+  - sim: the start is recorded; progress is finite; reaching goals awards them once and
+    logs them; goals met at the start are excluded;
+  - UI: the list renders in the Statistics tab.

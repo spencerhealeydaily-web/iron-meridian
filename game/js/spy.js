@@ -73,6 +73,7 @@ export function runOp(G, a, b, k, techId) {
   const exposed = G.rnd() < (ok ? 0.15 : 0.55) * (0.5 + ci(G, b));
   if (exposed) uncover(G, a, b, k);
   const msg = ok ? `${OPS[k].name}: success — ${what}.` : `${OPS[k].name}: the operation failed.`;
+  if (a === S.player && ok) { S.tally ||= {}; S.tally.spy = (S.tally.spy || 0) + 1; }
   if (a === S.player) addLog(S, 'intel', msg + (exposed ? ' Our agents were caught and the plot is public.' : ''), { b });
   else if (b === S.player && ok && !exposed) addLog(S, 'intel', `Sabotage: ${what} (cause unknown).`, { a });
   return { ok: true, success: ok, exposed, msg: msg + (exposed ? ' Our agents were caught.' : '') };

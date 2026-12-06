@@ -100,7 +100,7 @@ before starting any item here.
 - [x] World events: disasters, pandemics, financial crises, regime changes
 - [x] Historical-style news feed and monthly world summary written by Claude
 - [x] Statistics screens: GDP rank, military rank, history graphs
-- [ ] Achievements and milestones (no win condition, but personal goals)
+- [x] Achievements and milestones (no win condition, but personal goals)
 - [ ] Multiple save slots and a scenario editor (start from a different year or tension level)
 
 ## Ongoing (do between phases)

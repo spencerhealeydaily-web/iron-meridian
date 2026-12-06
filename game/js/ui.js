@@ -10,6 +10,7 @@ import { neighborsOf } from './ai.js';
 import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing, escalationPlans, chronicleClaude, chronicleAuto } from './claude.js';
 import { chronicles, dateline } from './chronicle.js';
 import { METRICS, nationStats, ranking, history, growth } from './stats.js';
+import { achProgress } from './achievements.js';
 import { LEADERS, isDemocracy } from './personality.js';
 import { stabParts, approval, protestIn } from './politics.js';
 import { masterOf, puppetsOf, reparationsOf } from './peace.js';
@@ -837,6 +838,13 @@ export class UI {
     h += `<div class="sec"><h3>${esc(M.name)} ranking</h3><table class="stab"><tr><th>#</th><th>Nation</th><th>${esc(M.name)}</th><th>Change</th></tr>`;
     h += top.map(x => { const gr = growth(G, key, x.i); return `<tr class="${x.i === P ? 'me' : ''}"><td>${x.rank}</td><td>${esc(nm(G, x.i))}</td><td>${esc(M.fmt(x.v))}</td><td class="${gr == null ? '' : gr >= 0 ? 'up' : 'dn'}">${gr == null ? '—' : `${gr >= 0 ? '+' : ''}${(gr * 100).toFixed(1)}%`}</td></tr>`; }).join('');
     h += `</table><p class="note">Change is since records began${hs.t.length ? ` (${esc(fmtDate(hs.t[0]).replace(/ \d\d:\d\d$/, ''))})` : ''}. Military power counts every unit's strength, scaled by its health.</p></div>`;
+    { const pr = achProgress(G); const got = pr.filter(x => x.done).length;
+      h += `<div class="sec"><h3>Achievements <small>${got} of ${pr.length}</small></h3><p class="note">There is no victory screen in Iron Meridian. These are goals measured against where your nation began.</p>`;
+      for (const cat of [...new Set(pr.map(x => x.a.cat))]) {
+        h += `<div class="achc">${esc(cat)}</div>` + pr.filter(x => x.a.cat === cat).sort((a, b) => (b.done - a.done) || (b.cur / b.goal - a.cur / a.goal)).map(x => { const f = Math.max(0, Math.min(1, x.cur / x.goal));
+          return `<div class="ach${x.done ? ' done' : ''}"><div class="row"><span><b>${esc(x.a.name)}</b></span><span>${x.done ? `<small>${esc(fmtDate(x.t).replace(/ \d\d:\d\d$/, ''))}</small>` : `<small>${Math.floor(f * 100)}%</small>`}</span></div><small>${esc(x.a.desc)}</small>${x.done ? '' : `<div class="achb"><i style="width:${(f * 100).toFixed(0)}%"></i></div>`}</div>`; }).join('');
+      }
+      h += `</div>`; }
     return h;
   }
   logHTML() {

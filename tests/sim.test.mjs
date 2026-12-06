@@ -965,6 +965,22 @@ if (pn.warheads) {
   check(S.prov.fall[S.nations[ru].cap] > 0 || S.log.some(l => /intercepted/.test(l.msg)), 'nuke impact handled');
   console.log('opinion of player avg', (W.codes.reduce((s, c, i) => s + op(G, i, P), 0) / W.N).toFixed(1));
 }
+// achievements
+{
+  const ac = await import('../game/js/achievements.js');
+  check(S.ach0 && S.ach0.gdp > 0, `the starting point is recorded (GDP $${S.ach0?.gdp.toFixed(1)}B, rank #${S.ach0?.gdpRank})`);
+  check(S.ach.year1 == null || S.t >= 24 * 365, 'nothing is earned before its time');
+  const pr = ac.achProgress(G); check(pr.length >= 20 && pr.every(x => x.goal > 0 && Number.isFinite(x.cur)), `progress is defined for ${pr.length} achievements`);
+  // force a few: a long reign, techs, and a battle won
+  const t0 = S.t, techs0 = [...S.nations[P].techs]; S.t = Math.max(S.t, 24 * 365); S.tally = { ...(S.tally || {}), won: 1 };
+  const alive0 = S.nations[P].alive; S.nations[P].alive = true; const evs = []; const got = ac.checkAchievements(G, { emit: e => evs.push(e) }).map(a => a.id); S.nations[P].alive = alive0;
+  check(got.includes('year1') && S.ach.won1 != null && evs.some(e => e.type === 'achievement' && e.id === 'year1'), `reaching a goal awards it and announces it (${got.join(', ')})`);
+  check(ac.checkAchievements(G).every(a => !got.includes(a.id)), 'an achievement is earned only once');
+  check(S.log.some(l => /Achievement: First Year/.test(l.msg)), 'it is written to the log');
+  S.t = t0; S.nations[P].techs = techs0;
+  // goals already met at the start don't count
+  check(ac.ACH_BY_ID.gdp1.skip({ s0: { gdpRank: 1 } }) && !ac.ACH_BY_ID.gdp1.skip({ s0: { gdpRank: 4 } }), 'the largest economy cannot earn "become the largest economy"');
+}
 // statistics: rankings and history
 {
   const stt = await import('../game/js/stats.js'); const st = stt.nationStats(G);
