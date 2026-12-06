@@ -965,6 +965,25 @@ if (pn.warheads) {
   check(S.prov.fall[S.nations[ru].cap] > 0 || S.log.some(l => /intercepted/.test(l.msg)), 'nuke impact handled');
   console.log('opinion of player avg', (W.codes.reduce((s, c, i) => s + op(G, i, P), 0) / W.N).toFixed(1));
 }
+// scenarios and save versions
+{
+  const st = await import('../game/js/state.js'); const sc = await import('../game/js/scenario.js'); const { VERSION } = await import('../game/js/data.js');
+  const S2 = st.createGame(W, 'IND', 99, { year: 2036, tension: 'brink', aggr: 1.5 }); const S0 = st.createGame(W, 'IND', 99);
+  const gi = j => S2.prov.gdp.reduce((t, g, p) => t + (S2.prov.o[p] === j ? g : 0), 0) / S0.prov.gdp.reduce((t, g, p) => t + (S0.prov.o[p] === j ? g : 0), 0);
+  const ind = W.cidx.IND, usa = W.cidx.USA;
+  check(gi(ind) > 1.4 && gi(usa) > 1.15 && gi(ind) > gi(usa), `a 2036 start grows economies at their own pace (India ×${gi(ind).toFixed(2)}, US ×${gi(usa).toFixed(2)})`);
+  check(S2.nations[ind].techs.length >= S0.nations[ind].techs.length + 10 && !S2.nations[W.cidx.DEU].techs.includes('nuke1'), `and nations have kept researching (India ${S0.nations[ind].techs.length} → ${S2.nations[ind].techs.length} techs, no free Bomb)`);
+  check(S2.wars.some(w => w.includes(W.cidx.RUS) && w.includes(W.cidx.UKR)) && S0.wars.length === 0 && S2.aggr === 1.5, `the brink of war starts with the bitterest rivalries at war (${S2.wars.length} wars)`);
+  const G2 = makeG(W, S2); check(st.fmtDate(0).startsWith('Dec 3, 2036') && G2.warSet.size > 0, `the calendar starts in the scenario year (${st.fmtDate(0)})`);
+  const S3 = st.createGame(W, 'IND', 99, { tension: 'detente' }); check(S3.op[ind * W.N + W.cidx.PAK] > S0.op[ind * W.N + W.cidx.PAK] * 0.5, 'détente softens old rivalries');
+  // an old v1 save loads and runs
+  const old = JSON.parse(JSON.stringify(S0)); old.v = 1; for (const k of ['scn', 'start', 'tally', 'ach', 'hist', 'chron', 'ach0']) delete old[k];
+  const m = st.migrateState(old); check(m.ok && m.from === 1 && old.v === VERSION && old.scn.year === 2026, `a v1 save is upgraded to format ${VERSION}`);
+  const G3 = makeG(W, old); advance(G3, 24 * 8); check(old.t === 24 * 8 && old.hist?.t.length >= 1 && old.ach0, 'and plays on (history and achievements start up)');
+  const fut = JSON.parse(JSON.stringify(S0)); fut.v = VERSION + 1; const mf = st.migrateState(fut); check(!mf.ok && /newer/.test(mf.reason), 'a save from a newer version is refused, not guessed at');
+  check(!st.migrateState({ foo: 1 }).ok, 'and junk is refused');
+  st.setStart(S.start); // back to the main game's calendar
+}
 // achievements
 {
   const ac = await import('../game/js/achievements.js');

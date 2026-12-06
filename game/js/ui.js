@@ -9,6 +9,7 @@ import {
 import { neighborsOf } from './ai.js';
 import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing, escalationPlans, chronicleClaude, chronicleAuto } from './claude.js';
 import { chronicles, dateline } from './chronicle.js';
+import { SCENARIO_DEFAULT, TENSION, AGGR, scenarioLabel } from './scenario.js';
 import { METRICS, nationStats, ranking, history, growth } from './stats.js';
 import { achProgress } from './achievements.js';
 import { LEADERS, isDemocracy } from './personality.js';
@@ -1058,17 +1059,36 @@ export class UI {
       <div class="row"><span>Sound</span><span><button data-m="snd">${sound.on ? 'On' : 'Off'}</button></span></div>
       ${sound.on ? `<div class="slider"><label for="vol"><span>Volume</span><span id="volv">${Math.round(sound.vol * 100)}%</span></label><input type="range" id="vol" min="0" max="100" value="${Math.round(sound.vol * 100)}"><small>Press M any time to mute or unmute.</small></div>` : ''}
       <div class="row"><span>Terrain shading</span><button data-m="relief">${this.map.showRelief ? 'On' : 'Off'}</button></div>
-      <div class="actions"><button data-m="save">Save now</button><button data-m="export">Copy save code</button><button data-m="import">Load save code</button><button class="btn-red" data-m="new">New game…</button><button data-m="no">Close</button></div><textarea id="saveCode" class="hidden" aria-label="Save code"></textarea>`, async (k) => {
+      <div class="row"><span>World</span><span>${esc(scenarioLabel(S.scn))}</span></div>
+      <div class="actions"><button data-m="save">Save now</button><button data-m="slots">Saved worlds…</button><button data-m="export">Copy save code</button><button data-m="import">Load save code</button><button class="btn-red" data-m="new">New game…</button><button data-m="no">Close</button></div><textarea id="saveCode" class="hidden" aria-label="Save code"></textarea>`, async (k) => {
       if (k === 'snd') { sound.setOn(!sound.on); this.menu(); return; }
       if (k === 'relief') { const m = this.map; m.showRelief = !m.showRelief; try { localStorage.setItem('im-relief', m.showRelief ? '1' : '0'); } catch { } m.invalidate(); this.menu(); return; }
       if (k === 'save') { await this.hooks.save(true); this.toast('Saved'); this.closeModal(); }
+      if (k === 'slots') { this.slotsModal(); return; }
       if (k === 'export') { const t = $('#saveCode'); t.classList.remove('hidden'); t.value = await this.hooks.exportSave(); t.select(); try { await navigator.clipboard.writeText(t.value); this.toast('Save code copied'); } catch { this.toast('Select the code and copy it'); } }
       if (k === 'import') { const t = $('#saveCode'); if (t.classList.contains('hidden') || !t.value.trim()) { t.classList.remove('hidden'); t.value = ''; t.placeholder = 'Paste a save code, then press Load save code again'; t.focus(); return; } const ok = await this.hooks.importSave(t.value.trim()); if (!ok) this.toast('That save code could not be read', true); else this.closeModal(); }
-      if (k === 'new') { this.closeModal(); this.confirm('Start a new game?', 'Your current world will be replaced.', 'Start over', () => this.hooks.newGame()); }
+      if (k === 'new') { this.closeModal(); this.confirm('Start a new game?', 'Your current world stays in its save slot; you can return to it from Menu → Saved worlds.', 'Choose a new world', () => this.hooks.newGame()); }
       if (k === 'no') this.closeModal();
     });
     const vol = $('#vol'); if (vol) vol.oninput = e => { sound.setVol(+e.target.value / 100); $('#volv').textContent = e.target.value + '%'; };
     $('#aggr').oninput = e => { S.aggr = +e.target.value / 100; $('#aggrv').textContent = e.target.value + '%'; };
+  }
+  // save slots: load, rename, delete, or save this world into a new slot
+  slotsModal(msg) {
+    const sl = this.hooks.slots(); const W = this.G.W;
+    const h = `<h2 class="ttl">Saved worlds</h2><p class="note">Up to ${sl.max} worlds. The world you are playing saves itself every 90 seconds into its own slot. Starting a new game or saving as new takes a fresh slot${sl.list.length >= sl.max ? ', replacing the oldest' : ''}.</p>${msg ? `<p class="note"><b>${esc(msg)}</b></p>` : ''}
+      <div class="slots">${sl.list.map(x => `<div class="slot${x.id === sl.active ? ' on' : ''}"><div><b>${esc(x.name)}</b> <small>${esc(W.countries[x.code]?.name || x.code)}</small><br><small>${esc(scenarioLabel(x.scn))} · day ${Math.floor((x.gt || 0) / 24)} · saved ${esc(new Date(x.t).toLocaleString())}</small></div><span class="actions">${x.id === sl.active ? '<small>Playing</small>' : `<button class="mini btn-blue" data-m="load:${esc(x.id)}">Load</button>`}<button class="mini" data-m="ren:${esc(x.id)}">Rename</button>${x.id === sl.active ? '' : `<button class="mini btn-red" data-m="del:${esc(x.id)}">Delete</button>`}</span></div>`).join('')}</div>
+      <div class="row"><input id="slotName" placeholder="Name (optional)" maxlength="40" aria-label="Slot name"></div>
+      <div class="actions"><button class="btn-blue" data-m="saveas">Save as new slot</button><button data-m="no">Close</button></div>`;
+    this.modal(h, async k => {
+      const nameIn = () => ($('#slotName')?.value || '').trim();
+      if (k === 'no') return this.closeModal();
+      if (k === 'saveas') { await this.hooks.saveAs(nameIn()); return this.slotsModal('Saved into a new slot. You are now playing in it.'); }
+      const [a, id] = k.split(':');
+      if (a === 'ren') { const n = nameIn(); if (!n) return this.slotsModal('Type a name in the box below first.'); await this.hooks.renameSlot(id, n); return this.slotsModal(); }
+      if (a === 'del') { this.confirm('Delete this saved world?', 'It cannot be recovered.', 'Delete', async () => { await this.hooks.deleteSlot(id); this.slotsModal('Deleted.'); }); return; }
+      if (a === 'load') { this.closeModal(); const r = await this.hooks.loadSlot(id); if (!r.ok) this.toast(r.reason, true); }
+    });
   }
   briefing(info) {
     const { S } = this.G; const P = this.P;
@@ -1083,28 +1103,42 @@ export class UI {
 }
 
 // ---------- start screen ----------
-export function startScreen(W, hasSave, onPick, onContinue) {
+export function startScreen(W, opts, onPick, onContinue) {
   const featured = [
     { c: 'USA', tag: 'Superpower', blurb: 'The world\'s largest economy, a nuclear triad, global alliances, and commitments on every continent. Hard to beat, harder to manage.' },
     { c: 'HTI', tag: 'From scratch', blurb: 'A tiny economy, no real army, and fragile stability. Build it up through development, trade and diplomacy.' },
   ];
-  let pick = 'USA'; let q = '';
+  const o = opts || {}; const saves = o.slots || [];
+  let pick = 'USA'; let q = ''; const scn = { ...SCENARIO_DEFAULT };
   const card = $('#modalCard'); const m = $('#modal'); m.classList.remove('hidden'); m.onclick = null;
   const all = W.codes.slice().sort((a, b) => W.countries[a].name.localeCompare(W.countries[b].name));
   const tier = c => ({ '1. High income: OECD': 'Developed', '2. High income: nonOECD': 'Wealthy', '3. Upper middle income': 'Emerging', '4. Lower middle income': 'Developing', '5. Low income': 'Fragile' })[W.countries[c].income] || '';
+  const gameDate = x => new Date((x.start || Date.UTC(2026, 11, 3)) + Math.floor((x.gt || 0) / 24) * 86400000).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
   const draw = () => {
     card.innerHTML = `<div class="start"><h1>Iron Meridian</h1><p class="sub">A real-time world of 186 real nations and ${W.provinces.length.toLocaleString()} provinces. No victory screen: conquer, trade, threaten or keep the peace for years. Foreign leaders answer your diplomacy with Claude.</p>
-      ${hasSave ? `<div class="offer" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>You have a world in progress.</span><button class="btn-blue go" data-act="continue">Continue</button></div>` : ''}
+      ${o.note ? `<p class="note" style="color:var(--red)">${esc(o.note)}</p>` : ''}
+      ${saves.length ? `<div class="sec"><h3>Your worlds</h3><div class="slots">${saves.map(x => `<div class="slot${x.id === o.active ? ' on' : ''}"><div><b>${esc(x.name)}</b> <small>${esc(W.countries[x.code]?.name || x.code)}${x.alive === false ? ' (fallen)' : ''}</small><br><small>${esc(gameDate(x))} · ${esc(scenarioLabel(x.scn))} · saved ${esc(new Date(x.t).toLocaleString())}</small></div>${o.inGame && x.id === o.active ? '<small>Playing</small>' : `<button class="btn-blue" data-slot="${esc(x.id)}">Continue</button>`}</div>`).join('')}</div></div>` : ''}
+      <h3 style="margin-top:10px">New world</h3>
       <div class="picks">${featured.map(f => { const C = W.countries[f.c]; return `<button class="pick ${pick === f.c ? 'on' : ''}" data-c="${f.c}"><span class="tag">${f.tag}</span><h2>${esc(C.name)}</h2><p>${esc(f.blurb)}</p><dl><dt>Population</dt><dd>${fmtPop(C.pop)}</dd><dt>GDP</dt><dd>$${fmtB(C.gdp / 1000)}</dd><dt>Provinces</dt><dd>${C.provs}</dd></dl></button>`; }).join('')}</div>
       <div class="sec"><h3>Or lead any nation</h3><input type="search" id="nq" placeholder="Search 186 nations" value="${esc(q)}" aria-label="Search nations"><div class="anylist">${all.filter(c => !q || W.countries[c].name.toLowerCase().includes(q.toLowerCase())).map(c => `<button data-c="${c}" class="${pick === c ? 'on' : ''}"><span>${esc(W.countries[c].name)}</span><small>${tier(c)} · $${fmtB(W.countries[c].gdp / 1000)}</small></button>`).join('')}</div></div>
-      <div class="startbar"><span class="note">Starting as <b>${esc(W.countries[pick].name)}</b>. ${hasSave ? 'Starting a new game replaces your saved world.' : ''}</span><button class="btn-blue go" data-act="start">Begin</button></div></div>`;
+      <div class="sec scn"><h3>Scenario</h3>
+        <div class="row"><label for="scy">Start year</label><select id="scy">${[2026, 2028, 2030, 2033, 2036, 2040].map(y => `<option value="${y}" ${scn.year === y ? 'selected' : ''}>${y}${y === 2026 ? ' (today)' : ' (projected)'}</option>`).join('')}</select></div>
+        <div class="row"><label for="sca">AI aggression</label><select id="sca">${AGGR.map(([v, l]) => `<option value="${v}" ${scn.aggr === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="tens">${Object.entries(TENSION).map(([k, t]) => `<button data-ten="${k}" class="${scn.tension === k ? 'on' : ''}"><b>${esc(t.name)}</b><small>${esc(t.desc)}</small></button>`).join('')}</div>
+        <p class="note">${scn.year > 2026 ? `A projected ${scn.year}: every economy and population has grown at its own pace for ${scn.year - 2026} years, and every nation has kept researching (no one is handed nuclear weapons). ` : ''}${scn.tension === 'brink' ? 'Wars are already under way between the bitterest rivals.' : ''}</p></div>
+      <div class="startbar"><span class="note">Starting as <b>${esc(W.countries[pick].name)}</b> · ${esc(scenarioLabel(scn))}. ${saves.length ? 'A new world gets its own save slot.' : ''}</span>${o.inGame ? '<button data-act="back">Back</button>' : ''}<button class="btn-blue go" data-act="start">Begin</button></div></div>`;
     const inp = card.querySelector('#nq'); inp.oninput = () => { q = inp.value; const pos = inp.selectionStart; draw(); const n = card.querySelector('#nq'); n.focus(); n.setSelectionRange(pos, pos); };
+    card.querySelector('#scy').onchange = e => { scn.year = +e.target.value; redraw(); };
+    card.querySelector('#sca').onchange = e => { scn.aggr = +e.target.value; redraw(); };
   };
+  const redraw = () => { const sc = card.querySelector('.anylist')?.scrollTop; const st = card.scrollTop; draw(); const l = card.querySelector('.anylist'); if (l) l.scrollTop = sc; card.scrollTop = st; };
   card.onclick = e => {
-    const b = e.target.closest('[data-c],[data-act]'); if (!b) return;
-    if (b.dataset.c) { pick = b.dataset.c; const sc = card.querySelector('.anylist')?.scrollTop; draw(); const l = card.querySelector('.anylist'); if (l) l.scrollTop = sc; return; }
-    if (b.dataset.act === 'start') { card.onclick = null; m.classList.add('hidden'); onPick(pick); }
-    if (b.dataset.act === 'continue') { card.onclick = null; m.classList.add('hidden'); onContinue(); }
+    const b = e.target.closest('[data-c],[data-act],[data-ten],[data-slot]'); if (!b) return;
+    if (b.dataset.c) { pick = b.dataset.c; redraw(); return; }
+    if (b.dataset.ten) { scn.tension = b.dataset.ten; redraw(); return; }
+    if (b.dataset.slot) { card.onclick = null; m.classList.add('hidden'); onContinue(b.dataset.slot); return; }
+    if (b.dataset.act === 'start') { card.onclick = null; m.classList.add('hidden'); onPick(pick, { ...scn }); }
+    if (b.dataset.act === 'back') { card.onclick = null; m.classList.add('hidden'); }
   };
   draw();
 }

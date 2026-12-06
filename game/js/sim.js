@@ -1,6 +1,6 @@
 // Pure simulation: hourly ticks, daily economy, player/AI actions. No DOM.
 import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL, techFx } from './data.js';
-import { rng, getB, setB, addLog, addNews, newArmy, fmtDate } from './state.js';
+import { rng, getB, setB, addLog, addNews, newArmy, fmtDate, migrateState, setStart } from './state.js';
 import { weeklyDiplomacy, initBlocs } from './worlddip.js';
 import { initLeaders, weeklyPolitics, onAttacked } from './personality.js';
 import { unDaily, onWar, unSanctionLoss, closeVotes, propose as unPropose } from './un.js';
@@ -36,6 +36,7 @@ const NB = BLD_ORDER.length;
 
 // G = { W, S, rnd, warSet, notify(fn) }
 export function makeG(W, S) {
+  { const m = migrateState(S); if (!m.ok) throw new Error(m.reason); } setStart(S.start);
   const G = { W, S, rnd: rng(S), warSet: new Set(), listeners: [], btl: new Set(), btlT: new Map() };
   if (!S.op0) S.op0 = S.op.slice();
   { const K = BLD_ORDER.length, P = W.P, k0 = S.prov.b.length / P; if (k0 !== K && Number.isInteger(k0)) { const b = new Array(P * K).fill(0); for (let p = 0; p < P; p++) for (let j = 0; j < Math.min(k0, K); j++) b[p * K + j] = S.prov.b[p * k0 + j]; S.prov.b = b; } } // saves from before new building kinds

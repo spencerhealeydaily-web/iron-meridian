@@ -1,6 +1,6 @@
 // Static game tables. Pure data — no DOM.
 
-export const VERSION = 1;
+export const VERSION = 2; // save format version: bump it and add a step to MIGRATIONS (state.js) whenever saved state changes shape
 export const RES = ['money', 'manpower', 'steel', 'oil', 'uranium', 'rp'];
 export const RES_LABEL = { money: 'Money', manpower: 'Manpower', steel: 'Steel', oil: 'Oil', uranium: 'Uranium', rp: 'Research' };
 

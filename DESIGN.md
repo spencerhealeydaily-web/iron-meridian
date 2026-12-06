@@ -658,3 +658,46 @@ measured against where your nation began.
   a toast with a fanfare.
 - **UI:** an Achievements section in the Statistics tab, grouped by category, with progress
   bars and the date each was earned.
+
+## Saves, slots and versions
+
+- **Slots** (`main.js`): up to 8 worlds. Slot `main` keeps the original storage keys, so a save
+  from before slots appears as "Slot 1".
+  - **Storage:** browser keys `im-save[-id]` with the index in `im-slots`; when signed in,
+    cloud docs `save[_id]` and `chunk…`, with the index in doc `slots`.
+  - **Saving:** the open world autosaves into its own slot.
+  - **New slots:** starting a new game, importing a save code, or "Save as new slot" takes a
+    fresh slot. When all 8 are full, the oldest slot that isn't open is reused.
+  - **UI:** Menu → Saved worlds… lets you load, rename or delete slots (not the open one). The
+    start screen lists every world with Continue.
+- **Versions** (`state.js`): `S.v` is the save format version (`VERSION` in data.js, now 2).
+  - `migrateState` runs each `MIGRATIONS[v]` step in turn up to the current version and
+    records the original versions in `S.migrated`.
+  - It refuses a save from a newer build, or something that isn't a world, with a reason,
+    rather than guessing.
+  - `makeG` always migrates, so every load path is covered.
+  - **v1 → v2:** adds `scn`, `start`, `tally` and `ach`. The history, chronicle and
+    achievement start-point build themselves lazily.
+- **To change the save shape:** bump `VERSION`, add the step to `MIGRATIONS`, and extend the
+  sim test that loads a v1 save.
+
+## Scenarios
+
+`game/js/scenario.js`, set from the start screen's Scenario section.
+
+- **Start year:** 2026 to 2040.
+  - The calendar starts on 3 Dec of that year: `START_DATE` is now set per game through
+    `setStart(S.start)`.
+  - Province GDP and population grow by income tier: 1.8% to 4.5% a year for GDP and 0.2%
+    to 2.5% for population. Treasuries and stocks scale with them.
+  - Each nation researches 0.5 to 4 techs a year, cheapest available first, but never
+    Nuclear Program, Warhead Production or Ballistic Missiles.
+- **Tension:**
+  - Détente: hostility × 0.35;
+  - Present day: as is;
+  - Rising tensions: hostility × 1.5 and friendship × 0.8;
+  - Brink of war: as Rising tensions, plus the rivalries at −80 or worse (Russia–Ukraine,
+    Israel–Iran, China–Taiwan, the Koreas, US–North Korea) start at war.
+- **AI aggression:** Peaceful, Normal, Aggressive or Warlike (0.5 to 2), stored as the same
+  `S.aggr` the Menu slider changes.
+- **Labels:** `scenarioLabel` appears on slots, in the Menu, and in the opening log line.

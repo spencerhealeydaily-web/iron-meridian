@@ -1567,3 +1567,20 @@ Next: Phase 6, starting with the ~150-tech tree view.
   - sim: the start is recorded; progress is finite; reaching goals awards them once and
     logs them; goals met at the start are excluded;
   - UI: the list renders in the Statistics tab.
+
+## 2026-12-06: Session 55, v0.55 save slots, scenarios and save versions
+
+**Built:**
+- **Save slots:** 8 slots, local and cloud. Legacy saves become Slot 1. A new game no longer
+  overwrites your world. Menu → Saved worlds lets you load, rename, delete or save as new,
+  and the start screen lists your worlds.
+- **Scenario editor:** start year (2026–2040, a projected world), tension (Détente to Brink
+  of war) and AI aggression.
+- **Save versioning:** format 2, with stepwise `MIGRATIONS`. Saves from newer builds and
+  invalid saves are refused with a reason.
+- **Tests:**
+  - sim: a 2036 start grows India faster than the US, nations keep researching but get no
+    free Bomb, the brink starts five wars, the calendar starts in 2036, détente softens
+    rivalries, a v1 save upgrades and plays on, and newer or invalid saves are refused;
+  - UI: `tests/ui/slots.py` (save as, a new Haiti 2033 brink world in its own slot, load
+    back, and both listed after a reload).

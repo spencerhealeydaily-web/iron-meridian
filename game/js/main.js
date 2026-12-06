@@ -1,5 +1,5 @@
 // Bootstrap: load world, storage, game loop, real-time catch-up.
-import { buildWorld, createGame, packState, unpackState } from './state.js';
+import { buildWorld, createGame, packState, unpackState, migrateState } from './state.js';
 import { makeG, tick, nm, fmtB } from './sim.js';
 import { MapView } from './map.js';
 import { UI, startScreen } from './ui.js';
@@ -33,35 +33,77 @@ async function initStore() {
     if (user && db) { const id = await user.id(); if (id) { store.db = db; store.uid = id; store.mode = 'cloud'; } }
   } catch { /* browser storage only */ }
 }
-const metaRef = () => store.db.doc(`data/users/${store.uid}/save`);
-const chunkRef = i => store.db.doc(`data/users/${store.uid}/chunk${i}`);
-
-async function readSave() {
+// ---- Save slots ----
+// Each slot is one world. 'main' keeps the original storage keys, so saves from before slots load as slot 1.
+// Browser: localStorage im-save (main) / im-save-<id>, index im-slots, active slot im-active.
+// Cloud (when signed in): docs save + chunk<i> (main) / save_<id> + chunk_<id>_<i>, index doc slots.
+const MAX_SLOTS = 8;
+let slots = [], active = 'main';
+const metaRef = id => store.db.doc(`data/users/${store.uid}/${id === 'main' ? 'save' : `save_${id}`}`);
+const chunkRef = (id, i) => store.db.doc(`data/users/${store.uid}/${id === 'main' ? `chunk${i}` : `chunk_${id}_${i}`}`);
+const idxRef = () => store.db.doc(`data/users/${store.uid}/slots`);
+const localKey = id => id === 'main' ? 'im-save' : `im-save-${id}`;
+async function readIndex() {
+  let local = null, cloud = null;
+  try { local = JSON.parse(localStorage.getItem('im-slots') || 'null'); } catch { }
+  if (store.db) try { const d = await withTimeout(idxRef().get(), 8000); if (d?.exists) cloud = JSON.parse(d.data().j || 'null'); } catch { }
+  const best = [cloud, local].filter(x => x && Array.isArray(x.list)).sort((a, b) => (b.t || 0) - (a.t || 0))[0];
+  slots = best?.list || []; active = best?.active || 'main';
+}
+async function writeIndex() {
+  const x = { t: Date.now(), active, list: slots };
+  try { localStorage.setItem('im-slots', JSON.stringify(x)); } catch { }
+  if (store.db) try { await idxRef().set({ j: JSON.stringify(x) }); } catch { }
+}
+async function readSlot(id) {
   let cloud = null, local = null;
-  try { const raw = localStorage.getItem('im-save'); if (raw) local = JSON.parse(raw); } catch { }
+  try { const raw = localStorage.getItem(localKey(id)); if (raw) local = JSON.parse(raw); } catch { }
   if (store.db) {
     try {
-      const m = await withTimeout(metaRef().get(), 10000);
-      if (m?.exists) { const meta = m.data(); const parts = []; for (let i = 0; i < meta.n; i++) { const c = await chunkRef(i).get(); parts.push(c.exists ? c.data().d : ''); } cloud = { t: meta.t, s: parts.join('') }; }
+      const m = await withTimeout(metaRef(id).get(), 10000);
+      if (m?.exists && m.data().n) { const meta = m.data(); const parts = []; for (let i = 0; i < meta.n; i++) { const c = await chunkRef(id, i).get(); parts.push(c.exists ? c.data().d : ''); } cloud = { t: meta.t, s: parts.join('') }; }
     } catch { }
   }
   const best = [cloud, local].filter(x => x && x.s).sort((a, b) => b.t - a.t)[0];
   if (!best) return null;
   try { return await unpackState(best.s); } catch (e) { console.error('save unreadable', e); return null; }
 }
+const slotEntry = (id, name) => ({ id, name, code: G.W.codes[G.S.player], gt: G.S.t, t: Date.now(), v: G.S.v, scn: G.S.scn, start: G.S.start, alive: !!G.S.nations[G.S.player]?.alive });
 async function save(force) {
   if (!G || saving) return; saving = true;
   try {
-    G.S.lastReal = Date.now(); const s = await packState(G.S); const t = Date.now();
-    try { localStorage.setItem('im-save', JSON.stringify({ t, s })); } catch { }
+    G.S.lastReal = Date.now(); const s = await packState(G.S); const t = Date.now(); const id = active;
+    try { localStorage.setItem(localKey(id), JSON.stringify({ t, s })); } catch { }
     if (store.db) {
       const n = Math.ceil(s.length / CHUNK);
-      for (let i = 0; i < n; i++) await chunkRef(i).set({ d: s.slice(i * CHUNK, (i + 1) * CHUNK) });
-      await metaRef().set({ n, t, v: G.S.v, player: G.W.codes[G.S.player] });
+      for (let i = 0; i < n; i++) await chunkRef(id, i).set({ d: s.slice(i * CHUNK, (i + 1) * CHUNK) });
+      await metaRef(id).set({ n, t, v: G.S.v, player: G.W.codes[G.S.player] });
     }
+    const k = slots.findIndex(x => x.id === id); const e = slotEntry(id, k >= 0 ? slots[k].name : `Slot ${slots.length + 1}`);
+    if (k >= 0) slots[k] = e; else slots.push(e); await writeIndex();
     savedAt = t; lastSave = t;
   } catch (e) { console.error('save failed', e); if (force) ui?.toast('Could not save to the cloud — kept a copy in this browser', true); }
   finally { saving = false; }
+}
+async function deleteSlot(id) {
+  if (id === active) return false;
+  slots = slots.filter(x => x.id !== id);
+  try { localStorage.removeItem(localKey(id)); } catch { }
+  if (store.db) try { await metaRef(id).set({ n: 0, t: Date.now() }); } catch { }
+  await writeIndex(); return true;
+}
+const newSlotId = () => { let k = 2; while (slots.some(x => x.id === `s${k}`)) k++; return `s${k}`; };
+// a fresh slot for a new world; when every slot is taken, the oldest one that isn't open is reused
+function claimSlot() {
+  if (slots.length < MAX_SLOTS) return newSlotId();
+  const old = slots.filter(x => x.id !== active).sort((a, b) => a.t - b.t)[0]; slots = slots.filter(x => x !== old); return old.id;
+}
+async function loadSlot(id) {
+  const S = await readSlot(id); if (!S) return { ok: false, reason: 'That save could not be read.' };
+  const m = migrateState(S); if (!m.ok) return { ok: false, reason: `That save can't be opened: ${m.reason}.` };
+  if (G) await save(); active = id; await writeIndex(); attach(S);
+  const info = await catchUp(); ui.deltas = G.S.flow?.[G.S.player]; map.focus(G.S.nations[G.S.player].cap, 1.4); await save(); // the open world is the most recent
+  return { ok: true, info };
 }
 
 function attach(S) {
@@ -128,16 +170,30 @@ const hooks = {
   save: f => save(f),
   saveInfo: () => `${store.mode === 'cloud' ? 'Saved to your Claude account' : 'Saved in this browser only'}${savedAt ? ' · last ' + new Date(savedAt).toLocaleTimeString() : ''}`,
   exportSave: () => packState(G.S),
-  async importSave(code) { try { const S = await unpackState(code); if (!S?.nations) return false; S.lastReal = Date.now(); attach(S); await save(); return true; } catch { return false; } },
-  newGame() { startScreen(W, false, code => begin(code), null); },
+  async importSave(code) { try { const S = await unpackState(code); if (!S?.nations || !migrateState(S).ok) return false; S.lastReal = Date.now(); await save(); active = claimSlot(); attach(S); await save(); return true; } catch { return false; } },
+  newGame() { showStart(); },
+  slots: () => ({ list: slots.slice().sort((a, b) => b.t - a.t), active, max: MAX_SLOTS }),
+  async saveAs(name) { if (!G) return false; await save(); const id = claimSlot(); active = id; slots.push({ ...slotEntry(id, name || `Slot ${slots.length + 1}`) }); await save(true); return id; },
+  async renameSlot(id, name) { const e = slots.find(x => x.id === id); if (!e || !name) return; e.name = String(name).slice(0, 40); await writeIndex(); },
+  deleteSlot: id => deleteSlot(id),
+  async loadSlot(id) { const r = await loadSlot(id); if (r.ok) { if (r.info && r.info.days >= 1) ui.briefing(r.info); else ui.toast(`Loaded ${slots.find(x => x.id === id)?.name || 'save'}.`); } return r; },
 };
 
-function begin(code) {
-  const S = createGame(W, code); attach(S);
+async function begin(code, scn) {
+  if (G) await save(); // the world you were playing stays in its slot
+  if (G || slots.length) active = claimSlot(); else active = 'main';
+  const S = createGame(W, code, undefined, scn); attach(S);
   for (let i = 0; i < 24; i++) tick(G); // settle the first day so the economy has figures
   G.S.lastReal = Date.now(); ui.deltas = G.S.flow?.[G.S.player]; ui.refresh();
   map.focus(G.S.nations[G.S.player].cap, code === 'USA' ? 1.2 : 3);
   save();
+}
+
+function showStart(note) {
+  startScreen(W, { slots: slots.slice().sort((a, b) => b.t - a.t), active, inGame: !!G, note }, (code, scn) => begin(code, scn), async id => {
+    if (G && id === active) return; const r = await loadSlot(id); if (!r.ok) { showStart(r.reason); return; }
+    if (r.info && r.info.days >= 1) ui.briefing(r.info); else ui.toast(`Welcome back. ${nm(G, G.S.player)} awaits your orders.`);
+  });
 }
 
 function frame(now) {
@@ -169,13 +225,10 @@ document.addEventListener('visibilitychange', async () => {
     const [world] = await Promise.all([fetchWorld(), initStore(), initClaude()]);
     loadMsg('Building the map…'); W = buildWorld(world);
     loadMsg('Looking for your saved world…');
-    const S = await readSave();
+    await readIndex();
+    if (!slots.length) { const S = await readSlot('main'); if (S && migrateState(S).ok) { slots = [{ id: 'main', name: 'Slot 1', code: W.codes[S.player], gt: S.t, t: S.lastReal || Date.now(), v: S.v, scn: S.scn, start: S.start, alive: !!S.nations[S.player]?.alive }]; active = 'main'; } }
     $('#loading').classList.add('hidden');
-    if (S && S.nations && S.v === 1) {
-      startScreen(W, true, code => begin(code), async () => {
-        attach(S); const info = await catchUp(); ui.deltas = G.S.flow?.[G.S.player]; map.focus(G.S.nations[G.S.player].cap, 1.4); if (info && info.days >= 1) ui.briefing(info); else ui.toast(`Welcome back. ${nm(G, G.S.player)} awaits your orders.`);
-      });
-    } else startScreen(W, false, code => begin(code), null);
+    showStart();
     requestAnimationFrame(frame);
   } catch (e) { console.error(e); loadMsg('Something went wrong loading the world: ' + (e.message || e)); }
 })();

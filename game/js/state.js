@@ -1,8 +1,10 @@
 // Game state creation, derived caches, save/load. No DOM.
 import { edgeRule } from './terrain.js';
+import { applyScenario, scenarioLabel } from './scenario.js';
 import { VERSION, UNITS, MIL_PCT, PPP, TECH_TIER, TECH_EXTRA, TECH_TERRAIN, TECH_BY_ID, NUKES, NATO, CSTO, EU, EXTRA_ALLIANCES, EXTRA_TRADE, TENSIONS, BLD_ORDER, PERSONA } from './data.js';
 
-export const START_DATE = Date.UTC(2026, 11, 3); // game day 0 = 3 Dec 2026
+export let START_DATE = Date.UTC(2026, 11, 3); // game day 0 = 3 Dec of the scenario's start year (2026 by default)
+export function setStart(ms) { START_DATE = ms || Date.UTC(2026, 11, 3); }
 
 // Deterministic RNG (mulberry32)
 export function rng(state) {
@@ -61,7 +63,7 @@ export function newArmy(S, owner, loc, units) {
   return a;
 }
 
-export function createGame(W, playerCode, seed = Date.now() % 1e9) {
+export function createGame(W, playerCode, seed = Date.now() % 1e9, scn = null) {
   const N = W.N, P = W.P;
   const S = {
     v: VERSION, seed, t: 0, speed: 1, paused: false, player: W.cidx[playerCode], lastReal: Date.now(),
@@ -152,8 +154,9 @@ export function createGame(W, playerCode, seed = Date.now() % 1e9) {
   // NATO vs CSTO coolness
   for (const a of NATO.map(ix)) for (const b of CSTO.map(ix)) if (a != null && b != null && S.op[a * N + b] > -30) setOp(a, b, -30);
 
+  applyScenario(W, S, scn, rnd); setStart(S.start);
   S.lastReal = Date.now();
-  addLog(S, 'start', `Game begins on ${fmtDate(0)}. You lead ${W.countries[playerCode].name}.`);
+  addLog(S, 'start', `Game begins on ${fmtDate(0)}. You lead ${W.countries[playerCode].name}.${S.scn.year !== 2026 || S.scn.tension !== 'normal' ? ` Scenario: ${scenarioLabel(S.scn)}.` : ''}`);
   return S;
 }
 
@@ -166,6 +169,21 @@ export function fmtDate(t) {
 }
 export function addNews(S, item) { (S.news ||= []).push({ t: S.t, ...item }); if (S.news.length > 300) S.news.splice(0, S.news.length - 300); }
 export function addLog(S, kind, msg, extra) { S.log.push({ t: S.t, kind, msg, ...(extra || {}) }); if (S.log.length > 400) S.log.splice(0, S.log.length - 400); }
+
+// ---- Save versions ----
+// S.v is the save format version. Each step upgrades a save by one version, in place.
+// Loading a save from a newer build than this one is refused rather than guessed at.
+export const MIGRATIONS = {
+  // v1 → v2 (v0.55): scenarios, achievements, statistics, chronicle
+  1: S => { S.scn ||= { year: 2026, tension: 'normal' }; S.start ||= Date.UTC(2026, 11, 3); S.tally ||= {}; S.ach ||= {}; S.stats ||= { battles: 0 }; },
+};
+export function migrateState(S) {
+  if (!S || !Array.isArray(S.nations) || !S.prov) return { ok: false, reason: 'not a saved world' };
+  S.v = S.v || 1; const from = S.v;
+  if (S.v > VERSION) return { ok: false, reason: `this save comes from a newer version of the game (format ${S.v}; this one reads up to ${VERSION})` };
+  while (S.v < VERSION) { const step = MIGRATIONS[S.v]; if (!step) return { ok: false, reason: `no upgrade path from save format ${S.v}` }; step(S); S.v++; (S.migrated ||= []).push(from); }
+  return { ok: true, from, to: S.v };
+}
 
 // ---- Save format: JSON -> gzip -> base64 ----
 export async function packState(S) {

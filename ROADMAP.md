@@ -101,9 +101,9 @@ before starting any item here.
 - [x] Historical-style news feed and monthly world summary written by Claude
 - [x] Statistics screens: GDP rank, military rank, history graphs
 - [x] Achievements and milestones (no win condition, but personal goals)
-- [ ] Multiple save slots and a scenario editor (start from a different year or tension level)
+- [x] Multiple save slots and a scenario editor (start from a different year or tension level)
 
 ## Ongoing (do between phases)
 - [ ] Balance pass: run headless simulations and tune unit stats, economy, and AI aggression
 - [ ] Bug bash from FEEDBACK.md
-- [ ] Save format migration and versioning
+- [x] Save format migration and versioning
