@@ -8,6 +8,7 @@
 // attribution costs opinion (more in peacetime) and makes the news. Cyber defense comes from research
 // (Cyber Defense, Hardened Networks) and from funding a defense effort.
 import { addLog, addNews } from './state.js';
+import { cyberBonus } from './devpath.js';
 
 export const ATTACKS = {
   grid:      { name: 'Power grid',  cost: 0.5, cd: 5, dur: 5, desc: 'Black out their grid: income −10% for 5 days' },
@@ -20,7 +21,7 @@ const cy = G => (G.S.cyber ||= { fx: [], cd: {}, def: {} });
 let emitFn = null; export function setCyberEmitter(f) { emitFn = f; }
 
 export function offense(G, a) { return (G.hasT(a, 'cyber1') ? 0.6 : 0.2) + (G.hasT(a, 'cyber2') ? 1.2 : 0) + (G.hasT(a, 'cyber3') ? 1.2 : 0); }
-export function defense(G, b) { return 0.5 + (G.hasT(b, 'cyber1') ? 0.6 : 0) + (G.hasT(b, 'cyd2') ? 1.0 : 0) + (G.hasT(b, 'cyber3') ? 0.3 : 0) + (cy(G).def[b] || 0); }
+export function defense(G, b) { return 0.5 + (G.hasT(b, 'cyber1') ? 0.6 : 0) + (G.hasT(b, 'cyd2') ? 1.0 : 0) + (G.hasT(b, 'cyber3') ? 0.3 : 0) + (cy(G).def[b] || 0) + cyberBonus(G, b); }
 export function chance(G, a, b) { const o = offense(G, a), d = defense(G, b); return Math.max(0.05, Math.min(0.9, 1.25 * o / (o + d))); }
 const active = (G, b, k) => cy(G).fx.filter(f => f.b === b && f.k === k && f.until > G.S.t);
 

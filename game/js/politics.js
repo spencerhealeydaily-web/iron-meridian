@@ -8,6 +8,7 @@
 import { addLog, addNews } from './state.js';
 import { isDemocracy, LEADERS } from './personality.js';
 import { winterStab } from './nuclear.js';
+import { devEffects } from './devpath.js';
 
 const nm = (G, i) => G.W.countries[G.W.codes[i]]?.name || '?';
 let emitFn = null; export function setPoliticsEmitter(f) { emitFn = f; }
@@ -27,6 +28,7 @@ export function stabParts(G, i, ctx = {}) {
     ['Occupied homeland', -Math.round(occ * 40)], ['Debt crisis', n.money < 0 ? -15 : 0], ['Protests', -Math.min(12, nProt * 3)],
     ['Election mandate', n.mandate > S.t ? 6 : n.lameDuck > S.t ? -6 : 0],
     ['Nuclear winter', winterStab(G)],
+    ['Resource economy', devEffects(G, i, { wars: 0, trades: 0, coastal: 0 }).stab],
   ].filter(([, v]) => v);
   return { parts, target: Math.max(5, Math.min(100, parts.reduce((t, [, v]) => t + v, 0))) };
 }

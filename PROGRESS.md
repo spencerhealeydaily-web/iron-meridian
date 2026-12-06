@@ -1344,3 +1344,22 @@ nuke modal):
   Buy and Sell buttons (10/100, or 1/5 for uranium) and today's capacity.
 - **Tests:** prices tracked; buy and sell; capacity limit; an oil-producer war raises the
   price; UN sanctions block trading. UI test `tests/ui/economy.py`.
+
+## 2026-12-06: Session 45, v0.43 development paths
+
+**Built** (`game/js/devpath.js`):
+- **Four paths** with a maturity ramp over 730 days and a size scale (`devScale`).
+  `devEffects` feeds the economy step: income (tourism), steel, oil and uranium output, labs,
+  research, development growth (manufacturing with trade partners), and stability
+  (extraction, as a stability part).
+- **Other effects:** Industry is 25% cheaper under manufacturing; a tech hub adds cyber
+  defense.
+- **AI** picks a path by endowment (5% chance a day until chosen).
+- **Nation tab:** a "Development path" section with maturity, the effect scale, the four
+  paths with descriptions, and Choose (a two-year lock).
+- **Test fixes:** the world news feed is capped at 300 items, so tests now count new items
+  from a marker; a comment inserted mid-line had swallowed the false-alarm test's setup; the
+  oil-war price test only requires a rise.
+- **Tests:** mature tourism +15% in peace and negative at war; the same path can't be
+  chosen twice; a tech hub raises research; extraction raises oil and lowers stability;
+  benefits start at zero; computer nations choose. The UI test covers choosing a path.

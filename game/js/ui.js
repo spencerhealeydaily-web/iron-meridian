@@ -13,6 +13,7 @@ import { stabParts, approval, protestIn } from './politics.js';
 import { masterOf, puppetsOf, reparationsOf } from './peace.js';
 import { DOCTRINES, setDoctrine, doctrineOf, resolveAlarm, detection, basing, secondStrike, SURVIVE, siloSurvival, RUNGS, escLevel, rungOf, ruleResponse, leaveNPT, ARMS, armsProblem, armsOf } from './nuclear.js';
 import { leaderOf } from './personality.js';
+import { PATHS, choosePath, devScale } from './devpath.js';
 import { GOODS, price, buyPrice, sellPrice, BASE, capacity, trade, tradeProblem } from './market.js';
 import { nukeCtx } from './sim.js';
 import { unSanctionLoss } from './un.js';
@@ -558,6 +559,7 @@ export class UI {
     let h = `<div class="kick">Your nation</div><h2 class="ttl">${esc(nm(this.G, this.P))}</h2>`;
     h += `<div class="row"><span>GDP</span><span>$${fmtB((d.gdp || 0) / 1000)}/yr</span></div><div class="row"><span>Population</span><span>${fmtPop(d.pop || 0)}</span></div><div class="row"><span>Provinces</span><span>${d.provs || 0}</span></div>`;
     h += `<div class="row"><span>Gross income</span><span>$${fmtB(inc)}/day</span></div><div class="row"><span>Military strength</span><span>${Math.round(nationStrength(this.G, this.P))}</span></div><div class="row"><span>Stability</span><span>${Math.round(n.stab)}%</span></div>`;
+    { const G = this.G; const dv = n.dev; h += `<div class="sec"><h3>Development path</h3>${dv ? `<div class="row"><span>${esc(PATHS[dv.k].name)}</span><span>${Math.round(Math.min(1, (S.t - dv.t) / (24 * 730)) * 100)}% mature · effect ×${devScale(G, this.P).toFixed(2)}</span></div>` : '<p class="note">Choose how your economy grows. Benefits build up over two years and are biggest for smaller economies; you can switch every two years.</p>'}` + Object.entries(PATHS).map(([k, D]) => `<div class="row wrow"><span><b>${esc(D.name)}</b> <small>${esc(D.desc)}</small></span><span>${dv?.k === k ? '<span class="pill you">Current</span>' : `<button class="mini" data-act="devpath" data-k="${k}">Choose</button>`}</span></div>`).join('') + `</div>`; }
     { const G = this.G; const M = S.mkt; h += `<div class="sec"><h3>World market</h3><p class="note">Prices move with world supply and demand, wars that hit producers, and blockades. You buy at +6% and sell at −6%.</p>`;
       for (const k of GOODS) { const hist = M?.h?.[k] || []; const mx = Math.max(...hist, price(G, k)), mn = Math.min(...hist, price(G, k)); const pts = hist.map((v, j) => `${(j / Math.max(1, hist.length - 1) * 60).toFixed(1)},${(14 - (mx > mn ? (v - mn) / (mx - mn) : 0.5) * 12).toFixed(1)}`).join(' ');
         const ch = price(G, k) / BASE[k] - 1; const cap = capacity(G, this.P, k); const lots = k === 'uranium' ? [1, 5] : [10, 100];
@@ -754,6 +756,7 @@ export class UI {
       case 'nukeprod': this.me.nukeProd = b.checked; return;
       case 'leavenpt': r = leaveNPT(G, P, nukeCtx(G)); if (r.ok) this.toast(r.msg, true); break;
       case 'mkt': r = trade(G, P, b.dataset.k, +b.dataset.q); if (r.ok) { sfx('build'); this.toast(r.msg); } break;
+      case 'devpath': r = choosePath(G, P, b.dataset.k); if (r.ok) this.toast(r.msg); break;
       case 'doctrine': r = setDoctrine(G, P, b.dataset.k); if (r.ok) this.toast(r.msg); break;
       case 'mslbuy': { const r = buyMissiles(this.G, this.P, b.dataset.k, +b.dataset.n); sfx(r.ok ? 'build' : 'error'); this.toast(r.msg, !r.ok); this.renderDrawer?.(); return; }
       case 'nat': this.openDiplo(+b.dataset.n); return;

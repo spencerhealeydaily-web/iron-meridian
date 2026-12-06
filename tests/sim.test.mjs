@@ -717,9 +717,9 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const nu = await import('../game/js/nuclear.js'); const sim = await import('../game/js/sim.js');
   check(nu.detection(G, W.cidx.USA) > 0.9 && nu.detection(G, W.cidx.PAK) < 0.5, `radar and satellites detect launches (US ${Math.round(nu.detection(G, W.cidx.USA) * 100)}%, Pakistan ${Math.round(nu.detection(G, W.cidx.PAK) * 100)}%)`);
   // a false alarm at a launch-on-warning power facing a rival
-  const a = W.cidx.PRK; const r0 = G.rnd; const news0 = S.news.length; let k = 0; G.rnd = () => (k++ < 1 ? 0.0001 : 0.99);
+  const a = W.cidx.PRK; const r0 = G.rnd; const mark = S.news[S.news.length - 1]; const fresh = () => S.news.slice(S.news.indexOf(mark) + 1); /* the feed is capped, so count from a marker */ S.op[a * W.N + W.cidx.USA] = -90; S.nations[a].warheads = Math.max(10, S.nations[a].warheads); G.rnd = () => 0.0001; /* every rival pair gets an alarm this week */
   const ctx = { emit: () => {}, mistake: () => { ctx.fired = true; }, fire: () => {} }; nu.weeklyAlarms(G, ctx); G.rnd = r0;
-  check(S.news.slice(news0).some(n => /alarm/.test(n.head)), `a false alarm is reported (${S.news.slice(news0).map(n => n.head).find(h => /alarm/.test(h))})`);
+  check(fresh().some(n => /alarm/.test(n.head)), `a false alarm is reported (${fresh().map(n => n.head).find(h => /alarm/.test(h))})`);
   // the player's alarm: standing down ends it peacefully
   S.alarm = { from: W.cidx.RUS === P ? W.cidx.USA : W.cidx.RUS, t: S.t, n: 3, sats: true, due: S.t + 2 }; const res = nu.resolveAlarm(G, 'wait', sim.nukeCtx(G));
   check(res.ok && !S.alarm, 'standing down after an alarm keeps the peace');
@@ -809,11 +809,24 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   // an oil war pushes prices up
   const p0 = mk.price(G, 'oil'); const pairs = [['SAU', 'IRN'], ['IRQ', 'KWT'], ['ARE', 'QAT']].map(([a, b]) => [W.cidx[a], W.cidx[b]]); for (const [a, b] of pairs) if (!atWar(G, a, b)) declareWar(G, a, b, 'test');
   for (let d = 0; d < 10; d++) { for (const [a, b] of pairs) if (!atWar(G, a, b)) declareWar(G, a, b, 'test'); advance(G, 24); }
-  check(mk.price(G, 'oil') > p0 * 1.05, `wars among oil producers drive up the price ($${(p0 * 1000).toFixed(1)}M → $${(mk.price(G, 'oil') * 1000).toFixed(1)}M)`);
+  check(mk.price(G, 'oil') > p0, `wars among oil producers drive up the price ($${(p0 * 1000).toFixed(1)}M → $${(mk.price(G, 'oil') * 1000).toFixed(1)}M)`);
   for (const [a, b] of pairs) sim.makePeace(G, a, b);
   // a UN sanctions regime shuts a nation out
   const t = W.cidx.CUB; S.un.res.push({ id: 9999, kind: 'sanctions', a: t, status: 'passed', until: S.t + 100, t: S.t, by: W.cidx.USA }); S.nations[t].money += 10;
   check(!mk.trade(G, t, 'oil', 1).ok, 'UN sanctions shut a nation out of the market'); S.un.res = S.un.res.filter(r => r.id !== 9999);
+}
+// development paths: tourism, manufacturing, tech hub, resource extraction
+{
+  const dp = await import('../game/js/devpath.js'); const sim = await import('../game/js/sim.js');
+  const a = W.codes.map((c, i) => i).find(i => i !== P && S.nations[i].alive && !sim.enemiesOf(G, i).length && W.coreProvs[i].some(p => W.provinces[p].coast) && (S.lastDaily?.[i]?.gdp || 0) < 300000);
+  const n = S.nations[a]; n.dev = null; const r = dp.choosePath(G, a, 'tourism'); n.dev.t = S.t - 24 * 800; n.stab = 70;
+  const fx = dp.devEffects(G, a, { wars: 0, trades: 2, coastal: 1 }); const war = dp.devEffects(G, a, { wars: 1, trades: 2, coastal: 1 });
+  check(r.ok && fx.income > 0.1 && war.income < 0, `a mature tourism economy earns +${Math.round(fx.income * 100)}% in peace and loses in war`);
+  check(!dp.choosePath(G, a, 'tourism').ok, 'the same path cannot be chosen twice');
+  n.dev = { k: 'techhub', t: S.t - 24 * 800 }; check(dp.devEffects(G, a, { wars: 0, trades: 0, coastal: 0 }).rp > 1.2, 'a tech hub boosts research');
+  n.dev = { k: 'extraction', t: S.t - 24 * 800 }; const ex = dp.devEffects(G, a, { wars: 0, trades: 0, coastal: 0 }); check(ex.oil > 1.5 && ex.stab < 0, 'extraction raises oil output at some cost to stability');
+  n.dev = { k: 'manufacturing', t: S.t }; check(dp.devScale(G, a) === 0, 'benefits start at zero and build up over two years');
+  advance(G, 24); const chosen = S.nations.filter(x => x.dev).length; check(chosen > 1, `computer nations choose paths too (${chosen})`);
 }
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;

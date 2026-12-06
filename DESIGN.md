@@ -475,3 +475,15 @@ Korea.
   sanctions regime shuts a nation out entirely.
 - **Computer nations** cover shortages and sell big surpluses.
 - **Deals** value goods at today's price.
+
+**Development paths.** A nation can commit to one path of growth:
+- **Tourism:** up to +15% income in peace and stability, more for coastal nations. War
+  reverses it.
+- **Manufacturing:** +40% steel, faster growth with trade partners, and cheaper factories.
+- **Tech hub:** +35% research, +50% from labs, and stronger cyber defense.
+- **Resource extraction:** +60% oil and uranium, +30% steel, and a little less stability.
+
+Benefits mature over two years and are largest for small economies (×1 under $300B a year,
+×0.6 under $2T, ×0.35 above). A nation can switch every two years. Computer nations choose
+by their endowment: oil or uranium for extraction, wealth for a tech hub, a coast for
+tourism, and manufacturing otherwise.

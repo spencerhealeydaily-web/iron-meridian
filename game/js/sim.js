@@ -9,6 +9,7 @@ import { stabParts, homeFront, protestFactor, weeklyHomeFront, noteLosses, setPo
 import { peaceDaily, puppetsOf, masterOf } from './peace.js';
 import { initDoctrine, firstUseBlocked, noteUse, doctrineOf, detection, weeklyAlarms, alarmTick, counterforce, raise, rungOf, addSoot, winterFactor, winterDaily, initNPT, startProgram, weeklyNonProlif, armsDaily, capOf } from './nuclear.js';
 import { marketDaily } from './market.js';
+import { devEffects, aiPaths, industryDiscount } from './devpath.js';
 import { cyberDaily, setCyberEmitter, cyberIncomeLoss, cyberFire, cyberSpeed } from './cyber.js';
 import { aiDaily, aiOnWarDeclared, aiNuclearResponse } from './ai.js';
 import { armyMobility, moveMul, blockReason, exposed } from './terrain.js';
@@ -180,7 +181,8 @@ export function displayProg(G, a, frac) {
 
 export function bCost(G, nat, p, k) {
   const n = G.S.nations[nat]; const lvl = getB(G.S, p, k);
-  return { money: BUILDINGS[k].cost * (lvl + 1) * PRICE_T[n.tier] * (1 + lvl * 0.5), steel: 4 * (lvl + 1) };
+  const disc = k === 'industry' ? industryDiscount(G, nat) : 1; // manufacturing path
+  return { money: BUILDINGS[k].cost * (lvl + 1) * PRICE_T[n.tier] * (1 + lvl * 0.5) * disc, steel: 4 * (lvl + 1) };
 }
 export function uCost(G, nat, t) { const n = G.S.nations[nat]; const c = { ...UNITS[t].cost }; c.money *= Math.sqrt(PRICE_T[n.tier]); return c; }
 function canPay(n, c) { return Object.entries(c).every(([k, v]) => (n[k] || 0) >= v - 1e-9); }
@@ -616,11 +618,13 @@ function daily(G) {
   const prod = { steel: 0, oil: 0, uranium: 0 }, use = { steel: 0, oil: 0, uranium: 0 };
   for (let i = 0; i < N; i++) {
     const n = S.nations[i]; if (!n.alive) continue; const A = agg[i];
+    const core0 = W.coreProvs[i]; const DV = devEffects(G, i, { wars: enemiesOf(G, i).length, trades: G.S.treaties.filter(t => t.type === 'trade' && (t.a === i || t.b === i)).length, coastal: core0.length ? core0.filter(p => W.provinces[p].coast).length / core0.length : 0 });
+    A.steel *= DV.steel; A.oil *= DV.oil; A.uranium *= DV.uranium; A.labs *= DV.labs; // the development path
     prod.steel += A.steel; prod.oil += A.oil; prod.uranium += A.uranium; use.oil += oilUse[i]; use.steel += A.steel * 0.85; use.uranium += A.uranium * 0.6 + (n.nukeProd ? 5 : 0);
     let mult = 1 + (hasT(n, 'econ1') ? 0.1 : 0) + (hasT(n, 'econ2') ? 0.1 : 0) + (hasT(n, 'econ3') ? 0.15 : 0);
     const trades = G.S.treaties.filter(t => t.type === 'trade' && (t.a === i || t.b === i)).length;
     mult += Math.min(0.3, trades * 0.03) * (hasT(n, 'dip2') ? 1.5 : 1) * (1 - (S.blk?.[i] || 0)); // blockaded ports carry less trade
-    mult -= blockadeLoss(G, i) + unSanctionLoss(G, i) + cyberIncomeLoss(G, i);
+    mult -= blockadeLoss(G, i) + unSanctionLoss(G, i) + cyberIncomeLoss(G, i); mult += DV.income;
     const sanc = (S.sanctions || []).filter(s => s[1] === i).length; mult -= Math.min(0.4, sanc * 0.04);
     for (const e of enemiesOf(G, i)) if (hasT(S.nations[e], 'cyber2')) mult -= 0.1;
     const wf = winterFactor(G); const gross = Math.max(0, A.money * mult * wf); G._inc[i] = gross; // nuclear winter shrinks every economy
@@ -629,14 +633,14 @@ function daily(G) {
     n.steel += A.steel * wf; n.oil += A.oil * wf - oilUse[i] * (hasT(n, 'energy1') ? 0.7 : 1); n.uranium += A.uranium;
     n.manpower = Math.min(Math.max(n.manpower, A.mpCap), n.manpower + A.mp);
     const rpMult = (1 + (hasT(n, 'econ2') ? 0.1 : 0) + (hasT(n, 'econ3') ? 0.2 : 0)) * (n.lameDuck > S.t ? 0.9 : 1); // a hostile parliament
-    const rpGain = (8 * Math.sqrt(gross * b.res) + A.labs * 1.5 + 0.3) * rpMult;
+    const rpGain = (8 * Math.sqrt(gross * b.res) + A.labs * 1.5 + 0.3) * rpMult * DV.rp;
     n.rp += rpGain;
     (S.flow ||= [])[i] = { money: gross * free - upk[i], manpower: A.mp, steel: A.steel, oil: A.oil - oilUse[i] * (hasT(n, 'energy1') ? 0.7 : 1), uranium: A.uranium, rp: rpGain };
     // development: convergence growth for poorer nations
     const perCap = A.pop ? A.gdp * 1e6 / A.pop : 0;
     const conv = 1 + 2.5 * Math.max(0, 1 - perCap / 25000);
     const invest = gross * b.dev * (hasT(n, 'dev1') ? 1.4 : 1);
-    const dGdp = invest * 1.5 * Math.pow(conv, 1.5) * 1000; // $M of annual GDP added
+    const dGdp = invest * 1.5 * Math.pow(conv, 1.5) * 1000 * DV.growth; // $M of annual GDP added
     if (A.provs) { const ps = W.provinces.filter(q => S.prov.o[q.id] === i); const wsum = ps.reduce((s, q) => s + 1 + getB(S, q.id, 'infra'), 0); for (const q of ps) S.prov.gdp[q.id] = S.prov.gdp[q.id] * (1 + 0.02 / 365) + dGdp * (1 + getB(S, q.id, 'infra')) / wsum; }
     // stability
     const wars = enemiesOf(G, i).length;
@@ -659,7 +663,7 @@ function daily(G) {
     if ((a.sup ?? 1) < 0.5) continue; // out of supply: no recovery
     for (const u of a.u) u.hp = Math.min(maxHP(n, u.t), u.hp + maxHP(n, u.t) * h / 100);
   }
-  winterDaily(G); armsDaily(G);
+  winterDaily(G); armsDaily(G); aiPaths(G);
   use.steel *= 1 + 0.03 * S.wars.length; use.oil += prod.oil * 0.75; // war eats steel
   marketDaily(G, prod, use); // world prices; computer nations trade
   peaceDaily(G, { sendHome: a => { a.path = []; if (!moveArmy(G, a, S.nations[a.o].cap).ok) a.loc = S.nations[a.o].cap; }, strength: i => nationStrength(G, i) }); // reparations, tribute, DMZs, puppets breaking free
