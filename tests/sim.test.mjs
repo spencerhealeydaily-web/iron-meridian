@@ -1,7 +1,7 @@
 // Headless simulation test: node tests/sim.test.mjs [days] [player]
 import fs from 'fs';
 import { buildWorld, createGame, packState } from '../game/js/state.js';
-import { makeG, advance, nationStrength, declareWar, launchNukes, recruit, build, buyTech, op, atWar, dailyIncome, fmtB } from '../game/js/sim.js';
+import { makeG, advance, nationStrength, declareWar, launchNukes, recruit, build, buyTech, op, atWar, dailyIncome, fmtB, nm } from '../game/js/sim.js';
 import { UNITS } from '../game/js/data.js';
 
 const days = +(process.argv[2] || 60); const player = process.argv[3] || 'USA';
@@ -964,6 +964,18 @@ if (pn.warheads) {
   console.log(S.log.filter(l => l.kind === 'nuke').map(l => l.msg).join('\n'));
   check(S.prov.fall[S.nations[ru].cap] > 0 || S.log.some(l => /intercepted/.test(l.msg)), 'nuke impact handled');
   console.log('opinion of player avg', (W.codes.reduce((s, c, i) => s + op(G, i, P), 0) / W.N).toFixed(1));
+}
+// the monthly chronicle
+{
+  const ch = await import('../game/js/chronicle.js');
+  const n0 = ch.chronicles(G).length; let k = 0; while (ch.dateOf(S.t + 24).getUTCDate() !== 1 && k++ < 40) advance(G, 24); advance(G, 24);
+  const ms = ch.chronicles(G); const e = ms.at(-1);
+  check(ms.length > n0 && e.t === S.t - (S.t % 24) && e.rule.paras.length >= 2, `a monthly review is filed on the 1st (${e?.month}: "${e?.rule.title}")`);
+  check(e.rule.paras.at(-1).includes(nm(G, P)), 'the review ends with the reader\'s own nation');
+  // facts drive the headline: a war and a fallen nation
+  const f = { ...e.facts, wars: [{ a: W.cidx.RUS, b: W.cidx.POL }], fallen: [W.cidx.LTU], gains: [{ i: W.cidx.RUS, d: 5 }], losses: [{ i: W.cidx.LTU, d: -5 }] };
+  const r = ch.writeChronicle(G, f); check(/Lithuania/.test(r.title) && /Russia against Poland/.test(r.paras[0]) && /took 5 provinces/.test(r.paras[0]), `the review leads with the biggest story ("${r.title}")`);
+  check(ch.dateline(G, { a: W.cidx.FRA }) === 'PARIS', 'news items carry a capital-city dateline');
 }
 const json = JSON.stringify(S); console.log('save json size', (json.length / 1024).toFixed(0), 'KB');
 console.log(fails ? `${fails} FAILURES` : 'ALL OK'); process.exit(fails ? 1 : 0);

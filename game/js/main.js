@@ -3,7 +3,8 @@ import { buildWorld, createGame, packState, unpackState } from './state.js';
 import { makeG, tick, nm, fmtB } from './sim.js';
 import { MapView } from './map.js';
 import { UI, startScreen } from './ui.js';
-import { initClaude } from './claude.js';
+import { initClaude, chronicleClaude, chronicleAuto } from './claude.js';
+import { chronicles } from './chronicle.js';
 import { sfx } from './sound.js';
 
 const $ = s => document.querySelector(s);
@@ -69,6 +70,7 @@ function attach(S) {
     const P = G.S.player;
     if (ev.type === 'war') { map?.ownersChanged(); if (ev.b === P) ui?.toast(`${nm(G, ev.a)} declared war on you!`, true); }
     if (ev.type === 'owner') map?.ownersChanged();
+    if (ev.type === 'chronicle' && !catchingUp) { ui?.toast(`The Meridian Chronicle: ${ev.month} review is out (World tab)`); if (chronicleAuto()) { const e = chronicles(G).at(-1); chronicleClaude(G, e).then(() => { if (ui?.tab === 'news') { ui._dh = null; ui.renderDrawer(); } }); } }
     if (ev.type === 'nuke-launch' && ev.to === P) ui?.toast(`Incoming nuclear missiles from ${nm(G, ev.a)}!`, true);
     if (ev.type === 'nuke-impact') map?.invalidate();
     if (ev.type === 'alarm') { sfx('siren'); hooks.setSpeed(0); ui?.alarmModal(); } // early-warning alert: the game pauses for the decision

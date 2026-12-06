@@ -588,3 +588,27 @@ have it: −15%, or −25% when three or more do.
   - `eventLoss` feeds the income multiplier;
   - `eventStab` shows as "World events" in the stability breakdown;
   - the World tab shows active events and has an "event" news filter.
+
+## Chronicle
+
+`game/js/chronicle.js` files "The Meridian Chronicle", a monthly world review.
+
+- **When:** on the first day of each month, `chronicleDaily` compares a snapshot taken at the
+  start of the month with the world now. The first entry covers the opening weeks; a review
+  needs at least 20 days.
+- **Facts** (`gatherFacts`):
+  - wars declared, peace deals and nuclear news;
+  - the top three provincial gainers and losers;
+  - nations wiped out;
+  - politics, world events and blocs;
+  - the reader's provinces, treasury and stability changes, and current enemies.
+- **Rule writer** (`writeChronicle`) leads with the biggest story: a fallen nation, then
+  nuclear news, then new wars, then peace, then events. It writes three paragraphs: war and
+  conquest, the wider world, and the home front.
+- **Claude writer** (`chronicleClaude` in claude.js) rewrites the review in the style of a
+  mid-century newspaper digest, using only the facts given. It runs when the player presses
+  "Have Claude write this review". After the first success, new reviews are written by
+  Claude automatically.
+- **Feed:** news items now carry a capital-city dateline ("PARIS —"), as wire reports do.
+- **UI:** a newspaper panel in the World tab with a masthead, month paging (‹ ›), and a
+  "Written by Claude" tag. A toast announces each new issue.

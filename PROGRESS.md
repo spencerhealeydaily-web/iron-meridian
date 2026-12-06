@@ -1529,3 +1529,16 @@ Next: Phase 6, starting with the ~150-tech tree view.
   - a crisis raises borrowing costs;
   - a revolution changes the leader;
   - a UI check that the World events panel lists the pandemic.
+
+## 2026-12-06: Session 54, v0.52 the Meridian Chronicle
+
+**Built:**
+- **`game/js/chronicle.js`:** a monthly world review filed on the 1st, built from the
+  month's facts, with a rule-based newspaper writer and capital-city datelines.
+- **`chronicleClaude`:** Claude rewrites a review as a period digest when the player asks.
+  After the first success, it does so automatically each month.
+- **UI:** a newspaper panel in the World tab with month paging; datelines in the feed.
+- **Tests:**
+  - sim: a review is filed on the 1st, ends with the reader's nation and leads with the
+    biggest story; datelines are right;
+  - UI: `tests/ui/chronicle.py`.

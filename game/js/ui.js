@@ -7,7 +7,8 @@ import {
   nukeDelivery, mdLevel, dailyIncome, hasT, nm, pn, fmtB, fmtPop, maxHP, TREATY_NAME, missing, findPath,
 } from './sim.js';
 import { neighborsOf } from './ai.js';
-import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing, escalationPlans } from './claude.js';
+import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing, escalationPlans, chronicleClaude, chronicleAuto } from './claude.js';
+import { chronicles, dateline } from './chronicle.js';
 import { LEADERS, isDemocracy } from './personality.js';
 import { stabParts, approval, protestIn } from './politics.js';
 import { masterOf, puppetsOf, reparationsOf } from './peace.js';
@@ -721,11 +722,19 @@ export class UI {
     h += `<div class="actions"><button class="btn-blue" data-act="brief" ${this.busy ? 'disabled' : ''}>${this.busy ? 'Briefing…' : S.brief ? 'New briefing' : 'Brief me'}</button></div></div>`;
     { const E = activeEvents(G); const items = []; if (E.pan) items.push(`<b>Pandemic</b>: ${esc(E.pan.name)}, in ${E.pan.hit.length} countries${E.pan.hit.includes(this.P) ? ' <b style="color:var(--red)">including yours</b>' : ''}. A vaccine is expected around ${esc(fmtDate(E.pan.vac))}.`); if (finCrisis(G)) items.push(`<b>Global financial crisis</b> until about ${esc(fmtDate(E.fin.until))}: incomes are down and borrowing costs up.`); for (const d of (E.dis || []).filter(d => d.until > S.t).slice(-4)) items.push(`${esc({ quake: 'Earthquake', hurricane: 'Hurricane', flood: 'Floods', drought: 'Drought', wildfire: 'Wildfires' }[d.kind])} recovery in ${esc(W.provinces[d.p].n)} (${esc(nm(G, d.i))})`);
       if (items.length) h += `<div class="sec"><h3>World events</h3>${items.map(x => `<p class="note">${x}</p>`).join('')}</div>`; }
+    { const ms = chronicles(G); const k = Math.max(0, Math.min(ms.length - 1, this._chi ?? ms.length - 1)); const e = ms[k];
+      h += `<div class="sec chron"><div class="mast">The Meridian Chronicle</div>`;
+      if (!e) h += `<p class="note">The first monthly review goes to press on the 1st of next month.</p>`;
+      else { const v = e.ai || e.rule;
+        h += `<div class="chm"><button class="mini" data-act="chi" data-k="${k - 1}" ${k ? '' : 'disabled'}>‹</button><span>${esc(e.month)}${e.ai ? ' · <span class="ai-tag">Written by Claude</span>' : ''}</span><button class="mini" data-act="chi" data-k="${k + 1}" ${k < ms.length - 1 ? '' : 'disabled'}>›</button></div>`;
+        h += `<h4 class="chh">${esc(v.title)}</h4>${v.dek ? `<p class="chd">${esc(v.dek)}</p>` : ''}${v.paras.map(x => `<p class="chp">${esc(x)}</p>`).join('')}`;
+        if (!e.ai && claudeState() === 'ready') h += `<div class="actions"><button class="btn-blue" data-act="chronai" data-k="${k}" ${this.busy ? 'disabled' : ''}>${this.busy ? 'Writing…' : 'Have Claude write this review'}</button></div>`; }
+      h += `</div>`; }
     h += `<div class="sec"><h3>Blocs</h3>` + (S.blocs || []).map(b => `<div class="row"><span><b>${esc(b.name)}</b> <small>${b.kind === 'trade' ? 'trade bloc' : 'alliance'}${b.against != null ? ` · against ${esc(nm(G, b.against))}` : ''}</small></span><span title="${esc(b.m.map(i => nm(G, i)).join(', '))}">${b.m.length} members · led by ${esc(nm(G, b.lead))}</span></div>`).join('') + `</div>`;
     const kinds = [['all', 'All'], ['war', 'Wars'], ['bloc', 'Blocs'], ['cable', 'Statements'], ['demand', 'Demands'], ['politics', 'Politics'], ['event', 'Events'], ['peace', 'Peace']];
     h += `<div class="sec"><div class="actions">${kinds.map(([k, l]) => `<button class="mini${f === k ? ' btn-blue' : ''}" data-act="nf" data-k="${k}">${l}</button>`).join('')}</div>`;
     const list = (S.news || []).filter(n => f === 'all' || n.kind === f).slice(-60).reverse();
-    h += list.length ? list.map(n => `<div class="news ${n.kind}"><small>${esc(fmtDate(n.t))}</small><b>${esc(n.head)}</b>${n.text ? `<p>${esc(n.text)}</p>` : ''}${n.quote ? `<q>${esc(n.quote)}</q>` : ''}</div>`).join('') : '<p class="note">Nothing yet. Governments act on each other week by week.</p>';
+    h += list.length ? list.map(n => { const dl = dateline(G, n); return `<div class="news ${n.kind}"><small>${esc(fmtDate(n.t))}</small><b>${esc(n.head)}</b>${n.text || dl ? `<p>${dl ? `<span class="dl">${esc(dl)} —</span> ` : ''}${esc(n.text || '')}</p>` : ''}${n.quote ? `<q>${esc(n.quote)}</q>` : ''}</div>`; }).join('') : '<p class="note">Nothing yet. Governments act on each other week by week.</p>';
     return h + `</div>`;
   }
   // the United Nations: the Council, votes under way (and your vote), regimes in force, and tabling a resolution
@@ -857,6 +866,8 @@ export class UI {
       case 'cydef': r = fundDefense(G, P); if (r.ok) this.toast(r.msg); break;
       case 'unvote': { const r = (S.un?.res || []).find(x => x.id === +b.dataset.id); if (r) r.pv = +b.dataset.v; break; }
       case 'unprop': { const f = this._unf; r = unPropose(G, P, f.k, f.a, f.b, ''); if (r.ok) { sfx('order'); this.toast(r.msg); r.r.pv = 1; this._unf = { k: f.k, a: null, b: null }; } break; }
+      case 'chi': this._chi = +b.dataset.k; this._dh = null; this.renderDrawer(); return;
+      case 'chronai': { const e = chronicles(G)[+b.dataset.k]; this.busy = true; this._dh = null; this.renderDrawer(); let r = null; try { r = await chronicleClaude(G, e); } finally { this.busy = false; } if (!r) this.toast('Claude could not write the review just now'); this._dh = null; this.renderDrawer(); return; }
       case 'brief': { this.busy = true; this._dh = null; this.renderDrawer(); try { await briefing(G); } finally { this.busy = false; } this._dh = null; this.renderDrawer(); return; }
       case 'consult': {
         this.busy = true; this._dh = null; this.renderDrawer();

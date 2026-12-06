@@ -14,6 +14,7 @@ import { burn, shortageLoss, civOil } from './energy.js';
 import { refugeeDaily, popWeekly } from './pop.js';
 import { techCost, weeklyTechTrade } from './techtrade.js';
 import { weeklyEvents, eventLoss, revolution } from './events.js';
+import { chronicleDaily } from './chronicle.js';
 import { maxLevel, lvlAtk, lvlDef, upgradeArmy, upgradeProblem } from './upgrade.js';
 import { devEffects, aiPaths, industryDiscount } from './devpath.js';
 import { cyberDaily, setCyberEmitter, cyberIncomeLoss, cyberFire, cyberSpeed } from './cyber.js';
@@ -398,7 +399,7 @@ export function tick(G) {
   if (S.un) closeVotes(G);
   if (S.alarm) alarmTick(G, nukeCtx(G));
   S.missiles = S.missiles.filter(m => m.t1 > S.t);
-  if (S.t % 24 === 0) daily(G);
+  if (S.t % 24 === 0) { daily(G); chronicleDaily(G, { emit: ev => emit(G, ev) }); }
   const h = S.t % 24;
   for (let i = h; i < G.W.N; i += 24) if (S.nations[i].alive && i !== S.player) aiDaily(G, i);
 }

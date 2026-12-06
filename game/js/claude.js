@@ -104,6 +104,25 @@ Reply with ONLY a JSON array: [{"headline": string (max 12 words), "analysis": s
   S.brief = { t: S.t, items, used }; return S.brief;
 }
 
+// The monthly chronicle: Claude rewrites the rule-based review as a period newspaper digest, keeping only the facts given
+let chronOk = false; export const chronicleAuto = () => chronOk && !!sample;
+export async function chronicleClaude(G, entry) {
+  if (!sample || !entry || entry.ai) return entry?.ai || null; const f = entry.facts; const N = i => nm(G, i);
+  const facts = { month: f.month, wars_begun: f.wars.map(w => `${N(w.a)} vs ${N(w.b)}`), peace: f.peace, nuclear: f.nuclear, fallen_nations: f.fallen.map(N),
+    land_won: f.gains.map(g => `${N(g.i)} +${g.d} provinces`), land_lost: f.losses.map(l => `${N(l.i)} ${l.d} provinces`), politics: f.politics, world_events: f.events, blocs: f.blocs,
+    reader_nation: { name: N(f.player.i), provinces: f.player.provs, change: f.player.dp, treasury_billion: +f.player.money.toFixed(1), stability: f.player.stab, at_war_with: f.atWar.map(N) }, other_headlines: f.top.slice(-15) };
+  const prompt = `You write "The Meridian Chronicle", the monthly world review of a great newspaper, in the measured, vivid style of mid-20th-century journalism (think a 1950s weekly's "The World This Month"), for readers in ${N(f.player.i)}. The setting is "Iron Meridian", a present-day grand strategy game.
+Facts for ${f.month} (use ONLY these; invent no events, numbers, names or quotes):
+${JSON.stringify(facts)}
+Write a headline (max 10 words), a one-sentence standfirst, and 3 short paragraphs (max 70 words each): the month's main story, the wider world, and the reader's own nation.
+Reply with ONLY JSON: {"headline": string, "standfirst": string, "paragraphs": [string, string, string]}`;
+  try {
+    const r = await sample.json(prompt, { cache: false });
+    if (r && r.headline && Array.isArray(r.paragraphs)) { entry.ai = { title: String(r.headline).slice(0, 120), dek: String(r.standfirst || '').slice(0, 300), paras: r.paragraphs.slice(0, 4).map(x => String(x).slice(0, 700)) }; chronOk = true; }
+  } catch (e) { if (e && (e.code === 'not_granted' || e.code === 'sampling_disabled')) { state = 'off'; sample = null; } }
+  return entry.ai || null;
+}
+
 // Escalation reasoning: when the player orders a nuclear strike, the target (and its nuclear-armed allies)
 // decide with Claude how to answer: not at all, in kind, higher up the ladder, or by suing for peace.
 export async function escalationPlans(G, target, w, yld, province) {
