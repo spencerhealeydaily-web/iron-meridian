@@ -14,6 +14,7 @@ import { masterOf, puppetsOf, reparationsOf } from './peace.js';
 import { DOCTRINES, setDoctrine, doctrineOf, resolveAlarm, detection, basing, secondStrike, SURVIVE, siloSurvival, RUNGS, escLevel, rungOf, ruleResponse, leaveNPT, ARMS, armsProblem, armsOf } from './nuclear.js';
 import { leaderOf } from './personality.js';
 import { PATHS, choosePath, devScale } from './devpath.js';
+import { rating, rate, interestDaily, borrowLimit, borrowProblem, borrow, repay, imfOffer, acceptIMF, underIMF, annualGDP } from './debt.js';
 import { GOODS, price, buyPrice, sellPrice, BASE, capacity, trade, tradeProblem } from './market.js';
 import { nukeCtx } from './sim.js';
 import { unSanctionLoss } from './un.js';
@@ -559,6 +560,13 @@ export class UI {
     let h = `<div class="kick">Your nation</div><h2 class="ttl">${esc(nm(this.G, this.P))}</h2>`;
     h += `<div class="row"><span>GDP</span><span>$${fmtB((d.gdp || 0) / 1000)}/yr</span></div><div class="row"><span>Population</span><span>${fmtPop(d.pop || 0)}</span></div><div class="row"><span>Provinces</span><span>${d.provs || 0}</span></div>`;
     h += `<div class="row"><span>Gross income</span><span>$${fmtB(inc)}/day</span></div><div class="row"><span>Military strength</span><span>${Math.round(nationStrength(this.G, this.P))}</span></div><div class="row"><span>Stability</span><span>${Math.round(n.stab)}%</span></div>`;
+    { const G = this.G; const P = this.P; const debt = n.debt || 0; const lots = [0.02, 0.1].map(f => Math.max(1, Math.round(annualGDP(G, P) * f)));
+      h += `<div class="sec"><h3>Debt and credit</h3><div class="row"><span>Debt</span><span>$${fmtB(debt)} · ${Math.round(debt / annualGDP(G, P) * 100)}% of GDP</span></div><div class="row"><span>Credit rating</span><span><b>${rating(G, P)}</b> · ${(rate(G, P) * 100).toFixed(1)}% a year · interest $${fmtB(interestDaily(G, P))}/day</span></div>`;
+      if (n.defaulted > S.t) h += `<p class="note" style="color:var(--red)">In default: shut out of the markets until ${esc(fmtDate(n.defaulted))}.</p>`;
+      if (underIMF(G, P)) h += `<p class="note">IMF programme until ${esc(fmtDate(n.imf.until))}: welfare capped at 5%, no new recruitment.</p>`;
+      h += `<div class="actions">${lots.map(a => { const w = borrowProblem(G, P, a); return `<button class="mini" data-act="borrow" data-a="${a}" ${w ? `disabled title="${esc(w)}"` : ''}>Borrow $${a}B</button>`; }).join('')}${debt > 0 ? `<button class="mini" data-act="repay" data-a="${Math.min(debt, lots[1])}">Repay $${fmtB(Math.min(debt, lots[1]))}</button>` : ''}</div>`;
+      const off = imfOffer(G, P); if (off) h += `<div class="opcard"><b>IMF rescue offer</b><p class="note">$${off.amt}B at 1% for a year, on conditions: welfare spending capped at 5%, no new recruitment, and some stability lost to austerity.</p><div class="actions"><button class="mini btn-blue" data-act="imf">Accept the IMF loan</button></div></div>`;
+      h += `<p class="note">If the treasury runs dry with debts you can't service, you default: half the debt is written off, but you can't borrow for a year and stability falls 20.</p></div>`; }
     { const G = this.G; const dv = n.dev; h += `<div class="sec"><h3>Development path</h3>${dv ? `<div class="row"><span>${esc(PATHS[dv.k].name)}</span><span>${Math.round(Math.min(1, (S.t - dv.t) / (24 * 730)) * 100)}% mature · effect ×${devScale(G, this.P).toFixed(2)}</span></div>` : '<p class="note">Choose how your economy grows. Benefits build up over two years and are biggest for smaller economies; you can switch every two years.</p>'}` + Object.entries(PATHS).map(([k, D]) => `<div class="row wrow"><span><b>${esc(D.name)}</b> <small>${esc(D.desc)}</small></span><span>${dv?.k === k ? '<span class="pill you">Current</span>' : `<button class="mini" data-act="devpath" data-k="${k}">Choose</button>`}</span></div>`).join('') + `</div>`; }
     { const G = this.G; const M = S.mkt; h += `<div class="sec"><h3>World market</h3><p class="note">Prices move with world supply and demand, wars that hit producers, and blockades. You buy at +6% and sell at −6%.</p>`;
       for (const k of GOODS) { const hist = M?.h?.[k] || []; const mx = Math.max(...hist, price(G, k)), mn = Math.min(...hist, price(G, k)); const pts = hist.map((v, j) => `${(j / Math.max(1, hist.length - 1) * 60).toFixed(1)},${(14 - (mx > mn ? (v - mn) / (mx - mn) : 0.5) * 12).toFixed(1)}`).join(' ');
@@ -739,7 +747,7 @@ export class UI {
   }
   onDrawerInput(e) {
     const t = e.target;
-    if (t.dataset.bud) { const n = this.me; const k = t.dataset.bud; let v = +t.value / 100; const others = ['res', 'dev', 'wel'].filter(x => x !== k).reduce((s, x) => s + n.budget[x], 0); v = Math.min(v, 0.9 - others); n.budget[k] = Math.max(0, v); const lab = t.previousElementSibling?.lastElementChild; if (lab) lab.textContent = Math.round(n.budget[k] * 100) + '%'; }
+    if (t.dataset.bud) { const n = this.me; const k = t.dataset.bud; let v = +t.value / 100; if (k === 'wel' && underIMF(this.G, this.P)) v = Math.min(v, 0.05); /* IMF conditions */ const others = ['res', 'dev', 'wel'].filter(x => x !== k).reduce((s, x) => s + n.budget[x], 0); v = Math.min(v, 0.9 - others); n.budget[k] = Math.max(0, v); const lab = t.previousElementSibling?.lastElementChild; if (lab) lab.textContent = Math.round(n.budget[k] * 100) + '%'; }
     if (t.dataset.in === 'unk' || t.dataset.in === 'una' || t.dataset.in === 'unb') { const f = this._unf ||= { k: 'condemn', a: null, b: null }; const v = t.value; if (t.dataset.in === 'unk') f.k = v; else f[t.dataset.in.slice(2)] = v === '' ? null : +v; this._dh = null; this.renderDrawer(); return; }
     if (t.dataset.in === 'dq') { this._dq = t.value; const pos = t.selectionStart; this._dh = null; this.renderDrawer(); const inp = $('#drawer input[data-in=dq]'); if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); } }
     if (t.id === 'msgBox') this._draft = t.value;
@@ -757,6 +765,9 @@ export class UI {
       case 'leavenpt': r = leaveNPT(G, P, nukeCtx(G)); if (r.ok) this.toast(r.msg, true); break;
       case 'mkt': r = trade(G, P, b.dataset.k, +b.dataset.q); if (r.ok) { sfx('build'); this.toast(r.msg); } break;
       case 'devpath': r = choosePath(G, P, b.dataset.k); if (r.ok) this.toast(r.msg); break;
+      case 'borrow': r = borrow(G, P, +b.dataset.a); if (r.ok) this.toast(r.msg); break;
+      case 'repay': r = repay(G, P, +b.dataset.a); if (r.ok) this.toast(r.msg); break;
+      case 'imf': r = acceptIMF(G, P); if (r.ok) this.toast(r.msg); break;
       case 'doctrine': r = setDoctrine(G, P, b.dataset.k); if (r.ok) this.toast(r.msg); break;
       case 'mslbuy': { const r = buyMissiles(this.G, this.P, b.dataset.k, +b.dataset.n); sfx(r.ok ? 'build' : 'error'); this.toast(r.msg, !r.ok); this.renderDrawer?.(); return; }
       case 'nat': this.openDiplo(+b.dataset.n); return;

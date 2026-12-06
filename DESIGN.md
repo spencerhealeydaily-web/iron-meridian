@@ -487,3 +487,17 @@ Benefits mature over two years and are largest for small economies (×1 under $3
 ×0.6 under $2T, ×0.35 above). A nation can switch every two years. Computer nations choose
 by their endowment: oil or uranium for extraction, wealth for a tech hub, a coast for
 tourism, and manufacturing otherwise.
+
+**Debt and credit.** Nations borrow at a rate set by their credit rating (AAA to D), which
+falls with debt against GDP, instability, wars, defaults, and an empty treasury. Interest is
+paid daily, and lenders stop at about 90% of GDP.
+
+**Default:** a nation that runs out of money with debts it cannot service defaults. Half the
+debt is written off, but it is shut out of the markets for a year and stability falls 20.
+
+**IMF:** before that point, the IMF offers about 10% of GDP at 1% for a year, on conditions:
+- welfare capped at 5%;
+- no new recruitment;
+- some stability lost to austerity.
+
+Computer nations borrow when short, accept the IMF when broke, and repay when flush.

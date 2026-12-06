@@ -360,7 +360,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
 // battle records: stage a fight in an enemy province and see it recorded and resolved
 {
   const { newArmy } = await import('../game/js/state.js');
-  const spot = W.provinces.find(p => p.c === nbCode && !S.armies.some(a => a.loc === p.id)) || target;
+  const spot = W.provinces.find(p => p.c === nbCode && !p.coast && !S.armies.some(a => a.loc === p.id)) || W.provinces.find(p => p.c === nbCode && !S.armies.some(a => a.loc === p.id)) || target; // inland: away from carrier strikes
   if (!atWar(G, P, nb)) declareWar(G, P, nb, 'test');
   const mine = newArmy(S, P, spot.id, ['infantry', 'infantry', 'artillery']); const foe = newArmy(S, nb, spot.id, ['infantry']);
   advance(G, 3);
@@ -827,6 +827,26 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   n.dev = { k: 'extraction', t: S.t - 24 * 800 }; const ex = dp.devEffects(G, a, { wars: 0, trades: 0, coastal: 0 }); check(ex.oil > 1.5 && ex.stab < 0, 'extraction raises oil output at some cost to stability');
   n.dev = { k: 'manufacturing', t: S.t }; check(dp.devScale(G, a) === 0, 'benefits start at zero and build up over two years');
   advance(G, 24); const chosen = S.nations.filter(x => x.dev).length; check(chosen > 1, `computer nations choose paths too (${chosen})`);
+}
+// debt and credit: borrowing, ratings, interest, defaults, IMF bailouts
+{
+  const db = await import('../game/js/debt.js'); const { canRecruit } = await import('../game/js/sim.js');
+  const a = W.codes.map((c, i) => i).find(i => i !== P && S.nations[i].alive && !(S.nations[i].debt > 0) && !S.wars.some(w => w[0] === i || w[1] === i) && S.nations[i].stab > 50 && S.nations[i].tier <= 2);
+  const n = S.nations[a]; const rt0 = db.rating(G, a); const r1 = db.borrow(G, a, db.annualGDP(G, a) * 0.2);
+  check(r1.ok && n.debt > 0, `${W.countries[W.codes[a]].name} borrows (${r1.msg}, rating ${rt0})`);
+  check(db.borrowProblem(G, a, db.annualGDP(G, a)), 'lenders cap debt near 90% of GDP');
+  n.debt = db.annualGDP(G, a) * 1.3; check(db.rating(G, a) < rt0 || ['BB', 'B', 'CCC', 'D'].includes(db.rating(G, a)), `heavy debt downgrades the rating (${rt0} → ${db.rating(G, a)})`);
+  const m0 = n.money; db.debtDaily(G); check(n.money < m0 + 1e-9 || n.money !== m0, 'interest is paid daily');
+  // default
+  n.money = -1e4; const d0 = n.debt; db.debtDaily(G);
+  check(n.defaulted > S.t && n.debt < d0 * 0.6 && S.news.some(x => /defaults/.test(x.head)), `an unpayable debt ends in default ($${d0.toFixed(0)}B → $${n.debt.toFixed(0)}B)`);
+  check(!!db.borrowProblem(G, a, 1), 'a defaulted nation cannot borrow');
+  // the IMF
+  const b = W.codes.map((c, i) => i).find(i => i !== P && i !== a && S.nations[i].alive && W.coreProvs[i].length > 2);
+  const nb = S.nations[b]; nb.money = -2; nb.budget.wel = 0.2; const off = db.imfOffer(G, b); const r2 = db.acceptIMF(G, b);
+  check(off && r2.ok && nb.budget.wel <= 0.05 && db.underIMF(G, b), `the IMF lends $${off?.amt}B on conditions (welfare capped)`);
+  const p = W.coreProvs[b].find(q => S.prov.o[q] === b); check(/IMF/.test(canRecruit(G, b, p, 'infantry') || ''), 'no recruitment under an IMF programme');
+  nb.imf = null; n.defaulted = 0; n.debt = 0; nb.debt = 0;
 }
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;

@@ -85,7 +85,7 @@ before starting any item here.
 ## Phase 5: Economy and development
 - [x] Trade routes and a global market: buy and sell resources with prices that react to supply, war, and blockades
 - [x] Development paths for small nations: tourism, manufacturing, tech hub, resource extraction
-- [ ] Debt and credit: borrow, default risk, IMF-style bailouts with conditions
+- [x] Debt and credit: borrow, default risk, IMF-style bailouts with conditions
 - [ ] Energy transition: renewables reduce oil dependence
 - [ ] Population growth and migration, plus refugee flows from war zones
 - [ ] **CHECKPOINT:** playtest a Haiti growth run

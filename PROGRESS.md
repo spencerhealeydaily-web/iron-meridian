@@ -1363,3 +1363,29 @@ nuke modal):
 - **Tests:** mature tourism +15% in peace and negative at war; the same path can't be
   chosen twice; a tech hub raises research; extraction raises oil and lowers stability;
   benefits start at zero; computer nations choose. The UI test covers choosing a path.
+
+## 2026-12-06: Session 46, v0.44 debt and credit
+
+**Built** (`game/js/debt.js`):
+- **Credit:** `creditScore` gives a rating (AAA–D) and a rate of 2% + 0.12% per missing
+  point (1% under the IMF). Debt is capped at 90% of GDP; borrowing is refused at CCC/D or
+  in default.
+- **Daily** (`debtDaily`): interest; default when money < −8 days of income (half the debt
+  written off, a one-year ban, −20 stability as a news event, with a stability part for a
+  year); IMF conditions enforced (welfare ≤ 5%, recruitment blocked in `canRecruit`,
+  austerity −4 stability); AI borrowing, IMF and repayment.
+- **Nation tab:** a "Debt and credit" section with debt and its share of GDP, rating, rate
+  and daily interest; Borrow (2% and 10% of GDP) and Repay; an IMF offer card when
+  eligible. The welfare slider respects the IMF cap.
+- **Bug fix:** battle ids were not unique (they reused the stats counter), so a battle
+  report could open the wrong battle. Battles now get their own counter, and the battle test
+  is staged inland, away from carrier strikes.
+- **Tests:** borrowing; the 90% cap; a downgrade; interest; default; no borrowing after
+  default; an IMF loan with welfare capped; no recruitment under the IMF. The UI test covers
+  the Debt section and borrowing.
+
+**Batch complete:** 13 tasks this session (internal politics, peace deals, the Phase 3
+checkpoint, the Phase 4 nuclear strategy tasks, and Phase 5's market, development paths and
+debt). The full sim, terrain and UI suites pass, at about 150–190 ms per game day.
+
+**Next:** Energy transition, then Sanctions 2.0, then the economy checkpoint.

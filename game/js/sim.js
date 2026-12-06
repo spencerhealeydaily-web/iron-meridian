@@ -9,6 +9,7 @@ import { stabParts, homeFront, protestFactor, weeklyHomeFront, noteLosses, setPo
 import { peaceDaily, puppetsOf, masterOf } from './peace.js';
 import { initDoctrine, firstUseBlocked, noteUse, doctrineOf, detection, weeklyAlarms, alarmTick, counterforce, raise, rungOf, addSoot, winterFactor, winterDaily, initNPT, startProgram, weeklyNonProlif, armsDaily, capOf } from './nuclear.js';
 import { marketDaily } from './market.js';
+import { debtDaily, underIMF } from './debt.js';
 import { devEffects, aiPaths, industryDiscount } from './devpath.js';
 import { cyberDaily, setCyberEmitter, cyberIncomeLoss, cyberFire, cyberSpeed } from './cyber.js';
 import { aiDaily, aiOnWarDeclared, aiNuclearResponse } from './ai.js';
@@ -207,6 +208,7 @@ export function build(G, nat, p, k) {
 export function canRecruit(G, nat, p, t) {
   const { S } = G; const n = S.nations[nat]; const u = UNITS[t];
   if (S.prov.o[p] !== nat) return 'Not your province';
+  if (underIMF(G, nat)) return 'IMF conditions: no new recruitment until the loan programme ends';
   if (u.tech && !hasT(n, u.tech)) return `Needs ${TECH_BY_ID[u.tech].name}`;
   if (u.base && getB(S, p, u.base) < 1) return `Needs ${BUILDINGS[u.base].name}`;
   if (S.prov.occBy[p] >= 0 && S.prov.occ[p] > 0) return 'Province under attack';
@@ -503,7 +505,7 @@ function trackBattles(G, byLoc, newBtl, dealt, dmg) {
     for (const [o, d] of Object.entries(taken)) hits.push({ loc, o: +o, d });
     if (!list.some(a => a.o === P)) continue;
     if (!S.battles[loc]) emit(G, { type: 'battle-start', loc });
-    const b = S.battles[loc] ||= { id: S.stats.battles, loc, t0: S.t, t1: null, res: null, sides: {} };
+    const b = S.battles[loc] ||= { id: (S.nextBid = (S.nextBid || 1000) + 1), loc, t0: S.t, t1: null, res: null, sides: {} }; // unique ids: the log looks battles up by id
     const alive = {};
     for (const a of list) {
       const sd = b.sides[a.o] ||= { peak: {}, lost: {}, dealt: 0, taken: 0 }; const al = alive[a.o] ||= {};
@@ -666,6 +668,7 @@ function daily(G) {
   winterDaily(G); armsDaily(G); aiPaths(G);
   use.steel *= 1 + 0.03 * S.wars.length; use.oil += prod.oil * 0.75; // war eats steel
   marketDaily(G, prod, use); // world prices; computer nations trade
+  debtDaily(G); // interest, defaults, borrowing
   peaceDaily(G, { sendHome: a => { a.path = []; if (!moveArmy(G, a, S.nations[a.o].cap).ok) a.loc = S.nations[a.o].cap; }, strength: i => nationStrength(G, i) }); // reparations, tribute, DMZs, puppets breaking free
   // opinion drift toward baseline; soft power
   const op0 = S.op0;
