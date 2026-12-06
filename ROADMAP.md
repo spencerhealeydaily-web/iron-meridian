@@ -103,6 +103,151 @@ before starting any item here.
 - [x] Achievements and milestones (no win condition, but personal goals)
 - [x] Multiple save slots and a scenario editor (start from a different year or tension level)
 
+## Phase 8: Citizens, the foundation (solo first; see CITIZENS.md)
+
+- [ ] Citizens design written into DESIGN.md: data model (characters, companies, facilities,
+      sectors, cases), and save format v3 with a migration from v2
+- [ ] Sector model: split each nation's GDP into about 14 sectors from real sector shares,
+      plus estimates for the strategic sectors (semiconductors, defence, rare earths…);
+      "Industry" map mode
+- [ ] Computer-run incumbents: fictional companies per sector per nation, with market share
+      and facilities on the map; a name generator per country, for people and firms
+- [ ] Characters: nation, archetype, age, skills (business, politics, tradecraft, command,
+      charisma, integrity), reputation, health, and a "Me" panel
+- [ ] Start screen: choose Head of state or Citizen, then an archetype. The AI governs when no
+      human holds the head-of-state seat. Solo players may run several characters and
+      switch between them
+- [ ] Personal finance: cash, domestic and offshore accounts, salary and dividends, personal
+      tax, net worth, and a world rich list
+- [ ] Standing orders: rules a character follows while the player is away, and a personal
+      briefing on return
+- [ ] CHECKPOINT: solo citizen playtest (a US industrialist and a Haitian developer)
+
+## Phase 9: Companies
+
+- [ ] Founding a company: sector, headquarters, capital, registration time and cost by
+      ease of doing business, licences for restricted sectors (defence, banking, nuclear,
+      media)
+- [ ] Facilities: build fabs, factories, refineries, mines, towers, ports and data centres in
+      provinces, constrained by terrain, infrastructure, power grid, water, workforce,
+      education and port access; construction time
+- [ ] Supply chains: inputs and outputs per sector; new world goods (chips, rare earths,
+      specialist equipment) on the world market
+- [ ] Sales and competition: domestic demand per sector, exports through trade deals,
+      sanctions and tariffs, prices and quality moving market share between all companies,
+      human or computer
+- [ ] Company finance: profit and loss, balance sheet, loans, bonds, dividends, corporate tax
+      into the national treasury, bankruptcy
+- [ ] Company research ladders: chip process nodes with yields, the pharma pipeline, software
+- [ ] Staff: executives (computer-run or players) with salaries, loyalty and access; insiders
+      are where leaks come from
+- [ ] The state and business: subsidies, government procurement (the army buys from domestic
+      defence firms), export controls, nationalization and bribery pressure by regime type
+- [ ] War and disaster: facilities damaged by strikes, seized under occupation, hit by
+      disasters and pandemics; insurance; relocation
+
+## Phase 10: Semiconductors, the flagship industry
+
+- [ ] The chip ladder: 28nm to 2nm, multi-billion-dollar fabs, yields, ultra-pure water and
+      power needs, a few nations controlling the equipment
+- [ ] Chips as a strategic good: advanced units and late technologies need chips; shortages
+      slow military production and growth; a chip export-control tool for heads of state
+- [ ] Concentration risk: a war or blockade against a chip-making nation shocks world supply,
+      prices and every army that depends on it
+
+## Phase 11: Real estate and finance
+
+- [ ] Land prices per province (GDP, population growth, infrastructure, distance to cities,
+      war and disaster risk) and a land-price map mode
+- [ ] Property development: permits and zoning (slow, or bribable), construction, homes,
+      offices, retail, logistics and hotels, rents against vacancies
+- [ ] Property cycles: mortgages and interest rates linked to national debt, bubbles and
+      crashes tied to financial-crisis events, war and refugee effects
+- [ ] Stock exchanges for the major economies: listings, initial offerings, trading,
+      indexes, market capitalization; players owning parts of each other's companies
+- [ ] Mergers, acquisitions and hostile takeovers; the financier archetype (bank or fund,
+      lending, investing)
+- [ ] Balance pass for the citizen economy: headless runs with computer-run citizens
+      (extend tools/balance.mjs)
+- [ ] CHECKPOINT: playtest the full solo business game
+
+## Phase 12: Shared worlds (multiplayer)
+
+- [ ] Hosting: create a shared world, share it (organization members or invited guests),
+      lobby, seat claims (one head of state per nation, citizens unlimited), world rules
+      (executions, one or several characters per person, purges, catch-up limit)
+- [ ] Clock lease: exactly one open browser runs the simulation; lease renewal and handover
+      when that player leaves
+- [ ] Command queue: other players' orders go through the database and are applied by the
+      clock-holder; chunked snapshots plus live updates over the room channel
+- [ ] When nobody is online: the world waits, then catches up within limits; speed set by the
+      host or a vote; per-player briefings of what happened while they were away
+- [ ] Private storage per player: secret allegiance, offshore accounts, inbox; an honest
+      trust-model note in the lobby
+- [ ] Between players: presence, chat, private messages, and binding contracts the game
+      enforces (share sales, loans, supply deals, payments)
+- [ ] Multiplayer tests: two and three browsers in Playwright, including clock handover,
+      conflicting orders and reconnecting
+- [ ] CHECKPOINT: multiplayer playtest with 2–3 people in one country
+
+## Phase 13: Espionage and treason by citizens
+
+- [ ] Secret allegiance: choose it when creating a character, or be recruited by a foreign
+      handler (money, ideology, kompromat). The handler is that nation's computer
+      intelligence service or its human head of state
+- [ ] Clearance and access from roles: who can see what (company research, army positions,
+      nuclear status, war plans)
+- [ ] Covert actions: steal research for a foreign firm or state, leak state secrets (feeding
+      the existing intelligence and fog of war), sabotage, insider trading, influence
+      operations, recruiting others
+- [ ] Traces: every act may leave evidence (offshore payments, unexplained wealth, foreign
+      contacts, canary traps), shaped by tradecraft, the size of the act and the target's
+      counter-intelligence budget
+- [ ] Counter-intelligence against people: suspicion scores, surveillance warrants,
+      informants, financial audits, player whistleblowers, journalists' investigations
+- [ ] Endings: arrest, defection or exfiltration, being turned into a double agent, spy swaps
+      between governments
+
+## Phase 14: Courts and justice
+
+- [ ] Legal systems per country from real indices: rule of law, judicial independence, jury
+      or bench, common or civil law, military tribunals, death penalty, show trials
+- [ ] Criminal code: treason, espionage, bribery, fraud, insider trading, tax evasion,
+      sanctions evasion, money laundering, antitrust, war profiteering; sentencing
+      guidelines by country
+- [ ] The case pipeline in game time: investigation, charges and arrest, bail, discovery,
+      plea bargaining (cooperate, name your handler), trial, verdict, sentence, appeals,
+      pardon or commutation by the head of state
+- [ ] Evidence and verdict odds: strength, admissibility, lawyer quality, judicial
+      independence, political pressure
+- [ ] Trials on screen: a court docket and live trial view, with proceedings written by
+      Claude using only the case facts. Defendants choose a plea and whether to testify;
+      player lawyers pick defence or prosecution strategies
+- [ ] Prison and aftermath: sentences in game time, limited play from prison (appeals,
+      deals), asset seizure, executions only if the world rules allow, heirs inheriting what
+      was not seized
+- [ ] Civil courts: lawsuits between companies (research theft, breach of contract) and
+      antitrust cases
+- [ ] CHECKPOINT: a spy-and-trial playtest (one player runs a chip firm while secretly
+      spying; another runs counter-intelligence)
+
+## Phase 15: Citizen politics and society
+
+- [ ] Parties, campaign donations and lobbying that move the policies heads of state set
+      (tariffs, subsidies, taxes, export controls)
+- [ ] Running for office: player candidates in elections, and the winner takes the
+      head-of-state seat; in authoritarian states, patronage, purges and coups by officers
+- [ ] Media: journalists' investigations moving reputation, markets and court cases;
+      scandals
+- [ ] Corruption: bribes for permits and contracts, with traces and prosecution
+- [ ] Ageing, illness, retirement and death; heirs and successors; family dynasties
+- [ ] Computer-run citizens act on the same rules, including spying and corruption, and
+      Claude voices them in conversation
+- [ ] Citizen achievements, rich list and power rankings; business and court pages in the
+      Meridian Chronicle
+- [ ] Final citizens balance pass and bug bash (extend the fuzzer and the UI sweep to
+      characters, companies and cases)
+
 ## Ongoing (do between phases)
 - [x] Balance pass: run headless simulations and tune unit stats, economy, and AI aggression
 - [x] Bug bash from FEEDBACK.md

@@ -1626,3 +1626,14 @@ looking for bugs.
 - the sweep finds no page or console errors.
 
 ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
+
+## 2026-12-06: Session 56, the Citizens plan (design only)
+
+- The player asked for a second layer: playing as people inside countries (industrialists,
+  real-estate moguls, spies who betray their country, realistic trials) with several human
+  players in one nation.
+- **Written, with no code yet:**
+  - **CITIZENS.md:** the full design;
+  - **Phases 8–15 in ROADMAP.md:** 59 tasks and 4 playtest checkpoints. The order is solo
+    citizen and companies, then semiconductors, then real estate and finance, then shared
+    worlds, then espionage, then courts, then politics and society.
