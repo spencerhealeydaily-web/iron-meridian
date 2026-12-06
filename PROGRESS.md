@@ -1647,4 +1647,4 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
   - CITIZENS.md section 3a;
   - ROADMAP Phase 9b (9 tasks);
   - a courtroom and prison-cell view task in Phase 14.
-- The roadmap now has 63 open items: 59 build tasks and 4 checkpoints.
+- The roadmap now has 67 open items: 63 build tasks and 4 checkpoints.
