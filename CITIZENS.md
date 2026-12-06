@@ -117,6 +117,80 @@ split that into sectors:
 - **War and disaster:** facilities in bombed or occupied provinces are damaged or seized.
   Earthquakes, floods and pandemics hit operations, and insurance pays out in part.
 
+## 3a. The office: a place, not an open world
+
+Running a company should feel like owning one, so every company has a headquarters you can
+see and move around in. It is deliberately limited: one building, viewed floor by floor,
+with no streets to walk and no open world.
+
+- **The view:**
+  - A side-on cutaway of your building, drawn in the game's own style.
+  - A lift panel moves you between the floors you control. The rest of the building is
+    shown but closed to you (other tenants, or empty floors to let).
+  - Behind the windows is your real headquarters city: its name, local time of day, and the
+    season and weather the simulation already tracks.
+  - You switch between the world map and the office with one button. On a phone, the
+    building fits naturally in portrait.
+- **Starting small, growing upward:**
+  - You begin in a small rented suite on a low floor. The building fits the city:
+    - a four-storey office block in Port-au-Prince;
+    - a mid-rise in Warsaw;
+    - a glass tower in New York, Shanghai or Dubai.
+  - As headcount grows, you have to take more space. The steps are:
+    1. a suite;
+    2. a whole floor;
+    3. several floors;
+    4. buying the building;
+    5. one day, building your own tower. That is a real-estate project, so a
+       real-estate player could build it, or own the building you rent in and be your
+       landlord.
+  - Rent comes from the city's economy, and later from land prices.
+- **Floors and rooms do real work.** You choose what each floor is for, and at what quality
+  (bare, standard or premium). Possible uses:
+
+  | Room | Effect |
+  |---|---|
+  | Open-plan desks | Space for staff |
+  | Engineering lab | Faster company research |
+  | Clean-room pilot line | Small-scale chip research, before you own a full fab |
+  | Trading floor | Needed for a financier's trading business |
+  | Server room | Runs the company's systems; a target for cyber attacks |
+  | Legal department | Fewer fines, stronger defence in court |
+  | Security office and secure room | Fewer leaks and traces; badge logs give counter-intelligence evidence |
+  | Cafeteria | Better staff morale |
+  | Boardroom | Where meetings and deals happen |
+  | Your executive office | Your desk, the hub of the screen |
+
+  Better space improves morale and recruiting, and impresses investors and clients.
+- **A living office:**
+  - Staff figures fill the desks, one figure for a group of employees, so a growing
+    company visibly fills up.
+  - They work the city's local hours: lights come on in the morning and the floors empty at
+    night.
+  - World events show up in the building:
+    - desks go empty for remote work during a pandemic;
+    - an earthquake cracks walls;
+    - blackout curtains go up in wartime;
+    - a strike leaves picket signs in the lobby;
+    - reporters wait at the door during a scandal;
+    - police carry out evidence boxes in a raid;
+    - a stranger waits in reception: perhaps a buyer, perhaps a foreign handler.
+- **Your desk is the main menu:**
+  - the computer opens the company dashboards;
+  - the phone takes and makes calls, with contacts voiced by Claude;
+  - the inbox holds offers, summonses and secret messages;
+  - the window looks out over the city.
+- **The boardroom:**
+  - Invite players or computer-run contacts to a meeting, where deals are negotiated and
+    signed.
+  - Visitors are a risk: a guest can plant a listening device, and only a security sweep
+    finds it.
+- **Other limited spaces** use the same idea of one place rather than a world:
+  - a single room for archetypes without a company (a campaign office, a newsroom, a law
+    office, an intelligence station);
+  - the courtroom where trials are staged (Phase 14);
+  - a prison cell if things go badly.
+
 ## 4. Real estate and finance
 
 - **Land:**
@@ -272,8 +346,9 @@ The world needs people even when only one human is playing.
 ## 10. Risks and decisions for the player
 
 1. **Scope.** This roughly doubles the game, at about 60 sessions. The plan builds and
-   playtests solo first (Phases 8–11), then multiplayer (Phase 12), then espionage and courts
-   (Phases 13–14), so each part is playable before the next starts.
+   playtests solo first (Phases 8–11, with the office in Phase 9b), then multiplayer (Phase
+   12), then espionage and courts (Phases 13–14), so each part is playable before the next
+   starts.
 2. **Pace.** The real-time pace that suits a head of state may feel slow for a trader.
    Citizens may need "standing orders", meaning rules their character follows while the
    player is away.

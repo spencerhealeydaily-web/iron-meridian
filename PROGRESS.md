@@ -1637,3 +1637,14 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
   - **Phases 8–15 in ROADMAP.md:** 53 tasks and 4 playtest checkpoints. The order is solo
     citizen and companies, then semiconductors, then real estate and finance, then shared
     worlds, then espionage, then courts, then politics and society.
+
+## 2026-12-06: Session 56, the office added to the Citizens plan
+
+- The player asked for a limited office space, not an open world. You start at the bottom of
+  a building in your headquarters city, own more floors as you grow, and move between them
+  to get the feel of running a company.
+- **Written, with no code yet:**
+  - CITIZENS.md section 3a;
+  - ROADMAP Phase 9b (9 tasks);
+  - a courtroom and prison-cell view task in Phase 14.
+- The roadmap now has 63 open items: 59 build tasks and 4 checkpoints.

@@ -146,6 +146,34 @@ before starting any item here.
 - [ ] War and disaster: facilities damaged by strikes, seized under occupation, hit by
       disasters and pandemics; insurance; relocation
 
+## Phase 9b: The office (a place, not an open world; CITIZENS.md 3a)
+
+- [ ] Office view: a side-on cutaway of the headquarters building drawn on canvas, a lift
+      panel to move between your floors, other floors closed, the real city behind the
+      windows (local time, season, weather), one button to switch between map and office,
+      phone portrait layout
+- [ ] Buildings by city: realistic building types for each city's size and country (low-rise
+      to supertall), floor plates, rent from the city's economy; choose the headquarters
+      city when founding
+- [ ] Space and headcount: each floor holds a set number of staff, so growth needs space.
+      Steps: a suite, a whole floor, several floors, buying the building, and building your
+      own tower (a real-estate project, so another player can be your landlord or builder)
+- [ ] Rooms with real effects: open plan, engineering lab, clean-room pilot line, trading
+      floor, server room, legal, security office and secure room, cafeteria, boardroom,
+      executive office. Quality tiers (bare, standard, premium) affect morale, recruiting
+      and prestige
+- [ ] A living office: staff figures scaled to headcount, working the city's local hours.
+      World events appear in the building (remote work in pandemics, damage from disasters
+      or war, blackout curtains, strikes, reporters, police raids, visitors in reception)
+- [ ] Your desk as the hub: the computer for dashboards, the phone for calls with contacts
+      voiced by Claude, the inbox, the window
+- [ ] The boardroom: meetings with players or computer-run contacts, where deals are signed;
+      listening devices planted by visitors, and security sweeps
+- [ ] Single-room spaces for archetypes without a company: campaign office, newsroom, law
+      office, intelligence station
+- [ ] UI tests for the office: moving between floors, renting and buying space, room
+      effects, events showing up, phone portrait
+
 ## Phase 10: Semiconductors, the flagship industry
 
 - [ ] The chip ladder: 28nm to 2nm, multi-billion-dollar fabs, yields, ultra-pure water and
@@ -223,6 +251,8 @@ before starting any item here.
 - [ ] Trials on screen: a court docket and live trial view, with proceedings written by
       Claude using only the case facts. Defendants choose a plea and whether to testify;
       player lawyers pick defence or prosecution strategies
+- [ ] The courtroom and the cell: trials staged in a single courtroom view (bench, dock,
+      witness box, gallery), and a prison-cell view for jailed characters
 - [ ] Prison and aftermath: sentences in game time, limited play from prison (appeals,
       deals), asset seizure, executions only if the world rules allow, heirs inheriting what
       was not seized
