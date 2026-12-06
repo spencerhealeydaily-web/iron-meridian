@@ -11,9 +11,10 @@ import { initDoctrine, firstUseBlocked, noteUse, doctrineOf, detection, weeklyAl
 import { marketDaily } from './market.js';
 import { debtDaily, underIMF } from './debt.js';
 import { burn, shortageLoss, civOil } from './energy.js';
+import { refugeeDaily, popWeekly } from './pop.js';
 import { devEffects, aiPaths, industryDiscount } from './devpath.js';
 import { cyberDaily, setCyberEmitter, cyberIncomeLoss, cyberFire, cyberSpeed } from './cyber.js';
-import { aiDaily, aiOnWarDeclared, aiNuclearResponse } from './ai.js';
+import { aiDaily, aiOnWarDeclared, aiNuclearResponse, neighborsOf } from './ai.js';
 import { armyMobility, moveMul, blockReason, exposed } from './terrain.js';
 import { tickOps } from './ops.js';
 import { syncBridges, riverAssault, assaulting, setEmitter } from './bridges.js';
@@ -672,6 +673,8 @@ function daily(G) {
   use.steel *= 1 + 0.03 * S.wars.length; use.oil += prod.oil * 0.75; // war eats steel
   marketDaily(G, prod, use); // world prices; computer nations trade
   debtDaily(G); // interest, defaults, borrowing
+  refugeeDaily(G, { neighbors: i => neighborsOf(G, i) }); // civilians flee battles; refugees go home after wars
+  if (S.t % (24 * 7) === 0) popWeekly(G, { winter: winterFactor(G), neighbors: i => neighborsOf(G, i) }); // growth and migration
   peaceDaily(G, { sendHome: a => { a.path = []; if (!moveArmy(G, a, S.nations[a.o].cap).ok) a.loc = S.nations[a.o].cap; }, strength: i => nationStrength(G, i) }); // reparations, tribute, DMZs, puppets breaking free
   // opinion drift toward baseline; soft power
   const op0 = S.op0;

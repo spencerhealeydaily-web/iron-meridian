@@ -858,6 +858,22 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   n.oil = 1000; en.burn(G, a, 10); check(!n.short, 'buying oil ends the shortage');
   for (const p of W.coreProvs[a].slice(0, 6)) setB(S, p, 'renew', 0);
 }
+// population: growth, migration, refugees
+{
+  const pp = await import('../game/js/pop.js'); const sim = await import('../game/js/sim.js');
+  const a = W.codes.map((c, i) => i).find(i => S.nations[i].alive && S.nations[i].tier === 4 && !sim.enemiesOf(G, i).length && W.coreProvs[i].length > 2);
+  const p0 = W.coreProvs[a].reduce((t, p) => t + S.prov.pop[p], 0); pp.popWeekly(G, { winter: 1, neighbors: i => [] }); const p1 = W.coreProvs[a].reduce((t, p) => t + S.prov.pop[p], 0);
+  check(p1 > p0, `a poor nation's population grows (${W.countries[W.codes[a]].name} +${Math.round(p1 - p0).toLocaleString()} in a week)`);
+  // refugees: a battle in a border province sends civilians abroad; they go home after the war
+  const o = W.cidx.UKR; const h = (await import('../game/js/ai.js')).neighborsOf(G, o).find(j => j !== P && S.nations[j].alive && !atWar(G, j, o)) ?? W.cidx.POL; /* a living neighbour */ const loc = W.coreProvs[o].find(p => S.prov.o[p] === o && W.provinces[p].nb.some(q => S.prov.o[q] === h)) ?? W.coreProvs[o].find(p => S.prov.o[p] === o);
+  for (const w of [...S.wars]) if (w[0] === h || w[1] === h) sim.makePeace(G, w[0], w[1]); // a host at peace
+  S.ref = {}; G.btl = new Set([loc]); const r0 = G.rnd; G.rnd = () => 0.9; for (let d = 0; d < 5; d++) pp.refugeeDaily(G, { neighbors: i => [h] }); G.rnd = r0;
+  const inPol = pp.refugeesIn(G, h); check(inPol > 0 && pp.refugeesFrom(G, o) === inPol && pp.refugeeStrain(G, h).cost > 0, `civilians flee to ${W.countries[W.codes[h]].name} (${inPol.toLocaleString()})`);
+  G.btl = new Set(); for (const w of [...S.wars]) if (w[0] === o || w[1] === o) sim.makePeace(G, w[0], w[1]);
+  for (let d = 0; d < 10; d++) pp.refugeeDaily(G, { neighbors: i => [h] });
+  check(pp.refugeesIn(G, h) < inPol, `refugees go home after the war (${inPol.toLocaleString()} → ${pp.refugeesIn(G, h).toLocaleString()})`);
+  S.ref = {};
+}
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
 console.log(`${days} days in ${ms} ms (${(ms / days).toFixed(1)} ms/day)`);

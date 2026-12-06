@@ -1408,3 +1408,19 @@ debt). The full sim, terrain and UI suites pass, at about 150–190 ms per game 
   long the stock lasts, and a shortage warning.
 - **Tests:** farms cut Japan's oil need; running dry causes a shortage; buying oil ends it.
   The UI test checks the Energy section.
+
+## 2026-12-06: Session 48, v0.46 population, migration and refugees
+
+**Built** (`game/js/pop.js`):
+- **Weekly growth** by tier with modifiers; GDP grows by 40% of population growth.
+- **Economic migration:** tier 3–4 or unstable nations send about 0.004% of their people a
+  week to the best-off, stable, peaceful neighbour or ally (`S.mig` net flows).
+- **Refugees** (`S.ref[host][origin]`): 1.5% a day leave battle provinces. Half stay at
+  home on safe ground; the rest go to the friendliest peaceful neighbour (by province
+  adjacency or national border). Hosts pay $20 per refugee a day and take a stability
+  part; the news marks 100k, 500k, 1M and 3M. Refugees return home 2% a day when their
+  nation is at peace.
+- **Nation tab:** a Population section with people, last week's migration, refugees
+  sheltered (with cost and stability) and refugees abroad.
+- **Tests:** a poor nation grows; civilians flee across the border; refugees go home after
+  the war. The UI test checks the section.

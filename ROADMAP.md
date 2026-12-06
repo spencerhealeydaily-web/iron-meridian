@@ -87,7 +87,7 @@ before starting any item here.
 - [x] Development paths for small nations: tourism, manufacturing, tech hub, resource extraction
 - [x] Debt and credit: borrow, default risk, IMF-style bailouts with conditions
 - [x] Energy transition: renewables reduce oil dependence
-- [ ] Population growth and migration, plus refugee flows from war zones
+- [x] Population growth and migration, plus refugee flows from war zones
 - [ ] **CHECKPOINT:** playtest a Haiti growth run
 
 ## Phase 6: Research expansion

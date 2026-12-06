@@ -511,3 +511,13 @@ Renewables and nuclear power cover part of that demand:
 A nation that runs out of oil has an energy shortage: up to −20% output and −10 stability.
 It lasts until oil is bought or produced. Oil-importing computer nations buy on the market
 and build farms.
+
+**Population.**
+- **Growth:** populations grow weekly, faster in poorer nations (0.3% a year for the richest
+  tier up to 2.4% for the poorest). Instability, battles, fallout and nuclear winter slow it,
+  and a growing population adds some GDP.
+- **Migration:** people leave poor or unstable nations for richer, stable neighbours or allies.
+- **Refugees:** civilians flee provinces where battles are fought, 1.5% a day. Half head to
+  safe ground at home, and the rest go to the most welcoming peaceful neighbour. Hosts pay
+  to shelter them and lose stability (up to −8). Refugees go home, 2% a day, once their
+  country is at peace.
