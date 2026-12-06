@@ -1599,3 +1599,30 @@ Next: Phase 6, starting with the ~150-tech tree view.
   - idle AI surpluses go into research and development.
 - **Tests:** both sim scenarios pass. The Haiti feedback note asked whether growth felt too
   fast: it was, and it is now ~6% a year with default budgets.
+
+## 2026-12-06: Session 55, v0.57 bug bash
+
+FEEDBACK.md holds only playtest invitations, with no reported bugs, so this session went
+looking for bugs.
+
+**Tools:**
+- **`tools/fuzz.mjs`:** eight nations played for 120–200 days each, including Brink of war
+  2033.
+- **`tests/ui/sweep.py`:** every screen on five nations, desktop and phone, before and after
+  defeat.
+
+**Bugs fixed:**
+- A fallen nation, including a defeated player who stays on to watch, could still sign
+  treaties, declare wars, send gifts, and run spy, cyber and anti-satellite operations. That
+  left treaties and wars with dead nations. All of these are now refused.
+- The World news unread badge counted by list length, so it stuck at 0 once the 300-item
+  feed was full. News items now carry ids and the badge counts by id.
+- Test robustness: several sim test blocks depended on nations an earlier block may have
+  conquered, now that the balance changes alter who survives. A `revive` helper gives them
+  back their homeland first.
+
+**Clean results:**
+- the fuzzer finds no exceptions, invariant breaches or save round-trip failures;
+- the sweep finds no page or console errors.
+
+ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.

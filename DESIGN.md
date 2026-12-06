@@ -731,3 +731,22 @@ nations in the first year.
 half a year's upkeep) left the unit table unchanged. Militia and drones are cheap but limited
 by manpower or spent in use, and the air and air-defence units are priced for their own
 roles.
+
+## Bug bash tools
+
+- **`tools/fuzz.mjs [days] [player] [seed] [scenario-json]`** plays a nation with six random
+  actions a day: recruit, build, research, move, split, war, peace, treaties, gifts, spies,
+  cyber, trade, debt, refits, budgets and the odd nuclear strike. Every day it checks the
+  world's invariants:
+  - finite and in-range treasuries and stability;
+  - valid owners and army locations;
+  - no empty armies;
+  - no treaties or wars with fallen nations;
+  - logs within their caps.
+
+  It also exercises the statistics, achievement and chronicle read-outs, and reloads the
+  save at the end.
+- **`tests/ui/sweep.py`** opens every dock tab, map mode, a province, an army, a foreign
+  nation, the menu and saved worlds. It runs for five nations (large, tiny, landlocked, at
+  war, isolated) on desktop and phone sizes, during a war and after the nation falls, and
+  fails on any page or console error.

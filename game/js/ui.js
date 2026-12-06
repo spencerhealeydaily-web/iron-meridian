@@ -171,7 +171,7 @@ export class UI {
     const S = this.G.S; const unread = Object.values(S.unread || {}).reduce((a, b) => a + b, 0) + (S.offers || []).length + (S.demands || []).length;
     const b = $('#dock [data-tab=diplo] .badge'); b.textContent = unread; b.classList.toggle('hidden', !unread);
     const uv = (S.un?.res || []).filter(r => r.status === 'voting' && r.pv == null && (UNK[r.kind].body === 'GA' || (S.un.sc || []).includes(this.P))).length; const ub = $('#dock [data-tab=un] .badge'); if (ub) { ub.textContent = uv; ub.classList.toggle('hidden', !uv); }
-    if (this.tab === 'news') S.newsSeen = (S.news || []).length; const nn = Math.min(99, (S.news || []).length - (S.newsSeen || 0)); const nb = $('#dock [data-tab=news] .badge'); if (nb) { nb.textContent = nn; nb.classList.toggle('hidden', nn <= 0); }
+    if (this.tab === 'news') S.newsSeenN = S.newsN || 0; const nn = Math.min(99, (S.news || []).filter(n => n.id > (S.newsSeenN || 0)).length); /* bug bash: counting by length stuck at 0 once the 300-item feed was full */ const nb = $('#dock [data-tab=news] .badge'); if (nb) { nb.textContent = nn; nb.classList.toggle('hidden', nn <= 0); }
     for (const x of $('#dock').children) x.classList.toggle('on', x.dataset.tab === this.tab);
   }
 

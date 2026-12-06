@@ -51,7 +51,7 @@ export function fundCI(G, a) { const n = G.S.nations[a]; if (n.money < CI_COST) 
 
 export function opChance(G, a, b, k) { return Math.max(0.05, Math.min(0.95, OPS[k].base * (0.5 + level(G, a, b) / 100) * (1 - ci(G, b) * 0.7) * (1 + techFx(G.S.nations[a], 'spy')))); }
 export function opProblem(G, a, b, k) {
-  const O = OPS[k]; if (!O) return 'Unknown operation'; if (a === b) return 'That is you';
+  const O = OPS[k]; if (!O) return 'Unknown operation'; if (a === b) return 'That is you'; if (!G.S.nations[a]?.alive || !G.S.nations[b]?.alive) return 'Only a living government can do that';
   if (level(G, a, b) < O.need) return `Needs a network of ${O.need} (yours: ${Math.round(level(G, a, b))})`;
   if (G.S.nations[a].money < O.cost) return `Needs $${O.cost}B`;
   if (k === 'tech' && !G.S.nations[b].techs.some(t => !G.S.nations[a].techs.includes(t))) return 'They have nothing you lack';

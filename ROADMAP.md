@@ -105,5 +105,5 @@ before starting any item here.
 
 ## Ongoing (do between phases)
 - [x] Balance pass: run headless simulations and tune unit stats, economy, and AI aggression
-- [ ] Bug bash from FEEDBACK.md
+- [x] Bug bash from FEEDBACK.md
 - [x] Save format migration and versioning

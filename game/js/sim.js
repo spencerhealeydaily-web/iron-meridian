@@ -296,7 +296,7 @@ export function warAid(G) {
 
 // ---------- diplomacy actions ----------
 export function declareWar(G, a, b, reason) {
-  const { S, W } = G; if (a === b || atWar(G, a, b) || !S.nations[b].alive) return;
+  const { S, W } = G; if (a === b || atWar(G, a, b) || !S.nations[b].alive || !S.nations[a].alive) return; // bug bash: a fallen nation cannot declare war
   const brokeNap = hasTreaty(G, a, b, 'nap');
   S.treaties = S.treaties.filter(t => !((t.a === a && t.b === b) || (t.a === b && t.b === a)));
   S.wars.push([a, b, S.t]); refreshWars(G);
@@ -325,7 +325,7 @@ export function makePeace(G, a, b) {
 // armies standing in territory they may no longer enter go home
 function expel(G, a, b) { for (const ar of G.S.armies) if (ar.o === a && G.S.prov.o[ar.loc] === b) { const home = G.S.nations[a].cap; ar.path = []; if (!moveArmy(G, ar, home).ok) { ar.loc = home; ar.path = []; } } }
 export function addTreaty(G, a, b, type) {
-  if (hasTreaty(G, a, b, type) || atWar(G, a, b)) return false;
+  if (a === b || !G.S.nations[a]?.alive || !G.S.nations[b]?.alive || hasTreaty(G, a, b, type) || atWar(G, a, b)) return false; // bug bash: fallen nations sign nothing
   G.S.treaties.push({ a, b, type, t: G.S.t }); addOp(G, a, b, 8); addOp(G, b, a, 8);
   addLog(G.S, 'diplo', `${nm(G, a)} and ${nm(G, b)} signed: ${TREATY_NAME[type]}.`, { a, b }); return true;
 }
@@ -333,7 +333,7 @@ export function cancelTreaty(G, a, b, type) {
   const n0 = G.S.treaties.length; G.S.treaties = G.S.treaties.filter(t => !(t.type === type && ((t.a === a && t.b === b) || (t.a === b && t.b === a))));
   if (G.S.treaties.length < n0) { addOp(G, b, a, -15); addLog(G.S, 'diplo', `${nm(G, a)} cancelled the ${TREATY_NAME[type]} with ${nm(G, b)}.`, { a, b }); }
 }
-export function gift(G, a, b, amt) { const n = G.S.nations[a]; amt = Math.min(amt, n.money); if (amt <= 0) return 0; n.money -= amt; G.S.nations[b].money += amt; const inc = dailyIncome(G, b) || 0.01; addOp(G, b, a, Math.min(30, 4 + 10 * Math.sqrt(amt / inc))); addLog(G.S, 'diplo', `${nm(G, a)} sent $${fmtB(amt)} in aid to ${nm(G, b)}.`, { a, b }); return amt; }
+export function gift(G, a, b, amt) { const n = G.S.nations[a]; if (!n.alive || !G.S.nations[b]?.alive) return 0; amt = Math.min(amt, n.money); if (amt <= 0) return 0; n.money -= amt; G.S.nations[b].money += amt; const inc = dailyIncome(G, b) || 0.01; addOp(G, b, a, Math.min(30, 4 + 10 * Math.sqrt(amt / inc))); addLog(G.S, 'diplo', `${nm(G, a)} sent $${fmtB(amt)} in aid to ${nm(G, b)}.`, { a, b }); return amt; }
 export function sanction(G, a, b) { cancelTreaty(G, a, b, 'trade'); addOp(G, b, a, -20); G.S.sanctions = G.S.sanctions || []; if (!G.S.sanctions.some(s => s[0] === a && s[1] === b)) G.S.sanctions.push([a, b]); addLog(G.S, 'diplo', `${nm(G, a)} imposed sanctions on ${nm(G, b)}.`, { a, b }); }
 export const TREATY_NAME = { nap: 'Non-Aggression Pact', trade: 'Trade Agreement', access: 'Military Access', alliance: 'Defensive Alliance' };
 

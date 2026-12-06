@@ -16,6 +16,9 @@ short note when they're handled.
   A headless year as Haiti on tourism, with no other choices, went from $15.9B to $21.8B GDP
   with stability 40 → 55, no debt and no shortage. Tell me whether growth feels too fast or
   too slow, and whether the economy screens make sense.
+  - Session 55 note: the headless balance pass found growth far too fast (+37% a year for
+    Haiti, +24–73% across the world). Default growth is now about 6% a year for poor nations
+    and 3% for rich ones. The question still stands for a real playtest.
 
 - [ ] 2026-12-05: Playtest suggested (Phase 3 "diplomacy depth" checkpoint, v0.34). Try:
   - open World news and press "Brief me";

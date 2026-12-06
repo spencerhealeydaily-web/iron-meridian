@@ -9,6 +9,7 @@ const nm = (G, i) => G.W.countries[G.W.codes[i]]?.name || '?';
 export const spaceUp = (G, i) => !(G.S.spaceDown?.[i] > G.S.t);
 export const hasSpace = (G, i, t) => G.hasT(i, t) && spaceUp(G, i); // a satellite tech that works only while its satellites are up
 export function asatProblem(G, a, b) {
+  if (!G.S.nations[a]?.alive || !G.S.nations[b]?.alive) return 'Only a living government can do that';
   if (!G.hasT(a, 'asat')) return 'Needs Anti-Satellite Weapons research';
   if (!G.atWar(a, b)) return 'Only in war';
   if (!['sat1', 'ews', 'space1'].some(t => G.hasT(b, t))) return 'They have no military satellites';

@@ -6,6 +6,8 @@ import { UNITS } from '../game/js/data.js';
 
 const days = +(process.argv[2] || 60); const player = process.argv[3] || 'USA';
 const W = buildWorld(JSON.parse(fs.readFileSync(new URL('../game/data/world.json', import.meta.url))));
+// later blocks use nations an earlier block may have conquered (fallen nations can't act): bring them back
+const revive = (...is) => { for (const i of is) { const n = S.nations[i]; if (n && !n.alive) { n.alive = true; for (const p of W.coreProvs[i]) { S.prov.o[p] = i; S.prov.occ[p] = 0; } S.armies = S.armies.filter(a => a.o === i || !W.coreProvs[i].includes(a.loc)); } } }; // its homeland back, cleared of foreign troops
 let fails = 0; const check = (c, m) => { if (!c) { fails++; console.error('FAIL', m); } else console.log('ok  ', m); };
 
 const t0 = Date.now();
@@ -362,6 +364,7 @@ const t1 = Date.now(); advance(G, 24 * 10); console.log('10 days in', Date.now()
 console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[target.id].toFixed(2));
 // battle records: stage a fight in an enemy province and see it recorded and resolved
 {
+  revive(P, nb);
   const { newArmy } = await import('../game/js/state.js');
   const spot = W.provinces.find(p => p.c === nbCode && !p.coast && !S.armies.some(a => a.loc === p.id)) || W.provinces.find(p => p.c === nbCode && !S.armies.some(a => a.loc === p.id)) || target; // inland: away from carrier strikes
   if (!atWar(G, P, nb)) declareWar(G, P, nb, 'test');
@@ -393,12 +396,13 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const zones = crossing ? crossing.filter(p => p >= W.P).length : 0; const days = crossing ? sim.pathDays(G, { o: usa, loc: ny.id, u: [{ t: 'infantry', hp: 10 }], path: [] }, crossing) : 0;
   check(zones >= 8 && days > 8 && days < 30, `New York to Brittany by sea: ${zones} sea zones, ${days.toFixed(1)} days`);
   // a fleet sails out and holds a sea zone
+  revive(P);
   const coast = W.coreProvs[P].find(id => W.provinces[id].coast && W.edges[id].some(e => e.to >= W.P));
   let far = null; { const seen = new Set([coast]); let fr = [coast]; for (let d = 0; d < 4; d++) { const nx = []; for (const u of fr) for (const e of W.edges[u]) if (e.to >= W.P && !seen.has(e.to)) { seen.add(e.to); nx.push(e.to); } if (nx.length) far = nx[0]; fr = nx; } }
   const fleet = newArmy(S, P, coast, ['navy', 'navy']); const mv = sim.moveArmy(G, fleet, far);
   for (let h = 0; h < 96 && fleet.path.length; h++) advance(G, 1);
   advance(G, 12);
-  check(mv.ok && fleet.loc === far && !fleet.path.length, `a fleet sails to ${W.provinces[far].n} and holds the sea there (${mv.msg})`);
+  check(mv.ok && fleet.loc === far && !fleet.path.length, `a fleet sails to ${W.provinces[far].n} and holds the sea there (${mv.msg}; at ${W.provinces[fleet.loc]?.n}, path ${fleet.path.length}, units ${fleet.u.length}, alive ${S.nations[P].alive}, wars ${sim.enemiesOf(G, P).map(i => W.codes[i])})`);
   fleet.u = [];
   // transports never wait at sea: an army left in a zone heads for the nearest friendly shore
   const nyz = W.edges[ny.id].find(e => e.to >= W.P).to; const lost = newArmy(S, usa, nyz, ['infantry']); advance(G, 1);
@@ -541,6 +545,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
 }
 // negotiation: multi-item deals, rule valuation, counter-offers
 {
+  revive(P);
   const ng = await import('../game/js/negotiate.js'); const sim = await import('../game/js/sim.js');
   const me = S.nations[P]; me.money += 400; me.steel += 500;
   const j = W.codes.map((c, i) => i).find(i => i !== P && S.nations[i].alive && !atWar(G, i, P) && W.coreProvs[i].length >= 4 && !sim.hasTreaty(G, i, P, 'trade') && sim.op(G, i, P) > -40);
@@ -672,6 +677,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
 }
 // peace deals: puppets, reparations, demilitarized zones, terms imposed by computer winners
 {
+  revive(P);
   const ng = await import('../game/js/negotiate.js'); const pc = await import('../game/js/peace.js'); const sim = await import('../game/js/sim.js'); const { newArmy } = await import('../game/js/state.js');
   const a = W.codes.map((c, i) => i).find(i => i !== P && S.nations[i].alive && W.coreProvs[i].length >= 6 && !sim.enemiesOf(G, i).length && pc.masterOf(G, i) == null && !pc.puppetsOf(G, i).length && !sim.allied(G, i, P));
   const myCore = W.coreProvs[P]; const myO = myCore.map(p => S.prov.o[p]); myCore.forEach(p => S.prov.o[p] = P); // our own homeland in our hands for this test
@@ -901,6 +907,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
 }
 // tech diffusion, trade between computer nations, and targeted theft
 {
+  revive(W.cidx.POL, W.cidx.USA, P);
   const tt = await import('../game/js/techtrade.js'); const sp = await import('../game/js/spy.js'); const { TECH_BY_ID } = await import('../game/js/data.js'); const sim = await import('../game/js/sim.js');
   const a = W.cidx.POL, b = W.cidx.USA; const id = S.nations[b].techs.find(x => !S.nations[a].techs.includes(x) && TECH_BY_ID[x].req.every(r => S.nations[a].techs.includes(r)));
   if (!sim.allied(G, a, b)) sim.addTreaty(G, a, b, 'alliance');
@@ -964,6 +971,14 @@ if (pn.warheads) {
   console.log(S.log.filter(l => l.kind === 'nuke').map(l => l.msg).join('\n'));
   check(S.prov.fall[S.nations[ru].cap] > 0 || S.log.some(l => /intercepted/.test(l.msg)), 'nuke impact handled');
   console.log('opinion of player avg', (W.codes.reduce((s, c, i) => s + op(G, i, P), 0) / W.N).toFixed(1));
+}
+// bug bash: news ids keep counting past the feed cap; fallen nations sign and declare nothing
+{
+  const st = await import('../game/js/state.js'); const sim2 = await import('../game/js/sim.js'); const n0 = S.newsN || 0; for (let k = 0; k < 320; k++) st.addNews(S, { kind: 'cable', head: 'x' + k });
+  check(S.news.length === 300 && S.news.at(-1).id === n0 + 320 && S.news.filter(n => n.id > n0 + 300).length === 20, 'news ids keep counting past the 300-item cap (the unread badge counts by id)');
+  S.news = S.news.filter(n => !/^x\d+$/.test(n.head));
+  const dead = S.nations.findIndex(n => !n.alive); const live = S.nations.findIndex((n, i) => n.alive && i !== P);
+  if (dead >= 0) { const t0 = S.treaties.length, w0 = S.wars.length; sim2.addTreaty(G, dead, live, 'trade'); declareWar(G, dead, live, 'test'); check(S.treaties.length === t0 && S.wars.length === w0, `a fallen nation (${nm(G, dead)}) can sign no treaty and declare no war`); }
 }
 // scenarios and save versions
 {

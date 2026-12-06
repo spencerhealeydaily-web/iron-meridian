@@ -27,7 +27,7 @@ export function chance(G, a, b) { const o = offense(G, a), d = defense(G, b); re
 const active = (G, b, k) => cy(G).fx.filter(f => f.b === b && f.k === k && f.until > G.S.t);
 
 export function attackProblem(G, a, b, k) {
-  const A = ATTACKS[k]; if (!A) return 'Unknown attack'; if (a === b) return 'That is you';
+  const A = ATTACKS[k]; if (!A) return 'Unknown attack'; if (a === b) return 'That is you'; if (!G.S.nations[a]?.alive || !G.S.nations[b]?.alive) return 'Only a living government can do that';
   if (!G.hasT(a, 'cyber1')) return 'Needs Cyber Defense research (the foundation of a cyber force)';
   if (G.S.nations[a].money < A.cost) return `Needs $${A.cost}B`;
   const c = cy(G).cd[a + ':' + b + ':' + k]; if (c > G.S.t) return `Ready again in ${Math.ceil((c - G.S.t) / 24)} day(s)`;
