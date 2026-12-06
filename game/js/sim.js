@@ -1,5 +1,5 @@
 // Pure simulation: hourly ticks, daily economy, player/AI actions. No DOM.
-import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL } from './data.js';
+import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL, techFx } from './data.js';
 import { rng, getB, setB, addLog, addNews, newArmy, fmtDate } from './state.js';
 import { weeklyDiplomacy, initBlocs } from './worlddip.js';
 import { initLeaders, weeklyPolitics, onAttacked } from './personality.js';
@@ -53,7 +53,7 @@ export const nm = (G, i) => G.W.countries[G.W.codes[i]].name;
 export const pn = (G, p) => G.W.provinces[p].n;
 
 // ---------- unit helpers ----------
-export function maxHP(n, t) { const u = UNITS[t]; return u.hp * (u.cls === 'soft' && hasT(n, 'land2') ? 1.15 : 1); }
+export function maxHP(n, t) { const u = UNITS[t]; return u.hp * (u.cls === 'soft' && hasT(n, 'land2') ? 1.15 : 1) * (1 + techFx(n, 'hp.' + u.cls) + techFx(n, 'hp.' + t)); }
 function atkMult(n, t) {
   const u = UNITS[t]; let m = 1;
   if ((u.cls === 'soft' || u.cls === 'hard') && hasT(n, 'land3')) m *= 1.15;
@@ -61,13 +61,14 @@ function atkMult(n, t) {
   if (u.cls === 'air' && hasT(n, 'jet2')) m *= 1.25;
   if (t === 'drone' && hasT(n, 'drone2')) m *= 1.3;
   if (t === 'navy' && hasT(n, 'navy2')) m *= 1.25;
-  return m;
+  return m * (1 + techFx(n, 'atk.' + u.cls) + techFx(n, 'atk.' + t)); // the expanded tree's generic effects
 }
 export function armyDomain(a) { const c = new Set(a.u.map(x => UNITS[x.t].cls)); if (c.size === 1 && c.has('air')) return 'air'; if (c.size === 1 && c.has('naval')) return 'naval'; return 'land'; }
 export function armySpeed(G, a, sea, loc = a.loc) {
   const n = G.S.nations[a.o]; const dom = armyDomain(a);
   let s = Math.min(...a.u.map(x => UNITS[x.t].spd));
   if (dom === 'land') {
+    s *= 1 + techFx(n, 'spd.land');
     if (sea) s = 380;
     else { if (interdicted(G, a.o, loc) || (a.path?.[0] != null && interdicted(G, a.o, a.path[0]))) s *= 0.5; // roads under air attack
       s *= cyberSpeed(G, a.o); // logistics systems hacked
@@ -185,7 +186,7 @@ export function displayProg(G, a, frac) {
 
 export function bCost(G, nat, p, k) {
   const n = G.S.nations[nat]; const lvl = getB(G.S, p, k);
-  const disc = k === 'industry' ? industryDiscount(G, nat) : 1; // manufacturing path
+  const disc = (k === 'industry' ? industryDiscount(G, nat) : 1) * (1 - techFx(n, 'bld')); // manufacturing path; construction research
   return { money: BUILDINGS[k].cost * (lvl + 1) * PRICE_T[n.tier] * (1 + lvl * 0.5) * disc, steel: 4 * (lvl + 1) };
 }
 export function uCost(G, nat, t) { const n = G.S.nations[nat]; const c = { ...UNITS[t].cost }; c.money *= Math.sqrt(PRICE_T[n.tier]); return c; }
@@ -322,7 +323,7 @@ export function nukeCtx(G) {
   const sanction = (i, why, by) => { const p5 = ['USA', 'GBR', 'FRA', 'RUS', 'CHN'].map(c => G.W.cidx[c]).filter(x => x !== i && !allied(G, x, i)); const sp = by != null && by !== i ? by : p5.sort((x, y) => op(G, x, i) - op(G, y, i))[0]; if (sp != null) unPropose(G, sp, 'sanctions', i, null, why); };
   return { sanction, emit: ev => emit(G, ev), mistake: (a, b) => strike(a, b), fire: b => strike(S.player, b) };
 }
-export function mdLevel(n) { return ['md1', 'md2', 'md3'].filter(t => hasT(n, t)).length; }
+export function mdLevel(n) { return ['md1', 'md2', 'md3'].filter(t => hasT(n, t)).length + techFx(n, 'md'); }
 export function launchNukes(G, a, target, w, opts = {}) {
   const { S } = G; const n = S.nations[a]; const to = S.prov.o[target];
   if (!atWar(G, a, to)) return { ok: false, msg: 'You can only strike a nation you are at war with.' };
@@ -618,18 +619,18 @@ function daily(G) {
   sabotageWorks(G, atWar);
   // upkeep
   const upk = new Array(N).fill(0), oilUse = new Array(N).fill(0);
-  for (const a of S.armies) for (const u of a.u) { const U = UNITS[u.t]; upk[a.o] += U.upkeep * Math.sqrt(PRICE_T[S.nations[a.o].tier]); oilUse[a.o] += (U.cost.oil || 0) * 0.03; }
+  for (const a of S.armies) for (const u of a.u) { const U = UNITS[u.t]; upk[a.o] += U.upkeep * Math.sqrt(PRICE_T[S.nations[a.o].tier]) * (1 - techFx(S.nations[a.o], 'upk')); oilUse[a.o] += (U.cost.oil || 0) * 0.03; }
   G._inc = new Array(N).fill(0);
   const prod = { steel: 0, oil: 0, uranium: 0 }, use = { steel: 0, oil: 0, uranium: 0 };
   for (let i = 0; i < N; i++) {
     const n = S.nations[i]; if (!n.alive) continue; const A = agg[i];
     const core0 = W.coreProvs[i]; const DV = devEffects(G, i, { wars: enemiesOf(G, i).length, trades: G.S.treaties.filter(t => t.type === 'trade' && (t.a === i || t.b === i)).length, coastal: core0.length ? core0.filter(p => W.provinces[p].coast).length / core0.length : 0 });
-    A.steel *= DV.steel; A.oil *= DV.oil; A.uranium *= DV.uranium; A.labs *= DV.labs; // the development path
+    A.steel *= DV.steel * (1 + techFx(n, 'steel')); A.oil *= DV.oil * (1 + techFx(n, 'oil')); A.uranium *= DV.uranium; A.labs *= DV.labs; // the development path
     prod.steel += A.steel; prod.oil += A.oil; prod.uranium += A.uranium; use.oil += oilUse[i]; use.steel += A.steel * 0.85; use.uranium += A.uranium * 0.6 + (n.nukeProd ? 5 : 0);
     let mult = 1 + (hasT(n, 'econ1') ? 0.1 : 0) + (hasT(n, 'econ2') ? 0.1 : 0) + (hasT(n, 'econ3') ? 0.15 : 0);
     const trades = G.S.treaties.filter(t => t.type === 'trade' && (t.a === i || t.b === i)).length;
     mult += Math.min(0.3, trades * 0.03) * (hasT(n, 'dip2') ? 1.5 : 1) * (1 - (S.blk?.[i] || 0)); // blockaded ports carry less trade
-    mult -= blockadeLoss(G, i) + unSanctionLoss(G, i) + cyberIncomeLoss(G, i); mult += DV.income; mult -= shortageLoss(G, i); // energy shortage
+    mult -= blockadeLoss(G, i) + unSanctionLoss(G, i) + cyberIncomeLoss(G, i); mult += DV.income + techFx(n, 'inc'); mult -= shortageLoss(G, i); // energy shortage
     const sanc = (S.sanctions || []).filter(s => s[1] === i).length; mult -= Math.min(0.4, sanc * 0.04);
     for (const e of enemiesOf(G, i)) if (hasT(S.nations[e], 'cyber2')) mult -= 0.1;
     const wf = winterFactor(G); const gross = Math.max(0, A.money * mult * wf); G._inc[i] = gross; // nuclear winter shrinks every economy
@@ -639,14 +640,14 @@ function daily(G) {
     burn(G, i, gross); use.oil += n._oilCiv || 0; // the civilian economy runs on oil (less with renewables)
     n.manpower = Math.min(Math.max(n.manpower, A.mpCap), n.manpower + A.mp);
     const rpMult = (1 + (hasT(n, 'econ2') ? 0.1 : 0) + (hasT(n, 'econ3') ? 0.2 : 0)) * (n.lameDuck > S.t ? 0.9 : 1); // a hostile parliament
-    const rpGain = (8 * Math.sqrt(gross * b.res) + A.labs * 1.5 + 0.3) * rpMult * DV.rp;
+    const rpGain = (8 * Math.sqrt(gross * b.res) + A.labs * 1.5 + 0.3) * rpMult * DV.rp * (1 + techFx(n, 'rp'));
     n.rp += rpGain;
     (S.flow ||= [])[i] = { money: gross * free - upk[i], manpower: A.mp, steel: A.steel, oil: A.oil - oilUse[i] * (hasT(n, 'energy1') ? 0.7 : 1), uranium: A.uranium, rp: rpGain };
     // development: convergence growth for poorer nations
     const perCap = A.pop ? A.gdp * 1e6 / A.pop : 0;
     const conv = 1 + 2.5 * Math.max(0, 1 - perCap / 25000);
     const invest = gross * b.dev * (hasT(n, 'dev1') ? 1.4 : 1);
-    const dGdp = invest * 1.5 * Math.pow(conv, 1.5) * 1000 * DV.growth; // $M of annual GDP added
+    const dGdp = invest * 1.5 * Math.pow(conv, 1.5) * 1000 * DV.growth * (1 + techFx(n, 'grow')); // $M of annual GDP added
     if (A.provs) { const ps = W.provinces.filter(q => S.prov.o[q.id] === i); const wsum = ps.reduce((s, q) => s + 1 + getB(S, q.id, 'infra'), 0); for (const q of ps) S.prov.gdp[q.id] = S.prov.gdp[q.id] * (1 + 0.02 / 365) + dGdp * (1 + getB(S, q.id, 'infra')) / wsum; }
     // stability
     const wars = enemiesOf(G, i).length;
@@ -663,7 +664,7 @@ function daily(G) {
   for (const a of S.armies) {
     const n = S.nations[a.o]; if (G.btl.has(a.loc)) continue;
     const owner = S.prov.o[a.loc]; const friendly = owner === a.o || allied(G, a.o, owner);
-    let h = friendly ? 3 : 1; if (hasT(n, 'med1')) h += 2; if (hasT(n, 'med3')) h += 3;
+    let h = friendly ? 3 : 1; if (hasT(n, 'med1')) h += 2; if (hasT(n, 'med3')) h += 3; h += techFx(n, 'heal') * 100;
     if (friendly) h += getB(S, a.loc, 'hospital') * 4 * (hasT(n, 'med2') ? 1.5 : 1);
     if (a._wear) { if (!friendly) continue; h *= 0.5; } // no recovering in the cold or heat abroad; half at home
     if ((a.sup ?? 1) < 0.5) continue; // out of supply: no recovery

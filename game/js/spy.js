@@ -6,7 +6,7 @@
 //  - operations: sabotage industry, fuel depots or morale, or steal technology. Each one can fail, and a
 //    failed operation can be uncovered: the plot becomes public, opinion collapses, and the network is rolled up
 // Counterintelligence (Cyber Defense research and funding) slows hostile networks and uncovers their plots.
-import { TECH_BY_ID } from './data.js';
+import { TECH_BY_ID, techFx } from './data.js';
 import { addLog, addNews, getB, setB } from './state.js';
 
 export const OPS = {
@@ -48,7 +48,7 @@ export function fundNetwork(G, a, b) {
 }
 export function fundCI(G, a) { const n = G.S.nations[a]; if (n.money < CI_COST) return { ok: false, msg: `Needs $${CI_COST}B` }; n.money -= CI_COST; const N = net(G); N.ci[a] = Math.min(100, (N.ci[a] || 0) + 15); return { ok: true, msg: 'Counterintelligence stepped up' }; }
 
-export function opChance(G, a, b, k) { return Math.max(0.05, Math.min(0.95, OPS[k].base * (0.5 + level(G, a, b) / 100) * (1 - ci(G, b) * 0.7))); }
+export function opChance(G, a, b, k) { return Math.max(0.05, Math.min(0.95, OPS[k].base * (0.5 + level(G, a, b) / 100) * (1 - ci(G, b) * 0.7) * (1 + techFx(G.S.nations[a], 'spy')))); }
 export function opProblem(G, a, b, k) {
   const O = OPS[k]; if (!O) return 'Unknown operation'; if (a === b) return 'That is you';
   if (level(G, a, b) < O.need) return `Needs a network of ${O.need} (yours: ${Math.round(level(G, a, b))})`;

@@ -4,6 +4,7 @@
 //  - Refugees: civilians flee provinces where battles are fought, first to safe ground at home, then abroad.
 //    Hosts pay to shelter them and feel the strain (stability); refugees go home once the war is over
 import { addLog, addNews } from './state.js';
+import { techFx } from './data.js';
 
 const nm = (G, i) => G.W.countries[G.W.codes[i]]?.name || '?';
 const GROW = { 1: 0.003, 2: 0.008, 3: 0.015, 4: 0.024 }; // annual, by income tier
@@ -48,7 +49,7 @@ export function popWeekly(G, ctx) {
   const netMig = S.mig = new Array(W.N).fill(0);
   for (let i = 0; i < W.N; i++) {
     const n = S.nations[i]; if (!n.alive) continue;
-    const g = (GROW[n.tier] || 0.01) * (n.stab < 30 ? 0.5 : 1) * wf;
+    const g = (GROW[n.tier] || 0.01) * (n.stab < 30 ? 0.5 : 1) * wf * (1 + techFx(n, 'pop'));
     for (const p of W.coreProvs[i]) if (S.prov.o[p] === i) { const k = (1 + g / 52) * (G.btl.has(p) ? 0.999 : 1) * (S.prov.fall[p] > 20 ? 0.998 : 1); const before = S.prov.pop[p]; S.prov.pop[p] = Math.round(before * k); S.prov.gdp[p] *= 1 + (k - 1) * 0.4; }
     // migration: poverty and instability push; richer, stable neighbours and allies pull
     if (n.tier >= 3 || n.stab < 35) {

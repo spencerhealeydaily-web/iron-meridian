@@ -521,3 +521,19 @@ and build farms.
   safe ground at home, and the rest go to the most welcoming peaceful neighbour. Hosts pay
   to shelter them and lose stability (up to −8). Refugees go home, 2% a day, once their
   country is at peace.
+
+## Research
+
+There are 147 techs in eight branches: Land, Engineering, Air, Sea, Strategic, Economy,
+Society (medicine, diplomacy, civic life) and Intel. Besides the unlocks, techs carry small
+generic effects:
+- attack and strength by unit class or type;
+- army speed;
+- income, steel and oil output, research and development growth;
+- stability, healing and population growth;
+- upkeep and building costs;
+- missile defense, cyber offense and defense, and covert operations.
+
+The Research tab opens on a zoomable graph: one band per branch, columns by depth, lines to
+prerequisites. Drag to pan, scroll to zoom, and tap a tech to buy it. A list view is still
+available.

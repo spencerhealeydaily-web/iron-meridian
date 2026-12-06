@@ -1434,3 +1434,22 @@ Phase 5 is complete.
 - **Playtest note:** a checklist is in FEEDBACK.md (non-blocking). v0.46 is published.
 
 Next: Phase 6, starting with the ~150-tech tree view.
+
+## 2026-12-06: Session 50, v0.47 research tree: 147 techs and a graph view
+
+**Built:**
+- **89 new techs** (generated in `data.js`, with an `fx` map of generic effects). They are
+  read through `techFx(n, key)`, which is cached per nation by tech count.
+  - **Wired effects:** attack and strength by class or type (`atkMult`, `maxHP`), land speed,
+    income, steel, oil, research, growth, healing, upkeep, building cost, missile defense
+    level, stability, population growth, cyber offense and defense, and spy odds.
+  - **Branches:** Medicine and Diplomacy are merged into Society, giving eight branches.
+- **Tree view** (`techTreeHTML`, `techLayout`): an SVG graph laid out by branch band and
+  prerequisite depth, with curved prerequisite lines (green once researched).
+  - Node states: researched, affordable (gold), available, locked.
+  - Pan by drag, zoom with the wheel around the cursor or with +/−, tap to research (a click
+    after a drag is ignored), and a tooltip with effects and needs.
+  - A Tree/List toggle; the list view is unchanged.
+- **Tests:** 147 techs in 8 branches with valid prerequisites; effects apply. New UI test
+  `tests/ui/tech_tree.py` (147 nodes, zoom and pan, research from the graph);
+  `research_eng.py` uses the list view.

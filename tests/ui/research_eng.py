@@ -10,7 +10,7 @@ async def main():
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto('http://localhost:8765/'); await pg.wait_for_selector('[data-act=start]', timeout=60000)
         await pg.click('[data-c=USA]'); await pg.click('[data-act=start]'); await pg.wait_for_timeout(1000)
-        await pg.evaluate("() => { window.__im.G.S.nations[window.__im.G.S.player].rp = 500; window.__im.ui.openTab('research'); }"); await pg.wait_for_timeout(300)
+        await pg.evaluate("() => { window.__im.G.S.nations[window.__im.G.S.player].rp = 500; window.__im.ui._rv = 'list'; window.__im.ui.openTab('research'); }"); await pg.wait_for_timeout(300)
         branch = await pg.evaluate("() => { const b = [...document.querySelectorAll('#drawer .branch')].find(b => b.querySelector('h4').textContent === 'Engineering'); return b ? [...b.querySelectorAll('.tech')].map(t => (t.classList.contains('own') ? '✓ ' : '· ') + t.querySelector('b').textContent) : null; }")
         await pg.evaluate("() => document.querySelector('#drawer [data-id=crane1]').scrollIntoView()"); await pg.click('#drawer [data-id=crane1]'); await pg.wait_for_timeout(300)
         bought = await pg.evaluate("() => window.__im.G.S.nations[window.__im.G.S.player].techs.includes('crane1')")

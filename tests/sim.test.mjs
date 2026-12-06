@@ -874,6 +874,15 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   check(pp.refugeesIn(G, h) < inPol, `refugees go home after the war (${inPol.toLocaleString()} → ${pp.refugeesIn(G, h).toLocaleString()})`);
   S.ref = {};
 }
+// the expanded research tree: ~150 techs in 8 branches, generic effects
+{
+  const D = await import('../game/js/data.js'); const sim = await import('../game/js/sim.js');
+  check(D.TECHS.length >= 140 && D.BRANCHES.length === 8 && D.TECHS.every(t => t.req.every(r => D.TECH_BY_ID[r])), `${D.TECHS.length} techs in ${D.BRANCHES.length} branches, every prerequisite exists`);
+  const n = S.nations[P]; const t0 = [...n.techs]; const hp0 = sim.maxHP(n, 'infantry'); const inc0 = D.techFx(n, 'inc');
+  for (const id of ['inf2', 'inf3', 'fin1', 'fin2']) if (!n.techs.includes(id)) n.techs.push(id);
+  check(sim.maxHP(n, 'infantry') > hp0 && D.techFx(n, 'inc') > inc0, `research effects apply (infantry strength ${hp0.toFixed(0)} → ${sim.maxHP(n, 'infantry').toFixed(0)}, income +${Math.round(D.techFx(n, 'inc') * 100)}%)`);
+  n.techs = t0;
+}
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
 console.log(`${days} days in ${ms} ms (${(ms / days).toFixed(1)} ms/day)`);

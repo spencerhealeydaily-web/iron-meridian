@@ -6,6 +6,7 @@
 //  - Democracies (the player too) hold elections every four years; losing one costs stability and research
 //  - Unstable autocracies face coups: a new leader takes power; for the player, the army is purged
 import { addLog, addNews } from './state.js';
+import { techFx } from './data.js';
 import { isDemocracy, LEADERS } from './personality.js';
 import { winterStab } from './nuclear.js';
 import { devEffects } from './devpath.js';
@@ -23,7 +24,7 @@ export function stabParts(G, i, ctx = {}) {
   const nProt = core.filter(p => protestIn(S, p)).length;
   const parts = [
     ['Base', 42], ['Welfare spending', Math.round(b.wel * 160)],
-    ['Research perks', (has('cyber1') ? 5 : 0) + (has('med3') ? 5 : 0)],
+    ['Research perks', (has('cyber1') ? 5 : 0) + (has('med3') ? 5 : 0) + techFx(n, 'stab')],
     ['Wars', -4 * (ctx.wars ?? 0)], ['War weariness', -Math.round((n.ww || 0) * 0.3)],
     ['Sanctions', -3 * (ctx.sanc ?? 0) - (ctx.unSanc ? 8 : 0)], ['Blockade', -Math.round((S.blk?.[i] || 0) * 12)],
     ['Occupied homeland', -Math.round(occ * 40)], ['Debt crisis', n.money < 0 ? -15 : 0], ['Protests', -Math.min(12, nProt * 3)],

@@ -53,6 +53,20 @@ const ICONS = {
 };
 const TABS = [['nation', 'Nation'], ['research', 'Research'], ['diplo', 'Diplomacy'], ['news', 'World news'], ['un', 'United Nations'], ['military', 'Military'], ['nuclear', 'Nuclear'], ['log', 'Log']];
 
+// research tree layout: one band per branch, column = depth in the prerequisite chain (computed once)
+let _tl = null;
+function techLayout() {
+  if (_tl) return _tl; const depth = {}; const d = t => depth[t.id] ??= t.req.length ? 1 + Math.max(...t.req.map(r => TECH_BY_ID[r] ? d(TECH_BY_ID[r]) : 0)) : 0;
+  for (const t of TECHS) d(t);
+  const w = 170, h = 40, cw = 210, rh = 50; const pos = {}, bands = {}; let y = 0;
+  for (const br of BRANCHES) {
+    const list = TECHS.filter(t => t.br === br); const cols = {}; for (const t of list) (cols[depth[t.id]] ||= []).push(t);
+    const rows = Math.max(...Object.values(cols).map(c => c.length)); bands[br] = y + 8;
+    for (const [c, ts] of Object.entries(cols)) ts.forEach((t, k) => { pos[t.id] = { x: +c * cw, y: y + 8 + k * rh }; });
+    y += rows * rh + 26;
+  }
+  const W = (Math.max(...Object.values(depth)) + 1) * cw; return (_tl = { pos, bands, w, h, W, H: y });
+}
 export class UI {
   constructor(G, map, hooks) {
     this.G = G; this.map = map; this.hooks = hooks; this.tab = null; this.view = null; this.dip = null; this.moveMode = false; this.logFilter = 'all'; this.deltas = null; this.busy = false;
@@ -65,6 +79,13 @@ export class UI {
     $('#moveCancel').onclick = () => this.setMove(false);
     $('#ticker').onclick = () => this.openTab('log');
     $('#side').addEventListener('click', e => this.onSide(e)); $('#drawer').addEventListener('click', e => this.onDrawer(e));
+    { // pan and zoom the research tree
+      const dr = $('#drawer'); let drag = null; const apply = () => { const v = this._tt, g = $('#ttg'); if (g && v) g.setAttribute('transform', `translate(${v.x},${v.y}) scale(${v.k})`); };
+      dr.addEventListener('wheel', e => { const tt = e.target.closest?.('#techtree'); if (!tt || !this._tt) return; e.preventDefault(); const r = tt.getBoundingClientRect(); const v = this._tt; const f = e.deltaY < 0 ? 1.12 : 1 / 1.12; const k2 = Math.max(0.25, Math.min(2.5, v.k * f)); const mx = e.clientX - r.left, my = e.clientY - r.top; v.x = mx - (mx - v.x) * k2 / v.k; v.y = my - (my - v.y) * k2 / v.k; v.k = k2; apply(); }, { passive: false });
+      dr.addEventListener('pointerdown', e => { if (!e.target.closest?.('#techtree') || e.target.closest('button')) return; drag = { x: e.clientX, y: e.clientY, ox: this._tt.x, oy: this._tt.y, moved: false }; this._ttMoved = false; });
+      window.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) { drag.moved = true; this._ttMoved = true; } this._tt.x = drag.ox + dx; this._tt.y = drag.oy + dy; apply(); });
+      window.addEventListener('pointerup', () => { drag = null; });
+    }
     $('#drawer').addEventListener('input', e => this.onDrawerInput(e));
     map.onClick = (hit, e) => this.onMapClick(hit, e); map.onRight = (hit, e) => this.onMapRight(hit, e);
     map.onDragMove = (a, p, add) => { const g = this.groupList(); if (g && g.includes(a)) this.orderMoves(g, p, add); else { this.openArmy(a); this.orderMove(a, p, add); } };
@@ -604,6 +625,8 @@ export class UI {
   researchHTML() {
     const n = this.me; const S = this.G.S; const rpd = this.deltas?.rp;
     let h = `<div class="kick">Research</div><h2 class="ttl">${fmtN(n.rp)} RP available</h2><p class="note">No timers: unlock any tech the moment you can afford it. ${rpd != null ? `You earn about ${rpd.toFixed(1)} RP/day.` : ''} Raise the Research budget or build Research Labs to earn faster.</p>`;
+    h += `<div class="actions"><button class="mini${this._rv !== 'list' ? ' btn-blue' : ''}" data-act="rview" data-k="tree">Tree</button><button class="mini${this._rv === 'list' ? ' btn-blue' : ''}" data-act="rview" data-k="list">List</button><span class="note">${TECHS.filter(t => hasT(n, t.id)).length} of ${TECHS.length} researched</span></div>`;
+    if (this._rv !== 'list') return h + this.techTreeHTML();
     for (const br of BRANCHES) {
       h += `<div class="branch"><h4>${br}</h4>`;
       for (const t of TECHS.filter(t => t.br === br)) {
@@ -614,6 +637,18 @@ export class UI {
       h += `</div>`;
     }
     return h;
+  }
+  // zoomable graph of the whole tree: one band per branch, columns by depth, lines to prerequisites
+  techTreeHTML() {
+    const n = this.me; const L = techLayout(); const v = this._tt ||= { x: 10, y: 10, k: 0.7 };
+    let edges = '', nodes = '', labels = '';
+    for (const t of TECHS) { const a = L.pos[t.id]; for (const r of t.req) { const b = L.pos[r]; if (!b) continue; const own = hasT(n, r); edges += `<path d="M${b.x + L.w},${b.y + L.h / 2} C${b.x + L.w + 30},${b.y + L.h / 2} ${a.x - 30},${a.y + L.h / 2} ${a.x},${a.y + L.h / 2}" class="te${own ? ' own' : ''}"/>`; } }
+    for (const t of TECHS) {
+      const p = L.pos[t.id]; const own = hasT(n, t.id); const ok = t.req.every(r => hasT(n, r)); const cls = own ? 'own' : ok ? (n.rp >= t.cost ? 'buy' : 'ok') : 'lock';
+      nodes += `<g class="tn ${cls}" ${!own && ok ? `data-act="tech" data-id="${t.id}"` : ''} transform="translate(${p.x},${p.y})"><title>${esc(t.name)}: ${esc(t.eff)}${own ? ' (researched)' : ` · ${t.cost} RP${!ok ? ' · needs ' + t.req.filter(r => !hasT(n, r)).map(r => TECH_BY_ID[r].name).join(', ') : ''}`}</title><rect width="${L.w}" height="${L.h}" rx="6"/><text x="8" y="16">${esc(t.name.length > 26 ? t.name.slice(0, 25) + '…' : t.name)}</text><text x="8" y="30" class="tc">${own ? '✓ researched' : t.cost + ' RP'}</text></g>`;
+    }
+    for (const [br, y] of Object.entries(L.bands)) labels += `<text x="-12" y="${y + 18}" class="tb" text-anchor="end">${esc(br)}</text><line x1="-150" x2="${L.W}" y1="${y - 8}" y2="${y - 8}" class="tl"/>`;
+    return `<div id="techtree" class="tt"><svg width="100%" height="100%"><g id="ttg" transform="translate(${v.x},${v.y}) scale(${v.k})"><g transform="translate(160,0)">${labels}${edges}${nodes}</g></g></svg><div class="ttz"><button class="mini" data-act="ttz" data-k="1.25">+</button><button class="mini" data-act="ttz" data-k="0.8">−</button></div></div><p class="note">Drag to pan, scroll or use +/− to zoom, tap a tech to research it. Gold outlines mark the ones you can afford now; green ones are done.</p>`;
   }
   diploHTML() { return this.dip != null ? this.nationDetailHTML(this.dip) : this.diploListHTML(); }
   diploListHTML() {
@@ -766,7 +801,9 @@ export class UI {
       case 'opcancel': { const op = (S.ops || []).find(o => o.id === +b.dataset.id); if (op) cancelOp(G, op, 'by your order'); this.renderDrawer(); return; }
       case 'oppush': { const op = (S.ops || []).find(o => o.id === +b.dataset.id); if (op) { const rr = pushThrough(G, op); if (rr.ok) this.toast(`Pushed through: ${rr.army.u.length} vehicle${rr.army.u.length === 1 ? '' : 's'} in ${pn(G, op.to)}`); } this.renderDrawer(); return; }
       case 'breport': this.battleReport(+b.dataset.id); return;
-      case 'tech': r = buyTech(G, P, b.dataset.id); if (r.ok) this.toast(`Researched ${TECH_BY_ID[b.dataset.id].name}`); break;
+      case 'rview': this._rv = b.dataset.k; break;
+      case 'ttz': { const v = this._tt; v.k = Math.max(0.25, Math.min(2.5, v.k * +b.dataset.k)); const g = $('#ttg'); if (g) g.setAttribute('transform', `translate(${v.x},${v.y}) scale(${v.k})`); return; }
+      case 'tech': if (this._ttMoved) { this._ttMoved = false; return; } r = buyTech(G, P, b.dataset.id); if (r.ok) this.toast(`Researched ${TECH_BY_ID[b.dataset.id].name}`); break;
       case 'nukeprod': this.me.nukeProd = b.checked; return;
       case 'leavenpt': r = leaveNPT(G, P, nukeCtx(G)); if (r.ok) this.toast(r.msg, true); break;
       case 'mkt': r = trade(G, P, b.dataset.k, +b.dataset.q); if (r.ok) { sfx('build'); this.toast(r.msg); } break;
