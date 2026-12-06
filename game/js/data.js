@@ -117,6 +117,10 @@ export const TECHS = [
   { id: 'dip1',    br: 'Society', name: 'Soft Power',          cost: 30,  req: [],        eff: 'Opinion of you drifts +' },
   { id: 'dip2',    br: 'Society', name: 'Global Trade Network', cost: 90, req: ['dip1'],  eff: 'Trade agreements +50% income' },
   // ---- expansion: generic effects (fx) read through techFx() ----
+  { id: 'aicmd', br: 'Strategic', name: "AI-Assisted Command", cost: 380, req: ['ai_int', 'c2'], eff: "AI battle management: all forces +8% attack, armies +5% faster", fx: { 'atk.soft': 0.08, 'atk.hard': 0.08, 'atk.air': 0.08, 'atk.naval': 0.08, 'spd.land': 0.05 } },
+  { id: 'laser1', br: 'Air', name: "Directed-Energy Air Defense", cost: 360, req: ['ad2'], eff: "Lasers burn down drones and cruise missiles: air defense +30%, much better interception of cruise missiles, drones suffer", fx: { 'atk.airdef': 0.3 } },
+  { id: 'space1', br: 'Strategic', name: "Military Space Constellation", cost: 340, req: ['ews'], eff: "Satellites for targeting and communications: see all armies, better launch detection, +5% air and artillery attack", fx: { 'atk.air': 0.05, 'atk.artillery': 0.05 } },
+  { id: 'space2', br: 'Strategic', name: "Resilient Satellites", cost: 280, req: ['space1'], eff: "Hardened, manoeuvring satellites: anti-satellite strikes on you fail more often", fx: {} },
   { id: 'inf2', br: 'Land', name: "Modern Infantry Kit", cost: 50, req: ['mech1'], eff: "Infantry and mechanized +8% attack", fx: { 'atk.soft': 0.08 } },
   { id: 'inf3', br: 'Land', name: "Integrated Soldier Systems", cost: 110, req: ['inf2'], eff: "Infantry and mechanized +10% attack, +5% strength", fx: { 'atk.soft': 0.1, 'hp.soft': 0.05 } },
   { id: 'nvg', br: 'Land', name: "Night Vision", cost: 70, req: ['inf2'], eff: "Land units +6% attack", fx: { 'atk.soft': 0.06, 'atk.hard': 0.06 } },

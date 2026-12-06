@@ -16,6 +16,7 @@ import { leaderOf } from './personality.js';
 import { PATHS, choosePath, devScale } from './devpath.js';
 import { renewShare, civOil } from './energy.js';
 import { techCost, knownBy, transferable } from './techtrade.js';
+import { asatProblem, asatStrike, spaceUp } from './space.js';
 import { maxLevel, armyUpgrade, upgradeProblem, upgradeArmy } from './upgrade.js';
 import { refugeesIn, refugeesFrom, nationPop, refugeeStrain } from './pop.js';
 import { rating, rate, interestDaily, borrowLimit, borrowProblem, borrow, repay, imfOffer, acceptIMF, underIMF, annualGDP } from './debt.js';
@@ -705,6 +706,7 @@ export class UI {
       { const st = transferable(this.G, i, P); if (st.length) h += `<div class="dadd"><span class="note">Steal:</span><select id="stealTech">${st.map(id => `<option value="${id}">${esc(TECH_BY_ID[id].name)}</option>`).join('')}</select></div>`; }
     { h += `<div class="sec"><h3>Cyber operations</h3><p class="note">Their cyber defense: ${cyDefense(this.G, i).toFixed(1)}. Attacks can be traced back to you; in peacetime that causes outrage.</p>`;
       h += Object.entries(ATTACKS).map(([k, A]) => { const w = attackProblem(this.G, P, i, k); return `<div class="row wrow"><span>${esc(A.name)} <small>${w ? '' : `${Math.round(cyChance(this.G, P, i) * 100)}% · $${A.cost}B`}</small></span><span><button class="mini" data-act="cyb" data-k="${k}" ${w ? `disabled title="${esc(w)}"` : `title="${esc(A.desc)}"`}>Attack</button></span></div>`; }).join('');
+      { const w = asatProblem(this.G, P, i); if (this.G.hasT(P, 'asat')) h += `<div class="row wrow"><span>Anti-satellite strike <small>${w ? '' : '$2B · blinds them in orbit for 60 days'}</small></span><span><button class="mini btn-red" data-act="asat" ${w ? `disabled title="${esc(w)}"` : ''}>Strike</button></span></div>`; if (!spaceUp(this.G, i)) h += `<p class="note">Their satellites are down.</p>`; }
       const hit = effectsOn(this.G, i); if (hit.length) h += `<p class="note">Under cyber attack now: ${hit.map(f => esc(ATTACKS[f.k].name.toLowerCase())).join(', ')}.</p>`; h += `</div>`; }
     h += `<div class="sec"><h3>Actions</h3><div class="actions"><button data-act="aid">Send aid…</button>${(S.sanctions || []).some(s => s[0] === P && s[1] === i) ? '' : '<button data-act="sanction">Sanction</button>'}${war ? '' : '<button class="btn-red" data-act="war">Declare war</button>'}<button data-act="focus">Show on map</button></div></div>`;
     return h;
@@ -848,6 +850,7 @@ export class UI {
       case 'spyop': { r = runOp(G, P, i, b.dataset.k, b.dataset.k === 'tech' ? $('#stealTech')?.value : undefined); if (r.ok) { sfx(r.success ? 'build' : 'error'); this.toast(r.msg, !r.success); } break; }
       case 'cifund': r = fundCI(G, P); if (r.ok) this.toast(r.msg); break;
       case 'cyb': { r = cyberAttack(G, P, i, b.dataset.k); if (r.ok) { sfx(r.success ? 'build' : 'error'); this.toast(r.msg, !r.success); } break; }
+      case 'asat': r = asatStrike(G, P, i); if (r.ok) { sfx(r.success ? 'build' : 'error'); this.toast(r.msg, !r.success); } break;
       case 'cydef': r = fundDefense(G, P); if (r.ok) this.toast(r.msg); break;
       case 'unvote': { const r = (S.un?.res || []).find(x => x.id === +b.dataset.id); if (r) r.pv = +b.dataset.v; break; }
       case 'unprop': { const f = this._unf; r = unPropose(G, P, f.k, f.a, f.b, ''); if (r.ok) { sfx('order'); this.toast(r.msg); r.r.pv = 1; this._unf = { k: f.k, a: null, b: null }; } break; }

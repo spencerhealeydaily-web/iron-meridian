@@ -6,6 +6,7 @@ import { supplyMapCached } from './supply.js';
 import { workProblem, startWork } from './works.js';
 import { setMission, missionProblem, clearMission, airRange } from './airwar.js';
 import { aiMissiles } from './missiles.js';
+import { asatProblem, asatStrike } from './space.js';
 import { upgradeArmy, upgradeProblem } from './upgrade.js';
 import { trait, leaderOf } from './personality.js';
 import { guarded } from './un.js';
@@ -71,6 +72,7 @@ export function aiDaily(G, i) {
     // terrain doctrine: supply, impossible routes, crossings, choke points (see doctrine() below)
     const D = doctrine(G, i, enemies, myStr);
     aiMissiles(G, i, enemies); // buy and fire conventional missiles
+    if (G.rnd() < 0.03) for (const e of enemies) if (!asatProblem(G, i, e)) { asatStrike(G, i, e); break; } // blind the enemy in orbit
     if (G.rnd() < 0.5) for (const p of new Set(mine.filter(a => !a.path.length && armyDomain(a) === 'land').map(a => a.loc))) mergeAt(G, i, p); // fresh recruits join the army at the front (engineers, rigs and tanks together)
     mine = S.armies.filter(a => a.o === i && !busy.has(a.id)); // after merging
     for (const a of mine) {

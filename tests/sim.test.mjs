@@ -842,7 +842,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   check(n.defaulted > S.t && n.debt < d0 * 0.6 && S.news.some(x => /defaults/.test(x.head)), `an unpayable debt ends in default ($${d0.toFixed(0)}B → $${n.debt.toFixed(0)}B)`);
   check(!!db.borrowProblem(G, a, 1), 'a defaulted nation cannot borrow');
   // the IMF
-  const b = W.codes.map((c, i) => i).find(i => i !== P && i !== a && S.nations[i].alive && W.coreProvs[i].length > 2);
+  const b = W.codes.map((c, i) => i).find(i => i !== P && i !== a && S.nations[i].alive && W.coreProvs[i].length > 2 && !db.underIMF(G, i));
   const nb = S.nations[b]; nb.money = -2; nb.budget.wel = 0.2; const off = db.imfOffer(G, b); const r2 = db.acceptIMF(G, b);
   check(off && r2.ok && nb.budget.wel <= 0.05 && db.underIMF(G, b), `the IMF lends $${off?.amt}B on conditions (welfare capped)`);
   const p = W.coreProvs[b].find(q => S.prov.o[q] === b); check(/IMF/.test(canRecruit(G, b, p, 'infantry') || ''), 'no recruitment under an IMF programme');
@@ -908,6 +908,20 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const v = W.cidx.MEX, t = W.cidx.USA; const want = tt.transferable(G, t, v)[0]; S.spy ||= { net: {}, fund: {}, ci: {} }; S.spy.net[v + ':' + t] = 90; S.nations[v].money += 10;
   G.rnd = () => 0.01; const r = sp.runOp(G, v, t, 'tech', want); G.rnd = r0;
   check(r.success && S.nations[v].techs.includes(want), `spies steal the chosen technology (${TECH_BY_ID[want]?.name})`);
+}
+// late tech: AI-assisted command, directed-energy air defense, space assets and anti-satellite strikes
+{
+  const sp = await import('../game/js/space.js'); const ms = await import('../game/js/missiles.js'); const spy = await import('../game/js/spy.js'); const nu = await import('../game/js/nuclear.js'); const sim = await import('../game/js/sim.js');
+  const a = W.cidx.CHN, b = W.cidx.USA; const nb = S.nations[b]; const t0 = [...nb.techs];
+  const p = W.coreProvs[b].find(q => S.prov.o[q] === b); const ic0 = ms.interceptChance(G, 'cruise', p); nb.techs.push('ad2', 'laser1');
+  check(ms.interceptChance(G, 'cruise', p) > ic0 + 0.2, `lasers stop far more cruise missiles (${Math.round(ic0 * 100)}% → ${Math.round(ms.interceptChance(G, 'cruise', p) * 100)}%)`);
+  const hp0 = sim.maxHP(nb, 'infantry'); const f0 = (await import('../game/js/data.js')).techFx(nb, 'atk.soft'); nb.techs.push('aicmd'); check((await import('../game/js/data.js')).techFx(nb, 'atk.soft') > f0, 'AI-assisted command raises attack');
+  nb.techs.push('space1'); const d0 = nu.detection(G, b);
+  if (!atWar(G, a, b)) declareWar(G, a, b, 'test'); const ca = S.nations[a]; const ta = [...ca.techs]; if (!ca.techs.includes('asat')) ca.techs.push('asat'); ca.money += 10;
+  const r = sp.asatStrike(G, a, b);
+  check(r.ok && r.success && !sp.spaceUp(G, b) && nu.detection(G, b) < d0, `an anti-satellite strike blinds the US in orbit (detection ${Math.round(d0 * 100)}% → ${Math.round(nu.detection(G, b) * 100)}%)`);
+  check(!!sp.asatProblem(G, a, b), 'no second strike while their satellites are down');
+  delete S.spaceDown[b]; nb.techs = t0; ca.techs = ta; sim.makePeace(G, a, b);
 }
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;

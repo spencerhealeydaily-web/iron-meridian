@@ -83,7 +83,8 @@ export function airMissions(G) {
     const foes = S.armies.filter(x => x.loc === p && G.atWar(a.o, x.o));
     // drone swarms over the target saturate its air defense for everyone on our side striking there
     const swarms = M.filter(b => b.mis.p === p && (b.mis.k === 'strike' || b.mis.k === 'interdict') && (b.o === a.o || G.allied(a.o, b.o))).reduce((t, b) => t + b.u.filter(u => u.t === 'swarm').length, 0);
-    const ad = foes.reduce((t, x) => t + x.u.filter(u => u.t === 'airdef').length, 0) / (1 + 0.25 * swarms);
+    const lasers = G.hasT(S.prov.o[p], 'laser1') && airUnits(a).some(u => ['drone', 'swarm', 'loiter'].includes(u.t)) ? 1.6 : 1; // lasers shred drones
+    const ad = foes.reduce((t, x) => t + x.u.filter(u => u.t === 'airdef').length, 0) * lasers / (1 + 0.25 * swarms);
     const owner = S.prov.o[p]; const deny = sup[p] != null && G.atWar(sup[p], a.o) ? 0.5 : 1; // flying into enemy-held skies
     const pow = airUnits(a).filter(u => u.t !== 'loiter').reduce((t, u) => { const U = UNITS[u.t]; return t + (U.atk[0] + U.atk[1]) * 0.5 * (0.5 + 0.5 * u.hp / U.hp); }, 0) * (G.hasT(a.o, 'drone2') && a.u.some(u => u.t === 'drone') ? 1.2 : 1);
     const eff = Math.max(0.2, 1 - 0.12 * ad) * deny;

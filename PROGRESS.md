@@ -1485,3 +1485,24 @@ Next: Phase 6, starting with the ~150-tech tree view.
 - **Performance:** `neighborsOf` is cached per hour; sharing rates were tuned down after the
   first version spread techs too fast. The test runs at about 150 ms per game day.
 - **Tests:** allies make a tech cheaper; computer allies share; spies steal the chosen tech.
+
+## 2026-12-06: Session 53, v0.50 late tech
+
+**Built:**
+- **Techs:** `aicmd` (needs AI Intelligence Analysis and Hardened C2), `laser1` (needs
+  Layered Air Defense), `space1` (needs Early Warning Satellites) and `space2` (needs
+  `space1`).
+- **Lasers:** `interceptChance` adds +25% against cruise, +8% ballistic and +5% hypersonic,
+  and raises the cap by 10%. Air defense counts ×1.6 against drone, swarm and loitering
+  munition strikes.
+- **`game/js/space.js`** (`spaceUp`, `asatStrike`):
+  - satellite benefits in `seen`, `knowsArsenal` and `detection` need working satellites;
+  - an anti-satellite strike costs $2B, lasts 60 days and costs −15 opinion with the target
+    and −4 worldwide; Resilient Satellites dodge it 60% of the time;
+  - the AI strikes when it can (3% a day at war).
+- **UI:** an "Anti-satellite strike" row in the Cyber operations section, and a note when the
+  target's satellites are down.
+- **Test fix:** the IMF test picks a nation that isn't already under a programme.
+- **Tests:** lasers raise interception by 25 points; AI command raises attack; an
+  anti-satellite strike cuts US launch detection from 98% to 70%; no repeat while they're
+  down.

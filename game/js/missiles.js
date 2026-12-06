@@ -33,7 +33,8 @@ export function adNear(G, owner, p) {
 // chance that one missile of kind k aimed at province p is shot down
 export function interceptChance(G, k, p) {
   const owner = G.S.prov.o[p]; const M = MISSILES[k]; const ad = adNear(G, owner, p);
-  return Math.min(M.cap, ad * M.vsAD + md(G, owner) * M.vsMD);
+  const laser = G.hasT(owner, 'laser1') ? { cruise: 0.25, ballistic: 0.08, hypersonic: 0.05 }[k] : 0; // directed-energy defense
+  return Math.min(M.cap + (laser ? 0.1 : 0), ad * M.vsAD + md(G, owner) * M.vsMD + laser);
 }
 // coverage for the map: interception chance against cruise and ballistic missiles
 export function coverage(G, p) { return { cruise: interceptChance(G, 'cruise', p), ballistic: interceptChance(G, 'ballistic', p), hyper: interceptChance(G, 'hypersonic', p) }; }

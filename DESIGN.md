@@ -548,3 +548,13 @@ have it: −15%, or −25% when three or more do.
 - **Between computer nations:** allies share techs, and trade partners sell them, every week.
 - **Deals:** technology can be traded in any negotiated deal.
 - **Theft:** spies can steal a specific technology you choose (network of 60+).
+
+**Late tech.**
+- **AI-Assisted Command:** +8% attack for all forces and +5% army speed.
+- **Directed-Energy Air Defense:** lasers raise cruise-missile interception by a quarter and
+  make air defense 60% deadlier to drones, swarms and loitering munitions.
+- **Military Space Constellation:** reveals every army, adds 10% launch detection, and gives
+  air and artillery +5%.
+- **Anti-satellite strikes** (in war, $2B): the target loses its satellites' benefits for
+  60 days (overhead intelligence, early-warning satellites, the constellation). The debris
+  angers everyone. With Resilient Satellites, 60% of such strikes fail.

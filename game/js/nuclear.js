@@ -41,7 +41,7 @@ export function noteUse(G, a) { const S = G.S; (S.nukeUsers ||= []); if (!S.nuke
 
 // ---------- early warning ----------
 // chance that a nation detects a launch against it in time
-export function detection(G, b) { return Math.min(0.97, 0.3 + (G.hasT(b, 'ew1') ? 0.4 : 0) + (G.hasT(b, 'ews') ? 0.25 : 0)); }
+export function detection(G, b) { const up = !(G.S.spaceDown?.[b] > G.S.t); return Math.min(0.98, 0.3 + (G.hasT(b, 'ew1') ? 0.4 : 0) + (G.hasT(b, 'ews') && up ? 0.25 : 0) + (G.hasT(b, 'space1') && up ? 0.1 : 0)); }
 // a nuclear rival: someone nuclear-armed this nation has very bad relations with (or is at war with)
 function rival(G, i) { const { S, W } = G; let best = null, bo = -40; for (let j = 0; j < W.N; j++) { if (j === i || !(S.nations[j].warheads > 0)) continue; const o = G.atWar(i, j) ? -100 : S.op[i * W.N + j]; if (o < bo) { bo = o; best = j; } } return best; }
 // weekly: false alarms at nuclear powers facing a nuclear rival. Under launch on warning, one can start a war.

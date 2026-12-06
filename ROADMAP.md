@@ -94,7 +94,7 @@ before starting any item here.
 - [x] Expand to ~150 techs in 8 branches with visual tree view (zoomable graph)
 - [x] Unit upgrade levels unlocked by research, with existing units upgraded at a cost
 - [x] Tech trading and stealing via espionage
-- [ ] Late tech: AI-assisted command, directed-energy air defense, space assets
+- [x] Late tech: AI-assisted command, directed-energy air defense, space assets
 
 ## Phase 7: World simulation and long game
 - [ ] World events: disasters, pandemics, financial crises, regime changes

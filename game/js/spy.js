@@ -7,6 +7,7 @@
 //    failed operation can be uncovered: the plot becomes public, opinion collapses, and the network is rolled up
 // Counterintelligence (Cyber Defense research and funding) slows hostile networks and uncovers their plots.
 import { TECH_BY_ID, techFx } from './data.js';
+import { spaceUp } from './space.js';
 import { addLog, addNews, getB, setB } from './state.js';
 
 export const OPS = {
@@ -28,7 +29,7 @@ export function ci(G, b) { return Math.min(0.8, 0.12 + (G.hasT(b, 'cyber1') ? 0.
 let vis = null;
 export function seen(G, viewer, a) {
   const { S, W } = G; if (a.o === viewer || G.allied(a.o, viewer)) return true;
-  if (G.hasT(viewer, 'sat1') || level(G, viewer, a.o) >= 40) return true;
+  if (((G.hasT(viewer, 'sat1') || G.hasT(viewer, 'space1')) && spaceUp(G, viewer)) || level(G, viewer, a.o) >= 40) return true; // eyes in orbit (unless shot down)
   if (!vis || vis.t !== S.t || vis.v !== viewer) { // provinces we watch: our ground, our armies, and their neighbours
     const set = new Set(); const add = p => { set.add(p); if (p < W.P) for (const q of W.provinces[p].nb) set.add(q); };
     for (let p = 0; p < W.P; p++) if (S.prov.o[p] === viewer) add(p);
@@ -37,7 +38,7 @@ export function seen(G, viewer, a) {
   }
   return vis.set.has(a.loc);
 }
-export const knowsArsenal = (G, viewer, o) => o === viewer || G.hasT(viewer, 'sat1') || level(G, viewer, o) >= 30;
+export const knowsArsenal = (G, viewer, o) => o === viewer || (G.hasT(viewer, 'sat1') && spaceUp(G, viewer)) || level(G, viewer, o) >= 30;
 
 export function fundProblem(G, a, b) { if (a === b) return 'That is you'; if (G.S.nations[a].money < NET_COST) return `Needs $${NET_COST}B`; if (level(G, a, b) >= 100) return 'The network is as large as it can get'; return null; }
 // funding: +12 network over the next days (paid now)
