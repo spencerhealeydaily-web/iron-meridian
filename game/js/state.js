@@ -175,7 +175,8 @@ export function addLog(S, kind, msg, extra) { S.log.push({ t: S.t, kind, msg, ..
 // Loading a save from a newer build than this one is refused rather than guessed at.
 export const MIGRATIONS = {
   // v1 → v2 (v0.55): scenarios, achievements, statistics, chronicle
-  1: S => { S.scn ||= { year: 2026, tension: 'normal' }; S.start ||= Date.UTC(2026, 11, 3); S.tally ||= {}; S.ach ||= {}; S.stats ||= { battles: 0 }; },
+  1: S => { S.scn ||= { year: 2026, tension: 'normal' }; S.start ||= Date.UTC(2026, 11, 3); S.tally ||= {}; S.ach ||= {}; S.stats ||= { battles: 0 };
+    if (S.mkt?.p) { const f = { steel: 0.0015 / 0.03, oil: 0.003 / 0.04, uranium: 0.04 / 0.6 }; for (const k of Object.keys(f)) { if (S.mkt.p[k] != null) S.mkt.p[k] *= f[k]; if (S.mkt.h?.[k]) S.mkt.h[k] = S.mkt.h[k].map(x => +(x * f[k]).toFixed(5)); } } }, // world prices were rescaled in the balance pass
 };
 export function migrateState(S) {
   if (!S || !Array.isArray(S.nations) || !S.prov) return { ok: false, reason: 'not a saved world' };

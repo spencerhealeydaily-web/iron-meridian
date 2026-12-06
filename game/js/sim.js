@@ -35,6 +35,8 @@ export const PRICE_T = [0, 1, 0.9, 0.6, 0.4, 0.25];
 const NB = BLD_ORDER.length;
 
 // G = { W, S, rnd, warSet, notify(fn) }
+// Balance (tools/balance.mjs): with the default 12% development budget, rich nations grow about 2.5% a year and poor ones 6-8%
+export const GROWTH_K = 0.11, BASE_GROWTH = 0.012;
 export function makeG(W, S) {
   { const m = migrateState(S); if (!m.ok) throw new Error(m.reason); } setStart(S.start);
   const G = { W, S, rnd: rng(S), warSet: new Set(), listeners: [], btl: new Set(), btlT: new Map() };
@@ -281,6 +283,17 @@ export function mergeAt(G, nat, loc) {
   G.S.armies = G.S.armies.filter(a => a.u.length);
 }
 
+// Foreign aid (balance pass): friends of an invaded nation send money each week, unless they are friends of the invader too
+export function warAid(G) {
+  const { S, W } = G; S.aid ||= {};
+  for (const w of S.wars) for (const [v, x] of [[w[0], w[1]], [w[1], w[0]]]) {
+    if (!S.nations[v].alive || !W.coreProvs[v].some(p => S.prov.o[p] === x)) continue; // only nations whose homeland the enemy holds
+    let tot = 0;
+    for (let j = 0; j < W.N; j++) { const m = S.nations[j]; if (j === v || j === x || j === S.player || !m.alive || atWar(G, j, v) || m.money < 10 || op(G, j, v) < 25 || op(G, j, x) > 0) continue; const amt = Math.min(1, m.money * 0.004); m.money -= amt; S.nations[v].money += amt; tot += amt; }
+    if (tot > 0) { const k = v + '|' + x; if (!S.aid[k]) addNews(S, { kind: 'war', a: v, head: `Foreign aid flows to ${nm(G, v)}`, text: `Friendly governments are sending money and arms to help ${nm(G, v)} resist ${nm(G, x)}.` }); S.aid[k] = (S.aid[k] || 0) + tot; if (v === S.player) addLog(S, 'diplo', `Foreign aid this week: $${tot.toFixed(1)}B from friendly governments.`); }
+  }
+}
+
 // ---------- diplomacy actions ----------
 export function declareWar(G, a, b, reason) {
   const { S, W } = G; if (a === b || atWar(G, a, b) || !S.nations[b].alive) return;
@@ -291,6 +304,7 @@ export function declareWar(G, a, b, reason) {
   for (let j = 0; j < W.N; j++) if (j !== a && j !== b) addOp(G, j, a, brokeNap ? -20 : -8);
   addLog(S, 'war', `${nm(G, a)} declared war on ${nm(G, b)}${reason ? ` — ${reason}` : ''}.`, { a, b });
   addNews(S, { kind: 'war', a, b, head: `${nm(G, a)} declares war on ${nm(G, b)}`, text: reason ? `${nm(G, a)} went to war ${reason}.` : '' });
+  { const nb = S.nations[b]; if (!(nb.mobT > S.t - 24 * 365)) { const pop = W.coreProvs[b].reduce((t, p) => t + (S.prov.o[p] === b ? S.prov.pop[p] : 0), 0); nb.manpower += pop * 0.004 / 1000; nb.mobT = S.t; addLog(S, b === S.player ? 'war' : 'diplo', `${nm(G, b)} orders a general mobilization: ${Math.round(pop * 0.004 / 1000)}k reservists called up.`, { a: b }); } } // balance pass: invaded nations call up their reserves
   emit(G, { type: 'war', a, b }); onAttacked(G, b, a); onWar(G, a, b);
   for (const q of puppetsOf(G, a)) if (q !== b && !atWar(G, q, b)) declareWar(G, q, b, `following ${nm(G, a)} into war`); // puppets follow their master
   for (const q of puppetsOf(G, b)) if (q !== a && !atWar(G, q, a)) declareWar(G, a, q, `as ${nm(G, b)}'s puppet`);
@@ -484,7 +498,7 @@ function combat(G) {
         let d = fire[c] / cnt[c] * UNITS[u.t].def * navalTaken(u, ships) * lvlDef(u);
         const owner = S.prov.o[loc];
         if (atSea) { if (armyDomain(B) === 'land') d *= 1.5; } // a troopship going down takes everyone with it
-        else if (B.o === owner || allied(G, B.o, owner)) d /= 1.1 + 0.15 * getB(S, loc, 'fort');
+        else if (B.o === owner || allied(G, B.o, owner)) d /= (1.1 + 0.15 * getB(S, loc, 'fort')) * (W.provinces[loc].c === W.codes[B.o] ? 1.15 : 1); // defending your own homeland (balance pass)
         if (UNITS[u.t].cls === 'air' && hasT(S.nations[B.o], 'jet2')) d *= 0.8;
         if (assaulting(G, B) && UNITS[u.t].cls !== 'air') d *= 1.5;
         dmg.set(u, (dmg.get(u) || 0) + d); const key = loc + '|' + A.o; dealt.set(key, (dealt.get(key) || 0) + d);
@@ -622,7 +636,7 @@ function daily(G) {
   // supply lines: who is supplied, at what cost, and the hunger of those who are not
   tickDepots(G); dailySupply(G, allied, (S2, p) => getB(S2, p, 'port') > 0);
   updateBlockades(G);
-  if (S.t % (24 * 7) === 0) { weeklyDiplomacy(G); weeklyPolitics(G); weeklyHomeFront(G); weeklyAlarms(G, nukeCtx(G)); weeklyNonProlif(G, nukeCtx(G)); weeklyTechTrade(G); weeklyEvents(G, { emit: ev => emit(G, ev), neighbors: i => neighborsOf(G, i), revolution: i => revolution(G, i) }); recordStats(G); } // blocs, demands, cables, elections: world news
+  if (S.t % (24 * 7) === 0) { weeklyDiplomacy(G); weeklyPolitics(G); weeklyHomeFront(G); weeklyAlarms(G, nukeCtx(G)); weeklyNonProlif(G, nukeCtx(G)); weeklyTechTrade(G); weeklyEvents(G, { emit: ev => emit(G, ev), neighbors: i => neighborsOf(G, i), revolution: i => revolution(G, i) }); recordStats(G); warAid(G); } // blocs, demands, cables, elections: world news
   unDaily(G); // UN votes, ceasefires, sanctions regimes, peacekeeping
   spyDaily(G); // spy networks and covert operations
   cyberDaily(G); // cyber attacks wear off; the AI attacks
@@ -648,7 +662,8 @@ function daily(G) {
     n.money += gross * free - upk[i];
     n.steel += A.steel * wf; n.oil += A.oil * wf - oilUse[i] * (hasT(n, 'energy1') ? 0.7 : 1); n.uranium += A.uranium;
     burn(G, i, gross); use.oil += n._oilCiv || 0; // the civilian economy runs on oil (less with renewables)
-    n.manpower = Math.min(Math.max(n.manpower, A.mpCap), n.manpower + A.mp);
+    const invaded = enemiesOf(G, i).length > 0 && W.coreProvs[i].some(p => S.prov.o[p] !== i && atWar(G, S.prov.o[p], i)); // the homeland is under occupation: national mobilization
+    n.manpower = Math.min(Math.max(n.manpower, A.mpCap), n.manpower + A.mp * (invaded ? 4 : 1));
     const rpMult = (1 + (hasT(n, 'econ2') ? 0.1 : 0) + (hasT(n, 'econ3') ? 0.2 : 0)) * (n.lameDuck > S.t ? 0.9 : 1); // a hostile parliament
     const rpGain = (8 * Math.sqrt(gross * b.res) + A.labs * 1.5 + 0.3) * rpMult * DV.rp * (1 + techFx(n, 'rp'));
     n.rp += rpGain;
@@ -657,8 +672,8 @@ function daily(G) {
     const perCap = A.pop ? A.gdp * 1e6 / A.pop : 0;
     const conv = 1 + 2.5 * Math.max(0, 1 - perCap / 25000);
     const invest = gross * b.dev * (hasT(n, 'dev1') ? 1.4 : 1);
-    const dGdp = invest * 1.5 * Math.pow(conv, 1.5) * 1000 * DV.growth * (1 + techFx(n, 'grow')); // $M of annual GDP added
-    if (A.provs) { const ps = W.provinces.filter(q => S.prov.o[q.id] === i); const wsum = ps.reduce((s, q) => s + 1 + getB(S, q.id, 'infra'), 0); for (const q of ps) S.prov.gdp[q.id] = S.prov.gdp[q.id] * (1 + 0.02 / 365) + dGdp * (1 + getB(S, q.id, 'infra')) / wsum; }
+    const dGdp = invest * GROWTH_K * Math.pow(conv, 1.5) * 1000 * DV.growth * (1 + techFx(n, 'grow')); // $M of annual GDP added (balance pass: real-world growth rates)
+    if (A.provs) { const ps = W.provinces.filter(q => S.prov.o[q.id] === i); const wsum = ps.reduce((s, q) => s + 1 + getB(S, q.id, 'infra'), 0); for (const q of ps) S.prov.gdp[q.id] = S.prov.gdp[q.id] * (1 + BASE_GROWTH / 365) + dGdp * (1 + getB(S, q.id, 'infra')) / wsum; }
     // stability
     const wars = enemiesOf(G, i).length;
     homeFront(G, i, wars); // war weariness, protests

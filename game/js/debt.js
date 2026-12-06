@@ -68,8 +68,10 @@ export function debtDaily(G) {
     }
     if (i === S.player) continue;
     // computer nations: borrow when short, take the IMF when broke, repay when flush
-    if (n.money < 1 && !borrowProblem(G, i, Math.min(5, annualGDP(G, i) * 0.05))) borrow(G, i, Math.min(5, annualGDP(G, i) * 0.05));
+    // (balance pass: the trigger was a flat $1B, so every small economy borrowed every day up to its limit)
+    const inc = G._inc?.[i] || 0.01; const amt = Math.min(5, annualGDP(G, i) * 0.02);
+    if (n.money < inc * 2 && (n.money < 0 || (n.debt || 0) < annualGDP(G, i) * 0.3) && !borrowProblem(G, i, amt)) borrow(G, i, amt);
     else if (n.money < 0 && imfOffer(G, i) && G.rnd() < 0.2) acceptIMF(G, i);
-    else if (n.debt > 0 && n.money > (G._inc?.[i] || 0) * 60) repay(G, i, n.money * 0.2);
+    else if (n.debt > 0 && n.money > inc * 30) repay(G, i, n.money * 0.25);
   }
 }

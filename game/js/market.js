@@ -7,7 +7,9 @@ import { OIL } from './data.js';
 import { addLog } from './state.js';
 
 export const GOODS = ['steel', 'oil', 'uranium'];
-export const BASE = { steel: 0.03, oil: 0.04, uranium: 0.6 }; // $B per unit
+// $B per unit. Balance pass (v0.56): prices were ~10-20x too high, so big producers earned two to four times their GDP
+// selling surplus stock. Now Russia's oil sales are worth about $0.7B a day, close to its real exports.
+export const BASE = { steel: 0.0015, oil: 0.003, uranium: 0.04 };
 const SPREAD = 0.06;
 const mk = G => (G.S.mkt ||= { p: { ...BASE }, h: { steel: [], oil: [], uranium: [] } });
 export const price = (G, k) => mk(G).p[k] ?? BASE[k];

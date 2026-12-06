@@ -1584,3 +1584,18 @@ Next: Phase 6, starting with the ~150-tech tree view.
     rivalries, a v1 save upgrades and plays on, and newer or invalid saves are refused;
   - UI: `tests/ui/slots.py` (save as, a new Haiti 2033 brink world in its own slot, load
     back, and both listed after a reload).
+
+## 2026-12-06: Session 55, v0.56 balance pass
+
+**Built:**
+- **`tools/balance.mjs`:** a headless harness. I ran more than 12 one-year worlds, including
+  the Brink of war and 2036 scenarios. The table in DESIGN.md "Balance" lists what changed.
+- **Fixes:**
+  - GDP growth is now realistic (3–7% a year instead of 24–73%);
+  - the runaway AI borrowing is fixed;
+  - world prices are rescaled (saves migrate);
+  - AI armies grow slowly in peace and ramp up gradually in war;
+  - invaded nations mobilize, defend better at home and receive foreign aid;
+  - idle AI surpluses go into research and development.
+- **Tests:** both sim scenarios pass. The Haiti feedback note asked whether growth felt too
+  fast: it was, and it is now ~6% a year with default budgets.

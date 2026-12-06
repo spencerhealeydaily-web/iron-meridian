@@ -701,3 +701,33 @@ measured against where your nation began.
 - **AI aggression:** Peaceful, Normal, Aggressive or Warlike (0.5 to 2), stored as the same
   `S.aggr` the Menu slider changes.
 - **Labels:** `scenarioLabel` appears on slots, in the Menu, and in the opening log line.
+
+## Balance
+
+`tools/balance.mjs [days] [seed] [player] [scenario-json]` plays the world headlessly with a
+quiet player nation and prints JSON: wars, peace deals, fallen nations, provinces moved, and
+by income tier the median GDP growth, stability, cash/GDP, army growth and debt/GDP.
+
+**First pass, three seeds, one year each:**
+
+| Problem found | Cause | Change |
+|---|---|---|
+| World GDP +33% a year (poorest tier +73%) | development investment ×1.5, plus 2% base growth | `GROWTH_K` 0.11 and `BASE_GROWTH` 1.2%: rich nations now grow ~3% and poor ones ~6% |
+| 37 of 38 poorest nations deep in debt (84% of GDP), 4–5 defaults and 7 IMF programmes a year | the AI borrowed whenever its treasury was below a flat $1B | borrows only when short relative to income (and below 30% debt/GDP unless broke); repays sooner. Now ~1 default and 1 IMF programme a year |
+| Big producers earned 2–4× their GDP selling stock (Russia +$14B a day) | world prices ~10–20× too high | prices: steel $1.5M, oil $3M, uranium $40M a unit; saves are rescaled in the v1→v2 migration |
+| AI armies never changed in peacetime, then tripled in a month at war | recruitment only when threatened, up to 6 units a day | peacetime: a slow trickle (≤4% of income on upkeep). War: 1 unit a day, or 3 when the homeland is invaded |
+| Ukraine fell to Russia in 30–60 days in every run | defenders had no reserves, money or home advantage | general mobilization (+0.4% of population on attack, manpower ×4 while occupied), +15% defence on home soil, weekly aid from friends of the victim (up to $1B each) |
+| AI treasuries piled up (Russia $1.4T after a war) | nothing to spend on | a peacetime surplus above 40 days' income goes into research and development |
+
+**Result (normal tension):**
+- 0–2 wars a year, most ending in peace;
+- no nation destroyed in most runs;
+- stability steady, and about one revolution, one default and one IMF programme a year.
+
+"Brink of war" with Warlike AI is deliberately dramatic: five wars and four or five fallen
+nations in the first year.
+
+**Units:** a value-per-cost check (offence × durability over money, resources, manpower and
+half a year's upkeep) left the unit table unchanged. Militia and drones are cheap but limited
+by manpower or spent in use, and the air and air-defence units are priced for their own
+roles.

@@ -104,6 +104,6 @@ before starting any item here.
 - [x] Multiple save slots and a scenario editor (start from a different year or tension level)
 
 ## Ongoing (do between phases)
-- [ ] Balance pass: run headless simulations and tune unit stats, economy, and AI aggression
+- [x] Balance pass: run headless simulations and tune unit stats, economy, and AI aggression
 - [ ] Bug bash from FEEDBACK.md
 - [x] Save format migration and versioning

@@ -31,7 +31,7 @@ export function aiDaily(G, i) {
   const { S, W } = G; const n = S.nations[i]; if (!n.alive) return;
   const enemies = enemiesOf(G, i); const war = enemies.length > 0;
   const income = dailyIncome(G, i) || 0.001;
-  n.budget = war ? { res: 0.08, dev: 0.05, wel: 0.08 } : { res: 0.12, dev: 0.15, wel: 0.08 };
+  n.budget = war ? { res: 0.08, dev: 0.05, wel: 0.08 } : n.money > income * 40 ? { res: 0.25, dev: 0.3, wel: 0.1 } : { res: 0.12, dev: 0.15, wel: 0.08 }; // a big treasury in peacetime goes into research and development (balance pass)
   const myStr = nationStrength(G, i);
   const myProvs = []; for (let p = 0; p < W.P; p++) if (S.prov.o[p] === i) myProvs.push(p);
   if (!myProvs.length) return;
@@ -40,14 +40,16 @@ export function aiDaily(G, i) {
   let upkeepShare = 0; for (const a of S.armies) if (a.o === i) for (const u of a.u) upkeepShare += UNITS[u.t].upkeep; upkeepShare /= income;
   const hostileNb = neighborsOf(G, i).filter(j => op(G, i, j) < -40 || op(G, j, i) < -40);
   const threat = hostileNb.reduce((m, j) => Math.max(m, nationStrength(G, j) / (myStr + 1)), 0);
-  const wantArmy = war || threat > 0.9;
+  const peaceBuild = !war && threat <= 0.9 && upkeepShare < 0.04 * trait(G, i, 'mil') && G.rnd() < 0.012; // in peacetime, a standing army that grows slowly with the economy (balance pass)
+  const wantArmy = war || threat > 0.9 || peaceBuild;
   const reserve = income * (war ? 2 : 6);
-  let guard = 0;
+  let guard = 0; let raised = 0; const invadedHome = war && W.coreProvs[i].some(p => S.prov.o[p] !== i && enemies.includes(S.prov.o[p]));
+  const maxRaise = invadedHome ? 3 : war ? 1 : 1; // war production ramps up slowly; a nation fighting for its homeland raises more (balance pass)
   while (n.money > reserve && guard++ < 6) {
-    if (wantArmy && upkeepShare < (war ? 0.35 : 0.15) * trait(G, i, 'mil')) { // hawks keep bigger armies
+    if (wantArmy && raised < maxRaise && upkeepShare < (war ? 0.35 : 0.15) * trait(G, i, 'mil')) { // hawks keep bigger armies
       const t = pickUnit(G, i); if (!t) break;
       const p = pickRecruitProv(G, i, t, myProvs); if (p == null) break;
-      if (!recruit(G, i, p, t).ok) break; upkeepShare += UNITS[t].upkeep / income;
+      if (!recruit(G, i, p, t).ok) break; raised++; upkeepShare += UNITS[t].upkeep / income; if (peaceBuild && !war && threat <= 0.9) break; // one unit at a time in peacetime
     } else {
       const choice = pickBuilding(G, i, myProvs); if (!choice) break;
       if (!build(G, i, choice[0], choice[1]).ok) break;

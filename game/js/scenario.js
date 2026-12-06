@@ -43,6 +43,6 @@ export function applyScenario(W, S, scnIn, rnd) {
   const N = W.N; const ix = c => W.cidx[c];
   if (scn.tension === 'detente') for (let j = 0; j < N * N; j++) if (S.op[j] < 0) S.op[j] = Math.round(S.op[j] * 0.35);
   if (scn.tension === 'tense' || scn.tension === 'brink') for (let j = 0; j < N * N; j++) S.op[j] = S.op[j] < 0 ? Math.max(-100, Math.round(S.op[j] * 1.5)) : Math.round(S.op[j] * 0.8);
-  if (scn.tension === 'brink') for (const [a, b, v] of TENSIONS) { const x = ix(a), y = ix(b); if (v <= -80 && x != null && y != null && !S.wars.some(w => (w[0] === x && w[1] === y) || (w[0] === y && w[1] === x))) S.wars.push([x, y]); }
+  if (scn.tension === 'brink') for (const [a, b, v] of TENSIONS) { const x = ix(a), y = ix(b); if (v <= -80 && x != null && y != null && !S.wars.some(w => (w[0] === x && w[1] === y) || (w[0] === y && w[1] === x))) { S.wars.push([x, y]); const d = S.nations[y]; d.manpower += W.coreProvs[y].reduce((t, p) => t + S.prov.pop[p], 0) * 0.004 / 1000; d.mobT = 0; } } // the attacked side has already mobilized
   return scn;
 }
