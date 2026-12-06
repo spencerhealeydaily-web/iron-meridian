@@ -10,6 +10,7 @@ import { peaceDaily, puppetsOf, masterOf } from './peace.js';
 import { initDoctrine, firstUseBlocked, noteUse, doctrineOf, detection, weeklyAlarms, alarmTick, counterforce, raise, rungOf, addSoot, winterFactor, winterDaily, initNPT, startProgram, weeklyNonProlif, armsDaily, capOf } from './nuclear.js';
 import { marketDaily } from './market.js';
 import { debtDaily, underIMF } from './debt.js';
+import { burn, shortageLoss, civOil } from './energy.js';
 import { devEffects, aiPaths, industryDiscount } from './devpath.js';
 import { cyberDaily, setCyberEmitter, cyberIncomeLoss, cyberFire, cyberSpeed } from './cyber.js';
 import { aiDaily, aiOnWarDeclared, aiNuclearResponse } from './ai.js';
@@ -30,6 +31,7 @@ const NB = BLD_ORDER.length;
 export function makeG(W, S) {
   const G = { W, S, rnd: rng(S), warSet: new Set(), listeners: [], btl: new Set(), btlT: new Map() };
   if (!S.op0) S.op0 = S.op.slice();
+  { const K = BLD_ORDER.length, P = W.P, k0 = S.prov.b.length / P; if (k0 !== K && Number.isInteger(k0)) { const b = new Array(P * K).fill(0); for (let p = 0; p < P; p++) for (let j = 0; j < Math.min(k0, K); j++) b[p * K + j] = S.prov.b[p * k0 + j]; S.prov.b = b; } } // saves from before new building kinds
   refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.atWar = (x, y) => atWar(G, x, y); G.unRegime = i => unSanctionLoss(G, i) > 0; G.hasT = (o, t) => hasT(S.nations[o], t); setNavalEmitter(emit); setAirEmitter(emit); setMissileEmitter(emit); initBlocs(G); initLeaders(G); initDoctrine(G); initNPT(G); setSpyEmitter(emit); setCyberEmitter(emit); setPoliticsEmitter(emit); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
   return G;
 }
@@ -626,13 +628,14 @@ function daily(G) {
     let mult = 1 + (hasT(n, 'econ1') ? 0.1 : 0) + (hasT(n, 'econ2') ? 0.1 : 0) + (hasT(n, 'econ3') ? 0.15 : 0);
     const trades = G.S.treaties.filter(t => t.type === 'trade' && (t.a === i || t.b === i)).length;
     mult += Math.min(0.3, trades * 0.03) * (hasT(n, 'dip2') ? 1.5 : 1) * (1 - (S.blk?.[i] || 0)); // blockaded ports carry less trade
-    mult -= blockadeLoss(G, i) + unSanctionLoss(G, i) + cyberIncomeLoss(G, i); mult += DV.income;
+    mult -= blockadeLoss(G, i) + unSanctionLoss(G, i) + cyberIncomeLoss(G, i); mult += DV.income; mult -= shortageLoss(G, i); // energy shortage
     const sanc = (S.sanctions || []).filter(s => s[1] === i).length; mult -= Math.min(0.4, sanc * 0.04);
     for (const e of enemiesOf(G, i)) if (hasT(S.nations[e], 'cyber2')) mult -= 0.1;
     const wf = winterFactor(G); const gross = Math.max(0, A.money * mult * wf); G._inc[i] = gross; // nuclear winter shrinks every economy
     const b = n.budget; const free = Math.max(0, 1 - b.res - b.dev - b.wel);
     n.money += gross * free - upk[i];
     n.steel += A.steel * wf; n.oil += A.oil * wf - oilUse[i] * (hasT(n, 'energy1') ? 0.7 : 1); n.uranium += A.uranium;
+    burn(G, i, gross); use.oil += n._oilCiv || 0; // the civilian economy runs on oil (less with renewables)
     n.manpower = Math.min(Math.max(n.manpower, A.mpCap), n.manpower + A.mp);
     const rpMult = (1 + (hasT(n, 'econ2') ? 0.1 : 0) + (hasT(n, 'econ3') ? 0.2 : 0)) * (n.lameDuck > S.t ? 0.9 : 1); // a hostile parliament
     const rpGain = (8 * Math.sqrt(gross * b.res) + A.labs * 1.5 + 0.3) * rpMult * DV.rp;

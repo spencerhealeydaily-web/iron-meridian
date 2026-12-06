@@ -28,6 +28,7 @@ export function stabParts(G, i, ctx = {}) {
     ['Occupied homeland', -Math.round(occ * 40)], ['Debt crisis', n.money < 0 ? -15 : 0], ['Protests', -Math.min(12, nProt * 3)],
     ['Election mandate', n.mandate > S.t ? 6 : n.lameDuck > S.t ? -6 : 0],
     ['Nuclear winter', winterStab(G)],
+    ['Energy shortage', -Math.round((n.short || 0) * 10)],
     ['Default', n.defaulted > S.t ? -10 : 0], ['IMF austerity', n.imf?.until > S.t ? -4 : 0],
     ['Resource economy', devEffects(G, i, { wars: 0, trades: 0, coastal: 0 }).stab],
   ].filter(([, v]) => v);

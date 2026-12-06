@@ -501,3 +501,13 @@ debt is written off, but it is shut out of the markets for a year and stability 
 - some stability lost to austerity.
 
 Computer nations borrow when short, accept the IMF when broke, and repay when flush.
+
+**Energy.** Every economy burns oil in proportion to its output: 0.6 units per $1B a day.
+Renewables and nuclear power cover part of that demand:
+- Renewable Grid +10%, Grid Storage +10%, Next-Generation Nuclear +15%;
+- Wind and Solar farms (a building) up to +50% more, scaled to the size of the country;
+- 90% at most in all.
+
+A nation that runs out of oil has an energy shortage: up to −20% output and −10 stability.
+It lasts until oil is bought or produced. Oil-importing computer nations buy on the market
+and build farms.

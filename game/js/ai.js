@@ -190,6 +190,7 @@ function pickBuilding(G, i, provs) {
   const enemies = enemiesOf(G, i);
   if (enemies.length && r < 0.35) { for (const p of chokePoints(G, i, enemies).slice(0, 4)) if (!canBuild(G, i, p, 'fort') && S.prov.q[p].length < 1) return [p, 'fort']; } // fortify the passes and river lines
   const order = r < 0.45 ? ['industry', 'infra', 'lab', 'hospital'] : r < 0.75 ? ['infra', 'industry', 'hospital'] : r < 0.9 ? ['lab', 'industry'] : ['hospital', 'fort'];
+  if (n.techs.includes('energy1') && (n.flow?.oil ?? 0) < 0 && r < 0.3) order.unshift('renew'); // oil importers build wind and solar
   for (const k of order) for (const p of top) if (!canBuild(G, i, p, k) && S.prov.q[p].length < 1) return [p, k];
   return null;
 }

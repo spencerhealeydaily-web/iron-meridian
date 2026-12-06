@@ -848,6 +848,16 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const p = W.coreProvs[b].find(q => S.prov.o[q] === b); check(/IMF/.test(canRecruit(G, b, p, 'infantry') || ''), 'no recruitment under an IMF programme');
   nb.imf = null; n.defaulted = 0; n.debt = 0; nb.debt = 0;
 }
+// energy: the economy burns oil; renewables cut it; running out means a shortage
+{
+  const en = await import('../game/js/energy.js'); const { setB } = await import('../game/js/state.js');
+  const a = W.cidx.JPN; const n = S.nations[a]; const r0 = en.renewShare(G, a); const c0 = en.civOil(G, a, 10);
+  for (const p of W.coreProvs[a].slice(0, 6)) setB(S, p, 'renew', 3); if (!n.techs.includes('energy2')) n.techs.push('energy2');
+  const r1 = en.renewShare(G, a); check(r1 > r0 && en.civOil(G, a, 10) < c0, `wind and solar farms cut Japan's oil need (${Math.round(r0 * 100)}% → ${Math.round(r1 * 100)}% renewable)`);
+  n.oil = 0; en.burn(G, a, 10); check(n.short > 0 && en.shortageLoss(G, a) > 0, `running out of oil causes an energy shortage (output −${Math.round(en.shortageLoss(G, a) * 100)}%)`);
+  n.oil = 1000; en.burn(G, a, 10); check(!n.short, 'buying oil ends the shortage');
+  for (const p of W.coreProvs[a].slice(0, 6)) setB(S, p, 'renew', 0);
+}
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;
 console.log(`${days} days in ${ms} ms (${(ms / days).toFixed(1)} ms/day)`);

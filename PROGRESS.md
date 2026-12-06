@@ -1389,3 +1389,22 @@ checkpoint, the Phase 4 nuclear strategy tasks, and Phase 5's market, developmen
 debt). The full sim, terrain and UI suites pass, at about 150–190 ms per game day.
 
 **Next:** Energy transition, then Sanctions 2.0, then the economy checkpoint.
+
+## 2026-12-06: Session 47, v0.45 energy transition
+
+**Built** (`game/js/energy.js`):
+- **Civilian oil demand** `civOil` = gross × 0.6 × (1 − renewable share), burned daily
+  after income and added to world oil demand.
+- **Renewable share:** research (the existing Renewable Grid, plus new Grid Storage
+  `energy2` and Next-Generation Nuclear Power `energy3`) and a new **Wind and Solar**
+  building (`renew`, needs Renewable Grid). Farms count relative to the number of
+  provinces, adding up to 50%; the total is capped at 90%.
+- **Shortage** (`n.short`): up to −20% income and −10 stability (a stability part); it ends
+  when oil is available again. The player gets log warnings.
+- **Save migration:** building arrays are re-strided in `makeG` when new building kinds
+  appear, so older saves keep their buildings.
+- **AI:** oil importers with Renewable Grid build farms.
+- **Nation tab:** an Energy section with the renewable share bar, oil burned per day, how
+  long the stock lasts, and a shortage warning.
+- **Tests:** farms cut Japan's oil need; running dry causes a shortage; buying oil ends it.
+  The UI test checks the Energy section.

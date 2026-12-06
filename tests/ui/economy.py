@@ -24,6 +24,7 @@ async def main():
         await pg.evaluate("() => window.__im.ui.openTab('nation')"); await pg.wait_for_timeout(200)
         await pg.click('#drawer [data-act=borrow]'); await pg.wait_for_timeout(200)
         owed = await pg.evaluate("() => window.__im.G.S.nations[window.__im.G.S.player].debt || 0"); print('debt', debt, 'borrowed', round(owed, 1))
+        en = await pg.evaluate("() => [...document.querySelectorAll('#drawer .sec')].find(s => s.innerText.startsWith('Energy'))?.innerText.split('\\n').slice(0, 4)"); print('energy', en)
         print('market', mk); print('sparklines', spark); print('toast', toasts)
         print('OK' if mk and spark and toasts and cur == 'techhub' and owed > 0 else 'MISMATCH'); print('ERRORS', errs); await b.close()
 asyncio.run(main()); srv.terminate()

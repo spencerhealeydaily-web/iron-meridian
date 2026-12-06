@@ -43,6 +43,7 @@ export const BUILDINGS = {
   airbase:  { name: 'Air Base',        desc: 'Build and base aircraft and drones',      cost: 0.8, days: 4 },
   port:     { name: 'Naval Port',      desc: 'Build naval groups and submarines',       cost: 0.8, days: 4, coast: true },
   silo:     { name: 'Missile Silo',    desc: 'Hardened launch site for strategic missiles', cost: 2.0, days: 6, tech: 'icbm' },
+  renew:    { name: 'Wind and Solar',  desc: 'Covers part of the nation\'s energy demand: less oil to buy', cost: 0.7, days: 4, tech: 'energy1' },
 };
 export const BLD_ORDER = Object.keys(BUILDINGS);
 
@@ -98,7 +99,9 @@ export const TECHS = [
   { id: 'econ2',   br: 'Economy', name: 'Semiconductors',        cost: 110, req: ['econ1'], eff: 'Money +10%, RP +10%' },
   { id: 'econ3',   br: 'Economy', name: 'AI Industry',           cost: 300, req: ['econ2'], eff: 'Money +15%, RP +20%' },
   { id: 'logi1',   br: 'Economy', name: 'Logistics Networks',    cost: 50,  req: [],        eff: 'Land movement +15%' },
-  { id: 'energy1', br: 'Economy', name: 'Renewable Grid',        cost: 80,  req: ['econ1'], eff: 'Oil need −30%; +oil output' },
+  { id: 'energy1', br: 'Economy', name: 'Renewable Grid',        cost: 80,  req: ['econ1'], eff: 'Unlocks Wind and Solar farms; 10% of energy from renewables; military oil need −30%' },
+  { id: 'energy2', br: 'Economy', name: 'Grid Storage',          cost: 130, req: ['energy1'], eff: 'Batteries smooth the grid: +10% of energy from renewables' },
+  { id: 'energy3', br: 'Economy', name: 'Next-Generation Nuclear Power', cost: 200, req: ['energy2'], eff: 'Small modular reactors: +15% of energy without oil' },
   { id: 'dev1',    br: 'Economy', name: 'Development Banks',     cost: 25,  req: [],        eff: 'Development budget +40% effective' },
   // Medicine
   { id: 'med1',    br: 'Medicine', name: 'Field Hospitals',      cost: 25,  req: [],        eff: 'All troops heal +2%/day anywhere' },
