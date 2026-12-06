@@ -6,6 +6,7 @@ import { supplyMapCached } from './supply.js';
 import { workProblem, startWork } from './works.js';
 import { setMission, missionProblem, clearMission, airRange } from './airwar.js';
 import { aiMissiles } from './missiles.js';
+import { upgradeArmy, upgradeProblem } from './upgrade.js';
 import { trait, leaderOf } from './personality.js';
 import { guarded } from './un.js';
 import { aiTerms, masterOf } from './peace.js';
@@ -114,6 +115,7 @@ export function aiDaily(G, i) {
   } else {
     // bring armies home, merge
     for (const a of mine) if (!a.path.length && S.prov.o[a.loc] !== i && armyDomain(a) === 'land') moveArmy(G, a, n.cap, { quiet: true, noSea: true, seaFallback: true });
+    if (n.money > 30 && G.rnd() < 0.2) for (const a of mine) if (!upgradeProblem(G, a) && G.rnd() < 0.3) upgradeArmy(G, a); // refit the army in peacetime
     // repair blown bridges at home with whatever engineers are around
     for (const a of mine) { if (a.path.length || !a.u.some(u => u.t === 'engineer')) continue; for (const e of W.edges[a.loc]) if (e.blown && S.prov.o[e.to] === i && !workProblem(G, i, a.loc, e.to, 'bridge')) { startWork(G, i, a.loc, e.to, 'bridge'); break; } }
     if (G.rnd() < 0.2) for (const p of new Set(mine.map(a => a.loc))) mergeAt(G, i, p);

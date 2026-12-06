@@ -865,7 +865,8 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const p0 = W.coreProvs[a].reduce((t, p) => t + S.prov.pop[p], 0); pp.popWeekly(G, { winter: 1, neighbors: i => [] }); const p1 = W.coreProvs[a].reduce((t, p) => t + S.prov.pop[p], 0);
   check(p1 > p0, `a poor nation's population grows (${W.countries[W.codes[a]].name} +${Math.round(p1 - p0).toLocaleString()} in a week)`);
   // refugees: a battle in a border province sends civilians abroad; they go home after the war
-  const o = W.cidx.UKR; const h = (await import('../game/js/ai.js')).neighborsOf(G, o).find(j => j !== P && S.nations[j].alive && !atWar(G, j, o)) ?? W.cidx.POL; /* a living neighbour */ const loc = W.coreProvs[o].find(p => S.prov.o[p] === o && W.provinces[p].nb.some(q => S.prov.o[q] === h)) ?? W.coreProvs[o].find(p => S.prov.o[p] === o);
+  const AI = await import('../game/js/ai.js'); let o = null, h = null; for (const c of ['UKR', 'POL', 'DEU', 'FRA', 'ESP', 'ITA', 'TUR', 'IND']) { const x = W.cidx[c]; if (x === P || !S.nations[x].alive || !W.coreProvs[x].some(p => S.prov.o[p] === x)) continue; const y = AI.neighborsOf(G, x).find(j => j !== P && S.nations[j].alive && !atWar(G, j, x)); if (y != null) { o = x; h = y; break; } } /* a living nation with a peaceful neighbour */
+  const loc = W.coreProvs[o].find(p => S.prov.o[p] === o && W.provinces[p].nb.some(q => S.prov.o[q] === h)) ?? W.coreProvs[o].find(p => S.prov.o[p] === o);
   for (const w of [...S.wars]) if (w[0] === h || w[1] === h) sim.makePeace(G, w[0], w[1]); // a host at peace
   S.ref = {}; G.btl = new Set([loc]); const r0 = G.rnd; G.rnd = () => 0.9; for (let d = 0; d < 5; d++) pp.refugeeDaily(G, { neighbors: i => [h] }); G.rnd = r0;
   const inPol = pp.refugeesIn(G, h); check(inPol > 0 && pp.refugeesFrom(G, o) === inPol && pp.refugeeStrain(G, h).cost > 0, `civilians flee to ${W.countries[W.codes[h]].name} (${inPol.toLocaleString()})`);
@@ -882,6 +883,18 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   for (const id of ['inf2', 'inf3', 'fin1', 'fin2']) if (!n.techs.includes(id)) n.techs.push(id);
   check(sim.maxHP(n, 'infantry') > hp0 && D.techFx(n, 'inc') > inc0, `research effects apply (infantry strength ${hp0.toFixed(0)} → ${sim.maxHP(n, 'infantry').toFixed(0)}, income +${Math.round(D.techFx(n, 'inc') * 100)}%)`);
   n.techs = t0;
+}
+// unit upgrades: research raises the ceiling; new units arrive upgraded; old ones are refitted at a cost
+{
+  const up = await import('../game/js/upgrade.js'); const { newArmy } = await import('../game/js/state.js');
+  const Q = W.codes.map((c, i) => i).find(i => S.nations[i].alive && S.prov.o[S.nations[i].cap] === i && !G.btl.has(S.nations[i].cap)); const n = S.nations[Q]; const t0 = [...n.techs]; for (const id of ['inf2', 'inf3']) if (!n.techs.includes(id)) n.techs.push(id);
+  check(up.maxLevel(n, 'infantry') >= 2, `research raises infantry to level ${up.maxLevel(n, 'infantry')}`);
+  const home = S.nations[Q].cap;
+  const a = newArmy(S, Q, home, ['infantry', 'infantry']); n.money += 50; n.steel += 100; const c = up.armyUpgrade(G, a);
+  const r = up.upgradeArmy(G, a); check(r.ok && a.u.every(u => u.lv === up.maxLevel(n, 'infantry')) && c.money > 0, `refitting two infantry costs $${c.money.toFixed(2)}B (${r.msg})`);
+  check(up.lvlAtk(a.u[0]) > 1 && up.lvlDef(a.u[0]) < 1, 'upgraded units hit harder and take less damage');
+  check(!up.upgradeArmy(G, a).ok, 'no further refit until new research');
+  a.u = []; S.armies = S.armies.filter(x => x.u.length); n.techs = t0;
 }
 // long run
 const t2 = Date.now(); advance(G, 24 * days); const ms = Date.now() - t2;

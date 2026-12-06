@@ -537,3 +537,8 @@ generic effects:
 The Research tab opens on a zoomable graph: one band per branch, columns by depth, lines to
 prerequisites. Drag to pan, scroll to zoom, and tap a tech to buy it. A list view is still
 available.
+
+**Unit upgrades.** Research raises the level each unit type can reach, from 0 to 3. Each
+level gives +10% attack and −8% damage taken. New units arrive at the current level, and
+units already in the field can be refitted for a quarter of their price per level. A refit
+must happen in friendly territory and out of battle. Computer nations refit in peacetime.

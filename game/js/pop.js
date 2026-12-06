@@ -19,7 +19,7 @@ export function refugeeStrain(G, i) { const r = refugeesIn(G, i); if (!r) return
 export function refugeeDaily(G, ctx) {
   const { S, W } = G; const H = R(G);
   for (const loc of G.btl) {
-    if (loc >= W.P) continue; const owner = S.prov.o[loc]; const core = W.cidx[W.provinces[loc].c]; const pop = S.prov.pop[loc]; if (pop < 1e4) continue;
+    if (loc == null || loc >= W.P) continue; const owner = S.prov.o[loc]; const core = W.cidx[W.provinces[loc].c]; const pop = S.prov.pop[loc]; if (pop < 1e4) continue;
     const flee = Math.round(pop * 0.015); S.prov.pop[loc] -= flee;
     // safe ground of their own nation (no battle, not occupied), else the most welcoming peaceful neighbour
     const home = W.coreProvs[core].filter(p => S.prov.o[p] === core && !G.btl.has(p)).sort((a, b) => S.prov.pop[b] - S.prov.pop[a])[0];

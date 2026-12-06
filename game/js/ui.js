@@ -15,6 +15,7 @@ import { DOCTRINES, setDoctrine, doctrineOf, resolveAlarm, detection, basing, se
 import { leaderOf } from './personality.js';
 import { PATHS, choosePath, devScale } from './devpath.js';
 import { renewShare, civOil } from './energy.js';
+import { maxLevel, armyUpgrade, upgradeProblem, upgradeArmy } from './upgrade.js';
 import { refugeesIn, refugeesFrom, nationPop, refugeeStrain } from './pop.js';
 import { rating, rate, interestDaily, borrowLimit, borrowProblem, borrow, repay, imfOffer, acceptIMF, underIMF, annualGDP } from './debt.js';
 import { GOODS, price, buyPrice, sellPrice, BASE, capacity, trade, tradeProblem } from './market.js';
@@ -444,8 +445,9 @@ export class UI {
       h += `</div>`;
     }
     h += `<details class="ulist"><summary>Individual units</summary>`;
-    a.u.forEach(u => { const f = u.hp / maxHP(n, u.t); h += `<div class="unit"><span></span><div><b>${esc(UNITS[u.t].name)}</b><div class="hp"><i style="width:${Math.round(f * 100)}%;background:${f > 0.6 ? 'var(--green)' : f > 0.3 ? 'var(--amber)' : 'var(--red)'}"></i></div></div><span class="note">${Math.round(u.hp)}/${Math.round(maxHP(n, u.t))}</span></div>`; });
+    a.u.forEach(u => { const f = u.hp / maxHP(n, u.t); h += `<div class="unit"><span></span><div><b>${esc(UNITS[u.t].name)}</b>${u.lv ? ` <small title="Upgrade level: +${u.lv * 10}% attack, −${u.lv * 8}% damage taken">${'★'.repeat(u.lv)}</small>` : ''}${mine && (u.lv || 0) < maxLevel(n, u.t) ? ' <small class="note">(can upgrade)</small>' : ''}<div class="hp"><i style="width:${Math.round(f * 100)}%;background:${f > 0.6 ? 'var(--green)' : f > 0.3 ? 'var(--amber)' : 'var(--red)'}"></i></div></div><span class="note">${Math.round(u.hp)}/${Math.round(maxHP(n, u.t))}</span></div>`; });
     h += `</details></div>`;
+    if (mine) { const uc = armyUpgrade(this.G, a); if (uc.units) { const w = upgradeProblem(this.G, a); h += `<div class="actions"><button class="mini" data-act="upgrade" ${w ? `disabled title="${esc(w)}"` : ''}>Refit ${uc.units} unit${uc.units > 1 ? 's' : ''} to the latest standard ($${uc.money.toFixed(2)}B, ${Math.ceil(uc.steel)} steel)</button></div>`; } }
     if (mine) {
       h += `<div class="actions"><button class="btn-blue" data-act="move">${isAir(a) ? 'Rebase…' : 'Move…'}</button>${a.path.length ? '<button data-act="stop">Stop</button>' : ''}</div>`;
       if (isAir(a)) {
@@ -533,6 +535,7 @@ export class UI {
     const b = e.target.closest('[data-act]'); if (!b) return; const act = b.dataset.act; const v = this.view; const G = this.G;
     let r;
     switch (act) {
+      case 'upgrade': r = upgradeArmy(G, v.a); sfx(r.ok ? 'build' : 'error'); this.toast(r.msg, !r.ok); this.renderSide(); this.renderTop(); return;
       case 'close': this.close(); return;
       case 'breport': this.battleReport(+b.dataset.id); return;
       case 'build': r = build(G, this.P, v.p, b.dataset.k); break;

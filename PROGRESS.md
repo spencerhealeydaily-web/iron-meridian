@@ -1453,3 +1453,22 @@ Next: Phase 6, starting with the ~150-tech tree view.
 - **Tests:** 147 techs in 8 branches with valid prerequisites; effects apply. New UI test
   `tests/ui/tech_tree.py` (147 nodes, zoom and pan, research from the graph);
   `research_eng.py` uses the list view.
+
+## 2026-12-06: Session 51, v0.48 unit upgrade levels
+
+**Built** (`game/js/upgrade.js`):
+- **Ceilings:** `maxLevel` comes from class research chains (soft: Modern Infantry Kit,
+  Integrated Soldier Systems, Infantry Doctrine II; hard: Composite Armor, Active Protection,
+  Next-Gen Tanks; air: 4.5/5th/6th gen; naval: Aegis-class and its successors) and
+  type-specific chains (artillery, drones, subs, air defense).
+- **Combat:** ×(1 + 0.1 × level) to fire and ÷(1 + 0.08 × level) to damage taken.
+- **Recruits** arrive at the nation's current level.
+- **Refits** (`upgradeArmy`): 25% of money and 20% of steel per level per unit, in friendly
+  land and not in battle. The AI refits in peacetime when it has $30B+.
+- **Army panel:** stars per unit, "(can upgrade)", and a Refit button with its cost and the
+  reason when unavailable.
+- **Test fixes:** the refugee and refit tests choose their nations dynamically (earlier
+  tests can leave Ukraine or Haiti without provinces); `refugeeDaily` guards missing
+  locations.
+- **Tests:** research raises the level; refit cost and levels; stronger units; no
+  double refit. UI test `tests/ui/upgrade.py`.

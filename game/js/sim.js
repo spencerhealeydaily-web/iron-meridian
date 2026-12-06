@@ -12,6 +12,7 @@ import { marketDaily } from './market.js';
 import { debtDaily, underIMF } from './debt.js';
 import { burn, shortageLoss, civOil } from './energy.js';
 import { refugeeDaily, popWeekly } from './pop.js';
+import { maxLevel, lvlAtk, lvlDef, upgradeArmy, upgradeProblem } from './upgrade.js';
 import { devEffects, aiPaths, industryDiscount } from './devpath.js';
 import { cyberDaily, setCyberEmitter, cyberIncomeLoss, cyberFire, cyberSpeed } from './cyber.js';
 import { aiDaily, aiOnWarDeclared, aiNuclearResponse, neighborsOf } from './ai.js';
@@ -408,7 +409,7 @@ function processQueue(G, p, dt = 0) {
     const dom = UNITS[q.id].cls === 'air' ? 'air' : UNITS[q.id].cls === 'naval' ? 'naval' : 'land';
     let ar = S.armies.find(a => a.o === o && a.loc === p && !a.path.length && armyDomain(a) === dom && a.u.length < 12);
     if (!ar) ar = newArmy(S, o, p, []);
-    ar.u.push({ t: q.id, hp: maxHP(S.nations[o], q.id) });
+    ar.u.push({ t: q.id, hp: maxHP(S.nations[o], q.id), lv: maxLevel(S.nations[o], q.id) }); // new units come at today's standard
     if (o === S.player) addLog(S, 'build', `${UNITS[q.id].name} ready in ${pn(G, p)}.`, { p });
   }
 }
@@ -467,12 +468,12 @@ function combat(G) {
       // fire per class
       const fire = [0, 0, 0, 0];
       const t0 = G.btlT.get(loc) ?? S.t; const ships = A.u.some(u => UNITS[u.t].cls === 'naval');
-      for (const u of A.u) { const U = UNITS[u.t]; const eff = (0.5 + 0.5 * u.hp / maxHP(nA, u.t)) * atkMult(nA, u.t) * r * navalFire(G, u, loc, t0); /* submarines ambush */ for (let c = 0; c < 4; c++) fire[c] += U.atk[c] * eff; }
+      for (const u of A.u) { const U = UNITS[u.t]; const eff = (0.5 + 0.5 * u.hp / maxHP(nA, u.t)) * atkMult(nA, u.t) * r * navalFire(G, u, loc, t0) * lvlAtk(u); /* submarines ambush; upgrade level */ for (let c = 0; c < 4; c++) fire[c] += U.atk[c] * eff; }
       const tcls = (B, u) => atSea && armyDomain(B) === 'land' ? 3 : ['soft', 'hard', 'air', 'naval'].indexOf(UNITS[u.t].cls); // troops at sea are targets as ships
       const cnt = [0, 0, 0, 0]; for (const [B, u] of targets) cnt[tcls(B, u)]++;
       for (const [B, u] of targets) {
         const c = tcls(B, u);
-        let d = fire[c] / cnt[c] * UNITS[u.t].def * navalTaken(u, ships);
+        let d = fire[c] / cnt[c] * UNITS[u.t].def * navalTaken(u, ships) * lvlDef(u);
         const owner = S.prov.o[loc];
         if (atSea) { if (armyDomain(B) === 'land') d *= 1.5; } // a troopship going down takes everyone with it
         else if (B.o === owner || allied(G, B.o, owner)) d /= 1.1 + 0.15 * getB(S, loc, 'fort');

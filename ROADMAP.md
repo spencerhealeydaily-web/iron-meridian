@@ -92,7 +92,7 @@ before starting any item here.
 
 ## Phase 6: Research expansion
 - [x] Expand to ~150 techs in 8 branches with visual tree view (zoomable graph)
-- [ ] Unit upgrade levels unlocked by research, with existing units upgraded at a cost
+- [x] Unit upgrade levels unlocked by research, with existing units upgraded at a cost
 - [ ] Tech trading and stealing via espionage
 - [ ] Late tech: AI-assisted command, directed-energy air defense, space assets
 
