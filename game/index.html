@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>War</title>
+<title>War: Citizens</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Black+Ops+One&display=swap" rel="stylesheet">
 <style>
@@ -46,7 +46,7 @@ h1,h2,h3,h4{font-family:"Barlow Condensed",sans-serif;margin:0;line-height:1.05;
 #map:active{cursor:grabbing}
 </style>
 <header id="top">
-  <div class="nat"><i id="natChip"></i><span id="natName">War</span></div>
+  <div class="nat"><i id="natChip"></i><span id="natName">War: Citizens</span></div>
   <div id="res"></div>
   <div id="clock"><span id="date"></span><div class="speed" id="speed"><button data-s="0" title="Pause">II</button><button data-s="0.041666666666666664" title="Real time: 1 game hour per real hour, so a game day lasts a real day">Real</button><button data-s="0.25" title="Quarter speed: 1 game day every 4 real hours">¼x</button><button data-s="1" title="1 game day per real hour">1x</button><button data-s="6" title="6 game days per real hour">6x</button><button data-s="24" title="1 game day every 2½ real minutes">24x</button><button data-s="120" title="1 game day every 30 real seconds">120x</button></div><button id="menuBtn" aria-label="Menu">Menu</button></div>
 </header>
@@ -249,6 +249,7 @@ input[type=search],input[type=number],textarea,select{background:#191a15;border:
 .anylist{border-color:#4b4737;background:#1d1e19}.anylist button{background:transparent;box-shadow:none;border-bottom-color:#33322a}
 .anylist button.on{background:linear-gradient(180deg,#e0b65c,#b18834);color:#1d1a10}.anylist button.on small{color:#3a3016}
 .startbar .go{text-transform:uppercase;letter-spacing:.08em}
+.start h1 .edition{font-family:"Barlow Condensed";font-size:.38em;letter-spacing:.12em;vertical-align:middle;border:1px solid var(--brass2);border-radius:4px;padding:2px 8px;margin-left:8px;text-transform:uppercase}
 .start h3{color:var(--brass);text-transform:uppercase;letter-spacing:.05em;font-size:15px}
 .startbar{position:sticky;bottom:calc(-1 * clamp(18px,3vw,32px));margin:18px calc(-1 * clamp(18px,3vw,32px)) calc(-1 * clamp(18px,3vw,32px));padding:12px clamp(18px,3vw,32px);background:linear-gradient(180deg,rgba(32,33,25,.92),#1d1e18);border-top:1px solid var(--brass2)}
 /* tiles, slots, tension choices, tables */
