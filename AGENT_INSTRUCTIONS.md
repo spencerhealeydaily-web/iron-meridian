@@ -71,3 +71,15 @@ files every session.
   way.
 - **Tone.** Real countries are portrayed neutrally. Personas are game flavor, not claims
   about real leaders.
+
+## Two editions (since 2026-12-07)
+
+- **War**, the classic game, lives on branch `main` and is published to artifact
+  `5fc3542b-1122-4605-90cf-b8348b5065b1`. Core fixes, balance and the nation game go here.
+- **War: Citizens** lives on branch `citizens` and is published to artifact
+  `f776cd15-4346-4d73-810e-9dc788a4be0e`. It is the classic game plus the Citizens layer
+  (CITIZENS.md, ROADMAP Phases 8–15).
+- **Merging:** merge `main` into `citizens` after every change to the classic game, so the
+  edition keeps building on top of it. Never merge `citizens` into `main`.
+- **Data:** each artifact has its own database, so saves and the real-world news feed
+  (`feed/realworld`) are separate. Anything that writes the feed writes both.
