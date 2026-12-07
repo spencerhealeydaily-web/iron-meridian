@@ -32,7 +32,18 @@ async def main():
         await pg.screenshot(path=os.path.join(OUT, 'slots.png'))
         await pg.click('.start [data-slot]'); await pg.wait_for_timeout(1500)
         cont = await pg.evaluate("() => { const {G} = window.__im; return G.W.codes[G.S.player]; }")
+        # delete a world from the start screen (two clicks), then delete the open one from Saved worlds
+        await pg.evaluate("() => window.__im.ui.hooks.newGame()"); await pg.wait_for_timeout(300)
+        await pg.evaluate("() => { const b = [...document.querySelectorAll('.start [data-del]')].at(-1); b.click(); b.click(); }"); await pg.wait_for_timeout(600)
+        after_del = await pg.evaluate("() => document.querySelectorAll('.start .slot').length")
+        dbg = await pg.evaluate("() => ({ modal: document.querySelector('#modal').className, slots: [...document.querySelectorAll('.start [data-slot]')].map(b => b.offsetParent !== null) })"); print('dbg', dbg)
+        await pg.evaluate("() => document.querySelector('.start [data-slot]').click()"); await pg.wait_for_timeout(1500)
+        await pg.evaluate("() => window.__im.ui.menu()"); await pg.click('#modal [data-m=slots]'); await pg.wait_for_timeout(200)
+        open_id = await pg.evaluate("() => window.__im.ui.hooks.slots().active")
+        await pg.click(f'#modal [data-m="del:{open_id}"]'); await pg.wait_for_timeout(150); await pg.click('#modal [data-m=ok]'); await pg.wait_for_timeout(800)
+        back_start = await pg.evaluate("() => !!document.querySelector('.start') && document.querySelectorAll('.start .slot').length")
+        print('after deleting one', after_del, '| after deleting the open world: start screen with', back_start, 'worlds')
         print('slots after save-as', n1, '| bar', bar); print('new world', info); print('slots', names, '| loaded back', back); print('after reload', listed, '| continued', cont)
-        ok = n1 == 2 and info['p'] == 'HTI' and info['wars'] >= 3 and info['scn']['year'] == 2033 and len(names) == 3 and back.startswith('USA 2026') and len(listed) == 3 and cont
+        ok = after_del == 2 and back_start == 1 and n1 == 2 and info['p'] == 'HTI' and info['wars'] >= 3 and info['scn']['year'] == 2033 and len(names) == 3 and back.startswith('USA 2026') and len(listed) == 3 and cont
         print('OK' if ok else 'MISMATCH'); print('ERRORS', errs); await b.close()
 asyncio.run(main()); srv.terminate()

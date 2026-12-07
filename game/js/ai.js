@@ -1,6 +1,7 @@
 // Rule-based AI for all computer nations. Claude-driven reasoning lives in claude.js
 // and layers on top of this for nations engaged with the player.
 import { hasBridge, demolish, isRiver } from './bridges.js';
+import { deployWeights, allocate } from './forces.js';
 import { opProblem, startOp } from './ops.js';
 import { supplyMapCached } from './supply.js';
 import { workProblem, startWork } from './works.js';
@@ -16,7 +17,7 @@ import { UNITS, BUILDINGS, NUKES } from './data.js';
 import { getB, addLog } from './state.js';
 import {
   op, addOp, atWar, allied, hasTreaty, enemiesOf, nationStrength, armyDomain, moveArmy, recruit, build, canRecruit, canBuild,
-  declareWar, makePeace, addTreaty, launchNukes, nukeDelivery, dailyIncome, hasT, nm, mergeAt, maxHP,
+  declareWar, makePeace, addTreaty, launchNukes, nukeDelivery, dailyIncome, hasT, nm, mergeAt, maxHP, splitArmy,
 } from './sim.js';
 
 
@@ -118,8 +119,9 @@ export function aiDaily(G, i) {
       }
     }
   } else {
-    // bring armies home, merge
+    // bring armies home, then keep the garrisons where the threats are (forces.js): a weekly rebalance
     for (const a of mine) if (!a.path.length && S.prov.o[a.loc] !== i && armyDomain(a) === 'land') moveArmy(G, a, n.cap, { quiet: true, noSea: true, seaFallback: true });
+    if ((Math.floor(S.t / 24) + i) % 7 === 0) redeploy(G, i, mine);
     if (n.money > 30 && G.rnd() < 0.2) for (const a of mine) if (!upgradeProblem(G, a) && G.rnd() < 0.3) upgradeArmy(G, a); // refit the army in peacetime
     // repair blown bridges at home with whatever engineers are around
     for (const a of mine) { if (a.path.length || !a.u.some(u => u.t === 'engineer')) continue; for (const e of W.edges[a.loc]) if (e.blown && S.prov.o[e.to] === i && !workProblem(G, i, a.loc, e.to, 'bridge')) { startWork(G, i, a.loc, e.to, 'bridge'); break; } }
@@ -369,4 +371,26 @@ export function ruleEvaluate(G, ai, type) {
     case 'peace': { const w = S.wars.find(w => (w[0] === ai && w[1] === P) || (w[0] === P && w[1] === ai)); const days = w ? (S.t - w[2]) / 24 : 0; return ratio > 1.3 || (days > 15 && o > -70) || (days > 40); }
     default: return o > 30;
   }
+}
+
+// Peacetime deployment: move land formations from over-garrisoned provinces to the threatened borders that
+// need them, a few at a time, so the map shows real garrisons facing real rivals (forces.js deployWeights).
+export function redeploy(G, i, mine) {
+  const { S, W } = G; const ctx = { neighbors: j => neighborsOf(G, j), strength: j => nationStrength(G, j), atWar: (a, b) => atWar(G, a, b), allied: (a, b) => allied(G, a, b) };
+  const land = mine.filter(a => armyDomain(a) === 'land' && !a.path.length && S.prov.o[a.loc] === i && !G.btl.has(a.loc) && !(S.ops || []).some(o => o.army === a.id && !o.done));
+  const total = land.reduce((s, a) => s + a.u.length, 0); if (total < 2) return 0;
+  const want = allocate(deployWeights(G, i, ctx), total, Math.max(3, Math.min(16, Math.ceil(total / 3))));
+  const have = new Map(); for (const a of land) have.set(a.loc, (have.get(a.loc) || 0) + a.u.length);
+  const short = [...want].map(([p, m]) => [p, m - (have.get(p) || 0)]).filter(([, d]) => d > 0).sort((a, b) => b[1] - a[1]);
+  let moves = 0;
+  for (const [p, need] of short) {
+    if (moves >= 3) break;
+    // the most over-garrisoned province gives up formations, keeping what its own plan wants
+    const donors = land.filter(a => a.loc !== p && (have.get(a.loc) || 0) > (want.get(a.loc) || 0)).sort((a, b) => ((have.get(b.loc) || 0) - (want.get(b.loc) || 0)) - ((have.get(a.loc) || 0) - (want.get(a.loc) || 0)));
+    const a = donors[0]; if (!a) break;
+    const spare = Math.min(need, (have.get(a.loc) || 0) - (want.get(a.loc) || 0), a.u.length); if (spare <= 0) continue;
+    const go = spare >= a.u.length ? a : splitArmy(G, a, a.u.map((_, k) => k).slice(0, spare)); if (!go) continue;
+    if (moveArmy(G, go, p, { quiet: true, noSea: true }).ok) { moves++; have.set(a.loc, (have.get(a.loc) || 0) - spare); have.set(p, (have.get(p) || 0) + spare); }
+  }
+  return moves;
 }

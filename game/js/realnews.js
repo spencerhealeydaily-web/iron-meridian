@@ -17,7 +17,8 @@
 //   price     { good, pct }      world price of oil | steel | uranium moves by pct % (-50..+80)
 //   note      {}                 news only
 import { addNews, addLog } from './state.js';
-import { atWar, declareWar, makePeace, addTreaty, hasTreaty, sanction, addOp } from './sim.js';
+import { atWar, declareWar, makePeace, addTreaty, hasTreaty, sanction, addOp, allied } from './sim.js';
+import { OIL } from './data.js';
 
 export const KINDS = ['tension', 'stability', 'economy', 'disaster', 'sanction', 'treaty', 'war', 'peace', 'leader', 'price', 'note'];
 const LEAD_TYPES = ['hawk', 'dove', 'opportunist', 'isolationist'];
@@ -92,7 +93,7 @@ function apply(G, e) {
 
 // bring one real-world item into the game. Effects touching the player wait for a decision unless the player said otherwise.
 export function applyRealItem(G, item) {
-  const { S } = G; const R = realState(G); const out = { applied: [], skipped: [], pending: [] };
+  const { S } = G; const R = realState(G); const out = { applied: [], skipped: [], pending: [], ripples: [] };
   if (!item || !item.id || R.seen.includes(item.id)) return null;
   R.seen.push(item.id); if (R.seen.length > 600) R.seen.splice(0, R.seen.length - 600);
   for (const e of (item.events || []).slice(0, 6)) {
@@ -102,14 +103,65 @@ export function applyRealItem(G, item) {
       if (R.mine === 'never') { out.skipped.push(`${describe(G, e)}: you chose to keep your own nation out of real-world events`); continue; }
       if (R.mine === 'ask') { R.pending.push({ id: item.id + ':' + out.pending.length, item: { id: item.id, headline: item.headline, source: item.source, url: item.url }, e, t: S.t }); out.pending.push(describe(G, e)); continue; }
     }
-    apply(G, e); out.applied.push(describe(G, e));
+    apply(G, e); out.applied.push(describe(G, e)); out.ripples.push(...ripple(G, e, R));
   }
   if (R.pending.length > 20) R.pending.splice(0, R.pending.length - 20);
   R.applied++;
   const first = (item.events || []).flatMap(e => who(G, e))[0];
-  const effects = out.applied.length ? ` In this world: ${out.applied.join('; ')}.` : out.skipped.length && !out.pending.length ? ' This world has gone its own way, so nothing changes here.' : '';
+  const effects = (out.applied.length ? ` In this world: ${out.applied.join('; ')}.` : out.skipped.length && !out.pending.length ? ' This world has gone its own way, so nothing changes here.' : '') + (out.ripples.length ? ` Knock-on effects: ${out.ripples.join('; ')}.` : '');
   addNews(S, { kind: 'real', a: first, head: String(item.headline || 'Real-world news').slice(0, 160), text: `${String(item.summary || '').slice(0, 300)}${effects}${out.pending.length ? ' It involves your nation: your decision is waiting in World news.' : ''}`.trim(), src: String(item.source || '').slice(0, 60), url: /^https:\/\//.test(item.url || '') ? item.url : '', date: item.date || '' });
   if (out.pending.length) addLog(S, 'diplo', `Real-world news involves us: "${String(item.headline).slice(0, 100)}". Decide in World news whether it happens in this world.`);
+  return out;
+}
+
+// ---- knock-on effects ----
+// A real event rarely stays between the countries named. After each direct effect, the ripple spreads:
+//  - allies take sides (tension and war), trade partners feel sanctions and shocks, neighbours feel wars,
+//    disasters and unrest; oil exporters gain and importers lose when the oil price moves; wars between
+//    oil producers lift the price. Ripples are smaller than the event, and the player's own nation is
+//    only touched by a ripple when the player lets real-world news affect it ('auto').
+const allies = (G, i) => G.S.treaties.filter(t => t.type === 'alliance' && (t.a === i || t.b === i)).map(t => t.a === i ? t.b : t.a).filter(j => G.S.nations[j]?.alive);
+const partners = (G, i) => G.S.treaties.filter(t => t.type === 'trade' && (t.a === i || t.b === i)).map(t => t.a === i ? t.b : t.a).filter(j => G.S.nations[j]?.alive);
+const neighbours = (G, i) => { const { W, S } = G; const set = new Set(); for (const p of W.coreProvs[i]) { if (S.prov.o[p] !== i) continue; for (const q of W.provinces[p].nb) { const j = S.prov.o[q]; if (j != null && j !== i && S.nations[j]?.alive) set.add(j); } } return [...set]; };
+const oilOf = (G, i) => OIL[G.W.codes[i]] || 0;
+const shock = (G, i, pct, days) => { const E = (G.S.ev ||= { dis: [] }); (E.real ||= []).push({ i, loss: -pct / 100, until: G.S.t + 24 * days }); };
+function ripple(G, e, R) {
+  const { S } = G; const a = idx(G, e.a), b = idx(G, e.b), n = idx(G, e.n); const out = []; const N = i => nm(G, i);
+  const touch = i => i !== S.player || R.mine === 'auto'; // ripples spare the player unless real news may change their nation
+  const stab = (i, d) => { if (!touch(i)) return; S.nations[i].stab = clamp(S.nations[i].stab + d, 0, 100); };
+  const opn = (x, y, d) => { if (!touch(x)) return; addOp(G, x, y, Math.round(d)); };
+  switch (e.k) {
+    case 'tension': { const d = clamp(e.d, -40, 40); if (Math.abs(d) < 8) break; const ka = allies(G, a), kb = allies(G, b);
+      for (const j of ka) if (j !== b) opn(j, b, d * 0.35); for (const j of kb) if (j !== a) opn(j, a, d * 0.35);
+      if (ka.length + kb.length) out.push(`their allies ${d < 0 ? 'cool toward the other side' : 'warm to it too'} (${[...ka, ...kb].slice(0, 4).map(N).join(', ')}${ka.length + kb.length > 4 ? '…' : ''})`); break; }
+    case 'sanction': { shock(G, b, -2, 120); const tp = partners(G, b).filter(j => j !== a && touch(j)); for (const j of tp) shock(G, j, -0.6, 90); if (touch(a)) shock(G, a, -0.3, 90);
+      for (const j of allies(G, a)) if (j !== b) opn(b, j, -6);
+      out.push(`${N(b)} loses 2% of output for four months; ${tp.length ? `its trade partners (${tp.slice(0, 3).map(N).join(', ')}${tp.length > 3 ? '…' : ''}) lose 0.6%` : 'few partners feel it'}; ${N(a)} pays 0.3% too`); break; }
+    case 'war': { const nb = [...new Set([...neighbours(G, a), ...neighbours(G, b)])].filter(j => j !== a && j !== b);
+      for (const j of nb) { stab(j, -2); if (touch(j)) shock(G, j, -1, 60); }
+      for (const j of [...partners(G, a), ...partners(G, b)]) if (touch(j)) shock(G, j, -0.5, 60);
+      for (const j of allies(G, b)) if (j !== a) opn(j, a, -15); for (const j of allies(G, a)) if (j !== b) opn(j, b, -10);
+      const oil = oilOf(G, a) + oilOf(G, b); if (oil >= 5 && S.mkt?.p?.oil != null) { S.mkt.p.oil *= 1 + Math.min(0.25, oil / 60); out.push(`oil jumps ${Math.round(Math.min(25, oil * 100 / 60))}%: both are producers`); }
+      out.push(`neighbours (${nb.slice(0, 4).map(N).join(', ')}${nb.length > 4 ? '…' : ''}) lose 1% of output and some stability; allies line up`); break; }
+    case 'peace': { const nb = [...new Set([...neighbours(G, a), ...neighbours(G, b)])].filter(j => j !== a && j !== b); for (const j of nb) stab(j, 1);
+      if (oilOf(G, a) + oilOf(G, b) >= 5 && S.mkt?.p?.oil != null) { S.mkt.p.oil *= 0.94; out.push('oil eases 6%'); }
+      for (const j of [...partners(G, a), ...partners(G, b)]) if (touch(j)) shock(G, j, 0.4, 90);
+      out.push('neighbours breathe easier and trade picks up'); break; }
+    case 'economy': { const pct = clamp(e.pct, -10, 5); if (Math.abs(pct) < 1.5) break; const days = Math.round(clamp(e.days || 30, 7, 365));
+      const tp = partners(G, n).filter(touch), nb = neighbours(G, n).filter(j => touch(j) && !tp.includes(j));
+      for (const j of tp) shock(G, j, pct * 0.25, days); for (const j of nb) shock(G, j, pct * 0.12, days);
+      if (tp.length + nb.length) out.push(`it spills over to trade partners (${(pct * 0.25).toFixed(1)}%) and neighbours (${(pct * 0.12).toFixed(1)}%)`); break; }
+    case 'disaster': { const nb = neighbours(G, n).filter(touch); for (const j of nb) { shock(G, j, -0.3, 30); if (S.op[j * G.W.N + n] > 20) opn(n, j, 4); }
+      if (oilOf(G, n) >= 6 && S.mkt?.p?.oil != null) { S.mkt.p.oil *= 1.05; out.push('oil output is disrupted: +5%'); }
+      out.push('supply chains next door are disrupted; friends send help'); break; }
+    case 'stability': { const d = clamp(e.d, -15, 10); if (d > -6) break; for (const j of neighbours(G, n)) stab(j, -1); out.push('unrest worries the neighbours'); break; }
+    case 'leader': { const t = S.nations[n].lead?.type; const nb = neighbours(G, n);
+      if (t === 'hawk') for (const j of nb) opn(j, n, -6); if (t === 'dove') for (const j of nb) opn(j, n, 5);
+      if (t === 'hawk' || t === 'dove') out.push(`neighbours ${t === 'hawk' ? 'grow wary' : 'are reassured'}`); break; }
+    case 'price': { if (e.good !== 'oil') break; const pct = clamp(e.pct, -50, 80); if (Math.abs(pct) < 5) break; let x = 0, m = 0;
+      for (let i = 0; i < G.W.N; i++) { if (!S.nations[i].alive || !touch(i)) continue; const o = oilOf(G, i); if (o >= 5) { shock(G, i, Math.min(5, pct * 0.08), 60); x++; } else if (o < 1) { shock(G, i, -Math.min(4, pct * 0.03), 60); m++; } }
+      out.push(`${x} oil exporters ${pct > 0 ? 'gain' : 'lose'} up to ${Math.min(5, Math.abs(pct * 0.08)).toFixed(1)}% of output; ${m} importers ${pct > 0 ? 'lose' : 'gain'} up to ${Math.min(4, Math.abs(pct * 0.03)).toFixed(1)}%`); break; }
+  }
   return out;
 }
 
@@ -118,7 +170,7 @@ export function decidePending(G, id, accept) {
   const R = realState(G); const k = R.pending.findIndex(x => x.id === id); if (k < 0) return null; const x = R.pending.splice(k, 1)[0];
   if (!accept) return { ok: true, msg: `Declined: ${describe(G, x.e)}.` };
   const why = problem(G, x.e); if (why) return { ok: false, msg: `Can't happen now: ${why}.` };
-  apply(G, x.e); addNews(G.S, { kind: 'real', head: `${String(x.item.headline).slice(0, 120)}`, text: `You let it happen in this world: ${describe(G, x.e)}.`, src: x.item.source || '', url: x.item.url || '' });
+  apply(G, x.e); const rip = ripple(G, x.e, { ...R, mine: 'auto' }); addNews(G.S, { kind: 'real', head: `${String(x.item.headline).slice(0, 120)}`, text: `You let it happen in this world: ${describe(G, x.e)}.${rip.length ? ` Knock-on effects: ${rip.join('; ')}.` : ''}`, src: x.item.source || '', url: x.item.url || '' });
   return { ok: true, msg: `Done: ${describe(G, x.e)}.` };
 }
 

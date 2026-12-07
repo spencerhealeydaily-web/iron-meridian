@@ -1,6 +1,7 @@
 // Game state creation, derived caches, save/load. No DOM.
 import { edgeRule } from './terrain.js';
 import { applyScenario, scenarioLabel } from './scenario.js';
+import { startingForces, deployWeights, allocate } from './forces.js';
 import { VERSION, UNITS, MIL_PCT, PPP, TECH_TIER, TECH_EXTRA, TECH_TERRAIN, TECH_BY_ID, NUKES, NATO, CSTO, EU, EXTRA_ALLIANCES, EXTRA_TRADE, TENSIONS, BLD_ORDER, PERSONA } from './data.js';
 
 export let START_DATE = Date.UTC(2026, 11, 3); // game day 0 = 3 Dec of the scenario's start year (2026 by default)
@@ -111,31 +112,36 @@ export function createGame(W, playerCode, seed = Date.now() % 1e9, scn = null) {
     if (n.warheads) setB(S, cap, 'silo', 1);
   }
 
-  // starting militaries
+  // starting militaries: approximate real orders of battle (forces.js), deployed where each nation's threats are
+  const pools = [];
   for (let i = 0; i < N; i++) {
     const code = W.codes[i], c = W.countries[code], n = S.nations[i];
     const gdpB = (c.gdp || 50) / 1000;
     const mil = gdpB * (MIL_PCT[code] ?? 1.4) / 100 * (PPP[c.income] || 2);
-    let count = Math.max(1, Math.min(70, Math.round(Math.sqrt(mil) * 2.4)));
-    const pool = [];
+    const fallback = Math.max(1, Math.min(70, Math.round(Math.sqrt(mil) * 2.4)));
     const has = t => !UNITS[t].tech || n.techs.includes(UNITS[t].tech);
     const coastal = W.coreProvs[i].some(id => W.provinces[id].coast);
-    const mix = n.tier <= 2 ? { infantry: 4, mech: 3, armor: 2, artillery: 2, airdef: 1.5, fighter: 1.5, drone: 1, navy: coastal ? 1.2 : 0, sub: coastal ? 0.5 : 0, carrier: coastal ? 0.25 : 0, sof: 0.5, bomber: 0.3 }
-      : n.tier === 3 ? { infantry: 6, mech: 2, armor: 2, artillery: 2, airdef: 1, fighter: 1, drone: 1, navy: coastal ? 0.6 : 0 }
-      : { militia: 3, infantry: 5, artillery: 1, mech: 0.6 };
-    const keys = Object.keys(mix).filter(has).filter(k => mix[k] > 0);
-    const tot = keys.reduce((s, k) => s + mix[k], 0);
-    for (const k of keys) { const m = Math.round(count * mix[k] / tot); for (let j = 0; j < m; j++) pool.push(k); }
-    if (!pool.length) pool.push(has('infantry') && mil > 0.2 ? 'infantry' : 'militia');
-    // place: capital army + border armies
-    const provs = W.coreProvs[i];
-    const border = provs.filter(id => W.provinces[id].nb.some(q => W.provinces[q].c !== code));
-    const spots = [n.cap, ...border.sort((a, b) => W.provinces[b].pop - W.provinces[a].pop).slice(0, 5)];
-    const air = pool.filter(t => UNITS[t].cls === 'air'), sea = pool.filter(t => UNITS[t].cls === 'naval'), land = pool.filter(t => UNITS[t].cls !== 'air' && UNITS[t].cls !== 'naval');
-    const groups = Math.min(spots.length, Math.max(1, Math.ceil(land.length / 6)));
-    for (let g = 0; g < groups; g++) { const part = land.filter((_, k) => k % groups === g); if (part.length) newArmy(S, i, spots[g], part); }
-    if (air.length) newArmy(S, i, n.cap, air);
-    if (sea.length) { const port = provs.find(id => getB(S, id, 'port') > 0) ?? provs.find(id => W.provinces[id].coast); if (port != null) newArmy(S, i, port, sea); }
+    pools[i] = startingForces(code, n.tier, has, coastal, fallback);
+  }
+  const nbOf = i => { const set = new Set(); for (const p of W.coreProvs[i]) for (const q of W.provinces[p].nb) { const j = W.cidx[W.provinces[q].c]; if (j != null && j !== i) set.add(j); } return [...set]; };
+  const ctx = { neighbors: nbOf, strength: i => pools[i].filter(t => UNITS[t].cls !== 'air' && UNITS[t].cls !== 'naval').length, atWar: (a, b) => S.wars.some(w => (w[0] === a && w[1] === b) || (w[0] === b && w[1] === a)), allied: (a, b) => S.treaties.some(t => t.type === 'alliance' && ((t.a === a && t.b === b) || (t.a === b && t.b === a))) };
+  const dist = (p, q) => Math.hypot(W.provinces[p].x - W.provinces[q].x, W.provinces[p].y - W.provinces[q].y);
+  const spread = (cands, k) => { const out = []; for (const p of cands) { if (out.length >= k) break; if (!out.length || out.every(q => dist(p, q) > 60)) out.push(p); } for (const p of cands) { if (out.length >= k) break; if (!out.includes(p)) out.push(p); } return out; };
+  for (let i = 0; i < N; i++) {
+    const n = S.nations[i]; const pool = pools[i]; const provs = W.coreProvs[i]; if (!provs.length) continue;
+    const byType = {}; for (const t of pool.filter(t => UNITS[t].cls !== 'air' && UNITS[t].cls !== 'naval')) (byType[t] ||= []).push(t);
+    const land = []; const order = Object.keys(byType).sort((a, b) => byType[b].length - byType[a].length); while (order.some(t => byType[t].length)) for (const t of order) if (byType[t].length) land.push(byType[t].pop()); // dealt round-robin: every garrison is combined arms
+    const air = pool.filter(t => UNITS[t].cls === 'air'), sea = pool.filter(t => UNITS[t].cls === 'naval');
+    // land: garrisons on the threatened borders, a reserve at the capital
+    const w = deployWeights({ S, W }, i, ctx); const plan = allocate(w, land.length, Math.max(3, Math.min(16, Math.ceil(land.length / 3))));
+    let k = 0; for (const [p, m] of plan) { const part = land.slice(k, k + m); k += m; if (part.length) newArmy(S, i, p, part); }
+    // air: wings split over up to four bases (the capital, then the provinces nearest the threats)
+    if (air.length) { const nb = Math.min(4, Math.max(1, Math.ceil(air.length / 6))); const cands = [n.cap, ...[...w.entries()].sort((a, b) => b[1] - a[1]).map(([p]) => p), ...[...provs].sort((a, b) => S.prov.pop[b] - S.prov.pop[a])];
+      const bases = spread([...new Set(cands)], nb); bases.forEach((p, j) => { if (getB(S, p, 'airbase') < 1) setB(S, p, 'airbase', 1); const part = air.filter((_, x) => x % bases.length === j); if (part.length) newArmy(S, i, p, part); }); }
+    // sea: fleets split over up to three ports far apart (different coasts and seas)
+    if (sea.length) { const coast = provs.filter(id => W.provinces[id].coast).sort((a, b) => (getB(S, b, 'port') - getB(S, a, 'port')) || S.prov.pop[b] - S.prov.pop[a]);
+      const np = Math.min(3, Math.max(1, Math.ceil(sea.length / 5))); const ports = coast.length ? spread(coast, np) : [];
+      ports.forEach((p, j) => { if (getB(S, p, 'port') < 1) setB(S, p, 'port', 1); const part = sea.filter((_, x) => x % ports.length === j); if (part.length) newArmy(S, i, p, part); }); }
   }
   // Haiti: from scratch — a small national police force
   const hti = W.cidx.HTI; if (hti != null) { S.armies = S.armies.filter(a => a.o !== hti); newArmy(S, hti, S.nations[hti].cap, ['militia', 'militia']); }

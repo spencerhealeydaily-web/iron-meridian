@@ -114,7 +114,7 @@ export const CHAPTERS = [
       'Below 35% protests cut city output, and below 20% they become riots. Unstable autocracies risk a coup.',
       '<b>Elections:</b> democracies, yours included, vote every four years. A win brings a mandate; a loss brings a hostile parliament.',
       '<b>World events:</b> earthquakes, hurricanes, floods, droughts and wildfires where they really happen, pandemics that spread until a vaccine arrives, global financial crises, and revolutions in collapsing states.',
-      '<b>The Meridian Chronicle</b> (World news) is a monthly newspaper review of the world. Claude can write it in a period style.'])}` },
+      '<b>The World Chronicle</b> (World news) is a monthly newspaper review of the world. Claude can write it in a period style.'])}` },
   { id: 'real', title: 'Real-world news', body: () => `
     <p>Real headlines can shape your world. Each report becomes a handful of effects: tensions between nations, stability, economic shocks, disasters, sanctions, treaties, wars and ceasefires, changes of government, and commodity prices.</p>
     ${ul(['<b>The daily wire:</b> when it is set up and you are signed in, the game picks up new reports every 15 minutes.',
@@ -135,7 +135,7 @@ export const CHAPTERS = [
 export function handbookHTML(q = '', open = null) {
   const qq = q.trim().toLowerCase();
   const list = CHAPTERS.map(c => ({ c, html: c.body() })).filter(x => !qq || x.c.title.toLowerCase().includes(qq) || x.html.replace(/<[^>]+>/g, ' ').toLowerCase().includes(qq));
-  let h = `<div class="kick">Handbook</div><h2 class="ttl">How Iron Meridian works</h2>`;
+  let h = `<div class="kick">Handbook</div><h2 class="ttl">How War works</h2>`;
   h += `<div class="actions"><button class="btn-blue" data-act="tour">Take the guided tour</button></div>`;
   h += `<input type="search" id="hbq" placeholder="Search the rules" value="${esc(q)}" aria-label="Search the handbook" style="margin-top:10px">`;
   if (!list.length) h += `<p class="note">Nothing matches "${esc(q)}".</p>`;

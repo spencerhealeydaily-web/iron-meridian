@@ -74,7 +74,7 @@ async function readSlot(id) {
 }
 const slotEntry = (id, name) => ({ id, name, code: G.W.codes[G.S.player], gt: G.S.t, t: Date.now(), v: G.S.v, scn: G.S.scn, start: G.S.start, alive: !!G.S.nations[G.S.player]?.alive });
 async function save(force) {
-  if (!G || saving) return; saving = true;
+  if (!G || saving || !active) return; // no slot: the open world was deleted saving = true;
   try {
     G.S.lastReal = Date.now(); const s = await packState(G.S); const t = Date.now(); const id = active;
     try { localStorage.setItem(localKey(id), JSON.stringify({ t, s })); } catch { }
@@ -90,11 +90,14 @@ async function save(force) {
   finally { saving = false; }
 }
 async function deleteSlot(id) {
-  if (id === active) return false;
+  const open = id === active && G;
   slots = slots.filter(x => x.id !== id);
   try { localStorage.removeItem(localKey(id)); } catch { }
   if (store.db) try { await metaRef(id).set({ n: 0, t: Date.now() }); } catch { }
-  await writeIndex(); return true;
+  if (id === active) active = null; // nothing is saved over a deleted world
+  await writeIndex();
+  if (open) { G.S.paused = true; ui?.close(); ui?.openTab(null); showStart('That world was deleted. Continue another one or start a new one.'); }
+  return true;
 }
 const newSlotId = () => { let k = 2; while (slots.some(x => x.id === `s${k}`)) k++; return `s${k}`; };
 // a fresh slot for a new world; when every slot is taken, the oldest one that isn't open is reused
@@ -117,7 +120,7 @@ function attach(S) {
     if (ev.type === 'war') { map?.ownersChanged(); if (ev.b === P) ui?.toast(`${nm(G, ev.a)} declared war on you!`, true); }
     if (ev.type === 'owner') map?.ownersChanged();
     if (ev.type === 'achievement' && !catchingUp) { ui?.toast(`Achievement unlocked: ${ev.name}`); sfx('victory'); }
-    if (ev.type === 'chronicle' && !catchingUp) { ui?.toast(`The Meridian Chronicle: ${ev.month} review is out (World tab)`); if (chronicleAuto()) { const e = chronicles(G).at(-1); chronicleClaude(G, e).then(() => { if (ui?.tab === 'news') { ui._dh = null; ui.renderDrawer(); } }); } }
+    if (ev.type === 'chronicle' && !catchingUp) { ui?.toast(`The World Chronicle: ${ev.month} review is out (World tab)`); if (chronicleAuto()) { const e = chronicles(G).at(-1); chronicleClaude(G, e).then(() => { if (ui?.tab === 'news') { ui._dh = null; ui.renderDrawer(); } }); } }
     if (ev.type === 'nuke-launch' && ev.to === P) ui?.toast(`Incoming nuclear missiles from ${nm(G, ev.a)}!`, true);
     if (ev.type === 'nuke-impact') map?.invalidate();
     if (ev.type === 'alarm') { sfx('siren'); hooks.setSpeed(0); ui?.alarmModal(); } // early-warning alert: the game pauses for the decision
@@ -189,6 +192,7 @@ const hooks = {
 async function begin(code, scn) {
   if (G) await save(); // the world you were playing stays in its slot
   if (G || slots.length) active = claimSlot(); else active = 'main';
+  if (!slots.length && !G) active = 'main';
   const S = createGame(W, code, undefined, scn); attach(S);
   for (let i = 0; i < 24; i++) tick(G); // settle the first day so the economy has figures
   G.S.lastReal = Date.now(); ui.deltas = G.S.flow?.[G.S.player]; ui.refresh();
@@ -214,7 +218,7 @@ async function pullFeed(force) {
 }
 
 function showStart(note) {
-  startScreen(W, { slots: slots.slice().sort((a, b) => b.t - a.t), active, inGame: !!G, note }, (code, scn) => begin(code, scn), async id => {
+  startScreen(W, { slots: slots.slice().sort((a, b) => b.t - a.t), active, inGame: !!G && !!active, note, onDelete: async id => { await deleteSlot(id); if (!(G && !active)) showStart('Deleted.'); } }, (code, scn) => begin(code, scn), async id => {
     if (G && id === active) return; const r = await loadSlot(id); if (!r.ok) { showStart(r.reason); return; }
     if (r.info && r.info.days >= 1) ui.briefing(r.info); else ui.toast(`Welcome back. ${nm(G, G.S.player)} awaits your orders.`);
   });

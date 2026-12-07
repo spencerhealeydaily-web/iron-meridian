@@ -1,6 +1,6 @@
 # Standing instructions for scheduled work sessions
 
-You are continuing development of **Iron Meridian**, a browser grand-strategy game. Each
+You are continuing development of **War** (formerly Iron Meridian), a browser grand-strategy game. Each
 session starts fresh. Everything you know comes from this repo, so read and update these
 files every session.
 

@@ -1,4 +1,4 @@
-# Iron Meridian
+# War
 
 A real-time, never-ending grand strategy game on a real present-day world map. Play as any
 of 186 real nations. You can conquer, trade, threaten, or keep the peace. Foreign leaders

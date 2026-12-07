@@ -5,7 +5,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const TOUR = [
-  { title: 'Welcome to Iron Meridian', text: ui => `You lead <b>${esc(ui.natName())}</b> in a real-time world of 186 real nations. There is no victory screen: grow, ally, deter, conquer or keep the peace for as long as you like. This tour takes about three minutes.` },
+  { title: 'Welcome to War', text: ui => `You lead <b>${esc(ui.natName())}</b> in a real-time world of 186 real nations. There is no victory screen: grow, ally, deter, conquer or keep the peace for as long as you like. This tour takes about three minutes.` },
   { target: '#res', title: 'Your resources', text: () => 'Treasury, troops, steel, oil, uranium, research points and stability, each with its daily change. Hover one for its name. Money pays for everything; stability keeps the country working.' },
   { target: '#clock', title: 'Time', text: () => 'The world runs in real time and keeps going while you are away. <b>1x</b> = one game day per real hour. <b>Real</b> = one game day per real day, in step with reality. Faster speeds skip through quiet times. <b>Space</b> pauses.' },
   { target: '#map', title: 'The map', text: () => 'Drag to pan; scroll or pinch to zoom. Zoom in for provinces, cities, mountain passes and bridges. Tokens are armies: their plate shows the owner\'s colour and their rim your relationship (gold: yours, green: ally, red: enemy).', pad: -60 },

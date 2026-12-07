@@ -12,6 +12,7 @@ import { chronicles, dateline } from './chronicle.js';
 import { SCENARIO_DEFAULT, TENSION, AGGR, scenarioLabel } from './scenario.js';
 import { METRICS, nationStats, ranking, history, growth } from './stats.js';
 import { achProgress } from './achievements.js';
+import { KIT, personnel, aircraftOf, shipsOf, fmtK, troopsOf } from './forces.js';
 import { handbookHTML } from './handbook.js';
 import { Tour, tourSeen } from './tutorial.js';
 import { realState, describe as realDescribe, problem as realProblem, applyRealItem, decidePending } from './realnews.js';
@@ -457,7 +458,7 @@ export class UI {
     if (!seen(this.G, this.P, a)) return `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">Unidentified force · ${esc(nm(this.G, a.o))}</div><h2 class="ttl">Forces in ${esc(pn(this.G, a.loc))}</h2><div>${this.relPill(a.o)}</div><p class="note">Size and make-up unknown. You see foreign forces in detail only near your own ground and armies, with Recon Satellites, or with a spy network of 40+ in ${esc(nm(this.G, a.o))} (Diplomacy → Intelligence).</p><div class="actions"><button data-act="prov" data-p="${a.loc}">Open ${a.loc >= W.P ? 'sea zone' : 'province'}</button></div>`;
     const dom = armyDomain(a); const dest = a.path.length ? a.path[a.path.length - 1] : null;
     let eta = ''; if (dest != null) { const hrs = pathDays(this.G, a, a.path) * 24; eta = hrs < 48 ? `~${Math.max(1, Math.round(hrs))} game hours` : `~${(hrs / 24).toFixed(1)} game days`; }
-    let h = `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">${dom === 'air' ? 'Air wing' : dom === 'naval' ? 'Fleet' : 'Army'} · ${esc(nm(this.G, a.o))}</div><h2 class="ttl">${a.u.length} unit${a.u.length > 1 ? 's' : ''} in ${esc(pn(this.G, a.loc))}</h2>`;
+    let h = `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">${dom === 'air' ? 'Air wing' : dom === 'naval' ? 'Fleet' : 'Army'} · ${esc(nm(this.G, a.o))}</div><h2 class="ttl">${this.sizeLabel(a.u)} in ${esc(pn(this.G, a.loc))}</h2><p class="note">${a.u.length} formation${a.u.length > 1 ? 's' : ''}: ${esc(this.mix(a))}</p>`;
     h += `<div>${this.relPill(a.o)} <span class="pill">${this.G.btl.has(a.loc) ? 'In battle' : dest != null ? `Moving to ${esc(pn(this.G, dest))} · ${eta}` : 'Holding'}</span></div>`;
     if (dom === 'land') { // supply line
       const sp = a.sup ?? 1; const pct = Math.round(sp * 100); const col = sp >= 0.5 ? 'var(--green)' : sp >= 0.25 ? 'var(--amber)' : 'var(--red)';
@@ -469,7 +470,7 @@ export class UI {
     h += `<div class="sec"><h3><span><img class="sym" src="${symbolURL(stackType(a.u), aff, 9)}" alt=""> Composition · ${echelon(a.u.length)}</span></h3>`;
     for (const t of types) {
       const us = a.u.filter(u => u.t === t); const f = us.reduce((q, u) => q + u.hp, 0) / us.reduce((q, u) => q + maxHP(n, u.t), 0); const k = Math.min(take[t] || 0, us.length);
-      h += `<div class="urow"><img class="sym" src="${symbolURL(t, aff)}" alt=""><div><b>${us.length} × ${esc(UNITS[t].name)}</b>${UNITS[t].desc ? `<div class="note">${esc(UNITS[t].desc)}</div>` : ''}<div class="hp"><i style="width:${Math.round(f * 100)}%;background:${f > 0.6 ? 'var(--green)' : f > 0.3 ? 'var(--amber)' : 'var(--red)'}"></i></div></div>`;
+      h += `<div class="urow"><img class="sym" src="${symbolURL(t, aff)}" alt=""><div><b>${us.length} × ${esc(UNITS[t].name)}</b> <small class="note">${esc(this.sizeLabel(us))}</small><div class="note">Each: ${esc(KIT[t] || '')}${UNITS[t].desc ? `. ${esc(UNITS[t].desc)}` : ''}</div><div class="hp"><i style="width:${Math.round(f * 100)}%;background:${f > 0.6 ? 'var(--green)' : f > 0.3 ? 'var(--amber)' : 'var(--red)'}"></i></div></div>`;
       h += mine && a.u.length > 1 ? `<span class="step" title="Units of this type to split off"><button data-act="take" data-t="${t}" data-d="-1" ${k ? '' : 'disabled'} aria-label="Fewer">−</button><b>${k}</b><button data-act="take" data-t="${t}" data-d="1" ${k < us.length ? '' : 'disabled'} aria-label="More">+</button></span>` : `<span class="note">${Math.round(f * 100)}%</span>`;
       h += `</div>`;
     }
@@ -489,7 +490,7 @@ export class UI {
       const mates = S.armies.filter(b => canMerge(a, b, this.G));
       if (mates.length) {
         h += `<div class="sec"><h3>Merge</h3>`;
-        for (const b of mates) h += `<div class="urow"><img class="sym" src="${symbolURL(stackType(b.u), 'friend')}" alt=""><div><b>${b.u.length} unit${b.u.length > 1 ? 's' : ''}</b><div class="note">${esc(this.mix(b))}</div></div><button data-act="mergeone" data-id="${b.id}">Merge in</button></div>`;
+        for (const b of mates) h += `<div class="urow"><img class="sym" src="${symbolURL(stackType(b.u), 'friend')}" alt=""><div><b>${esc(this.sizeLabel(b.u))}</b><div class="note">${esc(this.mix(b))}</div></div><button data-act="mergeone" data-id="${b.id}">Merge in</button></div>`;
         h += `<div class="actions"><button data-act="merge">Merge all ${mates.length + 1} here</button></div></div>`;
       }
       h += this.opsSectionHTML(a);
@@ -544,7 +545,7 @@ export class UI {
     h += `<div class="actions"><button class="btn-blue" data-m="go">Begin operation</button><button data-m="no">Cancel</button></div>`;
     this.modal(h, k => { if (k === 'go') { const r = startOp(this.G, a, to); this.closeModal(); if (!r.ok) { sfx('error'); this.toast(r.msg, true); } else { sfx('order'); this.toast(`Crossing operation under way: about ${days} days`); this.renderSide(); } } if (k === 'no') this.closeModal(); });
   }
-  mix(a) { const c = {}; for (const u of a.u) c[u.t] = (c[u.t] || 0) + 1; return Object.entries(c).map(([t, n]) => `${n} ${UNITS[t].sym}`).join(' · '); }
+  mix(a) { const c = {}; for (const u of a.u) c[u.t] = (c[u.t] || 0) + 1; return Object.entries(c).map(([t, n]) => `${n} ${UNITS[t].name.toLowerCase()}`).join(', '); }
   groupHTML(list) {
     const { S } = this.G; const total = list.reduce((t, a) => t + a.u.length, 0); const moving = list.filter(a => a.path.length).length;
     let h = `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">Selection</div><h2 class="ttl">${list.length} armies · ${total} units</h2>`;
@@ -592,7 +593,7 @@ export class UI {
       case 'split': { const na = splitCounts(G, v.a, v.take || {}); v.take = {}; if (na) { this.toast(`Split off ${na.u.length} unit${na.u.length > 1 ? 's' : ''}`); this.openGroup([v.a, na]); } return; }
       case 'half': { const idx = v.a.u.map((u, i) => i).filter(i => i % 2); const na = splitArmy(G, v.a, idx); if (na) this.openGroup([v.a, na]); return; }
       case 'bytype': { const out = splitByType(G, v.a); this.openGroup(out); return; }
-      case 'mergeone': { const o = G.S.armies.find(x => x.id === +b.dataset.id); if (o && mergeInto(G, v.a, o)) this.toast(`Merged — ${v.a.u.length} units`); this.openArmy(v.a); return; }
+      case 'mergeone': { const o = G.S.armies.find(x => x.id === +b.dataset.id); if (o && mergeInto(G, v.a, o)) this.toast(`Merged: ${this.sizeLabel(v.a.u)}`); this.openArmy(v.a); return; }
       case 'merge': { for (const o of G.S.armies.filter(x => canMerge(v.a, x, G))) mergeInto(G, v.a, o); this.openArmy(v.a); return; }
       case 'gstop': for (const a of this.groupList()) { a.path = []; a.prog = 0; } break;
       case 'gmerge': { const list = this.groupList(); const keep = []; for (const a of list) { if (!G.S.armies.includes(a)) continue; for (const o of list) if (G.S.armies.includes(o) && canMerge(a, o, G)) mergeInto(G, a, o); keep.push(a); } this.openGroup(keep.filter(a => G.S.armies.includes(a))); return; }
@@ -748,7 +749,7 @@ export class UI {
     { const E = activeEvents(G); const items = []; if (E.pan) items.push(`<b>Pandemic</b>: ${esc(E.pan.name)}, in ${E.pan.hit.length} countries${E.pan.hit.includes(this.P) ? ' <b style="color:var(--red)">including yours</b>' : ''}. A vaccine is expected around ${esc(fmtDate(E.pan.vac))}.`); if (finCrisis(G)) items.push(`<b>Global financial crisis</b> until about ${esc(fmtDate(E.fin.until))}: incomes are down and borrowing costs up.`); for (const d of (E.dis || []).filter(d => d.until > S.t).slice(-4)) items.push(`${esc({ quake: 'Earthquake', hurricane: 'Hurricane', flood: 'Floods', drought: 'Drought', wildfire: 'Wildfires' }[d.kind])} recovery in ${esc(W.provinces[d.p].n)} (${esc(nm(G, d.i))})`);
       if (items.length) h += `<div class="sec"><h3>World events</h3>${items.map(x => `<p class="note">${x}</p>`).join('')}</div>`; }
     { const ms = chronicles(G); const k = Math.max(0, Math.min(ms.length - 1, this._chi ?? ms.length - 1)); const e = ms[k];
-      h += `<div class="sec chron"><div class="mast">The Meridian Chronicle</div>`;
+      h += `<div class="sec chron"><div class="mast">The World Chronicle</div>`;
       if (!e) h += `<p class="note">The first monthly review goes to press on the 1st of next month.</p>`;
       else { const v = e.ai || e.rule;
         h += `<div class="chm"><button class="mini" data-act="chi" data-k="${k - 1}" ${k ? '' : 'disabled'}>‹</button><span>${esc(e.month)}${e.ai ? ' · <span class="ai-tag">Written by Claude</span>' : ''}</span><button class="mini" data-act="chi" data-k="${k + 1}" ${k < ms.length - 1 ? '' : 'disabled'}>›</button></div>`;
@@ -804,14 +805,15 @@ export class UI {
   }
   militaryHTML() {
     const { S, W } = this.G; const mine = S.armies.filter(a => a.o === this.P);
-    let h = `<div class="kick">Military</div><h2 class="ttl">${mine.reduce((s, a) => s + a.u.length, 0)} units in ${mine.length} formations</h2>`;
+    const all = mine.flatMap(a => a.u); const landU = all.filter(u => !['air', 'naval'].includes(UNITS[u.t].cls));
+    let h = `<div class="kick">Military</div><h2 class="ttl">${fmtK(personnel(landU))} troops, ${fmtK(aircraftOf(all))} aircraft, ${shipsOf(all)} ships</h2><p class="note">${all.length} formations in ${mine.length} armies, wings and fleets. A formation is a brigade group of thousands of troops, an air wing or a naval group: each lists what it holds.</p>`;
     const en = enemiesOf(this.G, this.P);
     h += `<div class="row"><span>Your strength</span><span>${Math.round(nationStrength(this.G, this.P))}</span></div>`;
     for (const e of en) h += `<div class="row"><span>vs ${esc(nm(this.G, e))}</span><span style="color:var(--red)">${Math.round(nationStrength(this.G, e))}</span></div>`;
     const ops = (S.ops || []).filter(o => o.o === this.P && (!o.done || S.t - o.t0 < 24 * 7));
     if (ops.length) h += `<div class="sec"><h3>Crossing operations</h3>${ops.map(o => this.opCardHTML(o)).join('')}</div>`;
     h += `<div class="sec"><h3>Formations</h3>`;
-    for (const a of mine) h += `<div class="nl" data-act="armyF" data-id="${a.id}"><i style="background:${PLAYER_COLOR}"></i><span>${a.u.length} ${armyDomain(a)} · ${esc(pn(this.G, a.loc))}</span><span class="note">${this.G.btl.has(a.loc) ? 'battle' : a.path.length ? '→ ' + esc(pn(this.G, a.path[a.path.length - 1])) : 'idle'}</span></div>`;
+    for (const a of mine) h += `<div class="nl" data-act="armyF" data-id="${a.id}"><i style="background:${PLAYER_COLOR}"></i><span>${esc(this.sizeLabel(a.u))} · ${esc(pn(this.G, a.loc))}</span><span class="note">${this.G.btl.has(a.loc) ? 'battle' : a.path.length ? '→ ' + esc(pn(this.G, a.path[a.path.length - 1])) : 'idle'}</span></div>`;
     if (!mine.length) h += `<p class="note">No forces. Open one of your provinces to recruit.</p>`;
     return h + `</div>`;
   }
@@ -868,7 +870,7 @@ export class UI {
     h += top.map(x => { const gr = growth(G, key, x.i); return `<tr class="${x.i === P ? 'me' : ''}"><td>${x.rank}</td><td>${esc(nm(G, x.i))}</td><td>${esc(M.fmt(x.v))}</td><td class="${gr == null ? '' : gr >= 0 ? 'up' : 'dn'}">${gr == null ? '—' : `${gr >= 0 ? '+' : ''}${(gr * 100).toFixed(1)}%`}</td></tr>`; }).join('');
     h += `</table><p class="note">Change is since records began${hs.t.length ? ` (${esc(fmtDate(hs.t[0]).replace(/ \d\d:\d\d$/, ''))})` : ''}. Military power counts every unit's strength, scaled by its health.</p></div>`;
     { const pr = achProgress(G); const got = pr.filter(x => x.done).length;
-      h += `<div class="sec"><h3>Achievements <small>${got} of ${pr.length}</small></h3><p class="note">There is no victory screen in Iron Meridian. These are goals measured against where your nation began.</p>`;
+      h += `<div class="sec"><h3>Achievements <small>${got} of ${pr.length}</small></h3><p class="note">There is no victory screen in War. These are goals measured against where your nation began.</p>`;
       for (const cat of [...new Set(pr.map(x => x.a.cat))]) {
         h += `<div class="achc">${esc(cat)}</div>` + pr.filter(x => x.a.cat === cat).sort((a, b) => (b.done - a.done) || (b.cur / b.goal - a.cur / a.goal)).map(x => { const f = Math.max(0, Math.min(1, x.cur / x.goal));
           return `<div class="ach${x.done ? ' done' : ''}"><div class="row"><span><b>${esc(x.a.name)}</b></span><span>${x.done ? `<small>${esc(fmtDate(x.t).replace(/ \d\d:\d\d$/, ''))}</small>` : `<small>${Math.floor(f * 100)}%</small>`}</span></div><small>${esc(x.a.desc)}</small>${x.done ? '' : `<div class="achb"><i style="width:${(f * 100).toFixed(0)}%"></i></div>`}</div>`; }).join('');
@@ -876,6 +878,8 @@ export class UI {
       h += `</div>`; }
     return h;
   }
+  // a force in real terms: troops for armies, aircraft for air wings, ships for fleets
+  sizeLabel(units) { const cls = units.map(u => UNITS[u.t].cls); if (cls.length && cls.every(c => c === 'air')) return `${fmtK(aircraftOf(units))} aircraft`; if (cls.length && cls.every(c => c === 'naval')) return `${shipsOf(units)} ships, ${fmtK(personnel(units))} crew`; return `${fmtK(personnel(units))} troops`; }
   helpHTML() { return handbookHTML(this._hbq || '', this._hbOpen || null); }
   natName() { return this.G.W.countries[this.G.W.codes[this.P]].name; }
   tour() { this.close(); this.openTab(null); (this._tour ||= new Tour(this)).start(); }
@@ -883,7 +887,7 @@ export class UI {
   tourArmy() { this.openTab(null); const a = this.G.S.armies.filter(a => a.o === this.P && a.loc < this.G.W.P).sort((x, y) => y.u.length - x.u.length)[0]; this.close(); if (a) this.map.focus(a.loc, 3); }
   offerTour() {
     if (tourSeen()) return;
-    this.modal(`<h2 class="ttl">New to Iron Meridian?</h2><p>A three-minute guided tour shows you around: resources, time, the map, your armies and the command panels. You can take it any time from the Handbook (book icon) or the Menu.</p><div class="actions"><button class="btn-blue" data-m="ok">Take the tour</button><button data-m="no">Not now</button></div>`, k => { this.closeModal(); if (k === 'ok') this.tour(); else { try { localStorage.setItem('im-tour', 'done'); } catch { } } });
+    this.modal(`<h2 class="ttl">New to War?</h2><p>A three-minute guided tour shows you around: resources, time, the map, your armies and the command panels. You can take it any time from the Handbook (book icon) or the Menu.</p><div class="actions"><button class="btn-blue" data-m="ok">Take the tour</button><button data-m="no">Not now</button></div>`, k => { this.closeModal(); if (k === 'ok') this.tour(); else { try { localStorage.setItem('im-tour', 'done'); } catch { } } });
   }
   logHTML() {
     const S = this.G.S; const P = this.P; const f = this.logFilter;
@@ -1128,7 +1132,7 @@ export class UI {
   slotsModal(msg) {
     const sl = this.hooks.slots(); const W = this.G.W;
     const h = `<h2 class="ttl">Saved worlds</h2><p class="note">Up to ${sl.max} worlds. The world you are playing saves itself every 90 seconds into its own slot. Starting a new game or saving as new takes a fresh slot${sl.list.length >= sl.max ? ', replacing the oldest' : ''}.</p>${msg ? `<p class="note"><b>${esc(msg)}</b></p>` : ''}
-      <div class="slots">${sl.list.map(x => `<div class="slot${x.id === sl.active ? ' on' : ''}"><div><b>${esc(x.name)}</b> <small>${esc(W.countries[x.code]?.name || x.code)}</small><br><small>${esc(scenarioLabel(x.scn))} · day ${Math.floor((x.gt || 0) / 24)} · saved ${esc(new Date(x.t).toLocaleString())}</small></div><span class="actions">${x.id === sl.active ? '<small>Playing</small>' : `<button class="mini btn-blue" data-m="load:${esc(x.id)}">Load</button>`}<button class="mini" data-m="ren:${esc(x.id)}">Rename</button>${x.id === sl.active ? '' : `<button class="mini btn-red" data-m="del:${esc(x.id)}">Delete</button>`}</span></div>`).join('')}</div>
+      <div class="slots">${sl.list.map(x => `<div class="slot${x.id === sl.active ? ' on' : ''}"><div><b>${esc(x.name)}</b> <small>${esc(W.countries[x.code]?.name || x.code)}</small><br><small>${esc(scenarioLabel(x.scn))} · day ${Math.floor((x.gt || 0) / 24)} · saved ${esc(new Date(x.t).toLocaleString())}</small></div><span class="actions">${x.id === sl.active ? '<small>Playing</small>' : `<button class="mini btn-blue" data-m="load:${esc(x.id)}">Load</button>`}<button class="mini" data-m="ren:${esc(x.id)}">Rename</button><button class="mini btn-red" data-m="del:${esc(x.id)}">Delete</button></span></div>`).join('')}</div>
       <div class="row"><input id="slotName" placeholder="Name (optional)" maxlength="40" aria-label="Slot name"></div>
       <div class="actions"><button class="btn-blue" data-m="saveas">Save as new slot</button><button data-m="no">Close</button></div>`;
     this.modal(h, async k => {
@@ -1137,7 +1141,7 @@ export class UI {
       if (k === 'saveas') { await this.hooks.saveAs(nameIn()); return this.slotsModal('Saved into a new slot. You are now playing in it.'); }
       const [a, id] = k.split(':');
       if (a === 'ren') { const n = nameIn(); if (!n) return this.slotsModal('Type a name in the box below first.'); await this.hooks.renameSlot(id, n); return this.slotsModal(); }
-      if (a === 'del') { this.confirm('Delete this saved world?', 'It cannot be recovered.', 'Delete', async () => { await this.hooks.deleteSlot(id); this.slotsModal('Deleted.'); }); return; }
+      if (a === 'del') { const open = id === this.hooks.slots().active; this.confirm('Delete this saved world?', open ? 'This is the world you are playing. It will be deleted for good and you will go back to the start screen.' : 'It will be deleted for good.', 'Delete', async () => { await this.hooks.deleteSlot(id); if (!open) this.slotsModal('Deleted.'); }); return; }
       if (a === 'load') { this.closeModal(); const r = await this.hooks.loadSlot(id); if (!r.ok) this.toast(r.reason, true); }
     });
   }
@@ -1166,9 +1170,9 @@ export function startScreen(W, opts, onPick, onContinue) {
   const tier = c => ({ '1. High income: OECD': 'Developed', '2. High income: nonOECD': 'Wealthy', '3. Upper middle income': 'Emerging', '4. Lower middle income': 'Developing', '5. Low income': 'Fragile' })[W.countries[c].income] || '';
   const gameDate = x => new Date((x.start || Date.UTC(2026, 11, 3)) + Math.floor((x.gt || 0) / 24) * 86400000).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
   const draw = () => {
-    card.innerHTML = `<div class="start"><h1>Iron Meridian</h1><p class="sub">A real-time world of 186 real nations and ${W.provinces.length.toLocaleString()} provinces. No victory screen: conquer, trade, threaten or keep the peace for years. Foreign leaders answer your diplomacy with Claude.</p>
+    card.innerHTML = `<div class="start"><h1>WAR</h1><p class="sub">A real-time world of 186 real nations and ${W.provinces.length.toLocaleString()} provinces. No victory screen: conquer, trade, threaten or keep the peace for years. Foreign leaders answer your diplomacy with Claude.</p>
       ${o.note ? `<p class="note" style="color:var(--red)">${esc(o.note)}</p>` : ''}
-      ${saves.length ? `<div class="sec"><h3>Your worlds</h3><div class="slots">${saves.map(x => `<div class="slot${x.id === o.active ? ' on' : ''}"><div><b>${esc(x.name)}</b> <small>${esc(W.countries[x.code]?.name || x.code)}${x.alive === false ? ' (fallen)' : ''}</small><br><small>${esc(gameDate(x))} · ${esc(scenarioLabel(x.scn))} · saved ${esc(new Date(x.t).toLocaleString())}</small></div>${o.inGame && x.id === o.active ? '<small>Playing</small>' : `<button class="btn-blue" data-slot="${esc(x.id)}">Continue</button>`}</div>`).join('')}</div></div>` : ''}
+      ${saves.length ? `<div class="sec"><h3>Your worlds</h3><div class="slots">${saves.map(x => `<div class="slot${x.id === o.active ? ' on' : ''}"><div><b>${esc(x.name)}</b> <small>${esc(W.countries[x.code]?.name || x.code)}${x.alive === false ? ' (fallen)' : ''}</small><br><small>${esc(gameDate(x))} · ${esc(scenarioLabel(x.scn))} · saved ${esc(new Date(x.t).toLocaleString())}</small></div><span class="actions" style="margin:0;flex-wrap:nowrap">${o.inGame && x.id === o.active ? '<small>Playing</small>' : `<button class="btn-blue" data-slot="${esc(x.id)}">Continue</button>`}<button class="btn-red" data-del="${esc(x.id)}" title="Delete this world" aria-label="Delete ${esc(x.name)}">Delete</button></span></div>`).join('')}</div></div>` : ''}
       <h3 style="margin-top:10px">New world</h3>
       <div class="picks">${featured.map(f => { const C = W.countries[f.c]; return `<button class="pick ${pick === f.c ? 'on' : ''}" data-c="${f.c}"><span class="tag">${f.tag}</span><h2>${esc(C.name)}</h2><p>${esc(f.blurb)}</p><dl><dt>Population</dt><dd>${fmtPop(C.pop)}</dd><dt>GDP</dt><dd>$${fmtB(C.gdp / 1000)}</dd><dt>Provinces</dt><dd>${C.provs}</dd></dl></button>`; }).join('')}</div>
       <div class="sec"><h3>Or lead any nation</h3><input type="search" id="nq" placeholder="Search 186 nations" value="${esc(q)}" aria-label="Search nations"><div class="anylist">${all.filter(c => !q || W.countries[c].name.toLowerCase().includes(q.toLowerCase())).map(c => `<button data-c="${c}" class="${pick === c ? 'on' : ''}"><span>${esc(W.countries[c].name)}</span><small>${tier(c)} · $${fmtB(W.countries[c].gdp / 1000)}</small></button>`).join('')}</div></div>
@@ -1184,7 +1188,8 @@ export function startScreen(W, opts, onPick, onContinue) {
   };
   const redraw = () => { const sc = card.querySelector('.anylist')?.scrollTop; const st = card.scrollTop; draw(); const l = card.querySelector('.anylist'); if (l) l.scrollTop = sc; card.scrollTop = st; };
   card.onclick = e => {
-    const b = e.target.closest('[data-c],[data-act],[data-ten],[data-slot]'); if (!b) return;
+    const b = e.target.closest('[data-c],[data-act],[data-ten],[data-slot],[data-del]'); if (!b) return;
+    if (b.dataset.del) { const x = saves.find(v => v.id === b.dataset.del); if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Delete for good?'; return; } card.onclick = null; m.classList.add('hidden'); o.onDelete?.(b.dataset.del, x); return; }
     if (b.dataset.c) { pick = b.dataset.c; redraw(); return; }
     if (b.dataset.ten) { scn.tension = b.dataset.ten; redraw(); return; }
     if (b.dataset.slot) { card.onclick = null; m.classList.add('hidden'); onContinue(b.dataset.slot); return; }

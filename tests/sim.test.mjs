@@ -300,10 +300,12 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   kit.u = []; S.armies = S.armies.filter(a => a.u.length);
   // an army out of supply in enemy land falls back
   const rus = W.cidx.RUS, ukr = W.cidx.UKR; if (!atWar(G, rus, ukr)) declareWar(G, rus, ukr, 'test'); const deep = pv('Cherkasy'); const od = S.prov.o[deep.id];
-  for (const a of S.armies) if (a.loc === deep.id) a.u = []; S.armies = S.armies.filter(a => a.u.length);
-  S.prov.o[deep.id] = rus; const lost = newArmy(S, rus, deep.id, ['infantry', 'infantry']); lost.sup = 0.1; ai.aiDaily(G, rus);
+  const parked = S.armies.filter(a => a.loc !== deep.id && a.o === ukr && W.provinces[a.loc]?.c === 'UKR'); // realistic garrisons would block the way back: park them for this check
+  for (const a of S.armies) if (a.loc === deep.id) a.u = []; S.armies = S.armies.filter(a => a.u.length && !parked.includes(a));
+  S.prov.o[deep.id] = rus; const lost = newArmy(S, rus, deep.id, ['infantry', 'infantry']); lost.sup = 0.1; G.btl.delete(deep.id); ai.aiDaily(G, rus); // the province was just cleared: no battle there now
   const sm = sp.supplyMap(G, rus); const dest = lost.path.length ? lost.path[lost.path.length - 1] : null;
-  check(dest != null && sm.lvl[dest] >= 0.6, `an out-of-supply army falls back to supplied ground (${dest != null ? W.provinces[dest].n + ' ' + sm.lvl[dest].toFixed(2) : 'stayed'})`);
+  S.armies.push(...parked);
+  check(dest != null && sm.lvl[dest] >= 0.6, `an out-of-supply army falls back to supplied ground (${dest != null ? W.provinces[dest].n + ' ' + sm.lvl[dest].toFixed(2) : 'stayed: ' + deep.nb.map(q => W.provinces[q].n + ':' + W.codes[S.prov.o[q]] + ':' + sm.lvl[q].toFixed(2)).join(' ') + ' u' + lost.u.length + ' in ' + S.armies.includes(lost) + ' btl ' + G.btl.has(deep.id)})`);
   lost.u = []; S.armies = S.armies.filter(a => a.u.length); S.prov.o[deep.id] = od;
   // outnumbered: hold the passes. Nepal at war with China.
   const { armyDomain } = await import('../game/js/sim.js'); const npl = W.cidx.NPL; if (!atWar(G, npl, chn)) declareWar(G, npl, chn, 'test'); const nArm = S.armies.filter(a => a.o === npl && armyDomain(a) === 'land');
@@ -320,9 +322,11 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   const pv = n => W.provinces.find(p => p.n === n); const chn = W.cidx.CHN; const xj = pv('Xinjiang'), xz = pv('Xizang'); const cn = S.nations[chn];
   const FOE = W.cidx.USA; // a power that survives the test whoever the player is (Haiti can be conquered mid-test)
   const war = () => { if (!atWar(G, FOE, chn)) declareWar(G, FOE, chn, 'test'); }; war();
-  const hours = n => { for (let i = 0; i < n; i++) { war(); advance(G, 1); } }; // keep the war going: small nations make peace fast
+  const quietSky = () => { for (const a of S.armies) if (a.o !== FOE && a.o !== chn && atWar(G, chn, a.o) && a.u.some(u => UNITS[u.t].cls === 'air')) a.u = []; S.armies = S.armies.filter(a => a.u.length); }; // only the test's own attackers: other enemies' real air forces stay out
+  const hours = n => { for (let i = 0; i < n; i++) { war(); quietSky(); advance(G, 1); } }; // keep the war going: small nations make peace fast
   cn.steel += 500; cn.oil += 500; cn.money += 100;
-  const clean = () => { for (const a of S.armies) if ((a.loc === xz.id || a.loc === xj.id) && a.o !== chn) a.u = []; S.armies = S.armies.filter(a => a.u.length); };
+  const zone = new Set([xz.id, xj.id, ...W.provinces[xz.id].nb, ...W.provinces[xj.id].nb]); // the realistic Xinjiang and Tibet garrisons would merge into the test armies
+  const clean = () => { for (const a of S.armies) if (zone.has(a.loc)) a.u = []; S.armies = S.armies.filter(a => a.u.length); };
   // 1. bombers within range wreck the depots and the line
   // hostile units go in Qinghai (Chinese territory, legal at war for any player) after clearing its garrison
   const base = pv('Qinghai'); const clearBase = () => { for (const a of S.armies) if (a.loc === base.id && a.o === chn) a.u = []; S.armies = S.armies.filter(a => a.u.length); };
@@ -342,9 +346,10 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   clean(); const a2 = newArmy(S, chn, xj.id, ['armor', 'engineer', 'crane']); const r2 = ops.startOp(G, a2, xz.id);
   let g2 = 0; while (r2.op.stage < 3 && g2++ < 24 * 15) hours(1);
   for (const x of S.armies) if (x.loc === xz.id && x.o === chn && x !== a2) x.u = []; S.armies = S.armies.filter(a => a.u.length); // an empty Tibet for the landing-zone test
-  const lz = newArmy(S, FOE, xz.id, ['infantry', 'infantry', 'infantry', 'armor', 'armor']); hours(30);
-  check(!r2.op.done && /Landing zone/.test(r2.op.wait || ''), 'enemy troops in the landing zone halt reassembly');
-  lz.u = []; S.armies = S.armies.filter(a => a.u.length); hours(30); check(r2.op.done && r2.op.res === 'done', 'once the landing zone is clear, the vehicles reassemble');
+  const lz = newArmy(S, FOE, xz.id, ['infantry', 'infantry', 'infantry', 'armor', 'armor']); const near = new Set([xz.id, ...W.provinces[xz.id].nb]);
+  for (let h = 0; h < 30; h++) { for (const x of S.armies) if (x.o === chn && x !== a2 && near.has(x.loc)) x.u = []; S.armies = S.armies.filter(a => a.u.length || a === a2 || a === lz); hours(1); } // the Tibet garrison stays out of it
+  check(!r2.op.done && /Landing zone/.test(r2.op.wait || ''), `enemy troops in the landing zone halt reassembly (stage ${r2.op.stage}, done ${r2.op.done}, res ${r2.op.res}, wait ${r2.op.wait}, lz ${lz.u.length} at ${W.provinces[lz.loc].n}, a2 ${a2.u.length} at ${W.provinces[a2.loc].n})`);
+  lz.u = []; S.armies = S.armies.filter(a => a.u.length); hours(30); check(r2.op.done && r2.op.res === 'done', `once the landing zone is clear, the vehicles reassemble (stage ${r2.op.stage}, wait ${r2.op.wait}, events ${(r2.op.events || []).map(e => e.kind).join('/')}, dep ${Math.round(r2.op.dep)}, cargo ${r2.op.cargo?.length} a2 ${a2.u.map(u => u.t)} at ${W.provinces[a2.loc].n}, enemy air near: ${S.armies.filter(x => atWar(G, chn, x.o) && x.u.some(u => UNITS[u.t].cls === 'air') && Math.hypot(W.provinces[x.loc].x - xz.x, W.provinces[x.loc].y - xz.y) < 400).map(x => W.codes[x.o] + '@' + W.provinces[x.loc].n + ':' + x.u.map(u => u.t).join('+')).join(' ')}, foes in Xizang: ${S.armies.filter(x => x.loc === xz.id && atWar(G, chn, x.o)).map(x => W.codes[x.o] + x.u.length).join(',')})`);
   // 3. special forces sabotage
   clean(); const a3 = newArmy(S, chn, xj.id, ['armor', 'armor', 'engineer', 'crane']); const r3 = ops.startOp(G, a3, xz.id);
   clearBase(); const sf = newArmy(S, FOE, base.id, Array(8).fill('sof')); let g3 = 0; while (!(r3.op.events || []).some(e => e.kind === 'sabotage') && g3++ < 24 * 15) hours(1);
@@ -410,11 +415,12 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   lost.u = [];
   // warships intercept a convoy: transports can't shoot back
   const war = () => { if (!atWar(G, usa, rus)) declareWar(G, usa, rus, 'test'); }; war();
-  const convoy = newArmy(S, usa, ny.id, ['infantry', 'infantry', 'infantry', 'infantry']); sim.moveArmy(G, convoy, bz.id);
+  for (const a of S.armies) if ((a.o === usa || a.o === rus) && a.u.every(u => UNITS[u.t].cls === 'naval')) a.u = []; S.armies = S.armies.filter(a => a.u.length); // only the hunter at sea
+  const convoy = newArmy(S, usa, ny.id, ['infantry', 'infantry', 'infantry', 'infantry']); sim.moveArmy(G, convoy, bz.id); const cu = [...convoy.u];
   const mid = convoy.path.filter(p => p >= W.P)[4]; const hunter = newArmy(S, rus, mid, ['navy', 'navy', 'navy']); hunter.path = [];
-  const hp0 = convoy.u.reduce((t, u) => t + u.hp, 0), fhp0 = hunter.u.reduce((t, u) => t + u.hp, 0); let met = false;
+  const hu = [...hunter.u]; const hp0 = cu.reduce((t, u) => t + u.hp, 0), fhp0 = hu.reduce((t, u) => t + u.hp, 0); let met = false;
   for (let h = 0; h < 24 * 20 && convoy.u.length; h++) { war(); hunter.path = []; advance(G, 1); if (convoy.loc === mid) met = true; if (convoy.loc === bz.id) break; }
-  const hp1 = convoy.u.reduce((t, u) => t + u.hp, 0), fhp1 = hunter.u.reduce((t, u) => t + u.hp, 0);
+  const hp1 = cu.reduce((t, u) => t + Math.max(0, u.hp), 0), fhp1 = hu.reduce((t, u) => t + Math.max(0, u.hp), 0);
   check(met && hp1 < hp0 * 0.8, `an enemy fleet stops and savages a troop convoy (convoy ${Math.round(100 * hp1 / hp0)}% left)`);
   check(fhp1 >= fhp0 * 0.95, `troops at sea can't fight warships (fleet ${Math.round(100 * fhp1 / fhp0)}%)`);
   convoy.u = []; hunter.u = [];
@@ -477,13 +483,14 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const h1 = at();
   check(r.ok && h1 < h0 * 0.9 && wing.mis, `bombers strike an enemy army from their base (${Math.round(100 * h1 / h0)}% left after 6 h)`);
   // with air defense there the same strike does much less
-  afterDaily(); foe.u.push({ t: 'airdef', hp: 80 }, { t: 'airdef', hp: 80 }, { t: 'airdef', hp: 80 }); for (const u of wing.u) u.hp = UNITS[u.t].hp; for (const a of S.armies) if (a.loc === nl.id && a.o === mex) for (const u of a.u) u.hp = UNITS[u.t].hp; track(); const h2 = at(); const wu = [...wing.u]; const w0 = wu.reduce((t, u) => t + u.hp, 0);
-  for (let h = 0; h < 6; h++) { war(); foe.path = []; wing.path = []; wing.loc = tx.id; const rr = aw.setMission(G, wing, 'strike', nl.id); advance(G, 1); }
+  afterDaily(); for (const a of S.armies) if (a.loc === nl.id && a.o === mex) a.u = []; S.armies = S.armies.filter(a => a.u.length); const foe2 = newArmy(S, mex, nl.id, ['infantry', 'infantry', 'infantry', 'airdef', 'airdef', 'airdef']); for (const u of wing.u) u.hp = UNITS[u.t].hp; tracked = [...foe2.u]; const h2 = at(); const wu = [...wing.u]; const w0 = wu.reduce((t, u) => t + u.hp, 0);
+  for (let h = 0; h < 6; h++) { war(); foe2.path = []; wing.path = []; wing.loc = tx.id; const rr = aw.setMission(G, wing, 'strike', nl.id); advance(G, 1); }
   const h3 = at(), w1 = wu.reduce((t, u) => t + Math.max(0, u.hp), 0);
   check((h2 - h3) / h2 < (h0 - h1) / h0 && w1 < w0, `air defense blunts strikes and hits the bombers (loss ${Math.round(100 * (h2 - h3) / h2)}% vs ${Math.round(100 * (h0 - h1) / h0)}%; wing lost ${Math.round(w0 - w1)} hp)`);
   // interdiction: armies moving through the province go at half speed, and supply through it costs double
-  aw.setMission(G, wing, 'interdict', nl.id); foe.path = [so.id]; advance(G, 1); foe.path = [W.edges[nl.id].find(e => e.to < W.P && S.prov.o[e.to] === mex).to];
-  const sp0 = sim.armySpeed(G, { ...foe, path: foe.path }, false, nl.id); G.interdict = new Map(); const sp1 = sim.armySpeed(G, foe, false, nl.id); advance(G, 1);
+  const foe3 = newArmy(S, mex, nl.id, ['infantry', 'infantry']); // a fresh column: the first may have been merged into the local garrison
+  aw.setMission(G, wing, 'interdict', nl.id); foe3.path = [so.id]; advance(G, 1); foe3.path = [W.edges[nl.id].find(e => e.to < W.P && S.prov.o[e.to] === mex).to];
+  const sp0 = sim.armySpeed(G, { ...foe3, path: foe3.path }, false, nl.id); G.interdict = new Map(); const sp1 = sim.armySpeed(G, foe3, false, nl.id); advance(G, 1);
   check(sp0 < sp1 * 0.6, `interdiction halves enemy movement (${Math.round(sp0)} vs ${Math.round(sp1)} km/day)`);
   // air superiority: our fighter sweep against their patrol; the winner's ground forces fight harder below
   const ftr = newArmy(S, usa, tx.id, ['fighter', 'fighter', 'fighter', 'fighter', 'fighter', 'fighter']); const mf = newArmy(S, mex, so.id, ['fighter']); mf0 = mf;
@@ -878,6 +885,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const loc = W.coreProvs[o].find(p => S.prov.o[p] === o && W.provinces[p].nb.some(q => S.prov.o[q] === h)) ?? W.coreProvs[o].find(p => S.prov.o[p] === o);
   for (const w of [...S.wars]) if (w[0] === h || w[1] === h) sim.makePeace(G, w[0], w[1]); // a host at peace
   S.ref = {}; G.btl = new Set([loc]); const r0 = G.rnd; G.rnd = () => 0.9; for (let d = 0; d < 5; d++) pp.refugeeDaily(G, { neighbors: i => [h] }); G.rnd = r0;
+  { const got = Object.keys(S.ref || {}).map(Number).find(k => S.ref[k][o] > 0); if (got != null) h = got; } // the most welcoming neighbour, whichever it is
   const inPol = pp.refugeesIn(G, h); check(inPol > 0 && pp.refugeesFrom(G, o) === inPol && pp.refugeeStrain(G, h).cost > 0, `civilians flee to ${W.countries[W.codes[h]].name} (${inPol.toLocaleString()})`);
   G.btl = new Set(); for (const w of [...S.wars]) if (w[0] === o || w[1] === o) sim.makePeace(G, w[0], w[1]);
   for (let d = 0; d < 10; d++) pp.refugeeDaily(G, { neighbors: i => [h] });
@@ -1001,6 +1009,37 @@ if (pn.warheads) {
   check(evm.eventLoss(G, de) - l0 > 0.079 && Math.abs(S.mkt.p.oil / p0 - 1.2) < 1e-9, `a real economic shock cuts output (income loss ${(l0 * 100).toFixed(1)}% → ${(evm.eventLoss(G, de) * 100).toFixed(1)}%) and oil jumps 20%`);
   check(rn.applyFeed(G, [{ id: 'f1', date: '2026-12-08', headline: 'a', events: [] }, { id: 'test-4', events: [] }]) === 1, 'a feed applies only unseen items');
   check(rn.problem(G, { k: 'war', a: 'FRA', b: 'FRA' }) && rn.problem(G, { k: 'nuke', a: 'FRA' }), 'nonsense effects are refused');
+}
+// real-world news: knock-on effects through allies, trade partners, neighbours and oil
+{
+  const rn = await import('../game/js/realnews.js'); const evm = await import('../game/js/events.js'); const sim2 = await import('../game/js/sim.js');
+  const R = rn.realState(G); R.mine = 'ask'; const c = x => W.cidx[x];
+  revive(c('RUS'), c('CHN'), c('USA'), c('IRN'), c('IRQ'), c('TUR'));
+  const partner = S.treaties.find(t => t.type === 'trade' && (t.a === c('RUS') || t.b === c('RUS')) && t.a !== P && t.b !== P && ![c('GBR'), c('FRA'), c('DEU')].includes(t.a === c('RUS') ? t.b : t.a)); const pj = partner ? (partner.a === c('RUS') ? partner.b : partner.a) : null;
+  const l0 = pj != null ? evm.eventLoss(G, pj) : 0; for (const w of [...S.wars]) if (w.includes(c('IRN')) || w.includes(c('IRQ'))) sim2.makePeace(G, w[0], w[1]);
+  const pl0 = evm.eventLoss(G, P), st0 = S.nations[P].stab, oil0 = S.mkt.p.oil;
+  const tur0 = evm.eventLoss(G, c('TUR'));
+  const sa = ['GBR', 'FRA', 'DEU'].find(x => W.cidx[x] !== P); S.sanctions = (S.sanctions || []).filter(x => !(x[0] === c(sa) && x[1] === c('RUS'))); // a sanctioner that isn't the player (the player's own actions wait for a decision)
+  const out = rn.applyRealItem(G, { id: 'ripple-1', headline: 'x', events: [{ k: 'sanction', a: sa, b: 'RUS' }, { k: 'war', a: 'IRN', b: 'IRQ' }] });
+  check(out.ripples.length >= 2 && (pj == null || evm.eventLoss(G, pj) > l0), `sanctions hit the target's trade partners too (${pj != null ? nm(G, pj) : 'no partner'}: ${(l0 * 100).toFixed(1)}% → ${pj != null ? (evm.eventLoss(G, pj) * 100).toFixed(1) : '-'}%)`);
+  check(S.mkt.p.oil > oil0 && evm.eventLoss(G, c('TUR')) > tur0, `a war between oil producers lifts oil (${Math.round((S.mkt.p.oil / oil0 - 1) * 100)}%) and costs the neighbours (Turkey −${((evm.eventLoss(G, c('TUR')) - tur0) * 100).toFixed(1)}%)`);
+  if (![c('IRN'), c('IRQ'), c('RUS'), c('USA')].includes(P)) check(Math.abs(evm.eventLoss(G, P) - pl0) < 1e-9 || W.codes[P] === 'TUR', 'ripples leave the player\'s nation alone unless real news may change it');
+  for (const w of [...S.wars]) if (w.includes(c('IRN')) && w.includes(c('IRQ'))) sim2.makePeace(G, w[0], w[1]);
+}
+// realistic forces: real-world orders of battle, deployed where the threats are
+{
+  const fc = await import('../game/js/forces.js'); const st = await import('../game/js/state.js'); const sim2 = await import('../game/js/sim.js'); const ai = await import('../game/js/ai.js');
+  const S2 = st.createGame(W, 'ISL', 11); const G2 = sim2.makeG(W, S2); const troops = code => fc.personnel(S2.armies.filter(a => a.o === W.cidx[code]).flatMap(a => a.u).filter(u => !['air', 'naval'].includes(UNITS[u.t].cls)));
+  check(troops('USA') > 4e5 && troops('USA') < 8e5 && troops('IND') > 9e5 && troops('DEU') < 1e5, `armies are realistic sizes (US ${fc.fmtK(troops('USA'))}, India ${fc.fmtK(troops('IND'))}, Germany ${fc.fmtK(troops('DEU'))} troops)`);
+  const at = (code, prov) => fc.personnel(S2.armies.filter(a => a.o === W.cidx[code] && W.provinces[a.loc].n === prov).flatMap(a => a.u));
+  check(at('KOR', 'Gyeonggi') > 1.5e5 && at('UKR', 'Sumy') + at('UKR', "Luhans'k") + at('UKR', 'Kharkiv') > 8e4, `forces stand on threatened borders (South Korea's DMZ ${fc.fmtK(at('KOR', 'Gyeonggi'))}, Ukraine's eastern border ${fc.fmtK(at('UKR', 'Sumy') + at('UKR', "Luhans'k") + at('UKR', 'Kharkiv'))})`);
+  check(fc.badge([{ t: 'infantry', hp: 100 }, { t: 'armor', hp: 150 }]) === '16k' && fc.badge([{ t: 'fighter', hp: 90 }, { t: 'fighter', hp: 90 }]) === '144✈', 'map tokens show troops and aircraft, not unit counts');
+  // a nation whose forces are all at the capital spreads them toward its threatened borders
+  const pol = W.cidx.POL; for (const a of S2.armies) if (a.o === pol && a.u.every(u => !['air', 'naval'].includes(UNITS[u.t].cls))) a.loc = S2.nations[pol].cap;
+  sim2.advance(G2, 1); const moved = ai.redeploy(G2, pol, S2.armies.filter(a => a.o === pol)); sim2.advance(G2, 24 * 6);
+  const spots = new Set(S2.armies.filter(a => a.o === pol && a.u.every(u => !['air', 'naval'].includes(UNITS[u.t].cls))).map(a => a.loc));
+  check(moved > 0 && spots.size > 1, `peacetime redeployment sends garrisons to the borders (Poland: ${moved} moves, now in ${spots.size} provinces)`);
+  st.setStart(S.start);
 }
 // scenarios and save versions
 {

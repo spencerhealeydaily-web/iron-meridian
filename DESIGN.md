@@ -1,4 +1,4 @@
-# Iron Meridian — Design
+# War — Design (formerly Iron Meridian)
 
 A Call of War-style grand strategy game set in the present day. Single player against AI
 nations on a real world map. It never ends: there is no "conquer the world" win
@@ -839,3 +839,61 @@ War. This is an original treatment of that style: no assets or layouts are copie
   skipped.
 - **When it runs:** offered once after the first new game (never to automated test
   browsers), and always available from the Handbook and the Menu.
+
+## Forces and deployment (v0.60)
+
+`game/js/forces.js` sets each unit's real size and where it starts.
+
+- **A unit is a formation, not a soldier.** Sizes per unit:
+
+  | Unit | Size |
+  |---|---|
+  | Infantry brigade group | ~10,000 troops |
+  | Armor | ~6,000 troops and 120 tanks |
+  | Fighter wing | ~72 jets |
+  | Naval group | ~6 warships |
+  | Carrier strike group | a carrier and 5 escorts |
+  | Submarine flotilla | ~4 boats |
+
+  The rest are in `KIT`. Map tokens show troops (34k), aircraft (108✈) or ships (6⚓), and
+  panels give troops, aircraft and ships with what each formation holds.
+- **Starting forces** follow approximate real orders of battle for about 80 militaries
+  (`FORCES`: active ground forces, combat aircraft, major warships, carriers, submarines;
+  public IISS-style figures, rounded). Other nations use the old formula. Examples: the US
+  about 584k ground troops, 2,000 jets and 254 ships; India 1.1M troops; Germany 56k.
+- **Deployment** (`deployWeights` and `allocate`):
+  - each land border province is weighted by the threat across it: hostility (war 4,
+    hostile 2, unfriendly 1.2, ally 0.05) × the neighbour's strength relative to yours;
+  - a quarter goes to a reserve at the capital;
+  - island nations spread over their biggest cities;
+  - formations are dealt round-robin, so every garrison has combined arms;
+  - air wings split over up to four bases (air bases are added where needed), and fleets
+    over up to three ports far apart.
+- **Upkeep in peacetime:** every week a computer nation rebalances its idle garrisons
+  toward the plan, moving up to three formations (`ai.js` `redeploy`).
+- **Results:** South Korea starts with about 250k on the DMZ, Ukraine 160k on its eastern
+  border, Pakistan 110k in the north, and China 230k in Tibet.
+
+## Real-world news: knock-on effects (v0.60)
+
+After each direct effect, `ripple()` spreads it:
+
+| Event | Knock-on effects |
+|---|---|
+| Tension of ±8 or more | Each side's allies shift 35% of it against the other side |
+| Sanctions | The target loses 2% of output for 120 days; its trade partners 0.6%; the sanctioner 0.3%; the target resents the sanctioner's allies |
+| War | Neighbours lose 2 stability and 1% of output for 60 days; trade partners 0.5%; allies line up (−15 and −10 opinion); oil rises up to 25% when the belligerents are producers |
+| Peace | Neighbours +1 stability; trade picks up; oil eases 6% between producers |
+| Economic shock | Trade partners take a quarter of it, neighbours an eighth |
+| Disaster | Neighbours −0.3% for 30 days; friends' goodwill; oil +5% when a major producer is hit |
+| Unrest (−6 or worse) | Neighbours −1 stability |
+| A new hawk or dove leader | Neighbours grow wary or are reassured |
+| Oil price | Exporters gain up to 5% of output, importers lose up to 4%, for 60 days |
+
+Ripples spare the player's own nation unless real-world news is set to "Let it happen". A
+decision the player accepts carries its ripples.
+
+## Name
+
+The game is now called **War**. The newspaper is The World Chronicle. Storage keys keep
+their `im-` prefix, so existing saves still load.

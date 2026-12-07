@@ -1691,3 +1691,21 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
     effects on the player wait for a decision; opting out works; economic and price shocks
     work; a feed applies only unseen items; nonsense effects are refused;
   - UI: `tests/ui/tour.py`.
+
+## 2026-12-07: Session 58, v0.60 realistic forces, knock-on news, deleting worlds, renamed War
+
+- **Realistic forces:**
+  - map tokens show troops, aircraft and ships;
+  - starting forces follow real orders of battle for about 80 militaries;
+  - forces deploy by threat (border garrisons, a capital reserve, dispersed air bases and
+    ports), with a weekly computer rebalance.
+- **Real-world news:** knock-on effects through allies, trade partners, neighbours, and oil
+  exporters versus importers.
+- **Deleting worlds:** from the start screen (with a second click to confirm) and from
+  Saved worlds, including the open world.
+- **Renamed** to War.
+- **Tests:**
+  - sim tests now clear realistic garrisons out of staged scenarios;
+  - new checks for force sizes, border garrisons, token labels, redeployment, and
+    sanction and war ripples;
+  - `slots.py` covers deletion.
