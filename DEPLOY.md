@@ -1,0 +1,118 @@
+# Put War online
+
+War can run as its own website. Players get accounts, their worlds are saved on the server (so a world keeps going for months, on any device), and foreign leaders answer through Claude using **your** Anthropic API key. The key stays on the server: no player ever sees it.
+
+It runs on **Cloudflare Pages** (free tier is enough to start). Setup takes about 15 minutes in the browser. You don't need to install anything.
+
+| Piece | What it is |
+|---|---|
+| `game/` | The game itself (static files) |
+| `functions/api/[[path]].js` | The server: accounts, cloud saves, the Claude proxy, the news feed |
+| `schema.sql` | The database tables |
+| `game/js/web.js` | Connects the game to the server. It does nothing in the Claude artifact or on GitHub Pages |
+
+## 1. Get an Anthropic API key
+
+1. Go to **console.anthropic.com**, then sign in and add billing.
+2. Open **API Keys** and create a key. Copy it: you'll paste it into Cloudflare in step 5, and nowhere else.
+3. Optional, but recommended: under **Limits**, set a monthly spend limit.
+
+## 2. Create a Cloudflare account
+
+Go to **dash.cloudflare.com** and sign up (free).
+
+## 3. Create the database
+
+1. In the left menu, open **Storage & Databases → D1 SQL Database → Create**.
+2. Name the database `war-db`, then create it.
+3. Open `war-db` and go to the **Console** tab.
+4. Paste the whole of [`schema.sql`](schema.sql) and press **Execute**.
+
+## 4. Create the website from your GitHub repo
+
+1. Open **Workers & Pages → Create**, then choose the **Pages** tab and **Connect to Git**. If the screen only offers Workers, look for the "Pages" link.
+2. Allow Cloudflare to see your GitHub account, then pick the `iron-meridian` repo.
+3. Use these settings:
+   - **Project name:** `war` (your address becomes `war.pages.dev`, or a variant if that name is taken)
+   - **Production branch:** `main`
+   - **Framework preset:** None
+   - **Build command:** leave empty
+   - **Build output directory:** `game`
+4. Press **Save and Deploy**.
+
+## 5. Connect the database and the key
+
+In the new project, open **Settings**:
+
+1. **Bindings → Add → D1 database.** Set the variable name to `DB` and the database to `war-db`.
+2. **Variables and Secrets → Add.**
+   - Add `ANTHROPIC_API_KEY`, set the type to **Secret**, and paste your key as the value.
+   - Optional extras:
+
+| Name | Type | What it does |
+|---|---|---|
+| `DAILY_LIMIT` | Text | Claude calls per player per day. Default `300`; above it, the game uses its built-in AI until tomorrow |
+| `CLAUDE_MODEL` | Text | Which Claude model to use. Default `claude-sonnet-5-5` |
+| `ADMIN_TOKEN` | Secret | Any long random password. Needed only to send real-world news (step 8) |
+
+3. Open **Deployments**, then on the latest one press **⋯ → Retry deployment**. Settings take effect on the next deploy.
+
+## 6. Play
+
+Open `https://war.pages.dev` (your project's address).
+
+- The **☁ Sign in to save online** button sits in the bottom-left corner. Create an account there. From then on your worlds save to the server every 90 seconds and whenever you leave the page.
+- To keep playing on another device, sign in there with the same account.
+- Without an account, the game still works, but worlds save in that browser only.
+- **To bring a world from the Claude artifact:** in the artifact, open **Menu → Saved worlds → Copy save code**. On the website, sign in, open the same menu, press **Load save code** and paste the code.
+
+From now on, every push to `main` redeploys the site within a minute or two.
+
+## 7. Optional extras
+
+- **Your own domain:** in the project, open **Custom domains → Set up a domain**.
+- **The Citizens edition as a second site:**
+  1. Repeat step 4 with project name `war-citizens` and production branch `citizens`.
+  2. Repeat step 5 with the same `war-db` database.
+  3. Add one more text variable: `EDITION` = `citizens`. This keeps the two editions' saves apart.
+
+## 8. Real-world news
+
+The game reads stories from the site's news feed every 15 minutes. To send stories, run the following from any computer with Node (`stories.json` uses the item format in `game/js/realnews.js`):
+
+```bash
+ADMIN_TOKEN=your-admin-token node tools/push_feed.mjs https://war.pages.dev stories.json
+```
+
+New stories merge with the existing ones by id. The newest 60 are kept.
+
+## What it costs
+
+- **Cloudflare:** free for this.
+  - The database allows 100,000 writes a day.
+  - One player playing nonstop uses about 3,000 of those, so roughly 30 players can play all day before you'd need the $5/month plan.
+- **Anthropic:** you pay per Claude call.
+  - `DAILY_LIMIT` caps each player.
+  - The spend limit from step 1 caps the whole site.
+
+## Security notes
+
+- **Passwords:** stored as salted PBKDF2 hashes. Sessions last 60 days in an HttpOnly cookie.
+- **Saves:** a player can read and write only their own saves. Everyone can read the news feed; only someone with `ADMIN_TOKEN` can change it.
+- **Cross-site requests:** writes from other websites are refused.
+- **Losing your password:** there is no reset yet. Ask the site owner, who can delete the account row in D1 so you can register again.
+
+## Test it on your machine (for development)
+
+```bash
+npm i -g wrangler
+python3 tests/web/mock_claude.py &                     # a stand-in for Anthropic, so tests cost nothing
+printf 'ANTHROPIC_API_KEY=test-key\nANTHROPIC_URL=http://127.0.0.1:8799/v1/messages\nADMIN_TOKEN=dev\n' > .dev.vars   # never commit this file
+wrangler pages dev game --d1 DB=war-local --port 8788
+# in another terminal, once: create the tables in the local database
+#   (needs a wrangler.toml with a [[d1_databases]] binding DB, database_id "war-local")
+wrangler d1 execute DB --local --file=schema.sql
+python3 tests/web/site.py http://localhost:8788/?api   # sign up, save, sign in elsewhere, reload from cloud
+```
+
+On `localhost`, add `?api` to the address so the game looks for the server. On a real domain it does that by itself.

@@ -23,8 +23,9 @@ files every session.
      FEEDBACK.md, mark it `[x]`, and continue with the next item.
    - When every item is `[x]`, write "ROADMAP COMPLETE" in PROGRESS.md and report it.
      Ongoing items do not count toward completion.
-3. **Rebuild map data if needed.** `game/data/world.json` and `game/data/relief.jpg` are generated and not committed.
-   To run the sim test locally, regenerate it:
+3. **Rebuild map data if needed.** `game/data/world.json` and `game/data/relief.jpg` are generated, and committed
+   so the website (DEPLOY.md) can serve them straight from the repo. Commit them again whenever you rebuild them.
+   To regenerate:
    `bash tools/fetch_data.sh && (cd tools && npm i) && bash tools/build_data.sh`.
    The published artifact already holds world.json and relief.jpg. Re-publish them only
    if you change the map or relief pipeline.
@@ -83,3 +84,10 @@ files every session.
   edition keeps building on top of it. Never merge `citizens` into `main`.
 - **Data:** each artifact has its own database, so saves and the real-world news feed
   (`feed/realworld`) are separate. Anything that writes the feed writes both.
+
+## Website
+War also runs as its own website on Cloudflare Pages (DEPLOY.md): `functions/api/[[path]].js` is the server
+(accounts, cloud saves, the Claude proxy, the news feed), `schema.sql` its database, and `game/js/web.js`
+gives the game the same `window.claude` capabilities (`user`, `db`, `sample`) on top of `/api`. The game code
+does not know which host it is on. Each push to `main` (or `citizens`) redeploys that edition's site.
+Test the site with `tests/web/site.py` against `wrangler pages dev` (DEPLOY.md, "Test it on your machine").

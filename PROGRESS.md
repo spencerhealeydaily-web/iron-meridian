@@ -1709,3 +1709,23 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
   - new checks for force sizes, border garrisons, token labels, redeployment, and
     sanction and war ripples;
   - `slots.py` covers deletion.
+
+## 2026-12-07: Session 59, v0.61 War as its own website
+
+- **Website:** War can run on Cloudflare Pages with the steps in DEPLOY.md.
+  - `functions/api/[[path]].js` handles accounts (salted PBKDF2, 60-day HttpOnly
+    sessions), cloud saves in D1 (each player can reach only their own), a Claude proxy that
+    keeps the Anthropic key on the server (with a per-player daily cap), and an admin-only
+    news feed.
+  - `game/js/web.js` gives the game the same `user`, `db` and `sample` capabilities as the
+    artifact, so the game code is unchanged. It does nothing in the artifact or on GitHub Pages.
+  - Sign-in box and account button (compact while playing).
+- **Map data committed:** `world.json` and `relief.jpg` are now in git, so the site serves
+  them straight from the repo.
+- **Tools:** `tools/push_feed.mjs` sends real-world news to a site.
+- **Tests:**
+  - `tests/web/site.py` runs against `wrangler pages dev` with a mock Claude: sign up,
+    save, Claude through the server, wrong password refused, sign in from a fresh browser
+    and continue the world from the cloud, sign out;
+  - API checks (by curl): other players' saves and feed writes are refused, the daily
+    limit holds, and cross-site writes are refused.
