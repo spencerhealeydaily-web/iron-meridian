@@ -15,6 +15,7 @@ answer your diplomacy with Claude.
 - **Roadmap:** [ROADMAP.md](ROADMAP.md)
 - **Progress:** [PROGRESS.md](PROGRESS.md)
 - **Feedback:** [FEEDBACK.md](FEEDBACK.md)
+- **Put it online (your own website, accounts, cloud saves, Claude):** [DEPLOY.md](DEPLOY.md)
 - **Instructions for automated sessions:** [AGENT_INSTRUCTIONS.md](AGENT_INSTRUCTIONS.md)
 
 ## Develop

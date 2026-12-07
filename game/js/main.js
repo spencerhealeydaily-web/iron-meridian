@@ -1,3 +1,4 @@
+import './web.js'; // website mode: accounts, cloud saves and Claude via /api (does nothing elsewhere)
 // Bootstrap: load world, storage, game loop, real-time catch-up.
 import { buildWorld, createGame, packState, unpackState, migrateState, setStart } from './state.js';
 import { makeG, tick, nm, fmtB } from './sim.js';

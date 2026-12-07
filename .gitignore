@@ -1,6 +1,7 @@
 node_modules/
 data_dl/
-game/data/world.json
 *.log
-game/data/relief.jpg
 tests/ui/out/
+.dev.vars
+.wrangler/
+node_modules/
