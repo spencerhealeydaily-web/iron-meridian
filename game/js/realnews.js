@@ -108,7 +108,7 @@ export function applyRealItem(G, item) {
   R.applied++;
   const first = (item.events || []).flatMap(e => who(G, e))[0];
   const effects = out.applied.length ? ` In this world: ${out.applied.join('; ')}.` : out.skipped.length && !out.pending.length ? ' This world has gone its own way, so nothing changes here.' : '';
-  addNews(S, { kind: 'real', a: first, head: String(item.headline || 'Real-world news').slice(0, 160), text: `${String(item.summary || '').slice(0, 300)}${effects}${out.pending.length ? ' It involves your nation: your decision is waiting in World news.' : ''}`, src: String(item.source || '').slice(0, 60), url: /^https:\/\//.test(item.url || '') ? item.url : '', date: item.date || '' });
+  addNews(S, { kind: 'real', a: first, head: String(item.headline || 'Real-world news').slice(0, 160), text: `${String(item.summary || '').slice(0, 300)}${effects}${out.pending.length ? ' It involves your nation: your decision is waiting in World news.' : ''}`.trim(), src: String(item.source || '').slice(0, 60), url: /^https:\/\//.test(item.url || '') ? item.url : '', date: item.date || '' });
   if (out.pending.length) addLog(S, 'diplo', `Real-world news involves us: "${String(item.headline).slice(0, 100)}". Decide in World news whether it happens in this world.`);
   return out;
 }
