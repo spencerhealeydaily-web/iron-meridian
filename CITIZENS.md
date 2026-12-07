@@ -21,6 +21,90 @@ The two layers feed each other.
   that fund the budget. Spies move technology across borders. Citizens can run for office and
   become the head of state.
 
+## 0. Time and pacing
+
+**One clock for both layers.** At normal speed one game day passes per real hour, so a game
+year takes about 15 real days and 20 game years about 10 real months. The world keeps
+running at that speed while you are away. Every duration in the game, for governments and
+citizens alike, is set to its real-world length:
+
+| Example | Real-world length | Real time at normal speed |
+|---|---|---|
+| A factory | 1–2 years | 2–4 weeks |
+| A submarine | 5–7 years | 2½–3½ months |
+| A new chip generation | 2–3 years | 1–1½ months |
+| A leading-edge fab | 3–4 years | 1½–2 months |
+| A skyscraper | 3–6 years | 1½–3 months |
+| A nuclear programme | 3–25 years, usually 5–10 | 1½–12 months, usually 2½–5 |
+
+At the extremes: a hedge fund that becomes the world's most profitable in 15–20 game years
+has taken an exceptional player 7½–10 real months. A 20-year prison sentence takes about 10
+real months.
+
+**Showing both clocks.** Every timer shows real time first and game time in brackets: "Fab
+ready in 41 days (2 years 9 months)". Big milestones also give the real-world record:
+
+> World's most profitable hedge fund. 9 months 12 days played (21 years 4 months in the
+> game; the real-world record is about 30 years).
+
+**The daily rhythm.**
+- **About an hour of check-ins a day** keeps a country, or a business empire, running well.
+- **A "Today" screen** lists what needs you, with deadlines.
+- **No limit on what you can do in a day.** Playing longer is always worthwhile.
+- **Fair deadlines.** Decisions that matter stay open for at least half a real day, so sleep
+  never ruins you. That matters most in multiplayer, where nobody can pause.
+
+**Never just waiting.** Long timers must not become the whole game. There are four guards
+against that:
+
+1. **Long projects have stages.** Each stage brings decisions and events, so a four-year fab
+   is not 60 days of nothing. The stages are:
+   - permits and site;
+   - groundbreaking;
+   - the shell;
+   - installing tools;
+   - the yield ramp.
+
+   Problems along the way (strikes, shortages, an inspector who wants a bribe, a rival
+   poaching engineers) bring choices to make.
+2. **Many things in parallel.** Several construction sites, research projects, divisions,
+   companies and provinces run at once, so there is always something to start, steer or fix.
+3. **Short-loop play that never waits on timers:**
+   - trading on markets;
+   - negotiating with leaders and executives (voiced by Claude);
+   - deals and takeovers;
+   - hiring;
+   - intelligence operations;
+   - running a war hour by hour;
+   - campaigning;
+   - investigations;
+   - taking part in a trial;
+   - managing the office.
+4. **Crash programmes.** You can pay heavily, and take on risk, to go faster, as the
+   Manhattan Project did: double the budget for a third less time, with more accidents,
+   leaks and waste. Real constraints still apply: a fab cannot be built in a month at any
+   price.
+
+**Autopilot and vacation.**
+- **Standing orders always run** while you are offline.
+- **Vacation mode lasts up to 7 real days** (about 7 game months). You set its instructions:
+  - a posture (cautious, steady or aggressive);
+  - red lines, such as "no new wars", "accept reasonable peace offers", "keep debt under 60%
+    of GDP", "never sell the company";
+  - who may decide what.
+
+  Your advisers act within those limits, and you come back to a briefing of everything that
+  happened.
+- **In shared worlds** others see that you are away. You are not invulnerable, but your
+  advisers defend competently.
+- **Court dates while away** are handled by your lawyer on your standing instructions.
+
+**Fair to casual and heavy players.**
+- **Autopilot is good.** It aims for about 80% of what an attentive player achieves.
+- **Extra play gives an edge, not dominance.** An hour a day keeps you competitive in a
+  shared world.
+- **The balance tool measures this,** comparing autopilot runs against active play.
+
 ## 1. Seats and roles
 
 A world has two kinds of seat.

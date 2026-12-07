@@ -1648,3 +1648,16 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
   - ROADMAP Phase 9b (9 tasks);
   - a courtroom and prison-cell view task in Phase 14.
 - The roadmap now has 67 open items: 63 build tasks and 4 checkpoints.
+
+## 2026-12-07: Session 56, time and pacing added to the Citizens plan
+
+- **The player's brief:**
+  - hyper-realistic durations, with both clocks shown (real time, and game time compared
+    with real-world records);
+  - about an hour of check-ins a day;
+  - vacation autopilot for up to 7 days;
+  - no limit on daily play, and never just waiting on timers.
+- **Written, with no code yet:**
+  - CITIZENS.md section 0;
+  - six new tasks at the start of Phase 8;
+  - the roadmap now has 73 open items: 69 tasks and 4 checkpoints.

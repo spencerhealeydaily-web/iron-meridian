@@ -105,6 +105,25 @@ before starting any item here.
 
 ## Phase 8: Citizens, the foundation (solo first; see CITIZENS.md)
 
+- [ ] Realism calibration (CITIZENS.md section 0): give every duration its real-world
+      length, for both layers. This covers buildings, units, research, nuclear programmes,
+      mobilization and peace talks. Re-run the balance tool so wars, growth and research
+      still work at real-world pace
+- [ ] Two clocks everywhere: real time first, game time in brackets, on every timer, plus
+      real-world records on major milestones (hedge fund, chip generations, towers,
+      nuclear tests)
+- [ ] A "Today" screen: what needs you, with deadlines of at least half a real day, sized so
+      about an hour of check-ins a day runs a country or a business well
+- [ ] Never just waiting: long projects in stages with decisions and events at each, room
+      for many projects at once, and crash programmes (pay more and take on risk to go
+      faster, within real limits)
+- [ ] Autopilot and vacation mode: standing orders always run, plus up to 7 real days of
+      vacation with a posture, red lines and who may decide what; a return briefing; others
+      see you are away in shared worlds
+- [ ] Fair to casual and heavy players: autopilot reaches about 80% of attentive play, and
+      extra play gives an edge rather than dominance; the balance tool compares autopilot
+      runs with active play
+
 - [ ] Citizens design written into DESIGN.md: data model (characters, companies, facilities,
       sectors, cases), and save format v3 with a migration from v2
 - [ ] Sector model: split each nation's GDP into about 14 sectors from real sector shares,
