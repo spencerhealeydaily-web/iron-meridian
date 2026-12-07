@@ -783,3 +783,59 @@ War. This is an original treatment of that style: no assets or layouts are copie
   - The Chronicle stays newsprint, and the tech tree is a dark blueprint.
 - **Tests** match section headings by `textContent`, because CSS uppercasing changes
   `innerText`.
+
+## Real-world news
+
+`game/js/realnews.js` lets real headlines shape a world.
+
+- **Items:** a news item is `{ id, date, headline, summary, source, url, events }`. Its
+  events use a fixed vocabulary:
+
+  | Effect | Range |
+  |---|---|
+  | tension | −40..40 |
+  | stability | −15..10 |
+  | economy | −10..+5% output for 7–365 days (via `eventLoss`) |
+  | disaster | quake, hurricane, flood, drought or wildfire, in an optional named province |
+  | sanction, treaty, war, peace | between two nations |
+  | leader | a new government outlook |
+  | price | oil, steel or uranium, −50..80% |
+  | note | news only |
+
+- **Checks:** `problem()` tests each effect against the world as it is now, which may have
+  diverged from reality. It skips, with a reason, fallen nations, a peace between nations
+  not at war, existing treaties and similar cases.
+- **The player's own nation:** effects that touch it follow the player's setting (`S.real.mine`):
+  - `ask` (default) holds the effect in `S.real.pending` for a decision in World news;
+  - `auto` applies it;
+  - `never` skips it.
+- **News:** each item appears as a "Real world" story with its source.
+- **The daily wire:**
+  - A scheduled Claude task searches the day's news and writes items to the shared
+    database document `feed/realworld` as `{ j: JSON.stringify({ updated, items }) }`.
+  - Each signed-in world reads it on load and every 15 minutes (`main.js` `pullFeed`) and
+    applies unseen items, oldest first.
+- **Pasting a headline:** World news → Real-world news → paste → Claude (`headlineToItem`)
+  proposes effects, which the player reviews before applying.
+
+## Slow speeds and the real calendar
+
+- **Speeds:** Real (1/24x: one game hour per real hour), ¼x, 1x, 6x, 24x and 120x. Tick
+  length is `150000 / speed` ms per game hour.
+- **Time away** runs at `min(1, speed)`, so a Real-speed world stays in step with reality.
+- **Matching the calendar:** Menu → "Match today's real date" sets `S.start` so the game
+  date and hour equal the player's local date and hour now.
+  - `fmtDate` now shows the true hour from `START_DATE + t`, which equals the old output
+    for midnight starts.
+  - Seasons follow the calendar.
+
+## Handbook and guided tour
+
+- **Handbook** (dock, book icon; `handbook.js`): 15 searchable chapters covering every
+  system. The unit, building and missile tables and the tech count are generated from game
+  data.
+- **Guided tour** (`tutorial.js`): 15 steps with a brass spotlight on each part of the
+  screen. Two steps wait for the player to click a province and an army. Any step can be
+  skipped.
+- **When it runs:** offered once after the first new game (never to automated test
+  browsers), and always available from the Handbook and the Menu.

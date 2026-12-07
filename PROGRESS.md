@@ -1676,3 +1676,18 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
   - gunmetal-and-brass panels;
   - a resource icon bar.
 - **Tests:** 14 UI tests now match headings case-independently. All suites pass.
+
+## 2026-12-07: Session 57, v0.59 handbook, tour, slow speeds, real-world news
+
+- **Handbook:** a searchable in-game rulebook of 15 chapters, with tables taken from live data.
+- **Guided tour:** 15 steps, with spotlights and steps that wait for clicks.
+- **Slow speeds:** Real (1 game day = 1 real day) and ¼x. Time away is replayed at the
+  slower speed. The calendar can be matched to today.
+- **Real-world news:** a vocabulary of checked effects, decisions on anything touching your
+  own nation, Claude conversion of pasted headlines, and a daily wire read from
+  `feed/realworld`.
+- **Tests:**
+  - sim: effects that fit apply and ones that don't are skipped; no report applies twice;
+    effects on the player wait for a decision; opting out works; economic and price shocks
+    work; a feed applies only unseen items; nonsense effects are refused;
+  - UI: `tests/ui/tour.py`.

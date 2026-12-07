@@ -7,11 +7,14 @@ import {
   nukeDelivery, mdLevel, dailyIncome, hasT, nm, pn, fmtB, fmtPop, maxHP, TREATY_NAME, missing, findPath,
 } from './sim.js';
 import { neighborsOf } from './ai.js';
-import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing, escalationPlans, chronicleClaude, chronicleAuto } from './claude.js';
+import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing, escalationPlans, chronicleClaude, chronicleAuto, headlineToItem } from './claude.js';
 import { chronicles, dateline } from './chronicle.js';
 import { SCENARIO_DEFAULT, TENSION, AGGR, scenarioLabel } from './scenario.js';
 import { METRICS, nationStats, ranking, history, growth } from './stats.js';
 import { achProgress } from './achievements.js';
+import { handbookHTML } from './handbook.js';
+import { Tour, tourSeen } from './tutorial.js';
+import { realState, describe as realDescribe, problem as realProblem, applyRealItem, decidePending } from './realnews.js';
 import { LEADERS, isDemocracy } from './personality.js';
 import { stabParts, approval, protestIn } from './politics.js';
 import { masterOf, puppetsOf, reparationsOf } from './peace.js';
@@ -58,9 +61,10 @@ const ICONS = {
   log: '<path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/>',
   un: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c-3 3-3 13 0 16M12 4c3 3 3 13 0 16"/>',
   stats: '<path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/>',
+  help: '<path d="M5 4h9a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4z"/><path d="M5 16a4 4 0 0 1 4-4h9"/><path d="M10 7h5"/>',
   news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/>',
 };
-const TABS = [['nation', 'Nation'], ['research', 'Research'], ['diplo', 'Diplomacy'], ['news', 'World news'], ['un', 'United Nations'], ['military', 'Military'], ['nuclear', 'Nuclear'], ['stats', 'Statistics'], ['log', 'Log']];
+const TABS = [['nation', 'Nation'], ['research', 'Research'], ['diplo', 'Diplomacy'], ['news', 'World news'], ['un', 'United Nations'], ['military', 'Military'], ['nuclear', 'Nuclear'], ['stats', 'Statistics'], ['log', 'Log'], ['help', 'Handbook']];
 
 // research tree layout: one band per branch, column = depth in the prerequisite chain (computed once)
 let _tl = null;
@@ -601,7 +605,7 @@ export class UI {
   openTab(t) { this.tab = t; $('#drawer').classList.toggle('hidden', !t); if (t) { $('#drawer').scrollTop = 0; this.renderDrawer(); } this.renderBadges(); }
   openDiplo(i) { this.dip = i; const k = this.G.W.codes[i]; if (this.G.S.unread) delete this.G.S.unread[k]; this.openTab('diplo'); }
   renderDrawer() {
-    const el = $('#drawer'); const st = el.scrollTop; const f = { nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, news: this.newsHTML, un: this.unHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, stats: this.statsHTML, log: this.logHTML }[this.tab];
+    const el = $('#drawer'); const st = el.scrollTop; const f = { nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, news: this.newsHTML, un: this.unHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, stats: this.statsHTML, log: this.logHTML, help: this.helpHTML }[this.tab];
     if (!f) return; const html = `<button class="x" data-act="closeTab" aria-label="Close">×</button>` + f.call(this);
     if (html !== this._dh) { el.innerHTML = html; this._dh = html; el.scrollTop = st; const th = el.querySelector('.thread'); if (th && this._scrollThread) { th.scrollTop = th.scrollHeight; this._scrollThread = false; } }
   }
@@ -751,11 +755,23 @@ export class UI {
         h += `<h4 class="chh">${esc(v.title)}</h4>${v.dek ? `<p class="chd">${esc(v.dek)}</p>` : ''}${v.paras.map(x => `<p class="chp">${esc(x)}</p>`).join('')}`;
         if (!e.ai && claudeState() === 'ready') h += `<div class="actions"><button class="btn-blue" data-act="chronai" data-k="${k}" ${this.busy ? 'disabled' : ''}>${this.busy ? 'Writing…' : 'Have Claude write this review'}</button></div>`; }
       h += `</div>`; }
+    { const R = realState(G); const pend = R.pending;
+      h += `<div class="sec"><h3>Real-world news <span class="ai-tag">${R.on ? 'On' : 'Off'}</span></h3><p class="note">Real headlines can shape this world. A daily wire brings them in automatically when it is set up and you are signed in, or paste one below. Each one is checked against this world: if it has gone its own way (say, those two countries are not at war here), that part is skipped.</p>`;
+      h += `<div class="row"><span>Real-world news</span><span><button class="mini" data-act="rwon">${R.on ? 'Turn off' : 'Turn on'}</button></span></div>`;
+      h += `<div class="row"><span>When it involves your nation</span><span><select id="rwmine" aria-label="When real-world news involves your nation"><option value="ask" ${R.mine === 'ask' ? 'selected' : ''}>Ask me first</option><option value="auto" ${R.mine === 'auto' ? 'selected' : ''}>Let it happen</option><option value="never" ${R.mine === 'never' ? 'selected' : ''}>Keep my nation out</option></select></span></div>`;
+      if (pend.length) h += `<h4 style="margin-top:8px">Waiting for your decision</h4>` + pend.map(x => `<div class="offer"><b>${esc(x.item.headline)}</b>${x.item.source ? ` <small class="ai-tag">${esc(x.item.source)}</small>` : ''}<p class="note">If you accept: ${esc(realDescribe(G, x.e))}.${realProblem(G, x.e) ? ` (Can't happen now: ${esc(realProblem(G, x.e))}.)` : ''}</p><div class="actions"><button class="mini btn-blue" data-act="rwyes" data-k="${esc(x.id)}">Let it happen</button><button class="mini" data-act="rwno" data-k="${esc(x.id)}">Not in this world</button></div></div>`).join('');
+      h += `<h4 style="margin-top:8px">Bring in a headline</h4>`;
+      if (claudeState() === 'ready') {
+        h += `<textarea id="rwtext" placeholder="Paste a real headline or a paragraph from a news report" aria-label="Real-world news report">${esc(this._rwText || '')}</textarea>`;
+        if (this._rwItem) { const it = this._rwItem; h += `<div class="offer"><b>${esc(it.headline)}</b><p class="note">${esc(it.summary)}</p>${it.events.length ? `<ul class="borders">${it.events.map(e => `<li>${esc(realDescribe(G, e))}${realProblem(G, e) ? ` <small class="ai-tag">(skipped here: ${esc(realProblem(G, e))})</small>` : ''}</li>`).join('')}</ul>` : '<p class="note">News only: nothing changes in this world.</p>'}<div class="actions"><button class="mini btn-blue" data-act="rwapply">Bring it into the world</button><button class="mini" data-act="rwdrop">Discard</button></div></div>`; }
+        else h += `<div class="actions"><button class="btn-blue" data-act="rwread" ${this.busy ? 'disabled' : ''}>${this.busy ? 'Reading…' : 'Have Claude read it'}</button></div>`;
+      } else h += `<p class="note">Turning a headline into game effects needs Claude, which isn't available in this view.</p>`;
+      h += `</div>`; }
     h += `<div class="sec"><h3>Blocs</h3>` + (S.blocs || []).map(b => `<div class="row"><span><b>${esc(b.name)}</b> <small>${b.kind === 'trade' ? 'trade bloc' : 'alliance'}${b.against != null ? ` · against ${esc(nm(G, b.against))}` : ''}</small></span><span title="${esc(b.m.map(i => nm(G, i)).join(', '))}">${b.m.length} members · led by ${esc(nm(G, b.lead))}</span></div>`).join('') + `</div>`;
-    const kinds = [['all', 'All'], ['war', 'Wars'], ['bloc', 'Blocs'], ['cable', 'Statements'], ['demand', 'Demands'], ['politics', 'Politics'], ['event', 'Events'], ['peace', 'Peace']];
+    const kinds = [['all', 'All'], ['war', 'Wars'], ['bloc', 'Blocs'], ['cable', 'Statements'], ['demand', 'Demands'], ['politics', 'Politics'], ['event', 'Events'], ['real', 'Real world'], ['peace', 'Peace']];
     h += `<div class="sec"><div class="actions">${kinds.map(([k, l]) => `<button class="mini${f === k ? ' btn-blue' : ''}" data-act="nf" data-k="${k}">${l}</button>`).join('')}</div>`;
     const list = (S.news || []).filter(n => f === 'all' || n.kind === f).slice(-60).reverse();
-    h += list.length ? list.map(n => { const dl = dateline(G, n); return `<div class="news ${n.kind}"><small>${esc(fmtDate(n.t))}</small><b>${esc(n.head)}</b>${n.text || dl ? `<p>${dl ? `<span class="dl">${esc(dl)} —</span> ` : ''}${esc(n.text || '')}</p>` : ''}${n.quote ? `<q>${esc(n.quote)}</q>` : ''}</div>`; }).join('') : '<p class="note">Nothing yet. Governments act on each other week by week.</p>';
+    h += list.length ? list.map(n => { const dl = dateline(G, n); return `<div class="news ${n.kind}"><small>${n.kind === 'real' ? '<span class="pill realtag">Real world</span> ' : ''}${esc(fmtDate(n.t))}${n.src ? ` · ${n.url ? `<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.src)}</a>` : esc(n.src)}` : ''}</small><b>${esc(n.head)}</b>${n.text || dl ? `<p>${dl ? `<span class="dl">${esc(dl)} —</span> ` : ''}${esc(n.text || '')}</p>` : ''}${n.quote ? `<q>${esc(n.quote)}</q>` : ''}</div>`; }).join('') : '<p class="note">Nothing yet. Governments act on each other week by week.</p>';
     return h + `</div>`;
   }
   // the United Nations: the Council, votes under way (and your vote), regimes in force, and tabling a resolution
@@ -860,6 +876,15 @@ export class UI {
       h += `</div>`; }
     return h;
   }
+  helpHTML() { return handbookHTML(this._hbq || '', this._hbOpen || null); }
+  natName() { return this.G.W.countries[this.G.W.codes[this.P]].name; }
+  tour() { this.close(); this.openTab(null); (this._tour ||= new Tour(this)).start(); }
+  tourCapital() { this.close(); this.openTab(null); const c = this.G.S.nations[this.P].cap; this.map.focus(c, 3); this.map.sel = c; this.map.dirty = true; }
+  tourArmy() { this.openTab(null); const a = this.G.S.armies.filter(a => a.o === this.P && a.loc < this.G.W.P).sort((x, y) => y.u.length - x.u.length)[0]; this.close(); if (a) this.map.focus(a.loc, 3); }
+  offerTour() {
+    if (tourSeen()) return;
+    this.modal(`<h2 class="ttl">New to Iron Meridian?</h2><p>A three-minute guided tour shows you around: resources, time, the map, your armies and the command panels. You can take it any time from the Handbook (book icon) or the Menu.</p><div class="actions"><button class="btn-blue" data-m="ok">Take the tour</button><button data-m="no">Not now</button></div>`, k => { this.closeModal(); if (k === 'ok') this.tour(); else { try { localStorage.setItem('im-tour', 'done'); } catch { } } });
+  }
   logHTML() {
     const S = this.G.S; const P = this.P; const f = this.logFilter;
     const ok = l => f === 'all' ? true : f === 'mine' ? (l.a === P || l.b === P || ['build', 'loss', 'capture', 'battle', 'msg'].includes(l.kind)) : f === 'war' ? ['war', 'nuke', 'battle', 'loss', 'capture', 'peace'].includes(l.kind) : ['diplo', 'peace', 'msg'].includes(l.kind);
@@ -868,6 +893,9 @@ export class UI {
     return h;
   }
   onDrawerInput(e) {
+    if (e.target.id === 'hbq') { this._hbq = e.target.value; const pos = e.target.selectionStart; this._dh = null; this.renderDrawer(); const n = $('#hbq'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } return; }
+    if (e.target.id === 'rwmine') { realState(this.G).mine = e.target.value; return; }
+    if (e.target.id === 'rwtext') { this._rwText = e.target.value; return; }
     const t = e.target;
     if (t.dataset.bud) { const n = this.me; const k = t.dataset.bud; let v = +t.value / 100; if (k === 'wel' && underIMF(this.G, this.P)) v = Math.min(v, 0.05); /* IMF conditions */ const others = ['res', 'dev', 'wel'].filter(x => x !== k).reduce((s, x) => s + n.budget[x], 0); v = Math.min(v, 0.9 - others); n.budget[k] = Math.max(0, v); const lab = t.previousElementSibling?.lastElementChild; if (lab) lab.textContent = Math.round(n.budget[k] * 100) + '%'; }
     if (t.dataset.in === 'unk' || t.dataset.in === 'una' || t.dataset.in === 'unb') { const f = this._unf ||= { k: 'condemn', a: null, b: null }; const v = t.value; if (t.dataset.in === 'unk') f.k = v; else f[t.dataset.in.slice(2)] = v === '' ? null : +v; this._dh = null; this.renderDrawer(); return; }
@@ -929,6 +957,12 @@ export class UI {
       case 'unvote': { const r = (S.un?.res || []).find(x => x.id === +b.dataset.id); if (r) r.pv = +b.dataset.v; break; }
       case 'unprop': { const f = this._unf; r = unPropose(G, P, f.k, f.a, f.b, ''); if (r.ok) { sfx('order'); this.toast(r.msg); r.r.pv = 1; this._unf = { k: f.k, a: null, b: null }; } break; }
       case 'sk': this._sk = b.dataset.k; this._dh = null; this.renderDrawer(); return;
+      case 'rwon': { const R = realState(this.G); R.on = !R.on; this._dh = null; this.renderDrawer(); if (R.on) this.hooks.pullFeed?.(); return; }
+      case 'rwyes': case 'rwno': { const r = decidePending(this.G, b.dataset.k, act === 'rwyes'); if (r) this.toast(r.msg, !r.ok); this._dh = null; this.renderDrawer(); this.map.ownersChanged?.(); return; }
+      case 'rwread': { const text = ($('#rwtext')?.value || '').trim(); this._rwText = text; if (text.length < 12) { this.toast('Paste a headline or a paragraph first', true); return; } this.busy = true; this._dh = null; this.renderDrawer(); let r; try { r = await headlineToItem(this.G, text); } finally { this.busy = false; } if (r.error) this.toast(r.error, true); else this._rwItem = r.item; this._dh = null; this.renderDrawer(); return; }
+      case 'rwdrop': this._rwItem = null; this._dh = null; this.renderDrawer(); return;
+      case 'rwapply': { const out = applyRealItem(this.G, this._rwItem); this._rwItem = null; this._rwText = ''; if (out) this.toast(out.pending.length ? 'In the news. It involves your nation: decide above.' : out.applied.length ? `In this world now: ${out.applied.length} change${out.applied.length > 1 ? 's' : ''}` : 'In the news. Nothing changes in this world.'); this._dh = null; this.renderDrawer(); return; }
+      case 'tour': this.tour(); return;
       case 'chi': this._chi = +b.dataset.k; this._dh = null; this.renderDrawer(); return;
       case 'chronai': { const e = chronicles(G)[+b.dataset.k]; this.busy = true; this._dh = null; this.renderDrawer(); let r = null; try { r = await chronicleClaude(G, e); } finally { this.busy = false; } if (!r) this.toast('Claude could not write the review just now'); this._dh = null; this.renderDrawer(); return; }
       case 'brief': { this.busy = true; this._dh = null; this.renderDrawer(); try { await briefing(G); } finally { this.busy = false; } this._dh = null; this.renderDrawer(); return; }
@@ -1065,7 +1099,8 @@ export class UI {
   }
   menu() {
     const S = this.G.S;
-    this.modal(`<h2 class="ttl">Menu</h2><p class="note">The world keeps running in real time: 1 real hour is 1 game day at 1x. When you come back, the game catches up the time you were away at 1x speed (paused games stay paused).</p>
+    this.modal(`<h2 class="ttl">Menu</h2><p class="note">The world keeps running while you are away. At 1x one game day passes per real hour; at Real speed one game hour passes per real hour, so a game day lasts a whole real day. Time away is caught up at 1x, or at your speed if that is slower. A paused game stays paused.</p>
+      <div class="row"><span>Calendar</span><span><button data-m="sync" title="Set the game's date and hour to the real date and hour now. Best at Real speed.">Match today's real date</button></span></div>
       <div class="row"><span>Save</span><span>${esc(this.hooks.saveInfo())}</span></div>
       <div class="slider"><label for="aggr"><span>AI aggression</span><span id="aggrv">${Math.round((S.aggr ?? 1) * 100)}%</span></label><input type="range" id="aggr" min="0" max="200" value="${Math.round((S.aggr ?? 1) * 100)}"><small>How readily computer nations start wars.</small></div>
       <div class="row"><span>Sound</span><span><button data-m="snd">${sound.on ? 'On' : 'Off'}</button></span></div>
@@ -1073,11 +1108,13 @@ export class UI {
       <div class="row"><span>Terrain shading</span><button data-m="relief">${this.map.showRelief ? 'On' : 'Off'}</button></div>
       <div class="row"><span>Unit markers</span><button data-m="ustyle">${unitStyle() === 'nato' ? 'NATO symbols' : 'Illustrated'}</button></div>
       <div class="row"><span>World</span><span>${esc(scenarioLabel(S.scn))}</span></div>
-      <div class="actions"><button data-m="save">Save now</button><button data-m="slots">Saved worlds…</button><button data-m="export">Copy save code</button><button data-m="import">Load save code</button><button class="btn-red" data-m="new">New game…</button><button data-m="no">Close</button></div><textarea id="saveCode" class="hidden" aria-label="Save code"></textarea>`, async (k) => {
+      <div class="actions"><button data-m="save">Save now</button><button data-m="slots">Saved worlds…</button><button data-m="tour">Guided tour</button><button data-m="export">Copy save code</button><button data-m="import">Load save code</button><button class="btn-red" data-m="new">New game…</button><button data-m="no">Close</button></div><textarea id="saveCode" class="hidden" aria-label="Save code"></textarea>`, async (k) => {
       if (k === 'snd') { sound.setOn(!sound.on); this.menu(); return; }
       if (k === 'relief') { const m = this.map; m.showRelief = !m.showRelief; try { localStorage.setItem('im-relief', m.showRelief ? '1' : '0'); } catch { } m.invalidate(); this.menu(); return; }
       if (k === 'save') { await this.hooks.save(true); this.toast('Saved'); this.closeModal(); }
       if (k === 'slots') { this.slotsModal(); return; }
+      if (k === 'tour') { this.closeModal(); this.tour(); return; }
+      if (k === 'sync') { this.confirm('Match the real calendar?', 'The game date jumps to today\'s real date and hour, and seasons follow. Nothing else changes. At Real speed it then stays in step with the real world.', 'Match the calendar', () => { this.hooks.syncCalendar(); this.toast('The game calendar now matches the real date'); this.refresh(); }); return; }
       if (k === 'ustyle') { setUnitStyle(unitStyle() === 'nato' ? 'token' : 'nato'); this.map.dirty = true; this.menu(); this.refresh?.(); return; }
       if (k === 'export') { const t = $('#saveCode'); t.classList.remove('hidden'); t.value = await this.hooks.exportSave(); t.select(); try { await navigator.clipboard.writeText(t.value); this.toast('Save code copied'); } catch { this.toast('Select the code and copy it'); } }
       if (k === 'import') { const t = $('#saveCode'); if (t.classList.contains('hidden') || !t.value.trim()) { t.classList.remove('hidden'); t.value = ''; t.placeholder = 'Paste a save code, then press Load save code again'; t.focus(); return; } const ok = await this.hooks.importSave(t.value.trim()); if (!ok) this.toast('That save code could not be read', true); else this.closeModal(); }

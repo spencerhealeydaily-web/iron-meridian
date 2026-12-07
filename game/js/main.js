@@ -1,15 +1,19 @@
 // Bootstrap: load world, storage, game loop, real-time catch-up.
-import { buildWorld, createGame, packState, unpackState, migrateState } from './state.js';
+import { buildWorld, createGame, packState, unpackState, migrateState, setStart } from './state.js';
 import { makeG, tick, nm, fmtB } from './sim.js';
 import { MapView } from './map.js';
 import { UI, startScreen } from './ui.js';
 import { initClaude, chronicleClaude, chronicleAuto } from './claude.js';
 import { chronicles } from './chronicle.js';
+import { applyFeed, realState } from './realnews.js';
 import { sfx } from './sound.js';
 
 const $ = s => document.querySelector(s);
-const TICK_MS = { 1: 150000, 6: 25000, 24: 6250, 120: 1250 };
-const AWAY_MS = TICK_MS[1];            // time away always runs at 1x
+// real milliseconds per game hour at a speed. 1x = 1 game day per real hour; Real (1/24x) = the real world's own pace
+export const REAL_SPEED = 1 / 24;
+const tickMs = sp => 150000 / (sp > 0 ? sp : 1);
+// time away runs at 1x, or at your speed if that is slower, so a real-time world stays in step with the real one
+const awayMs = S => tickMs(Math.min(1, S.speed || 1));
 const MAX_CATCHUP_H = 24 * 400;        // up to 400 game days
 const CHUNK = 190000;                  // chars per db document (limit 256 KiB)
 let catchingUp = false, W, G, map, ui, last = performance.now(), acc = 0, lastUi = 0, lastSave = Date.now(), saving = false, savedAt = null;
@@ -146,7 +150,7 @@ function catchUp(S0) {
   return new Promise(resolve => {
     const S = G.S; if (S.paused || S.over) { S.lastReal = Date.now(); return resolve(null); }
     const away = Math.max(0, Date.now() - (S.lastReal || Date.now())) + (S.carry || 0);
-    let hours = Math.floor(away / AWAY_MS); S.carry = away - hours * AWAY_MS; hours = Math.min(hours, MAX_CATCHUP_H);
+    const AWAY = awayMs(S); let hours = Math.floor(away / AWAY); S.carry = away - hours * AWAY; hours = Math.min(hours, MAX_CATCHUP_H);
     if (hours < 1) { S.lastReal = Date.now(); return resolve(null); }
     const P = S.player; const before = { money: S.nations[P].money, rp: S.nations[P].rp, provs: S.prov.o.filter(o => o === P).length, t: S.t };
     let done = 0; $('#loading').classList.remove('hidden'); catchingUp = true;
@@ -166,6 +170,9 @@ function catchUp(S0) {
 
 const hooks = {
   setSpeed(s) { if (!G) return; if (s === 0) G.S.paused = true; else { G.S.paused = false; G.S.speed = s; } acc = 0; },
+  // real-time worlds can line their calendar up with today's date and hour (seasons follow)
+  pullFeed: () => pullFeed(true),
+  syncCalendar() { if (!G) return; const local = Date.now() - new Date().getTimezoneOffset() * 60000; G.S.start = Math.floor(local / 3600000) * 3600000 - G.S.t * 3600000; setStart(G.S.start); map.invalidate(); }, // the player's local date and hour (game dates display as written)
   togglePause() { if (G) G.S.paused = !G.S.paused; },
   save: f => save(f),
   saveInfo: () => `${store.mode === 'cloud' ? 'Saved to your Claude account' : 'Saved in this browser only'}${savedAt ? ' · last ' + new Date(savedAt).toLocaleTimeString() : ''}`,
@@ -187,6 +194,23 @@ async function begin(code, scn) {
   G.S.lastReal = Date.now(); ui.deltas = G.S.flow?.[G.S.player]; ui.refresh();
   map.focus(G.S.nations[G.S.player].cap, code === 'USA' ? 1.2 : 3);
   save();
+  if (!navigator.webdriver) setTimeout(() => ui.offerTour(), 900); // first game: offer the guided tour (not to automated test browsers)
+}
+
+// ---- Real-world news wire ----
+// A daily job (a scheduled Claude task) writes real headlines, already turned into game effects, to the shared
+// database document feed/realworld as { j: JSON.stringify({ updated, items: [...] }) }. Each world applies the
+// items it hasn't seen (realnews.js). Without a signed-in database the wire is silent; pasting headlines still works.
+let lastFeed = 0;
+async function pullFeed(force) {
+  if (!G || !store.db || !realState(G).on) return 0; if (!force && Date.now() - lastFeed < 15 * 60000) return 0; lastFeed = Date.now();
+  try {
+    const d = await withTimeout(store.db.doc('feed/realworld').get(), 8000); if (!d?.exists) return 0;
+    const raw = d.data(); const feed = typeof raw.j === 'string' ? JSON.parse(raw.j) : raw; const items = Array.isArray(feed?.items) ? feed.items : [];
+    const fresh = items.filter(it => it && typeof it.id === 'string' && Array.isArray(it.events));
+    const n = applyFeed(G, fresh); if (n) { ui?.toast(`Real-world news: ${n} new report${n > 1 ? 's' : ''} came in (World news)`); ui?.refresh(); }
+    return n;
+  } catch (e) { console.warn('real-world feed unavailable', e); return 0; }
 }
 
 function showStart(note) {
@@ -201,15 +225,16 @@ function frame(now) {
   if (G) {
     const S = G.S;
     if (!S.paused && !S.over) {
-      acc += dt; const tl = TICK_MS[S.speed] || TICK_MS[1]; let n = 0;
+      acc += dt; const tl = tickMs(S.speed); let n = 0;
       while (acc >= tl && n < 40) { acc -= tl; const day = Math.floor(S.t / 24); tick(G); n++; if (Math.floor(S.t / 24) !== day) ui.deltas = S.flow?.[S.player]; }
       if (n && S.over) ui.gameOver();
     }
     S.lastReal = Date.now();
-    map.frac = S.paused || S.over ? 0 : Math.min(1, acc / (TICK_MS[S.speed] || TICK_MS[1]));
+    map.frac = S.paused || S.over ? 0 : Math.min(1, acc / tickMs(S.speed));
     map.draw(now);
     if (now - lastUi > 500) { lastUi = now; ui.refresh(); }
     if (Date.now() - lastSave > 90000) save();
+    if (Date.now() - lastFeed > 15 * 60000) pullFeed();
   }
   requestAnimationFrame(frame);
 }

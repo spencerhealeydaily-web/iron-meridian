@@ -980,6 +980,28 @@ if (pn.warheads) {
   const dead = S.nations.findIndex(n => !n.alive); const live = S.nations.findIndex((n, i) => n.alive && i !== P);
   if (dead >= 0) { const t0 = S.treaties.length, w0 = S.wars.length; sim2.addTreaty(G, dead, live, 'trade'); declareWar(G, dead, live, 'test'); check(S.treaties.length === t0 && S.wars.length === w0, `a fallen nation (${nm(G, dead)}) can sign no treaty and declare no war`); }
 }
+// real-world news: effects are checked against this world; the player's own nation waits for a decision
+{
+  const rn = await import('../game/js/realnews.js'); const sim2 = await import('../game/js/sim.js');
+  revive(P, W.cidx.FRA, W.cidx.DEU, W.cidx.JPN, W.cidx.KOR);
+  const R = rn.realState(G); R.on = true; R.mine = 'ask';
+  const fr = W.cidx.FRA, de = W.cidx.DEU; const op0 = S.op[fr * W.N + de];
+  const n0 = S.news.length;
+  const out = rn.applyRealItem(G, { id: 'test-1', date: '2026-12-07', headline: 'Paris and Berlin fall out over farm subsidies', summary: 'A row in Brussels.', source: 'Test Wire', url: 'https://example.com/a', events: [{ k: 'tension', a: 'FRA', b: 'DEU', d: -12 }, { k: 'peace', a: 'FRA', b: 'DEU' }, { k: 'stability', n: 'ZZZ', d: -5 }] });
+  check(out.applied.length === 1 && S.op[fr * W.N + de] === Math.max(-100, op0 - 12) && out.skipped.length === 2, `an effect that fits applies; ones that don't fit this world are skipped (${out.skipped.join(' / ')})`);
+  check(S.news.at(-1).kind === 'real' && S.news.at(-1).src === 'Test Wire' && S.news.at(-1).url.startsWith('https://'), 'it appears in the news with its source');
+  check(rn.applyRealItem(G, { id: 'test-1', events: [] }) === null, 'the same report is never applied twice');
+  const me = W.codes[P]; const other = W.codes[P] === 'JPN' ? 'KOR' : 'JPN';
+  const out2 = rn.applyRealItem(G, { id: 'test-2', headline: 'x', events: [{ k: 'sanction', a: other, b: me }] });
+  check(out2.pending.length === 1 && R.pending.length >= 1 && !(S.sanctions || []).some(x => x[0] === W.cidx[other] && x[1] === P), 'an effect on your own nation waits for your decision');
+  const r = rn.decidePending(G, R.pending.at(-1).id, true); check(r.ok && (S.sanctions || []).some(x => x[0] === W.cidx[other] && x[1] === P), `accepting it makes it happen (${r.msg})`);
+  R.mine = 'never'; const out3 = rn.applyRealItem(G, { id: 'test-3', headline: 'y', events: [{ k: 'stability', n: me, d: -10 }] }); check(out3.skipped.length === 1 && !out3.applied.length, 'or you can keep your nation out entirely');
+  R.mine = 'ask';
+  const evm = await import('../game/js/events.js'); const l0 = evm.eventLoss(G, de), p0 = S.mkt.p.oil; rn.applyRealItem(G, { id: 'test-4', headline: 'z', events: [{ k: 'economy', n: 'DEU', pct: -8, days: 30 }, { k: 'price', good: 'oil', pct: 20 }] });
+  check(evm.eventLoss(G, de) - l0 > 0.079 && Math.abs(S.mkt.p.oil / p0 - 1.2) < 1e-9, `a real economic shock cuts output (income loss ${(l0 * 100).toFixed(1)}% → ${(evm.eventLoss(G, de) * 100).toFixed(1)}%) and oil jumps 20%`);
+  check(rn.applyFeed(G, [{ id: 'f1', date: '2026-12-08', headline: 'a', events: [] }, { id: 'test-4', events: [] }]) === 1, 'a feed applies only unseen items');
+  check(rn.problem(G, { k: 'war', a: 'FRA', b: 'FRA' }) && rn.problem(G, { k: 'nuke', a: 'FRA' }), 'nonsense effects are refused');
+}
 // scenarios and save versions
 {
   const st = await import('../game/js/state.js'); const sc = await import('../game/js/scenario.js'); const { VERSION } = await import('../game/js/data.js');

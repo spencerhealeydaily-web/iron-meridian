@@ -1,0 +1,144 @@
+// The Handbook: the in-game rulebook (browser only; builds HTML). Opened from the dock's book icon.
+// Numbers that live in the game data (units, buildings, missiles, research count) are read from it,
+// so the tables stay true as the game changes. Prose rules follow DESIGN.md.
+import { UNITS, BUILDINGS, TECHS } from './data.js';
+import { MISSILES } from './missiles.js';
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ul = items => `<ul class="hb">${items.map(x => `<li>${x}</li>`).join('')}</ul>`;
+const fmt = (v, d = 1) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString();
+
+function unitTable() {
+  const rows = Object.entries(UNITS).filter(([, U]) => U.cls !== 'eng' || U.atk.some(Boolean) || true).map(([k, U]) => {
+    const c = U.cost || {}; const cost = [c.money ? `$${fmt(c.money, 2)}B` : '', c.manpower ? `${fmt(c.manpower, 1)}k troops` : '', c.steel ? `${c.steel} steel` : '', c.oil ? `${c.oil} oil` : '', c.uranium ? `${c.uranium} U` : ''].filter(Boolean).join(', ');
+    return `<tr><td>${esc(U.name)}</td><td>${esc(U.cls || '')}</td><td>${U.hp}</td><td>${(U.atk || []).slice(0, 3).join(' / ')}${U.atk?.[3] ? ` · sea ${U.atk[3]}` : ''}</td><td>${cost}</td><td>${U.days ?? '?'}</td></tr>`;
+  });
+  return `<table class="hbt"><tr><th>Unit</th><th>Class</th><th>Strength</th><th>Attack soft / hard / air</th><th>Cost</th><th>Days to build</th></tr>${rows.join('')}</table>`;
+}
+function buildingTable() {
+  return `<table class="hbt"><tr><th>Building</th><th>Does</th><th>Cost per level</th><th>Days</th></tr>${Object.values(BUILDINGS).map(B => `<tr><td>${esc(B.name)}</td><td>${esc(B.desc)}</td><td>$${fmt(B.cost, 2)}B</td><td>${B.days}</td></tr>`).join('')}</table>`;
+}
+function missileTable() {
+  return `<table class="hbt"><tr><th>Missile</th><th>Range</th><th>Stopped by</th></tr>${Object.entries(MISSILES).map(([k, M]) => `<tr><td>${esc(M.name || k)}</td><td>${M.range ? `${M.range.toLocaleString()} km` : '—'}</td><td>${k === 'cruise' ? 'air defense, easily' : k === 'ballistic' ? 'mostly missile defense' : k === 'hyper' || k === 'hypersonic' ? 'almost nothing' : ''}</td></tr>`).join('')}</table>`;
+}
+
+export const CHAPTERS = [
+  { id: 'start', title: 'Getting started', body: () => `
+    <p>You lead one of 186 real nations in a present-day world that never ends. There is no victory screen: you set your own goals. Grow rich, build alliances, deter your rivals, conquer, or keep the peace for decades. Every other nation is run by the computer, and their leaders answer your diplomacy through Claude.</p>
+    ${ul(['<b>The map</b> fills the screen. Drag to pan; scroll or pinch to zoom. Click a province to open its panel on the left.',
+      '<b>The top bar</b> shows your resources and the date. The speed buttons sit beside the date.',
+      '<b>The dock</b> on the right opens the big panels: Nation, Research, Diplomacy, World news, United Nations, Military, Nuclear, Statistics, Log and this Handbook.',
+      '<b>The map modes</b>, bottom right, recolour the map: political, diplomatic, economic, terrain, supply and air defense.',
+      '<b>Keys:</b> Space pauses and resumes, Escape closes panels and cancels moves, M mutes the sound.'])}
+    <p>New to the game? The guided tour (button above) walks you through your first few minutes.</p>` },
+  { id: 'time', title: 'Time and speed', body: () => `
+    <p>The world runs in real time, and it keeps running while you are away. When you come back, the game replays the time you missed and gives you a briefing.</p>
+    <table class="hbt"><tr><th>Speed</th><th>One game day takes</th><th>Good for</th></tr>
+    <tr><td>Real</td><td>a real day (1 game hour per real hour)</td><td>a world in step with reality; pairs with real-world news</td></tr>
+    <tr><td>¼x</td><td>4 real hours</td><td>a slow, deliberate game</td></tr>
+    <tr><td>1x</td><td>1 real hour</td><td>the standard pace: a game year in about 15 real days</td></tr>
+    <tr><td>6x / 24x / 120x</td><td>10 min / 2½ min / 30 s</td><td>moving fast through quiet periods</td></tr></table>
+    ${ul(['Time away is replayed at 1x, or at your own speed if that is slower, so a Real-speed world stays in step with the real one.',
+      'A paused game stays paused while you are away.',
+      'Menu → <b>Match today\'s real date</b> moves the game calendar to the real date and hour. Seasons follow the calendar.',
+      'An incoming nuclear alarm pauses the game so you can decide.'])}` },
+  { id: 'economy', title: 'Economy and resources', body: () => `
+    <p>Your resources are money ($ billions), troops (manpower), steel, oil, uranium and research points (RP). The top bar shows each one and its daily change.</p>
+    ${ul(['<b>Income</b> comes from your provinces\' GDP, raised by Industry and stability and cut by war, blockades, sanctions, occupation, pandemics and crises.',
+      '<b>The budget</b> (Nation tab) splits spending between research (RP), development (GDP growth) and welfare (stability). What is left pays for your army and buildings.',
+      '<b>Growth</b> is realistic: about 3% a year for rich nations and 6% for poor ones on the default budget. Development spending grows poor economies fastest.',
+      '<b>The world market</b> trades steel, oil and uranium at world prices that move with supply, demand and wars. You buy at +6% and sell at −6%.',
+      '<b>Energy:</b> every economy burns oil. Renewables, storage, next-generation nuclear and Wind and Solar farms cover part of the demand. Running out of oil costs up to 20% of output.',
+      '<b>Debt:</b> you can borrow at a rate set by your credit rating (AAA to D). Lenders stop near 90% of GDP. Run dry with debts you can\'t service and you default: half the debt is written off, but you are shut out of the markets for a year and stability falls by 20. The IMF offers a rescue first, with conditions.',
+      '<b>Development paths</b> (Nation tab): tourism, manufacturing, a tech hub or resource extraction. Each matures over two years, and you can switch every two years.',
+      '<b>Population</b> grows each week, people migrate toward richer, stable neighbours, and battles create refugees.'])}
+    <h4>Buildings</h4><p>Each province can build up to three levels of each.</p>${buildingTable()}` },
+  { id: 'military', title: 'Armies and units', body: () => `
+    <p>Armies are stacks of units. Recruit units in a province you own (its panel, on the left). They join the province's queue and appear when trained. Aircraft need an Air Base, and ships need a Naval Port.</p>
+    ${unitTable()}
+    ${ul(['<b>Moving:</b> select an army, then drag it onto a province or right-click one. Shift adds waypoints. The panel\'s <b>Move…</b> button works on touch screens. Hover to preview the route and arrival time.',
+      '<b>Several armies:</b> Shift-drag a box, or use Box select at the bottom right.',
+      '<b>Split and merge</b> from the army panel. Armies in the same province can be merged.',
+      '<b>Refits:</b> research raises the level each unit type can reach (0 to 3: +10% attack and −8% damage taken per level). Refit in friendly territory, out of battle, for a quarter of the unit\'s price per level.',
+      '<b>Healing</b> is faster at home and much faster with hospitals.'])}` },
+  { id: 'combat', title: 'Combat', body: () => `
+    <p>Hostile armies in the same province fight every game hour until one side is destroyed or retreats. Battles show on the map; click one to follow it.</p>
+    ${ul(['Each unit has attack values against soft targets (infantry), hard targets (armor and vehicles) and air, and a defense value. A mix of unit types beats a pile of one type.',
+      'Defenders get +10% in their own or allied land, +15% per level of fortifications, and +15% more on home soil.',
+      'Air superiority over a battle gives +15% to the side that has it and −10% to the other.',
+      'Attacking across a river with no standing bridge is an assault crossing: heavy losses on the first day.',
+      'Taking an enemy province needs an army there and no defenders. The province is occupied: its output falls, and it is striped on the map until peace settles it.',
+      'Capturing every province of a nation ends it. Take its capital and the rest of the world takes notice.'])}` },
+  { id: 'terrain', title: 'Terrain, seasons and supply', body: () => `
+    <p>Terrain is an obstacle to engineer through, not just a slowdown.</p>
+    ${ul(['<b>Mountains:</b> tanks, mechanized units and artillery cannot cross a mountain border with no road, pass or tunnel. Infantry and special forces can, slowly and with losses. Named real passes (Brenner, Khyber, Simplon…) carry roads at real altitudes.',
+      '<b>Engineering:</b> engineers build roads, tunnels, bridges and railways on borders. What they build stays on the map for whoever holds the ground. Heavy-lift operations (cranes, ropeways, helicopters) can haul vehicles over roadless ground: multi-day operations in stages, exposed to attack.',
+      '<b>Rivers:</b> bridges let you cross freely. They can be blown up by your own troops or from the air. A major river with no bridge needs a Bridging Unit (pontoon bridges) for vehicles; foot troops go over in boats.',
+      '<b>Seasons</b> follow the calendar and the latitude: winter snows close high passes, spring thaw and autumn rain bring mud, monsoons stop vehicles, and cold hurts troops without the right gear.',
+      '<b>Supply</b> comes from your own and allied land and is hauled forward through provinces you hold, over the real terrain. Below 50% supply an army fights weaker, slows, loses strength every day and cannot heal. Forward supply depots help. Overseas armies are supplied by sea unless an enemy fleet blockades the route. The Supply map mode shows your supply.'])}` },
+  { id: 'sea-air', title: 'Navies, air power and missiles', body: () => `
+    <p><b>Seas</b> are a grid of about 3,500 named sea zones. Fleets sail zone to zone and hold them. Armies cross on transports and can't fight at sea. Straits and canals (Bosporus, Suez, Panama, Hormuz…) are natural choke points. An enemy warship off your port blockades it and cuts your sea trade. Submarines are hidden, and carriers launch air strikes along coasts.</p>
+    <p><b>Air wings</b> stay at an air base and fly missions within range: about 1,300 km for fighters, 900 km for drones and 4,500 km for bombers. Missions:</p>
+    ${ul(['<b>Patrol:</b> intercept enemy aircraft over a province and its neighbours.', '<b>Air superiority:</b> win the sky over a battle.', '<b>Strike:</b> bomb enemy forces.', '<b>Interdiction:</b> slow and wear down enemy movement and supply.'])}
+    <p>Drone swarms and loitering munitions need no air base. Swarms saturate air defense, and loitering munitions hunt high-value targets.</p>
+    <p><b>Conventional missiles</b> are built into a national arsenal and fired at forces or infrastructure in range.</p>${missileTable()}<p>The Air defense map mode shows each province's protection.</p>` },
+  { id: 'research', title: 'Research', body: () => `
+    <p>There are ${TECHS.length} technologies in eight branches: Land, Engineering, Air, Sea, Strategic, Economy, Society and Intel. Research has no timers: buy a tech with research points once its prerequisites are met. You earn RP from the research budget and Research Labs.</p>
+    ${ul(['The Research tab opens on a zoomable tree. Drag to pan, scroll to zoom, and tap a tech to buy it. Gold outlines mark what you can afford now.',
+      'Techs unlock units, buildings and abilities, and carry small bonuses: attack, speed, income, stability, healing and more.',
+      'A tech is cheaper when allies or trade partners already have it (−15%, or −25% when three or more do). Techs can be traded in deals or stolen by spies.',
+      'Late technologies include AI-assisted command, laser air defense and a military space constellation.'])}` },
+  { id: 'diplomacy', title: 'Diplomacy', body: () => `
+    <p>Every pair of nations has an opinion of each other, from −100 to 100. It moves with treaties, aid, threats, wars, and what you do to their friends.</p>
+    ${ul(['<b>Talk:</b> open a nation (Diplomacy tab, or right-click its land) and write to its leader. With Claude on, leaders reply in their own voice and decide from their interests and personality: hawk, dove, opportunist or isolationist.',
+      '<b>Deals:</b> offer money, goods, provinces (never a capital), technology and treaties in any mix. The panel shows how their advisers see the offer. They may accept, refuse or counter-offer.',
+      '<b>Treaties:</b> trade agreements (income for both), non-aggression pacts, military access, defensive alliances, ceasefire and peace.',
+      '<b>Pressure:</b> aid, sanctions, demands, ultimatums and declarations of war.',
+      '<b>Peace deals</b> can return or cede provinces, make the loser a puppet, demand reparations, or create demilitarized zones.',
+      '<b>The United Nations:</b> table condemnations, ceasefires, sanctions regimes and peacekeeping. The Security Council has vetoes.',
+      '<b>The world acts on its own:</b> blocs grow and split, new pacts form against rising powers, and strong nations make demands. All of it is in World news.'])}` },
+  { id: 'intel', title: 'Intelligence and cyber', body: () => `
+    <p>You see foreign forces in detail only near your own ground and armies, with recon satellites, or with a spy network of 40 or more in that country. Elsewhere a force is only a "?" token.</p>
+    ${ul(['<b>Spy networks</b> (0–100) grow while you fund them. At 30 you learn their arsenal. Operations need a minimum network and can fail: sabotage industry, burn fuel depots, stir unrest, or steal a technology you choose. A failed plot is likely to be exposed: their opinion of you drops by 25 and your network is rolled up.',
+      '<b>Cyber attacks</b> (with Cyber Defense research) hit power grids, banks, military communications or logistics for a few days. Attacks can be traced back to you.',
+      '<b>Anti-satellite strikes</b> blind an enemy in orbit for 60 days, and the debris angers everyone.'])}` },
+  { id: 'nuclear', title: 'Nuclear weapons', body: () => `
+    <p>The nine real nuclear powers start with approximate real arsenals. Anyone else can research a nuclear program, which in the NPT means a secret one that inspectors or spies may expose. Exposure brings world anger and a sanctions vote.</p>
+    ${ul(['<b>Doctrine</b> (Nuclear tab): no first use, flexible response or launch on warning. Computer nations read it when deciding whether to attack you.',
+      '<b>Early warning</b> radar and satellites detect launches. False alarms happen. On one, the game pauses and you choose to retaliate or stand down.',
+      '<b>A secure second strike</b> (submarines at sea, road-mobile launchers, hardened silos) is what makes your arsenal a deterrent.',
+      '<b>Escalation</b> runs from alert to tactical use, to strikes on military targets, to strikes on cities. Every step brings world outrage, and nuclear winter follows heavy use.',
+      '<b>Arms control:</b> two nuclear powers can cap or cut their arsenals in a deal, with inspections.'])}` },
+  { id: 'home', title: 'Stability, politics and world events', body: () => `
+    ${ul(['<b>Stability</b> (0–100%) moves toward a target built from welfare, wars and war weariness, sanctions, occupation, debt, protests, elections and world events. The Nation tab lists every part.',
+      'Below 35% protests cut city output, and below 20% they become riots. Unstable autocracies risk a coup.',
+      '<b>Elections:</b> democracies, yours included, vote every four years. A win brings a mandate; a loss brings a hostile parliament.',
+      '<b>World events:</b> earthquakes, hurricanes, floods, droughts and wildfires where they really happen, pandemics that spread until a vaccine arrives, global financial crises, and revolutions in collapsing states.',
+      '<b>The Meridian Chronicle</b> (World news) is a monthly newspaper review of the world. Claude can write it in a period style.'])}` },
+  { id: 'real', title: 'Real-world news', body: () => `
+    <p>Real headlines can shape your world. Each report becomes a handful of effects: tensions between nations, stability, economic shocks, disasters, sanctions, treaties, wars and ceasefires, changes of government, and commodity prices.</p>
+    ${ul(['<b>The daily wire:</b> when it is set up and you are signed in, the game picks up new reports every 15 minutes.',
+      '<b>Paste a headline</b> (World news → Real-world news) and Claude turns it into effects. You see them before anything changes.',
+      '<b>Your world may have diverged:</b> each effect is checked against it. A ceasefire between two countries that are not at war in your world, or news about a nation you have conquered, is skipped, with the reason shown.',
+      '<b>Your own nation</b> is never changed without your say. Choose <i>Ask me first</i> (the default), <i>Let it happen</i>, or <i>Keep my nation out</i>.',
+      'It pairs naturally with Real speed and a calendar matched to today.'])}` },
+  { id: 'goals', title: 'Statistics and achievements', body: () => `
+    ${ul(['The Statistics tab ranks every nation by GDP, military power, territory and population, with graphs over time.',
+      'There are 28 achievements, measured against where your nation started, so the United States can\'t earn "become the largest economy" on day one.'])}` },
+  { id: 'saves', title: 'Saves, worlds and scenarios', body: () => `
+    ${ul(['The game saves itself every 90 seconds: in the cloud when you are signed in, and always in this browser.',
+      'Menu → <b>Saved worlds</b> holds up to 8 worlds. Load, rename, delete, or save as a new slot. Starting a new game takes a fresh slot.',
+      '<b>Scenarios</b> (new game screen): start in a projected year up to 2040, at a tension level from Détente to Brink of war, with the computer nations\' aggression of your choice.',
+      'Copy save code and Load save code move a world between browsers.'])}` },
+];
+
+export function handbookHTML(q = '', open = null) {
+  const qq = q.trim().toLowerCase();
+  const list = CHAPTERS.map(c => ({ c, html: c.body() })).filter(x => !qq || x.c.title.toLowerCase().includes(qq) || x.html.replace(/<[^>]+>/g, ' ').toLowerCase().includes(qq));
+  let h = `<div class="kick">Handbook</div><h2 class="ttl">How Iron Meridian works</h2>`;
+  h += `<div class="actions"><button class="btn-blue" data-act="tour">Take the guided tour</button></div>`;
+  h += `<input type="search" id="hbq" placeholder="Search the rules" value="${esc(q)}" aria-label="Search the handbook" style="margin-top:10px">`;
+  if (!list.length) h += `<p class="note">Nothing matches "${esc(q)}".</p>`;
+  h += list.map(({ c, html }) => `<details class="hbc" data-ch="${c.id}" ${open === c.id || (qq && list.length <= 3) ? 'open' : ''}><summary>${esc(c.title)}</summary><div class="hbb">${html}</div></details>`).join('');
+  return h;
+}

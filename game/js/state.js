@@ -164,8 +164,8 @@ export function getB(S, p, k) { return S.prov.b[p * BLD_ORDER.length + BLD_ORDER
 export function setB(S, p, k, v) { S.prov.b[p * BLD_ORDER.length + BLD_ORDER.indexOf(k)] = v; }
 
 export function fmtDate(t) {
-  const d = new Date(START_DATE + Math.floor(t / 24) * 86400000);
-  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }) + ` ${String(t % 24).padStart(2, '0')}:00`;
+  const d = new Date(START_DATE + t * 3600000); // START_DATE is midnight unless the calendar was matched to a real date and hour
+  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }) + ` ${String(d.getUTCHours()).padStart(2, '0')}:00`;
 }
 export function addNews(S, item) { (S.news ||= []).push({ t: S.t, ...item, id: (S.newsN = (S.newsN || 0) + 1) }); /* id: the unread badge counts by id, since the feed is capped */ if (S.news.length > 300) S.news.splice(0, S.news.length - 300); }
 export function addLog(S, kind, msg, extra) { S.log.push({ t: S.t, kind, msg, ...(extra || {}) }); if (S.log.length > 400) S.log.splice(0, S.log.length - 400); }

@@ -27,14 +27,15 @@ export function eventLoss(G, i) {
   const E = ev(G); let x = 0;
   if (E.pan && E.pan.hit.includes(i)) x += 0.08 * E.pan.sev * medFactor(G, i);
   if (E.fin && E.fin.until > G.S.t) x += 0.06 * (G.S.nations[i].debt > 0 ? 1.4 : 1);
-  return x;
+  for (const r of E.real || []) if (r.i === i && r.until > G.S.t) x += r.loss; // real-world economic news (realnews.js); negative = a boost
+  return Math.max(-0.05, x);
 }
 export function eventStab(G, i) { const E = ev(G); let x = 0; if (E.pan && E.pan.hit.includes(i)) x -= Math.round(5 * E.pan.sev * medFactor(G, i)); if (E.fin && E.fin.until > G.S.t) x -= 3; const d = E.dis.filter(d => d.i === i && d.until > G.S.t).length; return x - 3 * d; }
 export const finCrisis = G => !!(ev(G).fin && ev(G).fin.until > G.S.t);
 const medFactor = (G, i) => { const n = G.S.nations[i]; return (n.techs.includes('med2') ? 0.5 : 1) * (n.techs.includes('med3') ? 0.7 : 1) * (n.techs.includes('pubh') ? 0.8 : 1); };
 
 export function weeklyEvents(G, ctx) {
-  const { S, W } = G; const E = ev(G); E.dis = E.dis.filter(d => d.until > S.t);
+  const { S, W } = G; const E = ev(G); E.dis = E.dis.filter(d => d.until > S.t); if (E.real) E.real = E.real.filter(r => r.until > S.t);
   // natural disasters: a few a month somewhere in the world
   const n = (G.rnd() < 0.6 ? 1 : 0) + (G.rnd() < 0.2 ? 1 : 0);
   for (let k = 0; k < n; k++) {
