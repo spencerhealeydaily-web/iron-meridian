@@ -12,7 +12,7 @@ async def main():
         await pg.goto('http://localhost:8765/'); await pg.wait_for_selector('[data-act=start]', timeout=60000)
         await pg.click('[data-c=USA]'); await pg.click('[data-act=start]'); await pg.wait_for_timeout(1000)
         await pg.evaluate("() => { const {G, ui} = window.__im; ui.openTab('diplo'); ui.openDiplo(G.W.cidx.CAN); }"); await pg.wait_for_timeout(400)
-        lead = await pg.evaluate("() => [...document.querySelectorAll('#drawer .sec')].find(s => s.innerText.startsWith('Leadership'))?.innerText.replace(/\\n/g, ' | ')"); print('leader', lead)
+        lead = await pg.evaluate("() => [...document.querySelectorAll('#drawer .sec')].find(s => (s.querySelector('h3')?.textContent || s.innerText).startsWith('Leadership'))?.innerText.replace(/\\n/g, ' | ')"); print('leader', lead)
         await pg.click('#drawer [data-act=deal]'); await pg.wait_for_timeout(300)
         await pg.fill('#giveAmt', '2'); await pg.click('[data-m=addres][data-side=give]'); await pg.wait_for_timeout(150)
         term = await pg.evaluate("() => document.querySelector('[data-m=term]')?.dataset.t"); await pg.click(f'[data-m=term][data-t={term}]'); await pg.wait_for_timeout(150)

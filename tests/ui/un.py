@@ -20,7 +20,7 @@ async def main():
         voting = await pg.evaluate("() => [...document.querySelectorAll('#drawer .opcard')].map(c => c.innerText.replace(/\\n/g, ' | ')).slice(0, 2)")
         await pg.screenshot(path=os.path.join(OUT, 'un.png'))
         await pg.evaluate("async () => { const sim = await import('./js/sim.js'); sim.advance(window.__im.G, 73); window.__im.ui._dh = null; window.__im.ui.renderDrawer(); }"); await pg.wait_for_timeout(300)
-        recent = await pg.evaluate("() => [...document.querySelectorAll('#drawer .sec')].find(s => s.innerText.includes('Recent votes'))?.innerText.split('Recent votes')[1]?.slice(0, 200)")
+        recent = await pg.evaluate("() => [...document.querySelectorAll('#drawer .sec')].find(s => s.textContent.includes('Recent votes'))?.textContent.split('Recent votes')[1]?.slice(0, 200)")
         print('council', council); print('voting', voting); print('recent', recent)
         print('OK' if voting and recent else 'MISMATCH'); print('ERRORS', errs); await b.close()
 asyncio.run(main()); srv.terminate()

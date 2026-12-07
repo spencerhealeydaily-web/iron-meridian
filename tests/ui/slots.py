@@ -23,7 +23,7 @@ async def main():
         info = await pg.evaluate("() => { const {G} = window.__im; return { p: G.W.codes[G.S.player], date: document.querySelector('#top')?.innerText.match(/[A-Z][a-z]{2} \\d+, \\d{4}/)?.[0], wars: G.S.wars.length, scn: G.S.scn }; }")
         await pg.evaluate("() => window.__im.ui.menu()"); await pg.click('#modal [data-m=slots]'); await pg.wait_for_timeout(300)
         names = await pg.evaluate("() => [...document.querySelectorAll('#modal .slot b')].map(b => b.textContent)")
-        usa = await pg.evaluate("() => [...document.querySelectorAll('#modal .slot')].find(s => s.innerText.includes('United States'))?.querySelector('[data-m^=load]')?.dataset.m")
+        usa = await pg.evaluate("() => [...document.querySelectorAll('#modal .slot')].find(s => s.textContent.includes('United States'))?.querySelector('[data-m^=load]')?.dataset.m")
         await pg.click(f'#modal [data-m="{usa}"]'); await pg.wait_for_timeout(1500)
         back = await pg.evaluate("() => { const {G} = window.__im; return G.W.codes[G.S.player] + ' ' + G.S.scn.year; }")
         await pg.evaluate("() => window.__im.ui.closeModal && window.__im.ui.closeModal()")

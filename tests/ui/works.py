@@ -21,7 +21,7 @@ async def main():
         await pg.evaluate("async () => { const {G} = window.__im; const sim = await import('./js/sim.js'); sim.advance(G, 48); }"); await pg.wait_for_timeout(400)
         await pg.screenshot(path=os.path.join(OUT, 'works_building.png'))
         await pg.evaluate("async () => { const {G, ui} = window.__im; const sim = await import('./js/sim.js'); G.S.builds.find(c => !c.done).left = 1; sim.advance(G, 2); ui.renderSide(); }"); await pg.wait_for_timeout(500)
-        built = await pg.evaluate("() => [...document.querySelectorAll('#side .sec')].find(s => s.innerText.startsWith('Military works'))?.innerText.split('\\n').slice(0, 3).join(' | ')")
+        built = await pg.evaluate("() => [...document.querySelectorAll('#side .sec')].find(s => (s.querySelector('h3')?.textContent || s.innerText).startsWith('Military works'))?.innerText.split('\\n').slice(0, 3).join(' | ')")
         await pg.screenshot(path=os.path.join(OUT, 'works_built.png'))
         toasts = await pg.evaluate("() => [...document.querySelectorAll('#toast div')].map(d => d.textContent).slice(-2)")
         print('build rows:', rows[:5]); print('rail tooltip:', title); print('card:', card); print('after:', built); print('toasts', toasts); print('ERRORS', errs); await b.close()

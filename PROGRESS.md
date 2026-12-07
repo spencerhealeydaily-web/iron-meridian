@@ -1661,3 +1661,18 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
   - CITIZENS.md section 0;
   - six new tasks at the start of Phase 8;
   - the roadmap now has 73 open items: 69 tasks and 4 checkpoints.
+
+## 2026-12-07: Session 57, v0.58 graphic overhaul
+
+- The Citizens plan is tabled at the player's request.
+- **New look** in the style of classic WWII browser strategy games (see DESIGN.md "Visual
+  style"):
+  - a painted terrain-under-colour map;
+  - inked borders;
+  - a textured ocean;
+  - atlas-style labels;
+  - building-cluster cities and star capitals;
+  - illustrated unit tokens (NATO symbols are still an option in the menu);
+  - gunmetal-and-brass panels;
+  - a resource icon bar.
+- **Tests:** 14 UI tests now match headings case-independently. All suites pass.

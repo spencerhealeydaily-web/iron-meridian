@@ -14,11 +14,11 @@ async def main():
           const ia = G.W.provinces.find(p => p.n === 'Iowa'), il = G.W.provinces.find(p => p.n === 'Illinois');
           window.__tank = st.newArmy(G.S, G.S.player, ia.id, ['armor', 'armor']); map.cam.k = 1; map.focus(ia.id, 3.5); ui.openProvince(ia.id); return [ia.id, il.id]; }""")
         await pg.wait_for_timeout(300)
-        sec = await pg.evaluate("() => [...document.querySelectorAll('#side .sec')].find(s => s.innerText.startsWith('Rivers'))?.innerText.replace(/\\n/g, ' | ')")
+        sec = await pg.evaluate("() => [...document.querySelectorAll('#side .sec')].find(s => (s.querySelector('h3')?.textContent || s.innerText).startsWith('Rivers'))?.innerText.replace(/\\n/g, ' | ')")
         btn = pg.locator(f'#side [data-act=blow][data-to="{ids[1]}"]')
         n = await btn.count(); en = n and await btn.is_enabled()
         if en: await btn.click(); await pg.wait_for_timeout(300)
-        after = await pg.evaluate("() => [...document.querySelectorAll('#side .sec')].find(s => s.innerText.startsWith('Rivers'))?.innerText.replace(/\\n/g, ' | ')")
+        after = await pg.evaluate("() => [...document.querySelectorAll('#side .sec')].find(s => (s.querySelector('h3')?.textContent || s.innerText).startsWith('Rivers'))?.innerText.replace(/\\n/g, ' | ')")
         await pg.screenshot(path=os.path.join(OUT, 'bridge_blown.png'))
         r = await pg.evaluate(f"async () => {{ const sim = await import('./js/sim.js'); const {{G}} = window.__im; const res = sim.moveArmy(G, window.__tank, {ids[1]}); return [res.ok, res.terrain?.short || null, (res.msg || '').slice(0, 160), window.__tank.path.length]; }}")
         print('section before:', (sec or 'NONE')[:300]); print('blow button', n, en); print('section after:', (after or '')[:300]); print('tank order to Illinois:', r); print('ERRORS', errs); await b.close()

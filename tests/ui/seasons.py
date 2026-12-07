@@ -13,7 +13,7 @@ async def main():
         date = await pg.evaluate("() => document.querySelector('#date').textContent")
         await pg.evaluate("() => { const {G, ui, map} = window.__im; const p = G.W.provinces.find(p => p.n === 'Valais'); map.cam.k = 1; map.focus(p.id, 2.6); ui.openProvince(p.id); }")
         await pg.wait_for_timeout(500)
-        terr = await pg.evaluate("() => [...document.querySelectorAll('#side .sec')].find(s => s.innerText.startsWith('Terrain'))?.innerText.replace(/\\n/g, ' | ')")
+        terr = await pg.evaluate("() => [...document.querySelectorAll('#side .sec')].find(s => (s.querySelector('h3')?.textContent || s.innerText).startsWith('Terrain'))?.innerText.replace(/\\n/g, ' | ')")
         await pg.screenshot(path=os.path.join(OUT, 'seasons_alps_winter.png'))
         r = await pg.evaluate("""async () => { const {G} = window.__im; const st = await import('./js/state.js'); const sim = await import('./js/sim.js');
           const la = G.W.provinces.find(p => p.n === 'Ladakh'), jk = G.W.provinces.find(p => p.n === 'Jammu and Kashmir');

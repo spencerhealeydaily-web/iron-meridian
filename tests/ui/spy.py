@@ -13,10 +13,10 @@ async def main():
         await pg.click('[data-c=USA]'); await pg.click('[data-act=start]'); await pg.wait_for_timeout(1000)
         res = await pg.evaluate("""() => { const {G, ui, map} = window.__im; const me = G.S.nations[G.S.player]; me.techs = me.techs.filter(t => t !== 'sat1');
           const far = G.S.armies.find(a => a.o === G.W.cidx.CHN && a.loc < G.W.P); map.cam.k = 1; map.focus(far.loc, 3); ui.openArmy(far);
-          return document.querySelector('#side .kick').innerText + ' | ' + document.querySelector('#side .note').innerText.slice(0, 80); }""")
+          return document.querySelector('#side .kick').textContent + ' | ' + document.querySelector('#side .note').innerText.slice(0, 80); }""")
         await pg.wait_for_timeout(400); await pg.screenshot(path=os.path.join(OUT, 'spy_fog.png'))
         await pg.evaluate("() => { const {G, ui} = window.__im; ui.close(); ui.openDiplo(G.W.cidx.CHN); }"); await pg.wait_for_timeout(300)
-        sec = await pg.evaluate("() => [...document.querySelectorAll('#drawer .sec')].find(s => s.innerText.startsWith('Intelligence'))?.innerText.replace(/\\n/g, ' | ').slice(0, 300)")
+        sec = await pg.evaluate("() => [...document.querySelectorAll('#drawer .sec')].find(s => (s.querySelector('h3')?.textContent || s.innerText).startsWith('Intelligence'))?.innerText.replace(/\\n/g, ' | ').slice(0, 300)")
         await pg.click('#drawer [data-act=spyfund]'); await pg.wait_for_timeout(200)
         await pg.evaluate("() => { const {G, ui} = window.__im; G.S.spy.net[G.S.player + ':' + G.W.cidx.CHN] = 45; ui._dh = null; ui.renderDrawer(); }"); await pg.wait_for_timeout(200)
         await pg.click('#drawer [data-act=spyop][data-k=industry]'); await pg.wait_for_timeout(300)

@@ -31,6 +31,6 @@ async def main():
         await pg.screenshot(path=os.path.join(OUT, 'sea_zone_fleet.png'))
         title = await pg.evaluate("() => document.querySelector('#side .ttl')?.innerText")
         print('zone', z['far'], z['name']); print('panel:', panel); print('order:', order, toasts); print('fleet at', at, 'target', z['far'], '->', title)
-        print('OK' if order['dest'] == z['far'] and order['sea'] and at == z['far'] and 'Sea zone' in panel else 'MISMATCH')
+        print('OK' if order['dest'] == z['far'] and order['sea'] and at == z['far'] and 'sea zone' in panel.lower() else 'MISMATCH')
         print('ERRORS', errs); await b.close()
 asyncio.run(main()); srv.terminate()

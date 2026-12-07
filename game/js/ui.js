@@ -32,7 +32,7 @@ import { ATTACKS, attackProblem, cyberAttack, chance as cyChance, fundDefense, d
 import { OPS, level as spyLevel, ci as ciLevel, seen, knowsArsenal, fundNetwork, fundProblem, fundCI, opChance, opProblem as spyProblem, runOp } from './spy.js';
 import { KINDS as UNK, P5, council, propose as unPropose, problem as unProblem, liveTally, regime, keepers } from './un.js';
 import { RES, PRICE, itemLabel, dealProblem, valueDeal, acceptCounter, dealText } from './negotiate.js';
-import { symbolURL, stackType, echelon } from './symbols.js';
+import { symbolURL, stackType, echelon, unitStyle, setUnitStyle } from './symbols.js';
 import { sfx, sound } from './sound.js';
 import { isRiver, hasBridge, demolishProblem, demolish, strikeProblem, strike, strikersFor } from './bridges.js';
 import { WORKS, WORK_ORDER, workProblem, startWork, cancelWork, strikeWork, buildTime } from './works.js';
@@ -76,6 +76,18 @@ function techLayout() {
   }
   const W = (Math.max(...Object.values(depth)) + 1) * cw; return (_tl = { pos, bands, w, h, W, H: y });
 }
+// resource icons for the top bar (inline SVG, drawn for the v0.58 command-post look)
+const svgURL = b => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'>${b}</svg>`).replace(/'/g, '%27')}")`;
+const RES_ICON = {
+  Treasury: svgURL("<ellipse cx='12' cy='18' rx='8' ry='3' fill='#a8802f'/><rect x='4' y='14' width='16' height='4' fill='#c99a3e'/><ellipse cx='12' cy='14' rx='8' ry='3' fill='#f0c35a' stroke='#6d5520'/><rect x='4' y='9' width='16' height='5' fill='#c99a3e'/><ellipse cx='12' cy='9' rx='8' ry='3' fill='#ffd977' stroke='#6d5520'/><text x='12' y='11' font-size='5' text-anchor='middle' fill='#6d5520' font-family='sans-serif' font-weight='700'>$</text>"),
+  Troops: svgURL("<path d='M4 13a8 7 0 0 1 16 0z' fill='#7d8a4e' stroke='#2c3118'/><rect x='3' y='12.5' width='18' height='2.2' rx='1' fill='#5f6a37' stroke='#2c3118'/><path d='M7 15h10l-1 5H8z' fill='#d9b48a'/><path d='M8 6.5q4-2 8 0' stroke='#a8b47a' fill='none'/>"),
+  Steel: svgURL("<path d='M3 9l4-3h14l-4 3z' fill='#c9ced3'/><path d='M3 9h14v9H3z' fill='#8d949b'/><path d='M17 9l4-3v9l-4 3z' fill='#6b7178'/><path d='M3 9h14v9H3z' fill='none' stroke='#2a2e33'/>"),
+  Oil: svgURL("<rect x='5' y='4' width='14' height='17' rx='2' fill='#2f3a2c' stroke='#0d110c'/><rect x='5' y='8' width='14' height='1.6' fill='#a8b47a'/><rect x='5' y='15' width='14' height='1.6' fill='#a8b47a'/><path d='M12 10.5c-1.6 2-2.2 3-2.2 3.9a2.2 2.2 0 0 0 4.4 0c0-.9-.6-1.9-2.2-3.9z' fill='#e2b24a'/>"),
+  Uranium: svgURL("<circle cx='12' cy='12' r='10' fill='#f2c230' stroke='#3a2f05'/><circle cx='12' cy='12' r='2' fill='#1a1606'/><path d='M12 10L9 4.8a8 8 0 0 1 6 0zM13.7 13l6 .1a8 8 0 0 1-3 5.2zM10.3 13l-3 5.3a8 8 0 0 1-3-5.2z' fill='#1a1606'/>"),
+  Research: svgURL("<path d='M9 3h6M10 3v6l-5 10a2 2 0 0 0 1.8 2.8h10.4A2 2 0 0 0 19 19l-5-10V3' fill='#cfe3ea' stroke='#24343a' stroke-width='1.3'/><path d='M7.2 16h9.6l1.6 3.3a1 1 0 0 1-.9 1.4H6.5a1 1 0 0 1-.9-1.4z' fill='#5fb7c9'/><circle cx='11' cy='13' r='1' fill='#5fb7c9'/>"),
+  Stability: svgURL("<path d='M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z' fill='#3b78d8' stroke='#0d1f3d'/><path d='M12 4.3l5.8 2.2v4.6c0 3.7-2.4 6.8-5.8 8.5z' fill='#6fa0ec'/><path d='M8 12l3 3 5-6' stroke='#fff' stroke-width='1.8' fill='none' stroke-linecap='round'/>"),
+  Warheads: svgURL("<circle cx='11' cy='14' r='7' fill='#2a2b24' stroke='#0d0d0a'/><rect x='14' y='4' width='4' height='5' rx='1' transform='rotate(35 16 6.5)' fill='#4b4737'/><path d='M18 3l2-1M19 5l2.4.2M17 2l.3-1.8' stroke='#f0c35a' stroke-width='1.4' stroke-linecap='round'/><circle cx='8.5' cy='11.5' r='1.6' fill='#5b5c52'/>"),
+};
 export class UI {
   constructor(G, map, hooks) {
     this.G = G; this.map = map; this.hooks = hooks; this.tab = null; this.view = null; this.dip = null; this.moveMode = false; this.logFilter = 'all'; this.deltas = null; this.busy = false;
@@ -157,7 +169,7 @@ export class UI {
       ['Treasury', '$' + fmtB(n.money), dl('money', fmtB)], ['Troops', fmtPop(n.manpower * 1000), dl('manpower', v => fmtPop(v * 1000))], ['Steel', fmtN(n.steel), dl('steel')], ['Oil', fmtN(n.oil), dl('oil')],
       ['Uranium', fmtN(n.uranium), ''], ['Research', fmtN(n.rp) + ' RP', dl('rp')], ['Stability', Math.round(n.stab) + '%', ''], ...(n.warheads ? [['Warheads', String(n.warheads), '']] : []),
     ];
-    $('#res').innerHTML = chips.map(([l, v, x]) => `<div class="rc"><b>${v}</b><small>${l} ${x}</small></div>`).join('');
+    $('#res').innerHTML = chips.map(([l, v, x]) => `<div class="rc" style='--ic:${RES_ICON[l] || 'none'}' title="${l}"><b>${v}</b><small>${l} ${x}</small></div>`).join('');
     $('#date').textContent = fmtDate(S.t) + ' · ' + provSeason(this.G.W, S.nations[this.P].cap, S.t).name;
     const sp = S.paused ? 0 : S.speed; for (const b of $('#speed').children) b.classList.toggle('on', +b.dataset.s === sp);
   }
@@ -1059,12 +1071,14 @@ export class UI {
       <div class="row"><span>Sound</span><span><button data-m="snd">${sound.on ? 'On' : 'Off'}</button></span></div>
       ${sound.on ? `<div class="slider"><label for="vol"><span>Volume</span><span id="volv">${Math.round(sound.vol * 100)}%</span></label><input type="range" id="vol" min="0" max="100" value="${Math.round(sound.vol * 100)}"><small>Press M any time to mute or unmute.</small></div>` : ''}
       <div class="row"><span>Terrain shading</span><button data-m="relief">${this.map.showRelief ? 'On' : 'Off'}</button></div>
+      <div class="row"><span>Unit markers</span><button data-m="ustyle">${unitStyle() === 'nato' ? 'NATO symbols' : 'Illustrated'}</button></div>
       <div class="row"><span>World</span><span>${esc(scenarioLabel(S.scn))}</span></div>
       <div class="actions"><button data-m="save">Save now</button><button data-m="slots">Saved worlds…</button><button data-m="export">Copy save code</button><button data-m="import">Load save code</button><button class="btn-red" data-m="new">New game…</button><button data-m="no">Close</button></div><textarea id="saveCode" class="hidden" aria-label="Save code"></textarea>`, async (k) => {
       if (k === 'snd') { sound.setOn(!sound.on); this.menu(); return; }
       if (k === 'relief') { const m = this.map; m.showRelief = !m.showRelief; try { localStorage.setItem('im-relief', m.showRelief ? '1' : '0'); } catch { } m.invalidate(); this.menu(); return; }
       if (k === 'save') { await this.hooks.save(true); this.toast('Saved'); this.closeModal(); }
       if (k === 'slots') { this.slotsModal(); return; }
+      if (k === 'ustyle') { setUnitStyle(unitStyle() === 'nato' ? 'token' : 'nato'); this.map.dirty = true; this.menu(); this.refresh?.(); return; }
       if (k === 'export') { const t = $('#saveCode'); t.classList.remove('hidden'); t.value = await this.hooks.exportSave(); t.select(); try { await navigator.clipboard.writeText(t.value); this.toast('Save code copied'); } catch { this.toast('Select the code and copy it'); } }
       if (k === 'import') { const t = $('#saveCode'); if (t.classList.contains('hidden') || !t.value.trim()) { t.classList.remove('hidden'); t.value = ''; t.placeholder = 'Paste a save code, then press Load save code again'; t.focus(); return; } const ok = await this.hooks.importSave(t.value.trim()); if (!ok) this.toast('That save code could not be read', true); else this.closeModal(); }
       if (k === 'new') { this.closeModal(); this.confirm('Start a new game?', 'Your current world stays in its save slot; you can return to it from Menu → Saved worlds.', 'Choose a new world', () => this.hooks.newGame()); }

@@ -23,6 +23,6 @@ async def main():
         await pg.evaluate("() => { const {G, ui} = window.__im; ui.openProvince(G.W.provinces.find(p => p.n === 'Kirovohrad').id); }"); await pg.wait_for_timeout(200)
         has = await pg.locator('#side [data-act=depot]').count(); en = has and await pg.locator('#side [data-act=depot]').is_enabled()
         if en: await pg.click('#side [data-act=depot]'); await pg.wait_for_timeout(200)
-        dep = await pg.evaluate("() => [...document.querySelectorAll('#side .sec')].find(s => s.innerText.startsWith('Forward supply'))?.innerText.replace(/\\n/g, ' | ')")
+        dep = await pg.evaluate("() => [...document.querySelectorAll('#side .sec')].find(s => (s.querySelector('h3')?.textContent || s.innerText).startsWith('Forward supply'))?.innerText.replace(/\\n/g, ' | ')")
         print('supply row:', (row or 'NONE')[:400]); print('toasts:', toasts); print('depot button', has, en, '->', dep); print('ERRORS', errs); await b.close()
 asyncio.run(main()); srv.terminate()

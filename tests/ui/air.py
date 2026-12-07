@@ -21,7 +21,7 @@ async def main():
         hint = await pg.evaluate("() => document.querySelector('#movehint').innerText")
         await pg.mouse.click(t[0], t[1]); await pg.wait_for_timeout(400)
         mis = await pg.evaluate("() => JSON.stringify(window.__w.mis)")
-        note = await pg.evaluate("() => [...document.querySelectorAll('#side .sec')].find(s => s.innerText.startsWith('Air missions'))?.innerText.replace(/\\n/g, ' | ')")
+        note = await pg.evaluate("() => [...document.querySelectorAll('#side .sec')].find(s => (s.querySelector('h3')?.textContent || s.innerText).startsWith('Air missions'))?.innerText.replace(/\\n/g, ' | ')")
         toasts = await pg.evaluate("() => [...document.querySelectorAll('#toast div')].map(d => d.textContent).slice(-2)")
         await pg.screenshot(path=os.path.join(OUT, 'air_mission.png'))
         print('buttons', btns); print('hint', hint); print('mission', mis, toasts); print('panel', note)

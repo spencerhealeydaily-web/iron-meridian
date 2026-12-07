@@ -84,10 +84,109 @@ export function drawSymbol(ctx, cx, cy, o) {
 
 // Small symbol image for HTML (cached data URLs). Browser only.
 const cache = new Map();
+const TOKEN_COL = { friend: '#3d6fb8', hostile: '#9b3a30', neutral: '#5b7a4a', other: '#8a7a4a' }; // panel icons: owner colours aren't known there
 export function symbolURL(type, aff = 'friend', s = 8) {
-  const key = type + aff + s; if (cache.has(key)) return cache.get(key);
+  const key = STYLE + type + aff + s; if (cache.has(key)) return cache.get(key);
   if (typeof document === 'undefined') return '';
   const c = document.createElement('canvas'); const d = 2; const W = s * 4, H = s * 3; c.width = W * d; c.height = H * d;
-  const ctx = c.getContext('2d'); ctx.scale(d, d); drawSymbol(ctx, W / 2 - 0.5, H / 2 - 0.5, { type, aff, s });
+  const ctx = c.getContext('2d'); ctx.scale(d, d);
+  if (STYLE === 'token') drawToken(ctx, W / 2, H / 2, { type, aff: aff === 'friend' ? 'you' : aff, s: s * 0.95, color: TOKEN_COL[aff] || TOKEN_COL.friend });
+  else drawSymbol(ctx, W / 2 - 0.5, H / 2 - 0.5, { type, aff, s });
   const url = c.toDataURL(); cache.set(key, url); return url;
+}
+
+// ---- Illustrated unit tokens (default look since v0.58) ----
+// A plate in the owner's colour, rimmed by affiliation (gold: you, green: ally, red: enemy, dark: others),
+// with a cream silhouette of the unit: soldier, tank, gun, plane, ship. NATO frames stay available (setUnitStyle).
+let STYLE = (() => { try { return localStorage.getItem('im-units') || 'token'; } catch { return 'token'; } })();
+export const unitStyle = () => STYLE;
+export function setUnitStyle(s) { STYLE = s === 'nato' ? 'nato' : 'token'; cache.clear(); try { localStorage.setItem('im-units', STYLE); } catch { } }
+const RIM = { you: '#e2b24a', friend: '#e2b24a', ally: '#7fc46a', hostile: '#e0473a', neutral: '#20221c', other: '#20221c' };
+const CREAM = '#f6eed6', INK = '#16140e';
+
+// silhouettes on a unit box: x in [-1, 1], y in [-0.7, 0.7]; P maps to pixels
+function silhouette(ctx, t, P, u) {
+  const L = (pts, close = true) => { ctx.beginPath(); pts.forEach(([x, y], i) => { const [a, b] = P(x, y); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); if (close) ctx.closePath(); };
+  const C = (x, y, r) => { const [a, b] = P(x, y); ctx.beginPath(); ctx.arc(a, b, r * u, 0, Math.PI * 2); };
+  const R = (x, y, w, h, rr = 0.08) => { const [a, b] = P(x, y); ctx.beginPath(); ctx.roundRect(a, b, w * u, h * u, rr * u); };
+  const line = (x0, y0, x1, y1, w) => { const [a, b] = P(x0, y0), [c, d] = P(x1, y1); ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.lineWidth = w * u; ctx.stroke(); };
+  const fill = () => ctx.fill();
+  const plane = (span, sweep, len, k = 1) => { L([[0, -len], [0.09 * k, -len + 0.2], [0.09 * k, -0.08], [span, sweep], [span, sweep + 0.12], [0.09 * k, 0.12], [0.07 * k, len - 0.12], [0.3 * k, len], [-0.3 * k, len], [-0.07 * k, len - 0.12], [-0.09 * k, 0.12], [-span, sweep + 0.12], [-span, sweep], [-0.09 * k, -0.08], [-0.09 * k, -len + 0.2]]); fill(); };
+  switch (t) {
+    case 'infantry': case 'militia': case 'sof': {
+      C(0, 0.02, 0.2); fill(); // head
+      L([[-0.62, 0.68], [-0.5, 0.36], [-0.22, 0.24], [0.22, 0.24], [0.5, 0.36], [0.62, 0.68]]); fill(); // shoulders
+      if (t === 'militia') { L([[-0.3, -0.12], [0.3, -0.12], [0.34, -0.02], [-0.34, -0.02]]); fill(); R(-0.2, -0.3, 0.4, 0.2, 0.06); fill(); } // cap
+      else if (t === 'sof') { L([[-0.34, -0.08], [-0.24, -0.3], [0.2, -0.34], [0.36, -0.14], [0.3, -0.06]]); fill(); } // beret
+      else { const [a, b] = P(0, -0.06); ctx.beginPath(); ctx.ellipse(a, b, 0.42 * u, 0.3 * u, 0, Math.PI, 0); ctx.closePath(); fill(); L([[-0.5, -0.08], [0.5, -0.08], [0.46, 0.0], [-0.46, 0.0]]); fill(); } // helmet
+      line(0.62, 0.66, 0.9, -0.58, 0.09); // rifle
+      break;
+    }
+    case 'mech': {
+      L([[-0.88, 0.14], [-0.66, -0.22], [0.46, -0.22], [0.8, 0.02], [0.88, 0.14], [0.8, 0.42], [-0.8, 0.42]]); fill();
+      R(-0.2, -0.38, 0.36, 0.18, 0.04); fill(); line(0.12, -0.3, 0.62, -0.42, 0.07);
+      ctx.fillStyle = INK; for (const x of [-0.58, -0.2, 0.2, 0.58]) { C(x, 0.46, 0.15); fill(); } ctx.fillStyle = CREAM; for (const x of [-0.58, -0.2, 0.2, 0.58]) { C(x, 0.46, 0.07); fill(); }
+      break;
+    }
+    case 'armor': {
+      R(-0.9, 0.16, 1.8, 0.4, 0.2); fill(); // tracks
+      L([[-0.82, 0.18], [-0.7, -0.06], [0.74, -0.06], [0.86, 0.18]]); fill(); // hull
+      R(-0.4, -0.36, 0.66, 0.32, 0.12); fill(); line(0.2, -0.22, 0.98, -0.28, 0.09); // turret and gun
+      ctx.fillStyle = INK; for (const x of [-0.6, -0.3, 0, 0.3, 0.6]) { C(x, 0.36, 0.08); fill(); } ctx.fillStyle = CREAM;
+      break;
+    }
+    case 'artillery': {
+      line(-0.25, 0.18, 0.92, -0.5, 0.13); // barrel
+      L([[-0.42, -0.12], [0.02, -0.26], [0.1, 0.24], [-0.38, 0.28]]); fill(); // shield
+      line(-0.2, 0.3, -0.92, 0.6, 0.09); // trail
+      C(-0.1, 0.4, 0.27); fill(); ctx.fillStyle = INK; C(-0.1, 0.4, 0.1); fill(); ctx.fillStyle = CREAM;
+      break;
+    }
+    case 'airdef': {
+      R(-0.7, 0.3, 1.4, 0.3, 0.06); fill(); R(-0.3, 0.02, 0.5, 0.32, 0.06); fill();
+      line(-0.02, 0.1, 0.62, -0.62, 0.09); line(0.14, 0.16, 0.86, -0.5, 0.09); // twin barrels
+      break;
+    }
+    case 'engineer': { line(-0.6, 0.6, 0.5, -0.5, 0.12); R(0.32, -0.68, 0.36, 0.3, 0.05); fill(); line(0.5, 0.6, -0.4, -0.3, 0.1); L([[-0.62, -0.5], [-0.2, -0.5], [-0.36, -0.18]]); fill(); break; } // spade and pick
+    case 'bridging': { L([[-0.95, 0.5], [-0.95, 0.2], [0, -0.3], [0.95, 0.2], [0.95, 0.5], [0.7, 0.5], [0, 0.0], [-0.7, 0.5]]); fill(); R(-0.95, 0.08, 1.9, 0.12, 0.02); fill(); break; }
+    case 'crane': { line(-0.4, 0.62, -0.4, -0.6, 0.12); line(-0.5, -0.56, 0.8, -0.56, 0.1); line(0.6, -0.56, 0.6, 0.1, 0.05); R(0.48, 0.08, 0.24, 0.18, 0.03); fill(); R(-0.75, 0.48, 0.7, 0.18, 0.04); fill(); break; }
+    case 'ropeway': { line(-0.95, 0.4, 0.95, -0.5, 0.06); line(-0.02, -0.04, -0.02, 0.16, 0.05); R(-0.22, 0.14, 0.4, 0.34, 0.06); fill(); break; }
+    case 'fighter': plane(0.78, 0.18, 0.66); break;
+    case 'bomber': { plane(0.98, -0.02, 0.62, 1.3); ctx.fillStyle = INK; for (const x of [-0.6, -0.32, 0.32, 0.6]) { C(x, 0.0, 0.06); fill(); } ctx.fillStyle = CREAM; break; }
+    case 'drone': { line(-0.98, -0.02, 0.98, -0.02, 0.08); line(0, -0.6, 0, 0.56, 0.12); line(0, 0.5, -0.26, 0.66, 0.06); line(0, 0.5, 0.26, 0.66, 0.06); break; }
+    case 'swarm': { for (const [x, y] of [[-0.55, 0.25], [0, -0.3], [0.55, 0.25]]) { line(x - 0.32, y, x + 0.32, y, 0.07); line(x, y - 0.18, x, y + 0.2, 0.08); } break; }
+    case 'loiter': { line(-0.7, 0.4, 0.8, -0.45, 0.14); L([[0.8, -0.45], [0.96, -0.56], [0.88, -0.38]]); fill(); line(-0.2, -0.24, 0.22, 0.3, 0.07); break; }
+    case 'heli': { line(-0.95, -0.46, 0.95, -0.46, 0.06); line(0, -0.46, 0, -0.24, 0.07); const [a, b] = P(-0.1, 0.02); ctx.beginPath(); ctx.ellipse(a, b, 0.42 * u, 0.26 * u, 0, 0, Math.PI * 2); fill(); line(0.2, 0.0, 0.92, -0.12, 0.1); line(-0.4, 0.4, 0.3, 0.4, 0.06); break; }
+    case 'navy': {
+      L([[-0.98, 0.18], [0.98, 0.18], [0.74, 0.5], [-0.82, 0.5]]); fill();
+      R(-0.36, -0.14, 0.6, 0.34, 0.04); fill(); R(-0.18, -0.38, 0.22, 0.26, 0.03); fill(); line(-0.06, -0.38, -0.06, -0.66, 0.05);
+      R(0.42, 0.02, 0.22, 0.18, 0.05); fill(); line(0.58, 0.08, 0.86, 0.02, 0.06); R(-0.74, 0.02, 0.22, 0.18, 0.05); fill();
+      break;
+    }
+    case 'carrier': { L([[-1, 0.08], [1, 0.08], [0.82, 0.44], [-0.86, 0.44]]); fill(); R(0.3, -0.34, 0.24, 0.44, 0.04); fill(); line(0.42, -0.34, 0.42, -0.6, 0.05); break; }
+    case 'sub': { const [a, b] = P(0, 0.24); ctx.beginPath(); ctx.ellipse(a, b, 0.95 * u, 0.22 * u, 0, 0, Math.PI * 2); fill(); R(-0.18, -0.2, 0.32, 0.3, 0.06); fill(); line(-0.02, -0.2, -0.02, -0.46, 0.05); break; }
+    default: { ctx.font = `700 ${Math.round(u * 1.2)}px "Barlow Condensed", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const [a, b] = P(0, 0.05); ctx.fillText('?', a, b); }
+  }
+}
+function shade(hex, f) { // lighten (f > 0) or darken (f < 0) a hex or hsl() colour; returns rgb()
+  let r, g, b; const m = /^hsl\((\d+)\s+([\d.]+)%\s+([\d.]+)%\)/.exec(hex);
+  if (m) { const h = +m[1] / 360, s = +m[2] / 100, l = +m[3] / 100; const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q; const f2 = t => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 0.5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; }; r = f2(h + 1 / 3) * 255; g = f2(h) * 255; b = f2(h - 1 / 3) * 255; }
+  else { const x = parseInt(hex.slice(1), 16); r = x >> 16; g = (x >> 8) & 255; b = x & 255; }
+  const t = f > 0 ? 255 : 0, a = Math.abs(f); return `rgb(${Math.round(r + (t - r) * a)},${Math.round(g + (t - g) * a)},${Math.round(b + (t - b) * a)})`;
+}
+// opts: { aff: you|friend|ally|hostile|neutral|other, type, s (half-height px), color, sel }
+export function drawToken(ctx, cx, cy, o) {
+  const s = o.s || 9; const w = s * 3.1, h = s * 2.2, x0 = cx - w / 2, y0 = cy - h / 2; const col = o.color || '#777';
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.roundRect(x0 + 1.5, y0 + 2.5, w, h, s * 0.45); ctx.fill(); // drop shadow
+  if (o.sel) { ctx.shadowColor = '#ffd24a'; ctx.shadowBlur = 10; }
+  const g = ctx.createLinearGradient(0, y0, 0, y0 + h); g.addColorStop(0, shade(col, 0.22)); g.addColorStop(0.55, col); g.addColorStop(1, shade(col, -0.38));
+  ctx.beginPath(); ctx.roundRect(x0, y0, w, h, s * 0.45); ctx.fillStyle = g; ctx.fill(); ctx.shadowBlur = 0;
+  ctx.lineWidth = o.sel ? 2.6 : Math.max(1.6, s * 0.2); ctx.strokeStyle = o.sel ? '#ffd24a' : (RIM[o.aff] || RIM.other); ctx.stroke();
+  ctx.beginPath(); ctx.roundRect(x0 + 2, y0 + 2, w - 4, h - 4, s * 0.35); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.stroke(); // bevel
+  const u = s * 0.92; const P = (x, y) => [cx + x * u * 1.2, cy + y * u * 1.2];
+  ctx.save(); ctx.translate(0.8, 1); ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineCap = 'round'; silhouette(ctx, o.type, P, u); ctx.restore(); // silhouette shadow
+  ctx.fillStyle = CREAM; ctx.strokeStyle = CREAM; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; silhouette(ctx, o.type, P, u);
+  ctx.restore();
+  return { w, h };
 }

@@ -750,3 +750,36 @@ roles.
   nation, the menu and saved worlds. It runs for five nations (large, tiny, landlocked, at
   war, isolated) on desktop and phone sizes, during a war and after the nation falls, and
   fails on any page or console error.
+
+## Visual style (v0.58 overhaul)
+
+The player asked for a look closer to classic browser WWII strategy games such as Call of
+War. This is an original treatment of that style: no assets or layouts are copied.
+
+- **Map:**
+  - Political mode washes each nation's colour (earthier, mid-tone) over a muted
+    version of the province's land cover, so forests, farmland and desert read through
+    the borders.
+  - National borders are inked: a soft dark band plus a crisp line. Province borders are
+    dashed when zoomed in.
+  - The ocean is a deep teal gradient with a light ripple texture, a shallow-water band
+    and a dark shoreline.
+  - Country names are atlas-style: bold, widely spaced, with a parchment halo.
+  - Cities are small building clusters. Capitals get a gold star on a dark roundel. Names
+    sit on dark plates.
+- **Units** (`symbols.js` `drawToken`):
+  - Illustrated tokens: a bevelled plate in the owner's colour, rimmed by affiliation
+    (gold for you, green for allies, red for enemies, dark for others), with a cream
+    silhouette of the leading unit type: soldier, tank, APC, gun, anti-aircraft, plane,
+    drone, ship, carrier or submarine.
+  - A dark count plate and a health bar sit beside it.
+  - NATO symbols remain available: Menu → Unit markers. The choice is stored in
+    `localStorage` under `im-units`.
+- **Chrome:**
+  - Gunmetal panels with brass trim and bevels. Brass is the primary-button and
+    active-state colour, and section headings are in uppercase brass.
+  - Illustrated resource icons in the top bar.
+  - Black Ops One for the title.
+  - The Chronicle stays newsprint, and the tech tree is a dark blueprint.
+- **Tests** match section headings by `textContent`, because CSS uppercasing changes
+  `innerText`.

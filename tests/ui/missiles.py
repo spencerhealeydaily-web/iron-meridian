@@ -17,7 +17,7 @@ async def main():
           map.cam.k = 1; map.focus(P('Nuevo León'), 2.4); ui.openProvince(P('Nuevo León')); }""")
         await pg.click('#modes [data-m=airdef]'); await pg.wait_for_timeout(500)
         legend = await pg.evaluate("() => document.querySelector('#legend').innerText.split('\\n')[0]")
-        sec = await pg.evaluate("() => [...document.querySelectorAll('#side .sec')].find(s => s.innerText.startsWith('Missile defense'))?.innerText.replace(/\\n/g, ' | ')")
+        sec = await pg.evaluate("() => [...document.querySelectorAll('#side .sec')].find(s => (s.querySelector('h3')?.textContent || s.innerText).startsWith('Missile defense'))?.innerText.replace(/\\n/g, ' | ')")
         await pg.screenshot(path=os.path.join(OUT, 'missiles_airdef.png'))
         await pg.click('#side [data-act=msl][data-k=cruise][data-n="3"]'); await pg.wait_for_timeout(300)
         toasts = await pg.evaluate("() => [...document.querySelectorAll('#toast div')].map(d => d.textContent).slice(-2)")

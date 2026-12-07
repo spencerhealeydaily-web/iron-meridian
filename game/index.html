@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Iron Meridian</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Black+Ops+One&display=swap" rel="stylesheet">
 <style>
-/* VOICE: a present-day situation room — calm, exact, serious; the drama comes from the world, not the chrome.
-   IDEA: a war-room atlas laid on a lit table: deep ocean, paper-pastel nations, ruled paper dossiers clipped around it.
-   PICTURE: the live world map fills the screen; everything else is a dossier panel over it.
-   COLOUR and TYPE: ocean ink #0c2331, dossier paper #f3f0e7, ink #1b1d20, signal red #c8322b for war, player blue #2f6fd6. Barlow Condensed for labels, Barlow for text.
+/* VOICE: a command post at war — weighty, tactile, a little theatrical; the world map is the hero.
+   IDEA (v0.58 overhaul, inspired by classic browser war-strategy games): a painted campaign map under gunmetal
+   panels trimmed in brass. Terrain shows through national colours; units are illustrated tokens.
+   COLOUR and TYPE: gunmetal #2a2b24, cream ink #ece3c8, brass #d6ab4e, signal red #c8463a, player blue #3b78d8.
+   Black Ops One for the title, Barlow Condensed (uppercase) for labels, Barlow for text.
    LAYOUT: top command bar, map underneath, province dossier left, tabbed dossier right; bottom sheets under 760px. */
-:root{color-scheme:light dark;--paper:light-dark(#f3f0e7,#1c2127);--paper2:light-dark(#e9e5d9,#252b33);--ink:light-dark(#1b1d20,#e8e6df);--mute:light-dark(#6b6a64,#9aa1a8);--rule:light-dark(#d6d0c0,#353d47);--red:#c8322b;--blue:#2f6fd6;--green:#3f8f5a;--amber:#c88a16;--ocean:#0c2331}
+:root{color-scheme:dark;--paper:#2a2b24;--paper2:#34352c;--ink:#ece3c8;--mute:#a69d84;--rule:#4b4737;--red:#c8463a;--blue:#3b78d8;--green:#78ae5f;--amber:#d89a2b;--ocean:#0d1d25;--brass:#d6ab4e;--brass2:#a8802f;--steel:#1d1e19}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--ocean);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif}
@@ -187,6 +188,87 @@ input[type=search],input[type=number]{width:100%;border:1px solid var(--rule);bo
   #modes button{min-height:40px;padding:4px 10px}
   .speed button{padding:3px 6px}
 }
+</style>
+<style>
+/* ===== v0.58 command-post theme: overrides the base styles above ===== */
+.panel,#legend,#ctx,#modal .card{background:linear-gradient(180deg,#30312a,#25261f 60%,#202119);border:1px solid #5b5541;box-shadow:inset 0 1px 0 rgba(255,236,190,.09),0 0 0 1px rgba(0,0,0,.55),0 14px 34px rgba(0,0,0,.55)}
+.panel{border-top:2px solid var(--brass2)}
+#side,#drawer{border-radius:6px}
+#modal .card{border-radius:8px;border-top:3px solid var(--brass)}
+#top{background:linear-gradient(180deg,#3a3b32,#26271f 70%,#1d1e18);border-bottom:2px solid var(--brass2);box-shadow:0 3px 14px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,236,190,.1)}
+#top .nat{color:var(--brass);text-transform:uppercase;letter-spacing:.04em}
+#top .nat i{box-shadow:0 0 0 2px #17160f,0 0 0 3px var(--brass2)}
+.rc{border-left:1px solid #4b4737;padding:2px 10px 2px 34px;position:relative}
+.rc::before{content:"";position:absolute;left:8px;top:50%;width:20px;height:20px;margin-top:-10px;background:var(--ic) center/contain no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))}
+.rc b{color:#f3e7c4}.rc small{color:var(--mute)}
+#date{color:var(--brass)}
+button{background:linear-gradient(180deg,#45463b,#33342b);border:1px solid #625b44;color:var(--ink);border-radius:4px;box-shadow:inset 0 1px 0 rgba(255,236,190,.1),0 1px 2px rgba(0,0,0,.5)}
+button:hover:not(:disabled){border-color:var(--brass);color:#fff4d6}
+.btn-blue{background:linear-gradient(180deg,#e0b65c,#b18834);color:#1d1a10;border-color:#6d5520;font-weight:600;text-shadow:0 1px 0 rgba(255,240,200,.35)}
+.btn-blue:hover:not(:disabled){color:#000;border-color:#ffe39a}
+.btn-red{background:linear-gradient(180deg,#cf5244,#912f25);color:#fff;border-color:#5e1c15}
+.btn-green{background:linear-gradient(180deg,#7fae5f,#4e7a39);color:#fff;border-color:#2e4a21}
+.speed{border-color:#625b44;border-radius:4px}.speed button{color:var(--mute);background:transparent;box-shadow:none}
+.speed button.on{background:linear-gradient(180deg,#e0b65c,#b18834);color:#1d1a10}
+#dock button{background:linear-gradient(180deg,#3d3e34,#26271f);border:1px solid #625b44;border-radius:5px;color:var(--brass);box-shadow:0 4px 12px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,236,190,.12)}
+#dock button.on{background:linear-gradient(180deg,#e0b65c,#b18834);color:#1d1a10;border-color:#6d5520}
+#dock .badge{box-shadow:0 0 0 2px #17160f}
+#modes{background:linear-gradient(180deg,#3a3b32,#24251e);border:1px solid #625b44;border-radius:5px;box-shadow:0 4px 14px rgba(0,0,0,.55)}
+#modes button{background:transparent;box-shadow:none;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;font-size:14px}
+#modes button.on{background:linear-gradient(180deg,#e0b65c,#b18834);color:#1d1a10}
+#modes #boxBtn{border-left:1px solid #4b4737}#modes #boxBtn.on{background:#ffd24a;color:#1d1a10}
+h1,h2,h3,h4{color:#f3e7c4}
+.ttl{text-transform:uppercase;letter-spacing:.03em}
+.kick{color:var(--brass);text-transform:uppercase;letter-spacing:.08em}
+.sec>h3{color:var(--brass);text-transform:uppercase;letter-spacing:.05em;font-size:15px;border-bottom:1px solid #4b4737;padding-bottom:4px}
+.row,.bld,.unit,.urow,.nl,.log{border-bottom-color:#3d3a2e}
+.pill{background:#3a3a30;border-color:#5b5541}
+.bar,.hp{background:#17160f}.bar i{background:var(--brass)}
+.dots i{background:#17160f;box-shadow:inset 0 0 0 1px #4b4737}.dots i.on{background:var(--brass)}
+input[type=search],input[type=number],textarea,select{background:#191a15;border:1px solid #4b4737;color:var(--ink);border-radius:4px}
+.x{color:var(--mute);box-shadow:none;background:transparent}
+.urow.nl:hover,.nl:hover{background:rgba(214,171,78,.08)}
+.tech{background:#26271f;border-color:#4b4737}.tech.own{background:#263222;border-color:#4e6e3e}
+.msg.them{background:#34352c;border-color:#4b4737}.msg.me{background:#3b5f9a}
+.offer{background:#34352c;border-color:var(--brass2)}
+.opcard{background:rgba(0,0,0,.18);border-color:#4b4737}.opbar{background:#17160f}
+.opsteps span{background:#34352c}.opsteps span.did{background:#2f4a2a;color:#cfe8c2}.opsteps span.now{background:var(--brass);color:#1d1a10}
+#ctx button{box-shadow:none;background:transparent}#ctx button:hover,#ctx button:active{background:rgba(214,171,78,.12)}#ctx button.pri{color:var(--brass)}
+#ticker div{background:rgba(23,22,15,.88);color:#f1e8cf;border:1px solid #4b4737;border-left:3px solid var(--brass2)}
+#toast div{background:linear-gradient(180deg,#3a3b32,#24251e);color:#f3e7c4;border:1px solid var(--brass2)}
+#toast div.bad{background:linear-gradient(180deg,#cf5244,#912f25);color:#fff;border-color:#5e1c15}
+#movehint{background:var(--brass);color:#1d1a10}
+#loading{background:radial-gradient(circle at 50% 40%,#22423a,#0d1d25 70%);color:var(--brass);font-family:"Black Ops One","Barlow Condensed";letter-spacing:.06em}
+#modal{background:rgba(5,8,8,.78)}
+/* start screen */
+.start h1{font-family:"Black Ops One","Barlow Condensed",sans-serif;font-weight:400;color:var(--brass);letter-spacing:.05em;text-shadow:0 2px 0 #17160f,0 0 24px rgba(214,171,78,.25)}
+.start .sub{color:#cfc5a8}
+.pick{background:linear-gradient(180deg,#34352c,#26271f);border:1px solid #5b5541;border-radius:6px}
+.pick.on{border-color:var(--brass);box-shadow:0 0 0 2px rgba(214,171,78,.35),inset 0 0 30px rgba(214,171,78,.08)}
+.pick .tag{color:var(--brass);text-transform:uppercase;letter-spacing:.08em}
+.anylist{border-color:#4b4737;background:#1d1e19}.anylist button{background:transparent;box-shadow:none;border-bottom-color:#33322a}
+.anylist button.on{background:linear-gradient(180deg,#e0b65c,#b18834);color:#1d1a10}.anylist button.on small{color:#3a3016}
+.startbar .go{text-transform:uppercase;letter-spacing:.08em}
+.start h3{color:var(--brass);text-transform:uppercase;letter-spacing:.05em;font-size:15px}
+.startbar{position:sticky;bottom:calc(-1 * clamp(18px,3vw,32px));margin:18px calc(-1 * clamp(18px,3vw,32px)) calc(-1 * clamp(18px,3vw,32px));padding:12px clamp(18px,3vw,32px);background:linear-gradient(180deg,rgba(32,33,25,.92),#1d1e18);border-top:1px solid var(--brass2)}
+/* tiles, slots, tension choices, tables */
+.tile,.slot,.tens button{background:linear-gradient(180deg,#34352c,#2a2b24);border-color:#4b4737;color:var(--ink)}
+.tile.on,.slot.on,.tens button.on{border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass)}
+.tile b{color:var(--brass)}
+.stab th{border-bottom-color:#4b4737}.stab td{border-bottom-color:#33322a}.stab tr.me td{background:rgba(214,171,78,.14)}.stab .up{color:var(--green)}.stab .dn{color:#e07062}
+.ach{border-bottom-color:#33322a}.ach.done b{color:var(--green)}.achb{background:#17160f}.achb i{background:var(--brass)}.achc{color:var(--brass)}
+.sgr{stroke:rgba(255,236,190,.08)}.sax{fill:var(--mute)}.sgx{stroke:rgba(255,236,190,.4)}
+.sgtip{background:#2a2b24;border-color:var(--brass2);color:var(--ink)}
+table.btab th{color:var(--mute);border-bottom-color:#4b4737}table.btab td{border-bottom-color:#33322a}
+/* the newspaper stays newsprint */
+.chron h4,.chron .chh,.chron .mast{color:#1b1d20}.chron .chd{color:#4a4335}.chron .chm{color:#6b6150}
+input[type=range]{accent-color:var(--brass)}
+.chron{color:#1b1d20;background:#efe6cf;border-color:#b9ab86;box-shadow:inset 0 0 30px rgba(120,90,40,.15)}.chron button{color:#1b1d20;background:#e2d6b6;border-color:#a8996f;box-shadow:none}.chron .btn-blue{background:linear-gradient(180deg,#e0b65c,#b18834)}
+/* the tech tree: a dark blueprint */
+.tt{background:#1b1d18;border-color:#4b4737}.tt .te{stroke:#5f5945}.tt .te.own{stroke:#78ae5f}.tt .tn rect{fill:#2e2f27;stroke:#5b5541}.tt .tn text{fill:#ece3c8}.tt .tn .tc{fill:#a69d84}.tt .tn.own rect{fill:#28361f;stroke:#78ae5f}.tt .tn.buy rect{fill:#3d3420;stroke:var(--brass)}.tt .tb{fill:var(--brass)}.tt .tl{stroke:rgba(255,236,190,.06)}
+.news{border-bottom-color:#3d3a2e}.news.bloc b{color:#7fa8e8}
+#legend i{border-color:rgba(0,0,0,.4)}
+@media (max-width:760px){#side::before,#drawer::before{background:rgba(214,171,78,.45)}}
 </style>
 <div id="modal" class="hidden"><div class="card" id="modalCard"></div></div>
 <div id="loading">Loading the world<small id="loadMsg">Downloading map data…</small></div>
