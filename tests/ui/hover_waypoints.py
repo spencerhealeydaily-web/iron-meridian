@@ -20,6 +20,8 @@ async def main():
         await pg.screenshot(path=os.path.join(OUT, f'hover.png'))
         await pg.mouse.click(ox + pts['t1'][0], oy + pts['t1'][1], button='right'); await pg.wait_for_timeout(100)
         l1 = await pg.evaluate(f'() => window.__im.G.S.armies.find(a => a.id === {pts["id"]}).path.length')
+        # the order cleared the selection (as in Call of War): select the army again, then Shift adds a waypoint
+        await pg.evaluate(f"() => {{ const {{G, ui}} = window.__im; ui.openArmy(G.S.armies.find(a => a.id === {pts['id']})); }}")
         await pg.keyboard.down('Shift'); await pg.mouse.move(ox + pts['t2'][0], oy + pts['t2'][1], steps=4); await pg.wait_for_timeout(150)
         await pg.screenshot(path=os.path.join(OUT, f'waypoint.png'))
         await pg.mouse.click(ox + pts['t2'][0], oy + pts['t2'][1], button='right'); await pg.keyboard.up('Shift'); await pg.wait_for_timeout(100)

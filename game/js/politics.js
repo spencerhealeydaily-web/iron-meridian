@@ -7,7 +7,8 @@
 //  - Unstable autocracies face coups: a new leader takes power; for the player, the army is purged
 import { addLog, addNews } from './state.js';
 import { techFx } from './data.js';
-import { isDemocracy, LEADERS } from './personality.js';
+import { LEADERS } from './personality.js';
+import { stabBonus, protestMult, wearMult, holdsElections, regimeOf, coupRisk, gov, publicApproval } from './government.js';
 import { winterStab } from './nuclear.js';
 import { devEffects } from './devpath.js';
 import { refugeeStrain } from './pop.js';
@@ -35,6 +36,7 @@ export function stabParts(G, i, ctx = {}) {
     ['Refugees', refugeeStrain(G, i).stab], ['World events', eventStab(G, i)],
     ['Default', n.defaulted > S.t ? -10 : 0], ['IMF austerity', n.imf?.until > S.t ? -4 : 0],
     ['Resource economy', devEffects(G, i, { wars: 0, trades: 0, coastal: 0 }).stab],
+    ['Government', stabBonus(G, i)], // legitimacy, and how well the Interior ministry runs things
   ].filter(([, v]) => v);
   return { parts, target: Math.max(5, Math.min(100, parts.reduce((t, [, v]) => t + v, 0))) };
 }
@@ -44,10 +46,11 @@ export function homeFront(G, i, wars) {
   const { S, W } = G; const n = S.nations[i]; if (!n.alive) return;
   const core = W.coreProvs[i]; const occ = core.length ? core.filter(p => S.prov.o[p] !== i).length / core.length : 0;
   const lost = n._lostToday || 0; n._lostToday = 0;
-  if (wars) n.ww = Math.min(100, (n.ww || 0) + 0.12 + lost * 0.08 + occ * 0.6);
+  n._lostWeek = (n._lostWeek || 0) + lost;
+  if (wars) n.ww = Math.min(100, (n.ww || 0) + (0.12 + lost * 0.08 + occ * 0.6) * wearMult(G, i));
   else n.ww = Math.max(0, (n.ww || 0) - 0.6);
   // protests in the biggest cities when stability is low
-  if (n.stab < 35 && G.rnd() < (35 - n.stab) / 60) {
+  if (n.stab < 35 && G.rnd() < (35 - n.stab) / 60 * protestMult(G, i)) {
     const cand = core.filter(p => S.prov.o[p] === i && !protestIn(S, p)).sort((a, b) => S.prov.pop[b] - S.prov.pop[a]).slice(0, 6);
     if (cand.length) {
       const p = cand[Math.floor(G.rnd() * cand.length)]; const riot = n.stab < 20;
@@ -66,13 +69,14 @@ export const protestFactor = (S, p) => { const x = protestIn(S, p); return x ? (
 export function approval(G, i) {
   const { S } = G; const n = S.nations[i]; const d = S.lastDaily?.[i];
   const wars = S.wars.filter(w => w[0] === i || w[1] === i).length;
-  return Math.max(0.05, Math.min(0.95, 0.15 + n.stab / 100 * 0.7 - (n.ww || 0) / 250 + (wars ? 0.03 : 0) + (n.money > 0 ? 0.04 : -0.1)));
+  const base = gov(G, i) ? publicApproval(G, i) / 100 : 0.15 + n.stab / 100 * 0.7 - (n.ww || 0) / 250 + (wars ? 0.03 : 0) + (n.money > 0 ? 0.04 : -0.1);
+  return Math.max(0.05, Math.min(0.95, base + (regimeOf(G, i) === 'hybrid' ? 0.3 : 0))); // a managed election is hard to lose
 }
 
 // weekly: the player's elections, and coups in unstable autocracies (computer elections live in personality.js)
 export function weeklyHomeFront(G) {
   const { S, W } = G; const P = S.player; const n = S.nations[P];
-  if (n.alive && isDemocracy(G, P) && n.lead?.elect != null && S.t >= n.lead.elect) {
+  if (n.alive && holdsElections(G, P) && n.lead?.elect != null && S.t >= n.lead.elect) {
     n.lead.elect = S.t + 24 * 1461; const a = approval(G, P); const won = G.rnd() < a;
     if (won) { n.mandate = S.t + 24 * 180; addLog(S, 'diplo', `Election: your government wins re-election (${Math.round(a * 100)}% approval going in). A fresh mandate steadies the country.`); }
     else { n.stab = Math.max(0, n.stab - 15); n.lameDuck = S.t + 24 * 180; addLog(S, 'war', `Election: your government lost its majority (${Math.round(a * 100)}% approval). A hostile parliament cuts research and the country is restless for six months.`); }
@@ -80,9 +84,10 @@ export function weeklyHomeFront(G) {
     emitFn?.(G, { type: 'election', won });
   }
   for (let i = 0; i < W.N; i++) {
-    const m = S.nations[i]; if (!m.alive || isDemocracy(G, i) || m.stab >= 20) continue;
+    const m = S.nations[i]; if (!m.alive) continue;
     const losing = S.wars.some(w => (w[0] === i || w[1] === i)) && (m.ww || 0) > 40;
-    if (G.rnd() > (losing ? 0.06 : 0.03)) continue;
+    const risk = m.gov ? coupRisk(G, i) * (losing ? 1.5 : 1) : (regimeOf(G, i) === 'democracy' || m.stab >= 20 ? 0 : losing ? 0.06 : 0.03); // officers and agencies who have turned
+    if (G.rnd() > risk) continue;
     coup(G, i);
   }
 }
@@ -91,6 +96,7 @@ export function coup(G, i) {
   const type = was === 'hawk' ? (G.rnd() < 0.5 ? 'opportunist' : 'dove') : 'hawk';
   if (m.lead) { m.lead.type = type; m.lead.since = S.t; }
   m.stab = 40; m.ww = (m.ww || 0) * 0.5;
+  if (m.gov) { if (i !== S.player) m.gov.regime = 'junta'; for (const k of ['military', 'security']) m.gov.blocs[k] = Math.max(m.gov.blocs[k], 55); }
   if (i === S.player) {
     let purged = 0; for (const a of S.armies) if (a.o === i) { const keep = a.u.filter(() => G.rnd() > 0.2); purged += a.u.length - keep.length; a.u = keep; }
     S.armies = S.armies.filter(a => a.u.length); m.money *= 0.9;

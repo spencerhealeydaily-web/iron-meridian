@@ -2,7 +2,10 @@
 import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL, techFx } from './data.js';
 import { rng, getB, setB, addLog, addNews, newArmy, fmtDate, migrateState, setStart } from './state.js';
 import { weeklyDiplomacy, initBlocs } from './worlddip.js';
-import { initLeaders, weeklyPolitics, onAttacked } from './personality.js';
+import { initLeaders, weeklyPolitics, onAttacked, isDemocracy } from './personality.js';
+import { initGov, weeklyGov, onDecision, incomeMult, wearMult, agencyCost, dailyBrief, standingOrders, agencyShare } from './government.js';
+import { ghosts, seen as seenBy } from './spy.js';
+import { redeploy } from './ai.js';
 import { unDaily, onWar, unSanctionLoss, closeVotes, propose as unPropose } from './un.js';
 import { spyDaily, setSpyEmitter } from './spy.js';
 import { stabParts, homeFront, protestFactor, weeklyHomeFront, noteLosses, setPoliticsEmitter } from './politics.js';
@@ -42,7 +45,7 @@ export function makeG(W, S) {
   const G = { W, S, rnd: rng(S), warSet: new Set(), listeners: [], btl: new Set(), btlT: new Map() };
   if (!S.op0) S.op0 = S.op.slice();
   { const K = BLD_ORDER.length, P = W.P, k0 = S.prov.b.length / P; if (k0 !== K && Number.isInteger(k0)) { const b = new Array(P * K).fill(0); for (let p = 0; p < P; p++) for (let j = 0; j < Math.min(k0, K); j++) b[p * K + j] = S.prov.b[p * k0 + j]; S.prov.b = b; } } // saves from before new building kinds
-  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.atWar = (x, y) => atWar(G, x, y); G.unRegime = i => unSanctionLoss(G, i) > 0; G.hasT = (o, t) => hasT(S.nations[o], t); setNavalEmitter(emit); setAirEmitter(emit); setMissileEmitter(emit); initBlocs(G); initLeaders(G); initDoctrine(G); initNPT(G); setSpyEmitter(emit); setCyberEmitter(emit); setPoliticsEmitter(emit); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
+  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.atWar = (x, y) => atWar(G, x, y); G.unRegime = i => unSanctionLoss(G, i) > 0; G.hasT = (o, t) => hasT(S.nations[o], t); setNavalEmitter(emit); setAirEmitter(emit); setMissileEmitter(emit); initBlocs(G); initLeaders(G); initGov(G, isDemocracy); initDoctrine(G); initNPT(G); setSpyEmitter(emit); setCyberEmitter(emit); setPoliticsEmitter(emit); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
   return G;
 }
 export function emit(G, ev) { for (const f of G.listeners) try { f(ev); } catch (e) { console.error(e); } }
@@ -305,7 +308,7 @@ export function declareWar(G, a, b, reason) {
   addLog(S, 'war', `${nm(G, a)} declared war on ${nm(G, b)}${reason ? ` — ${reason}` : ''}.`, { a, b });
   addNews(S, { kind: 'war', a, b, head: `${nm(G, a)} declares war on ${nm(G, b)}`, text: reason ? `${nm(G, a)} went to war ${reason}.` : '' });
   { const nb = S.nations[b]; if (!(nb.mobT > S.t - 24 * 365)) { const pop = W.coreProvs[b].reduce((t, p) => t + (S.prov.o[p] === b ? S.prov.pop[p] : 0), 0); nb.manpower += pop * 0.004 / 1000; nb.mobT = S.t; addLog(S, b === S.player ? 'war' : 'diplo', `${nm(G, b)} orders a general mobilization: ${Math.round(pop * 0.004 / 1000)}k reservists called up.`, { a: b }); } } // balance pass: invaded nations call up their reserves
-  emit(G, { type: 'war', a, b }); onAttacked(G, b, a); onWar(G, a, b);
+  emit(G, { type: 'war', a, b }); onAttacked(G, b, a); onWar(G, a, b); onDecision(G, a, 'war');
   for (const q of puppetsOf(G, a)) if (q !== b && !atWar(G, q, b)) declareWar(G, q, b, `following ${nm(G, a)} into war`); // puppets follow their master
   for (const q of puppetsOf(G, b)) if (q !== a && !atWar(G, q, a)) declareWar(G, a, q, `as ${nm(G, b)}'s puppet`);
   // defensive alliances
@@ -320,6 +323,7 @@ export function makePeace(G, a, b) {
   const { S } = G; const before = S.wars.length;
   S.wars = S.wars.filter(w => !((w[0] === a && w[1] === b) || (w[0] === b && w[1] === a))); refreshWars(G);
   if (S.wars.length !== before && (a === S.player || b === S.player)) { S.tally ||= {}; S.tally.peace = (S.tally.peace || 0) + 1; }
+  if (S.wars.length !== before) { onDecision(G, a, 'peace'); onDecision(G, b, 'peace'); }
   if (S.wars.length !== before) { addOp(G, a, b, 15); addOp(G, b, a, 15); addLog(S, 'peace', `${nm(G, a)} and ${nm(G, b)} signed a peace agreement.`, { a, b }); addNews(S, { kind: 'peace', a, b, head: `Peace between ${nm(G, a)} and ${nm(G, b)}`, text: `${nm(G, a)} and ${nm(G, b)} signed a peace agreement.` }); expel(G, a, b); expel(G, b, a); }
 }
 // armies standing in territory they may no longer enter go home
@@ -606,6 +610,25 @@ function eliminate(G, i, by) {
 // ---------- daily economy ----------
 export function dailyIncome(G, i) { return G._inc ? G._inc[i] : 0; }
 
+// what the government model needs to know about a nation this week
+export function govCtx(G) {
+  const { S, W } = G;
+  return {
+    warsOf: i => enemiesOf(G, i).length,
+    sancOn: i => (S.sanctions || []).filter(s => s[1] === i).length,
+    occupied: i => { const c = W.coreProvs[i]; return c.length ? c.filter(p => S.prov.o[p] !== i).length / c.length : 0; },
+    growth: i => { const n = S.nations[i]; const g = (n._gdpNow && n._gdpWk) ? n._gdpNow / n._gdpWk - 1 : 0; n._gdpWk = n._gdpNow; return Math.max(-0.05, Math.min(0.05, g)); },
+    protests: i => W.coreProvs[i].filter(p => S.prot?.[p]?.until > S.t).length,
+    // foreign forces near the player's ground: seen now, or last seen by satellites and agents
+    threats: () => {
+      const P = S.player; const mine = new Set(); for (let p = 0; p < W.P; p++) if (S.prov.o[p] === P) for (const q of W.provinces[p].nb) mine.add(q);
+      const list = []; const size = u => { const k = u.length; return k >= 12 ? 'a corps-sized force' : k >= 6 ? 'a division-sized force' : k >= 3 ? 'a brigade' : 'a small force'; };
+      for (const a of S.armies) if (a.o !== P && !allied(G, a.o, P) && mine.has(a.loc) && S.prov.o[a.loc] !== P && seenBy(G, P, a) && (atWar(G, a.o, P) || op(G, a.o, P) < -20 || a.u.length >= 8)) list.push({ o: a.o, loc: a.loc, size: size(a.u), n: a.u.length, by: 'sight', age: 0, atWar: atWar(G, a.o, P) });
+      for (const g of ghosts(G)) if (mine.has(g.loc) && !allied(G, g.o, P) && (atWar(G, g.o, P) || op(G, g.o, P) < -20 || g.u.length >= 8)) list.push({ o: g.o, loc: g.loc, size: size(g.u), n: g.u.length, by: g.by, age: S.t - g.t, atWar: atWar(G, g.o, P) });
+      return list.sort((a, b) => (b.atWar - a.atWar) || b.n - a.n);
+    },
+  };
+}
 function daily(G) {
   const { S, W } = G; const N = W.N;
   const agg = Array.from({ length: N }, () => ({ money: 0, steel: 0, oil: 0, uranium: 0, mp: 0, labs: 0, pop: 0, provs: 0, gdp: 0, mpCap: 0 }));
@@ -637,6 +660,9 @@ function daily(G) {
   tickDepots(G); dailySupply(G, allied, (S2, p) => getB(S2, p, 'port') > 0);
   updateBlockades(G);
   if (S.t % (24 * 7) === 0) { weeklyDiplomacy(G); weeklyPolitics(G); weeklyHomeFront(G); weeklyAlarms(G, nukeCtx(G)); weeklyNonProlif(G, nukeCtx(G)); weeklyTechTrade(G); weeklyEvents(G, { emit: ev => emit(G, ev), neighbors: i => neighborsOf(G, i), revolution: i => revolution(G, i) }); recordStats(G); warAid(G); } // blocs, demands, cables, elections: world news
+  if (S.t % (24 * 7) === 0) weeklyGov(G, govCtx(G)); // power blocs, agencies and ministers
+  standingOrders(G, { weekly: S.t % (24 * 7) === 0, redeploy: () => { const mine = S.armies.filter(a => a.o === S.player && !a.path.length && armyDomain(a) === 'land' && !G.btl.has(a.loc)); redeploy(G, S.player, mine); return mine.filter(a => a.path.length).length; } });
+  dailyBrief(G, govCtx(G));
   unDaily(G); // UN votes, ceasefires, sanctions regimes, peacekeeping
   spyDaily(G); // spy networks and covert operations
   cyberDaily(G); // cyber attacks wear off; the AI attacks
@@ -657,9 +683,12 @@ function daily(G) {
     mult -= blockadeLoss(G, i) + unSanctionLoss(G, i) + cyberIncomeLoss(G, i); mult += DV.income + techFx(n, 'inc'); mult -= eventLoss(G, i); // pandemics, financial crises mult -= shortageLoss(G, i); // energy shortage
     const sanc = (S.sanctions || []).filter(s => s[1] === i).length; mult -= Math.min(0.4, sanc * 0.04);
     for (const e of enemiesOf(G, i)) if (hasT(S.nations[e], 'cyber2')) mult -= 0.1;
+    mult *= incomeMult(G, i); // a capable finance minister
     const wf = winterFactor(G); const gross = Math.max(0, A.money * mult * wf); G._inc[i] = gross; // nuclear winter shrinks every economy
     const b = n.budget; const free = Math.max(0, 1 - b.res - b.dev - b.wel);
     n.money += gross * free - upk[i];
+    if (n.gov) n.money -= gross * agencyShare(n.gov); // the security agencies: 0.5% of output per agency per funding level
+    if (n.gov) { n._gdpWk ??= A.gdp; n._gdpNow = A.gdp; }
     n.steel += A.steel * wf; n.oil += A.oil * wf - oilUse[i] * (hasT(n, 'energy1') ? 0.7 : 1); n.uranium += A.uranium;
     burn(G, i, gross); use.oil += n._oilCiv || 0; // the civilian economy runs on oil (less with renewables)
     const invaded = enemiesOf(G, i).length > 0 && W.coreProvs[i].some(p => S.prov.o[p] !== i && atWar(G, S.prov.o[p], i)); // the homeland is under occupation: national mobilization

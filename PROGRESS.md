@@ -1784,3 +1784,29 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - **Tests:** sim fog checks (hidden, satellite marker, no early re-photo, expiry); the cyber
   expiry check now ignores new AI attacks; new `tests/ui/research_cats.py`; `tech_tree.py`
   opens the full tree.
+
+## 2026-12-08: Session 63, v0.64 geographic map, deselect after orders, Statecraft Phase 16 (government)
+
+- **Geographic map mode** (the new default, as in Call of War): provinces painted by land cover
+  in a muted atlas palette, with a faint blue cast on your land and red on enemy land. Nations
+  show through bold borders edged inside in the nation's colour (yours blue, enemies red).
+  Political mode is still there.
+- **Orders clear the selection**, as in Call of War. Shift-orders keep it for more waypoints.
+- **Phase 16, government, cabinet and loyalty** (government.js; DESIGN.md "Government"):
+  - regimes (democracy, hybrid, autocracy, theocracy, junta);
+  - eight power blocs with regime-dependent influence;
+  - legitimacy and public approval;
+  - coup risk from the guns and rogue officers;
+  - a seven-minister named cabinet with competence, loyalty and outlook (resignations over
+    war or peace, leaks);
+  - four security agencies with loyalty, competence and rogue cells (funding, purges,
+    oversight);
+  - placating blocs, opening up or tightening the system, and standing orders;
+  - the daily brief, with confidence levels and sources.
+  - New tabs: Daily brief and Government. A Handbook chapter.
+- **Tests:**
+  - sim: regimes, cabinet, legitimacy, coup risk, purge, appointment, a dove's resignation,
+    opening up, the brief, and labour following welfare;
+  - the oil-war test now checks the war premium (prices also move with supply and demand);
+  - UI: new `tests/ui/government.py`; selection-clearing in `counters_groups`,
+    `hover_waypoints` and `cow_controls`.

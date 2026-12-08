@@ -9,6 +9,7 @@
 import { TECH_BY_ID, techFx } from './data.js';
 import { spaceUp } from './space.js';
 import { addLog, addNews, getB, setB } from './state.js';
+import { spyMult, ciBonus } from './government.js';
 
 export const OPS = {
   industry: { name: 'Sabotage industry', need: 40, cost: 0.4, base: 0.6, desc: 'Wreck a factory: one level of Industry in a major province' },
@@ -23,7 +24,7 @@ const net = G => (G.S.spy ||= { net: {}, fund: {}, ci: {} });
 const key = (a, b) => a + ':' + b;
 export const level = (G, a, b) => net(G).net[key(a, b)] || 0;
 // counterintelligence 0..1: research plus funded effort
-export function ci(G, b) { return Math.min(0.8, 0.12 + (G.hasT(b, 'cyber1') ? 0.15 : 0) + (G.hasT(b, 'cyber2') ? 0.05 : 0) + (net(G).ci[b] || 0) / 200); }
+export function ci(G, b) { return Math.max(0, Math.min(0.8, 0.12 + (G.hasT(b, 'cyber1') ? 0.15 : 0) + (G.hasT(b, 'cyber2') ? 0.05 : 0) + (net(G).ci[b] || 0) / 200 + ciBonus(G, b))); }
 
 // ---- Fog of war ----
 // Live sight: your own ground and the provinces your forces stand in, plus their neighbours; drones (in an
@@ -82,7 +83,7 @@ export function fundNetwork(G, a, b) {
 }
 export function fundCI(G, a) { const n = G.S.nations[a]; if (n.money < CI_COST) return { ok: false, msg: `Needs $${CI_COST}B` }; n.money -= CI_COST; const N = net(G); N.ci[a] = Math.min(100, (N.ci[a] || 0) + 15); return { ok: true, msg: 'Counterintelligence stepped up' }; }
 
-export function opChance(G, a, b, k) { return Math.max(0.05, Math.min(0.95, OPS[k].base * (0.5 + level(G, a, b) / 100) * (1 - ci(G, b) * 0.7) * (1 + techFx(G.S.nations[a], 'spy')))); }
+export function opChance(G, a, b, k) { return Math.max(0.05, Math.min(0.95, OPS[k].base * (0.5 + level(G, a, b) / 100) * (1 - ci(G, b) * 0.7) * (1 + techFx(G.S.nations[a], 'spy')) * spyMult(G, a))); }
 export function opProblem(G, a, b, k) {
   const O = OPS[k]; if (!O) return 'Unknown operation'; if (a === b) return 'That is you'; if (!G.S.nations[a]?.alive || !G.S.nations[b]?.alive) return 'Only a living government can do that';
   if (level(G, a, b) < O.need) return `Needs a network of ${O.need} (yours: ${Math.round(level(G, a, b))})`;

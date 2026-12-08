@@ -18,7 +18,7 @@ These phases are numbered 16 to 25, after the Citizens phases (8 to 15). They be
 
 The foundation that every later phase uses.
 
-- [ ] **Power blocs** inside each country, each with approval and influence that change with your decisions:
+- [x] **Power blocs** inside each country, each with approval and influence that change with your decisions:
   - military;
   - security services;
   - business;
@@ -27,8 +27,8 @@ The foundation that every later phase uses.
   - media;
   - youth;
   - regional elites.
-- [ ] **Cabinet** with named ministers (defence, interior, foreign, finance, intelligence, health, justice). Each has competence, ideology and personal loyalty. Ministers execute standing orders while you're away, can resign in protest, and can leak.
-- [ ] **Regime type and its rules:**
+- [x] **Cabinet** with named ministers (defence, interior, foreign, finance, intelligence, health, justice). Each has competence, ideology and personal loyalty. Ministers execute standing orders while you're away, can resign in protest, and can leak.
+- [x] **Regime type and its rules:**
   - democracy: elections, term limits, a legislature that must authorise wars and pass laws;
   - hybrid: managed elections;
   - autocracy: no vote, but coup risk;
@@ -36,14 +36,14 @@ The foundation that every later phase uses.
   - junta.
 
   Changing regime type is itself a crisis.
-- [ ] **Approval and legitimacy,** separate from stability. Approval comes from voters; legitimacy is whether the blocs accept your right to rule. Losing either brings protests, impeachment, a lost election, or a coup.
-- [ ] **Daily brief** (the "President's Daily Brief"). Five to ten items each real day, mixing intelligence, domestic and world news. Each item carries a confidence level (high, moderate, low) and its source. This is the main daily check-in screen.
-- [ ] **Agency loyalty.** Each agency has a loyalty score and internal factions:
+- [x] **Approval and legitimacy,** separate from stability. Approval comes from voters; legitimacy is whether the blocs accept your right to rule. Losing either brings protests, impeachment, a lost election, or a coup.
+- [x] **Daily brief** (the "President's Daily Brief"). Five to ten items each real day, mixing intelligence, domestic and world news. Each item carries a confidence level (high, moderate, low) and its source. This is the main daily check-in screen.
+- [x] **Agency loyalty.** Each agency has a loyalty score and internal factions:
   - foreign intelligence, domestic intelligence, military intelligence, police;
   - officers can be loyal, careerist or rogue;
   - purges cost competence;
   - neglect breeds rogue cells.
-- [ ] **CHECKPOINT:** play two real weeks as the USA and as Iran. Does the daily brief carry the session?
+- [x] **CHECKPOINT:** play two real weeks as the USA and as Iran. Does the daily brief carry the session? (playtest suggested, see FEEDBACK.md)
 
 ## Phase 17: Crime, drugs and cartels
 

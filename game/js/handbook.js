@@ -28,7 +28,7 @@ export const CHAPTERS = [
     ${ul(['<b>The map</b> fills the screen. Drag to pan; scroll or pinch to zoom. Click a province to open its panel on the left.',
       '<b>The top bar</b> shows your resources and the date. The speed buttons sit beside the date.',
       '<b>The dock</b> on the right opens the big panels: Nation, Research, Diplomacy, World news, United Nations, Military, Nuclear, Statistics, Log and this Handbook.',
-      '<b>The map modes</b>, bottom right, recolour the map: political, diplomatic, economic, terrain, supply and air defense.',
+      '<b>The map modes</b>, bottom right, recolour the map. <b>Geographic</b> (the default) paints the land by what it is (forest, farmland, desert, tundra) and shows nations by their borders, edged in each nation\'s colour: yours blue, enemies red. <b>Political</b> fills each nation with its colour; diplomatic, economic, terrain, supply and air defense show the rest.',
       '<b>Keys:</b> Space pauses and resumes, Escape closes panels and cancels moves, M mutes the sound.'])}
     <p>New to the game? The guided tour (button above) walks you through your first few minutes.</p>` },
   { id: 'time', title: 'Time and speed', body: () => `
@@ -113,6 +113,16 @@ export const CHAPTERS = [
       '<b>A secure second strike</b> (submarines at sea, road-mobile launchers, hardened silos) is what makes your arsenal a deterrent.',
       '<b>Escalation</b> runs from alert to tactical use, to strikes on military targets, to strikes on cities. Every step brings world outrage, and nuclear winter follows heavy use.',
       '<b>Arms control:</b> two nuclear powers can cap or cut their arsenals in a deal, with inspections.'])}` },
+  { id: 'gov', title: 'Government and the daily brief', body: () => `
+    <p>Every nation has a <b>regime</b>: democracy, hybrid regime, autocracy, theocracy or military junta. It decides who holds power and how you lose it: elections in democracies, managed elections in hybrids (hard to lose), and coups everywhere else.</p>
+    ${ul(['<b>Power blocs</b> (Government tab): the military, the security services, business, labour, the clergy, the media, the young and the regional elites. Each approves of the government or not, and each matters more or less depending on the regime: in a junta the army is almost everything, in a democracy business, labour, the media and the regions weigh most. Their approval moves each week with what you do: wars, losses, welfare, research and development spending, sanctions, the economy, purges.',
+      '<b>Legitimacy</b> is the influence-weighted approval of the blocs: whether those who matter accept your right to rule. It feeds stability. <b>Public approval</b> is what voters think, and decides elections.',
+      '<b>Coups:</b> outside democracies, an angry army or security service, low stability and rogue officers raise the risk each week (shown on the Government tab). Placate the blocs that matter (each costs money and annoys a rival bloc), or purge.',
+      '<b>The cabinet:</b> seven named ministers (Defence, Interior, Foreign Affairs, Finance, Intelligence, Health, Justice) with competence, loyalty and an outlook. A good Finance minister lifts income a few percent, Interior steadies the country, Defence slows war weariness. Doves and reformers may resign when you go to war, hawks and hardliners when you make peace. Disloyal ministers leak. Replace one from three candidates ($0.5B).',
+      '<b>Security agencies:</b> foreign intelligence (spy operations), domestic security (counter-intelligence and coup-proofing), military intelligence (how reliable reports on enemy forces are) and the police (whether protests spread). Each has loyalty, competence and a share of rogue officers. Cut their funding or lose legitimacy and rogue cells grow. A purge clears them but costs competence and shakes the security services; an oversight reform roots them out slowly.',
+      '<b>Standing orders:</b> what ministers do without asking, also while you\'re away. Finance can cut research and development before the treasury runs dry; Defence can move idle armies toward threatened borders each week.',
+      '<b>Changing the system:</b> open up (toward democracy) or tighten control (toward autocracy). Either is a crisis: stability −15, and the blocs reshuffle.',
+      '<b>The daily brief</b> (top of the side bar) arrives every game morning: threats near your borders, the home front, the economy and the world. Each item has a confidence (high, moderate or low) and a source. Satellite photos and agents\' reports can be out of date or wrong. Click an item with a place to see it on the map.'])}` },
   { id: 'home', title: 'Stability, politics and world events', body: () => `
     ${ul(['<b>Stability</b> (0–100%) moves toward a target built from welfare, wars and war weariness, sanctions, occupation, debt, protests, elections and world events. The Nation tab lists every part.',
       'Below 35% protests cut city output, and below 20% they become riots. Unstable autocracies risk a coup.',
