@@ -1,8 +1,8 @@
 # Put War online
 
-War can run as its own website. Players get accounts, their worlds are saved on the server (so a world keeps going for months, on any device), and foreign leaders answer through Claude using **your** Anthropic API key. The key stays on the server: no player ever sees it.
+War can run as its own website. Players get accounts, their worlds are saved on the server (so a world keeps going for months, on any device), and foreign leaders answer through an AI using **your** API key: Google Gemini (has a free tier) or Claude. The key stays on the server: no player ever sees it.
 
-It runs on **Cloudflare Pages** (free tier is enough to start). Setup takes about 15 minutes in the browser. You don't need to install anything.
+It runs on **Cloudflare Pages**. The whole thing can run for $0: Cloudflare's free plan covers the site, accounts and saves, and Gemini's free tier covers the AI. Setup takes about 15 minutes in the browser. You don't need to install anything.
 
 | Piece | What it is |
 |---|---|
@@ -11,11 +11,17 @@ It runs on **Cloudflare Pages** (free tier is enough to start). Setup takes abou
 | `schema.sql` | The database tables |
 | `game/js/web.js` | Connects the game to the server. It does nothing in the Claude artifact or on GitHub Pages |
 
-## 1. Get an Anthropic API key
+## 1. Get an AI key
 
-1. Go to **console.anthropic.com**, then sign in and add billing.
-2. Open **API Keys** and create a key. Copy it: you'll paste it into Cloudflare in step 5, and nowhere else.
-3. Optional, but recommended: under **Limits**, set a monthly spend limit.
+**Free: Google Gemini (recommended to start)**
+
+1. Go to **aistudio.google.com**, sign in with a Google account, and open **Get API key → Create API key**.
+2. Don't add billing if you want it to stay free. The free tier has daily caps per project (AI Studio shows them). When the cap is reached, the game quietly uses its built-in AI until the next day.
+3. Note: Google may use free-tier requests to improve its products. Paid tiers don't.
+
+**Paid: Claude**: at **console.anthropic.com**, add billing, create a key under **API Keys**, and set a monthly spend limit.
+
+You only need one. If both are set, Gemini is used.
 
 ## 2. Create a Cloudflare account
 
@@ -46,13 +52,14 @@ In the new project, open **Settings**:
 
 1. **Bindings → Add → D1 database.** Set the variable name to `DB` and the database to `war-db`.
 2. **Variables and Secrets → Add.**
-   - Add `ANTHROPIC_API_KEY`, set the type to **Secret**, and paste your key as the value.
+   - Add `GEMINI_API_KEY` (or `ANTHROPIC_API_KEY` for Claude), set the type to **Secret**, and paste your key as the value.
    - Optional extras:
 
 | Name | Type | What it does |
 |---|---|---|
-| `DAILY_LIMIT` | Text | Claude calls per player per day. Default `300`; above it, the game uses its built-in AI until tomorrow |
-| `CLAUDE_MODEL` | Text | Which Claude model to use. Default `claude-sonnet-5-5` |
+| `DAILY_LIMIT` | Text | AI calls per player per day. Default `300`; above it, the game uses its built-in AI until tomorrow |
+| `GEMINI_MODEL` | Text | Which Gemini model. Default `gemini-3.1-flash-lite` (light and fast); `gemini-3.5-flash` is smarter. Check AI Studio for each model's free daily cap |
+| `CLAUDE_MODEL` | Text | Which Claude model, if you use Claude. Default `claude-sonnet-5-5` |
 | `ADMIN_TOKEN` | Secret | Any long random password. Needed only to send real-world news (step 8) |
 
 3. Open **Deployments**, then on the latest one press **⋯ → Retry deployment**. Settings take effect on the next deploy.
@@ -88,12 +95,14 @@ New stories merge with the existing ones by id. The newest 60 are kept.
 
 ## What it costs
 
-- **Cloudflare:** free for this.
-  - The database allows 100,000 writes a day.
-  - One player playing nonstop uses about 3,000 of those, so roughly 30 players can play all day before you'd need the $5/month plan.
-- **Anthropic:** you pay per Claude call.
-  - `DAILY_LIMIT` caps each player.
-  - The spend limit from step 1 caps the whole site.
+**Nothing, with Cloudflare's free plan and Gemini's free tier.** No server to rent: Cloudflare runs the site and stores the saves.
+
+- **Cloudflare, free plan:**
+  - the game's files are served free and without limit;
+  - 100,000 server requests a day, and 100,000 database writes a day (5 GB of storage);
+  - one player playing nonstop uses about 3,000 writes a day, so roughly 30 players can play all day. If you ever pass that, the Workers Paid plan is $5/month; until then saves past the cap fail for the rest of the day (UTC) and the game keeps a copy in the browser.
+- **Gemini free tier:** $0, within Google's daily caps.
+- **Claude** (if you choose it instead): pay per call, capped by `DAILY_LIMIT` and your spend limit.
 
 ## Security notes
 
@@ -106,8 +115,8 @@ New stories merge with the existing ones by id. The newest 60 are kept.
 
 ```bash
 npm i -g wrangler
-python3 tests/web/mock_claude.py &                     # a stand-in for Anthropic, so tests cost nothing
-printf 'ANTHROPIC_API_KEY=test-key\nANTHROPIC_URL=http://127.0.0.1:8799/v1/messages\nADMIN_TOKEN=dev\n' > .dev.vars   # never commit this file
+python3 tests/web/mock_claude.py &                     # a stand-in for Gemini and Claude, so tests cost nothing
+printf 'GEMINI_API_KEY=test-key\nGEMINI_URL=http://127.0.0.1:8799/v1beta/models/m:generateContent\nADMIN_TOKEN=dev\n' > .dev.vars   # never commit this file
 wrangler pages dev game --d1 DB=war-local --port 8788
 # in another terminal, once: create the tables in the local database
 #   (needs a wrangler.toml with a [[d1_databases]] binding DB, database_id "war-local")
