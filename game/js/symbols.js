@@ -101,8 +101,10 @@ export function symbolURL(type, aff = 'friend', s = 8) {
 let STYLE = (() => { try { return localStorage.getItem('im-units') || 'token'; } catch { return 'token'; } })();
 export const unitStyle = () => STYLE;
 export function setUnitStyle(s) { STYLE = s === 'nato' ? 'nato' : 'token'; cache.clear(); try { localStorage.setItem('im-units', STYLE); } catch { } }
-const RIM = { you: '#e2b24a', friend: '#e2b24a', ally: '#7fc46a', hostile: '#e0473a', neutral: '#20221c', other: '#20221c' };
+const RIM = { you: '#2f63c4', friend: '#2f63c4', ally: '#3f9e4a', hostile: '#d23a2c', neutral: '#55534c', other: '#55534c' }; // with white plates, the rim says whose it is
 const CREAM = '#f6eed6', INK = '#16140e';
+// token look: a white plate with a black emblem (details cut out in white); the rim colour says whose it is
+let FG = INK, DETAIL = '#f4f3ef';
 
 // silhouettes on a unit box: x in [-1, 1], y in [-0.7, 0.7]; P maps to pixels
 function silhouette(ctx, t, P, u) {
@@ -118,7 +120,7 @@ function silhouette(ctx, t, P, u) {
       L([[-0.62, 0.68], [-0.5, 0.36], [-0.22, 0.24], [0.22, 0.24], [0.5, 0.36], [0.62, 0.68]]); fill(); // shoulders
       if (t === 'militia') { L([[-0.3, -0.12], [0.3, -0.12], [0.34, -0.02], [-0.34, -0.02]]); fill(); R(-0.2, -0.3, 0.4, 0.2, 0.06); fill(); } // cap
       else if (t === 'sof') { L([[-0.34, -0.08], [-0.24, -0.3], [0.2, -0.34], [0.36, -0.14], [0.3, -0.06]]); fill(); // beret, and a dagger instead of a rifle
-        ctx.fillStyle = INK; const st = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.08 : 0.19, a = -Math.PI / 2 + i * Math.PI / 5; st.push([r * Math.cos(a), 0.47 + r * Math.sin(a)]); } L(st); fill(); ctx.fillStyle = CREAM; }
+        ctx.fillStyle = DETAIL; const st = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.08 : 0.19, a = -Math.PI / 2 + i * Math.PI / 5; st.push([r * Math.cos(a), 0.47 + r * Math.sin(a)]); } L(st); fill(); ctx.fillStyle = FG; }
       else { const [a, b] = P(0, -0.06); ctx.beginPath(); ctx.ellipse(a, b, 0.42 * u, 0.3 * u, 0, Math.PI, 0); ctx.closePath(); fill(); L([[-0.5, -0.08], [0.5, -0.08], [0.46, 0.0], [-0.46, 0.0]]); fill(); } // helmet
       line(0.62, 0.66, 0.9, -0.58, 0.09); // rifle
       break;
@@ -126,21 +128,21 @@ function silhouette(ctx, t, P, u) {
     case 'mech': {
       L([[-0.88, 0.14], [-0.66, -0.22], [0.46, -0.22], [0.8, 0.02], [0.88, 0.14], [0.8, 0.42], [-0.8, 0.42]]); fill();
       R(-0.2, -0.38, 0.36, 0.18, 0.04); fill(); line(0.12, -0.3, 0.62, -0.42, 0.07);
-      ctx.fillStyle = INK; for (const x of [-0.58, -0.2, 0.2, 0.58]) { C(x, 0.46, 0.15); fill(); } ctx.fillStyle = CREAM; for (const x of [-0.58, -0.2, 0.2, 0.58]) { C(x, 0.46, 0.07); fill(); }
+      ctx.fillStyle = DETAIL; for (const x of [-0.58, -0.2, 0.2, 0.58]) { C(x, 0.46, 0.15); fill(); } ctx.fillStyle = FG; for (const x of [-0.58, -0.2, 0.2, 0.58]) { C(x, 0.46, 0.07); fill(); }
       break;
     }
     case 'armor': {
       R(-0.9, 0.16, 1.8, 0.4, 0.2); fill(); // tracks
       L([[-0.82, 0.18], [-0.7, -0.06], [0.74, -0.06], [0.86, 0.18]]); fill(); // hull
       R(-0.4, -0.36, 0.66, 0.32, 0.12); fill(); line(0.2, -0.22, 0.98, -0.28, 0.09); // turret and gun
-      ctx.fillStyle = INK; for (const x of [-0.6, -0.3, 0, 0.3, 0.6]) { C(x, 0.36, 0.08); fill(); } ctx.fillStyle = CREAM;
+      ctx.fillStyle = DETAIL; for (const x of [-0.6, -0.3, 0, 0.3, 0.6]) { C(x, 0.36, 0.08); fill(); } ctx.fillStyle = FG;
       break;
     }
     case 'artillery': {
       line(-0.25, 0.18, 0.92, -0.5, 0.13); // barrel
       L([[-0.42, -0.12], [0.02, -0.26], [0.1, 0.24], [-0.38, 0.28]]); fill(); // shield
       line(-0.2, 0.3, -0.92, 0.6, 0.09); // trail
-      C(-0.1, 0.4, 0.27); fill(); ctx.fillStyle = INK; C(-0.1, 0.4, 0.1); fill(); ctx.fillStyle = CREAM;
+      C(-0.1, 0.4, 0.27); fill(); ctx.fillStyle = DETAIL; C(-0.1, 0.4, 0.1); fill(); ctx.fillStyle = FG;
       break;
     }
     case 'airdef': {
@@ -153,7 +155,7 @@ function silhouette(ctx, t, P, u) {
     case 'crane': { line(-0.4, 0.62, -0.4, -0.6, 0.12); line(-0.5, -0.56, 0.8, -0.56, 0.1); line(0.6, -0.56, 0.6, 0.1, 0.05); R(0.48, 0.08, 0.24, 0.18, 0.03); fill(); R(-0.75, 0.48, 0.7, 0.18, 0.04); fill(); break; }
     case 'ropeway': { line(-0.95, 0.4, 0.95, -0.5, 0.06); line(-0.02, -0.04, -0.02, 0.16, 0.05); R(-0.22, 0.14, 0.4, 0.34, 0.06); fill(); break; }
     case 'fighter': plane(0.78, 0.18, 0.66); break;
-    case 'bomber': { plane(0.98, -0.02, 0.62, 1.3); ctx.fillStyle = INK; for (const x of [-0.6, -0.32, 0.32, 0.6]) { C(x, 0.0, 0.06); fill(); } ctx.fillStyle = CREAM; break; }
+    case 'bomber': { plane(0.98, -0.02, 0.62, 1.3); ctx.fillStyle = DETAIL; for (const x of [-0.6, -0.32, 0.32, 0.6]) { C(x, 0.0, 0.06); fill(); } ctx.fillStyle = FG; break; }
     case 'drone': { line(-0.98, -0.02, 0.98, -0.02, 0.08); line(0, -0.6, 0, 0.56, 0.12); line(0, 0.5, -0.26, 0.66, 0.06); line(0, 0.5, 0.26, 0.66, 0.06); break; }
     case 'swarm': { for (const [x, y] of [[-0.55, 0.25], [0, -0.3], [0.55, 0.25]]) { line(x - 0.32, y, x + 0.32, y, 0.07); line(x, y - 0.18, x, y + 0.2, 0.08); } break; }
     case 'loiter': { line(-0.7, 0.4, 0.8, -0.45, 0.14); L([[0.8, -0.45], [0.96, -0.56], [0.88, -0.38]]); fill(); line(-0.2, -0.24, 0.22, 0.3, 0.07); break; }
@@ -190,13 +192,13 @@ export function drawToken(ctx, cx, cy, o) {
   ctx.save();
   ctx.fillStyle = 'rgba(0,0,0,0.45)'; platePath(ctx, dom, x0 + 1.5, y0 + 2.5, w, h, s); ctx.fill(); // drop shadow
   if (o.sel) { ctx.shadowColor = '#ffd24a'; ctx.shadowBlur = 10; }
-  const g = ctx.createLinearGradient(0, y0, 0, y0 + h); g.addColorStop(0, shade(col, 0.22)); g.addColorStop(0.55, col); g.addColorStop(1, shade(col, -0.38));
+  const g = ctx.createLinearGradient(0, y0, 0, y0 + h); g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, '#f1f0ec'); g.addColorStop(1, '#d6d4cc');
   platePath(ctx, dom, x0, y0, w, h, s); ctx.fillStyle = g; ctx.fill(); ctx.shadowBlur = 0;
-  ctx.lineWidth = o.sel ? 2.6 : Math.max(1.6, s * 0.2); ctx.strokeStyle = o.sel ? '#ffd24a' : (RIM[o.aff] || RIM.other); ctx.stroke();
+  ctx.lineWidth = o.sel ? 3 : Math.max(2, s * 0.26); ctx.strokeStyle = o.sel ? '#ffd24a' : (RIM[o.aff] || RIM.other); ctx.stroke();
   const u = s; const K = dom === 'land' ? 1.55 : 1.45; const P = (x, y) => [cx - (dom === 'air' ? s * 0.14 : 0) + x * u * K, cy + y * u * K - (dom === 'sea' ? s * 0.12 : 0)];
   platePath(ctx, dom, x0 + 1, y0 + 1, w - 2, h - 2, s); ctx.clip(); // keep the silhouette inside the plate
-  ctx.save(); ctx.translate(0.8, 1); ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineCap = 'round'; silhouette(ctx, o.type, P, u); ctx.restore(); // silhouette shadow
-  ctx.fillStyle = CREAM; ctx.strokeStyle = CREAM; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; silhouette(ctx, o.type, P, u);
+  FG = INK; DETAIL = '#f4f3ef';
+  ctx.fillStyle = FG; ctx.strokeStyle = FG; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; silhouette(ctx, o.type, P, u);
   ctx.restore();
   return { w, h };
 }

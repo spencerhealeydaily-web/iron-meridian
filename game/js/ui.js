@@ -33,6 +33,7 @@ import { GOODS, price, buyPrice, sellPrice, BASE, capacity, trade, tradeProblem 
 import { nukeCtx } from './sim.js';
 import { unSanctionLoss } from './un.js';
 import { ATTACKS, attackProblem, cyberAttack, chance as cyChance, fundDefense, defense as cyDefense, effectsOn } from './cyber.js';
+import { intelEstimate } from './spy.js';
 import { OPS, level as spyLevel, ci as ciLevel, seen, knowsArsenal, fundNetwork, fundProblem, fundCI, opChance, opProblem as spyProblem, runOp } from './spy.js';
 import { KINDS as UNK, P5, council, propose as unPropose, problem as unProblem, liveTally, regime, keepers } from './un.js';
 import { RES, PRICE, itemLabel, dealProblem, valueDeal, acceptCounter, dealText } from './negotiate.js';
@@ -357,6 +358,7 @@ export class UI {
     const { S, W } = this.G; const pr = W.provinces[p]; const o = S.prov.o[p]; const mine = o === this.P; const core = W.cidx[pr.c];
     const occ = core !== o; const n = S.nations[o];
     let h = `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">Province · ${esc(nm(this.G, o))}</div><h2 class="ttl">${esc(pr.n)}</h2>`;
+    if (!mine && o != null) h += `<div class="actions" style="margin:2px 0 6px"><button class="mini" data-act="diplo" data-n="${o}">Intelligence on ${esc(nm(this.G, o))}'s forces</button></div>`;
     h += `<div>${this.relPill(o)} ${occ ? `<span class="pill">Occupied — core of ${esc(nm(this.G, core))}</span>` : ''} ${n.cap === p ? '<span class="pill">Capital</span>' : ''} ${S.blkP?.includes(p) ? '<span class="pill war">Port blockaded</span>' : ''}</div>`;
     const bt = S.battles?.[p]; if (bt) h += `<div class="actions"><button class="btn-red" data-act="breport" data-id="${bt.id}">Battle under way — report</button></div>`;
     h += `<div class="sec"><div class="row"><span>Population</span><span>${fmtPop(S.prov.pop[p])}</span></div><div class="row"><span>GDP</span><span>$${fmtB(S.prov.gdp[p] / 1000)}/yr</span></div>`;
@@ -734,6 +736,17 @@ export class UI {
     }
     return h;
   }
+  // what we know of a nation's forces: estimates, not map markers (the fog of war)
+  intelHTML(i) {
+    const G = this.G, W = G.W; const e = intelEstimate(G, i);
+    let h = `<div class="sec"><h3>Their forces: what we know</h3>`;
+    if (!e.known) return h + `<p class="note">No reliable estimate. Their forces are out of sight; Recon Satellites or a spy network of 20+ would report on them.</p></div>`;
+    const pm = Math.round(e.err * 100); const src = e.reports ? (e.by === 'satellite' ? 'satellite imagery' : "agents' reports") : 'our own forces';
+    h += `<div class="row"><span>Troops</span><b>about ${e.troops.toLocaleString()}</b></div>${e.air ? `<div class="row"><span>Aircraft</span><b>about ${e.air.toLocaleString()}</b></div>` : ''}${e.ships ? `<div class="row"><span>Warships</span><b>about ${e.ships.toLocaleString()}</b></div>` : ''}`;
+    h += `<div class="row"><span>Source</span><span>${esc(src)}${e.live ? `, ${e.live} formation${e.live > 1 ? 's' : ''} in sight` : ''}</span></div><div class="row"><span>Accuracy</span><span>±${pm}%${e.age >= 1 ? ` · as of ${e.age < 48 ? Math.round(e.age) + ' game hours' : Math.round(e.age / 24) + ' game days'} ago` : ''}</span></div>`;
+    if (e.top.length) h += `<p class="note">Largest concentrations: ${esc(e.top.map(x => `${W.provinces[x.loc].n} (${x.k} formation${x.k > 1 ? 's' : ''})`).join(', '))}. Positions are not shown on the map unless your forces can see them.</p>`;
+    return h + '</div>';
+  }
   // the daily brief: today's intelligence, home and world items, each with a confidence and a source
   briefHTML() {
     const S = this.G.S; if (!S.brief || S.brief.day !== Math.floor(S.t / 24)) dailyBrief(this.G, govCtx(this.G)); // first morning, or a new day
@@ -912,7 +925,8 @@ export class UI {
     const { S, W } = this.G; const P = this.P; const n = S.nations[i]; const d = S.lastDaily?.[i] || {}; const war = atWar(this.G, i, P);
     let h = `<button data-act="back" style="min-height:30px;padding:2px 10px">← All nations</button><div class="kick" style="margin-top:8px">${esc(W.countries[W.codes[i]].sub || W.countries[W.codes[i]].cont)}</div><h2 class="ttl">${esc(nm(this.G, i))}</h2><div>${this.relPill(i)} ${n.warheads ? `<span class="pill">Nuclear power</span>` : ''}</div>`;
     const me = S.lastDaily?.[P] || {};
-    h += `<div class="sec cmp"><span></span><b>Them</b><b>You</b><span>GDP</span><span>$${fmtB((d.gdp || 0) / 1000)}</span><span>$${fmtB((me.gdp || 0) / 1000)}</span><span>Military</span><span>${Math.round(nationStrength(this.G, i))}</span><span>${Math.round(nationStrength(this.G, P))}</span><span>Warheads</span><span>${knowsArsenal(this.G, P, i) ? n.warheads : '?'}</span><span>${this.me.warheads}</span><span>Stability</span><span>${Math.round(n.stab)}%</span><span>${Math.round(this.me.stab)}%</span></div>`;
+    if (i !== P) h += this.intelHTML(i);
+    h += `<div class="sec cmp"><span></span><b>Them</b><b>You</b><span>GDP</span><span>$${fmtB((d.gdp || 0) / 1000)}</span><span>$${fmtB((me.gdp || 0) / 1000)}</span><span>Military</span><span>${spyLevel(this.G, P, i) >= 40 || allied(this.G, i, P) ? Math.round(nationStrength(this.G, i)) : '~' + Math.round(nationStrength(this.G, i) / 100) * 100}</span><span>${Math.round(nationStrength(this.G, P))}</span><span>Warheads</span><span>${knowsArsenal(this.G, P, i) ? n.warheads : '?'}</span><span>${this.me.warheads}</span><span>Stability</span><span>${Math.round(n.stab)}%</span><span>${Math.round(this.me.stab)}%</span></div>`;
     { const m = masterOf(this.G, i), pp = puppetsOf(this.G, i), rp = reparationsOf(this.G, i); if (m != null || pp.length || rp.length) h += `<div class="sec"><h3>Peace terms in force</h3>${m != null ? `<div class="row"><span>Puppet of</span><span>${esc(nm(this.G, m))}</span></div>` : ''}${pp.length ? `<div class="row"><span>Puppets</span><span>${pp.map(x => esc(nm(this.G, x))).join(', ')}</span></div>` : ''}${rp.map(r => `<div class="row"><span>Reparations ${r.from === i ? 'to' : 'from'} ${esc(nm(this.G, r.from === i ? r.to : r.from))}</span><span>${Math.round(r.share * 100)}% of income until ${esc(fmtDate(r.until))}</span></div>`).join('')}</div>`; }
     if (n.lead) { const L = LEADERS[n.lead.type]; h += `<div class="sec"><h3>Leadership</h3><div class="row"><span>Outlook</span><span><b>${esc(L.name)}</b></span></div><p class="note">${esc(L.desc[0].toUpperCase() + L.desc.slice(1))}.${n.lead.since ? ` In power since ${esc(fmtDate(n.lead.since))}.` : ''} ${isDemocracy(this.G, i) && n.lead.elect != null ? `Next election ${esc(fmtDate(n.lead.elect))}.` : 'No free elections.'}</p></div>`; }
     const tr = treatiesOf(this.G, i).filter(t => t.a === P || t.b === P);

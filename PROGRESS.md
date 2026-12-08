@@ -1877,3 +1877,17 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - **Tests:** sim (starting laws, the constitutional court path, the second generation, an
   immediate change elsewhere, removing residents, the courts blocking citizen-stripping, an
   autocracy proceeding); UI borders test.
+
+## 2026-12-08: Session 67, v0.68 heavier fog of war, white tokens with black emblems
+
+- **Heavier fog:** only forces in sight right now are drawn on the map. Satellite and agent
+  reports no longer leave markers. They feed an estimate in the country's panel (Diplomacy, or
+  the new "Intelligence on …'s forces" button on any of its provinces):
+  - troops, aircraft and warships, ±12% from satellites or ±30% from agents, with a steady
+    misreading that changes weekly;
+  - the source and age of the report;
+  - the largest concentrations, in words only.
+  - The strength comparison is rounded unless your network there is 40+ or you are allied.
+- **Tokens:** a white plate and a black emblem for everyone; the rim colour says whose it is
+  (blue yours, green allies, red enemies, grey others).
+- **Handbook** updated.
