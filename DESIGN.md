@@ -964,3 +964,46 @@ their `im-` prefix, so existing saves still load.
 - `strike` needs a designation and $3B. With consent, crime −12. Without it, crime −9, the target's opinion −45, the world's −4, the target rallies, and a hawkish target declares war 25% of the time.
 
 **AI:** raises police and border and treatment by need. A hawkish government with more than 18 overdoses per 100k designates neighbouring cartel states (strength 45 or more) and strikes 3% of weeks.
+
+## Migration (Statecraft Phase 18)
+
+`game/js/migration.js`. `S.migr = { nat: [...], flows: { 'i>j': people a year } }`. Each nation has:
+
+| Field | Meaning |
+|---|---|
+| `pol` | Policy: open, managed or closed |
+| `asy` | Asylum rules: generous, standard or restrictive |
+| `prog` | Programme: none or deportation; `amnestyT` marks an amnesty in force |
+| `dia` | Diaspora: real starting stocks, in millions |
+| `irr` | People living there without status |
+| `integ` | Integration, 0.2..0.9 |
+| `inW`, `outW`, `skIn`, `skOut`, `irrIn` | This week's arrivals, departures, skilled in and out, and irregular arrivals |
+| `remIn` | Remittances received, $B a year |
+| `deal`, `opened`, `quota`, `mood` | Transit deals, borders opened toward a target, refugee resettlement quota, the society's mood |
+
+**Push.** Weekly emigration rate = 0.00004 × size damping (min(1, (30M/pop)^0.75)) × (poverty by tier + 1.5 at war + (40 − stability)/15 + (homicides − 10)/10 + 0.6 × repression by regime + 1 for collapse). The skilled share is 0.1, plus 0.12 × repression, plus small extras. No exit from PRK, TKM or ERI.
+
+**Routes.** `ROUTES` is the real corridor table: origins → destinations with weights, plus transit countries. Without a corridor, emigrants go to richer neighbours whose capitals lie under 2,500 km away.
+
+**Who gets in.** Each destination is weighted by pull: tier × policy (open 1.25, managed 1, closed 0.6) × stability × programme. Each transit country stops 0.05 + 0.05 × its border level, plus 0.45 under a hold deal (capped at 0.85). Admitted legally: the skilled + the rest × ACCEPT (1, 0.6 or 0.2) + quota/52. Irregular arrivals get past the border with probability 1 − (0.15 + 0.2 × border), capped at 0.85.
+
+**Effects.**
+
+- **Growth:** capital GDP × (1 + (arrivals × (0.6 + integration) − departures × 0.5)/pop × 0.25).
+- **Research:** +0.00004 per skilled arrival, −0.00006 per skilled departure.
+- **Remittances:** diaspora × $3,800 a year.
+- **Costs:** $8k per irregular arrival, $2k per arrival.
+- **Integration:** +0.004 × policy factor (managed 1.2) − 0.4 × the annual inflow rate.
+- **Mood** (decays 10% a week): + (annual inflow rate − tolerance) × 100 × (1.2 − integration). Tolerance defaults to 0.6%; it is 0.9% for the USA, 2% for Canada and 3–6% for the Gulf. Mood moves the regions, labour and the clergy, and stability by −min(8, 2 × mood + emptying-out).
+
+**Levers.**
+
+- Policy changes reshuffle the blocs (business +, regions − when opening).
+- Asylum rules scale how many refugees a host takes in, in `refugeeDaily`.
+- Amnesty runs for a year.
+- Deportation removes 1% of `irr` a week at $15k each.
+- `holdDeal` buys a year of a transit country holding migrants: it costs scale with that country's population, and its opinion of you rises 10.
+- `openBorder` lasts 60 days: arrivals × 1.4 toward the target, transit stops largely suspended, the target's opinion −30, the world's −3.
+- `takeRefugees` moves 50k from a host: the host +12 opinion, the world +1, regions −3.
+
+**AI.** Under a sour mood, open → managed → closed. A rich nation under strain may buy a transit deal. Hawkish or opportunist transit countries may open their border toward rivals.

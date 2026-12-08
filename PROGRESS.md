@@ -1833,3 +1833,27 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
     Handbook chapter.
 - **Tests:** sim (starting violence, overdose range, Mexico's take, seizures, treatment, guns
   south, consent, a strike without consent, stability); UI `tests/ui/crime.py`.
+
+## 2026-12-08: Session 65, v0.66 Statecraft Phase 18 (borders and immigration)
+
+- **migration.js** (DESIGN.md "Migration"):
+  - push factors (poverty, war, instability, cartel violence, repression, collapse), with size
+    damping and exit bans;
+  - 14 real corridors with transit countries;
+  - destination policy (open, managed, closed), asylum rules, amnesty and deportation drives;
+  - border security shared with drugs; irregular crossings;
+  - integration, the society's mood with per-country tolerance, growth, research and costs;
+  - real diasporas and remittances; brain drain;
+  - transit deals, refugee resettlement, weaponised border opening; AI responses.
+  - Replaces the old simple economic migration. Asylum rules now scale refugee intake.
+- **UI:** a Borders and migration tab, a Migration map mode with animated flows, brief items, and a
+  Handbook chapter. Flows are computed at game start.
+- **Calibration** (26 weeks):
+  - US arrivals about 1 million a year;
+  - Mexico emigration about 190k, Mexico remittances about $42B, India about $69B;
+  - EU destinations 200–550k each.
+- **Tests:**
+  - sim: remittances, push, closing borders, a transit deal, mood, weaponised borders, asylum;
+  - several existing checks made robust to RNG-sequence changes (coups changing leaders,
+    regimes, a lucky interception);
+  - UI `tests/ui/borders.py`.

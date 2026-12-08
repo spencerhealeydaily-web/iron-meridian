@@ -71,22 +71,22 @@ The foundation that every later phase uses.
 
 ## Phase 18: Borders and immigration
 
-- [ ] **Immigration policy:**
+- [x] **Immigration policy:**
   - open, managed (quotas by skill and family) or closed;
   - asylum rules;
   - border enforcement level;
   - an amnesty or deportation programme.
-- [ ] **Who moves and why.** Migration flows come from wars, collapse, crime, climate, wages and repression. They follow real corridors (Central America to the US, North Africa and the Middle East to Europe, Venezuela to Colombia, Ukraine to the EU).
-- [ ] **Effects that cut both ways:**
+- [x] **Who moves and why.** Migration flows come from wars, collapse, crime, climate, wages and repression. They follow real corridors (Central America to the US, North Africa and the Middle East to Europe, Venezuela to Colombia, Ukraine to the EU).
+- [x] **Effects that cut both ways:**
   - labour supply and wages;
   - demographics (ageing societies need workers);
   - fiscal cost versus tax take;
   - remittances to home countries;
   - integration over time;
   - the receiving society's mood, depending on its values and how fast the change comes.
-- [ ] **Emigration and brain drain.** Repression, war or collapse sends doctors, engineers and the young abroad. Openness and opportunity bring them in.
-- [ ] **Diplomacy of migration:** deals to hold migrants in transit countries (money for enforcement), refugee quotas, and using migrants as pressure (opening a border on purpose).
-- [ ] **CHECKPOINT:** a Germany run through a large refugee wave.
+- [x] **Emigration and brain drain.** Repression, war or collapse sends doctors, engineers and the young abroad. Openness and opportunity bring them in.
+- [x] **Diplomacy of migration:** deals to hold migrants in transit countries (money for enforcement), refugee quotas, and using migrants as pressure (opening a border on purpose).
+- [x] **CHECKPOINT:** a Germany run through a large refugee wave. (playtest suggested, see FEEDBACK.md)
 
 ## Phase 19: Laws and domestic policy
 

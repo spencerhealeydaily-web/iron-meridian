@@ -1,0 +1,40 @@
+# Phase 18: the Borders and migration tab (numbers, policies, migration diplomacy) and the Migration map mode.
+import asyncio, subprocess, time, sys, os
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT = os.path.join(ROOT, 'tests', 'ui', 'out'); os.makedirs(OUT, exist_ok=True)
+from playwright.async_api import async_playwright
+srv = subprocess.Popen([sys.executable, '-m', 'http.server', '8765'], cwd=os.path.join(ROOT, 'game'), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(1)
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(); pg = await b.new_page(viewport={'width': 1400, 'height': 900})
+        errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto('http://localhost:8765/'); await pg.wait_for_selector('[data-act=start]', timeout=60000)
+        await pg.click('[data-c=USA]'); await pg.click('[data-act=start]'); await pg.wait_for_timeout(1000)
+        await pg.evaluate("() => { const {G} = window.__im; G.S.nations[G.S.player].money += 50; G.S.speed = 120; G.S.paused = false; }"); await pg.wait_for_timeout(2500)
+        await pg.evaluate("() => { const {G} = window.__im; G.S.paused = true; const mx = G.W.cidx.MEX, us = G.S.player; G.S.op[mx * G.W.N + us] = 30; }")
+        ok = True
+        def check(label, cond, got=''):
+            nonlocal ok; ok = ok and bool(cond); print(('OK  ' if cond else 'FAIL'), label, got)
+        await pg.click('#dock [data-tab=borders]'); await pg.wait_for_timeout(300)
+        txt = await pg.evaluate("() => document.querySelector('#drawer').textContent")
+        check('arrivals, integration and diaspora shown', 'Arriving' in txt and 'Integration' in txt and 'Diaspora' in txt, len(txt))
+        await pg.click('#drawer [data-act=mpol][data-k=asy][data-v=restrictive]'); await pg.wait_for_timeout(120)
+        await pg.click('#drawer [data-act=mpol][data-k=prog][data-v=deport]'); await pg.wait_for_timeout(120)
+        await pg.click('#drawer [data-act=mquota][data-d="25000"]'); await pg.wait_for_timeout(120)
+        pol = await pg.evaluate("() => { const m = window.__im.G.S.migr.nat[window.__im.G.S.player]; return [m.asy, m.prog, m.quota]; }")
+        check('policies change', pol == ['restrictive', 'deport', 25000], pol)
+        mx = await pg.evaluate("() => window.__im.G.W.cidx.MEX")
+        btn = pg.locator(f'#drawer [data-act=mdeal][data-n="{mx}"]')
+        check('Mexico offered as a transit deal', await btn.count() == 1)
+        if await btn.count(): await btn.click(); await pg.wait_for_timeout(150)
+        dl = await pg.evaluate(f"() => window.__im.G.S.migr.nat[{mx}].deal[window.__im.G.S.player] > window.__im.G.S.t")
+        check('deal with Mexico in force', dl)
+        await pg.screenshot(path=os.path.join(OUT, 'borders_tab.png'))
+        await pg.click('#modes [data-m=migration]'); await pg.wait_for_timeout(500)
+        leg = await pg.evaluate("() => document.querySelector('#legend').textContent")
+        check('migration map mode and legend', 'Migration' in leg, leg[:30])
+        await pg.screenshot(path=os.path.join(OUT, 'migration_map.png'))
+        check('no page errors', not errs, errs)
+        await b.close(); print('ALL OK' if ok else 'FAILURES')
+asyncio.run(main()); srv.terminate()
