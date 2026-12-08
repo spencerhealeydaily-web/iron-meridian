@@ -33,7 +33,8 @@ async def main():
         k2 = await pg.evaluate("() => window.__im.map.cam.k")
         for _ in range(2): await touch('touchStart', [(cx, cy + 60)]); await touch('touchEnd', []); await pg.wait_for_timeout(80)
         await pg.wait_for_timeout(100); k3 = await pg.evaluate("() => window.__im.map.cam.k"); res['double tap k'] = [round(k2, 2), round(k3, 2)]
-        await pg.evaluate("() => { const {G,map} = window.__im; map.cam.k = 1; map.focus(G.S.nations[G.S.player].cap, 3); }"); await pg.wait_for_timeout(300)
+        # (the double tap's first tap opened a province sheet; close it so it doesn't cover the army)
+        await pg.evaluate("() => { const {G,map,ui} = window.__im; ui.close(); map.cam.k = 1; map.focus(G.S.nations[G.S.player].cap, 3); }"); await pg.wait_for_timeout(300)
         # select an army by tap, then long-press a province for the menu
         r = await pg.evaluate("() => { const m = window.__im.map; const r = m.armyRects.find(r => r.a.o === window.__im.G.S.player && r.cx > 30 && r.cx < 360 && r.cy > 120 && r.cy < 650); return r && [r.cx, r.cy, r.a.id]; }")
         await touch('touchStart', [(cv['x'] + r[0], cv['y'] + r[1])]); await touch('touchEnd', []); await pg.wait_for_timeout(350)
