@@ -47,6 +47,7 @@ import { MISSIONS, setMission, clearMission, missionProblem, airRange, isAir } f
 import { opProblem, opEstimate, startOp, cancelOp, opProgress, STAGES, opThreats, threatLevel, pushThrough } from './ops.js';
 import { PLAYER_COLOR } from './map.js';
 import { govCtx } from './sim.js';
+import { MARKETS, CORRIDORS, DRUGLAW, GUN, setPolicy, jointOps, jointProblem, extradition, extraditionProblem, designate, strike as strikeLabs, strikeProblem as strikeLabsProblem, od100k, hotspots } from './crime.js';
 import { dailyBrief, REGIMES, BLOCS, INFLUENCE, ROLES, OUTLOOKS, AGENCIES, PLACATE, CONF, gov as govOf, coupRisk, candidates, appoint, dismiss, setFunding, purge, oversight, placate, reform, reformProblem, agencyCost, legitimacy } from './government.js';
 
 const $ = s => document.querySelector(s);
@@ -67,9 +68,10 @@ const ICONS = {
   help: '<path d="M5 4h9a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4z"/><path d="M5 16a4 4 0 0 1 4-4h9"/><path d="M10 7h5"/>',
   news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/>',
   brief: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 11h7M9 14h7M9 17h4"/><circle cx="9" cy="7.5" r="1"/>',
+  crime: '<path d="M7 17l10-10M9.5 4.5l10 10a2.5 2.5 0 0 1-3.5 3.5l-10-10A2.5 2.5 0 0 1 9.5 4.5zM12 12l-4.5-4.5"/>',
   gov: '<path d="M3 21h18M5 21V10m14 11V10M9 21V10m6 11V10M3 10l9-6 9 6z"/>',
 };
-const TABS = [['brief', 'Daily brief'], ['nation', 'Nation'], ['gov', 'Government'], ['research', 'Research'], ['diplo', 'Diplomacy'], ['news', 'World news'], ['un', 'United Nations'], ['military', 'Military'], ['nuclear', 'Nuclear'], ['stats', 'Statistics'], ['log', 'Log'], ['help', 'Handbook']];
+const TABS = [['brief', 'Daily brief'], ['nation', 'Nation'], ['gov', 'Government'], ['crime', 'Crime and drugs'], ['research', 'Research'], ['diplo', 'Diplomacy'], ['news', 'World news'], ['un', 'United Nations'], ['military', 'Military'], ['nuclear', 'Nuclear'], ['stats', 'Statistics'], ['log', 'Log'], ['help', 'Handbook']];
 
 // research tree layout: one band per branch, column = depth in the prerequisite chain (computed once)
 let _tl = null;
@@ -176,7 +178,9 @@ export class UI {
   focusInside(el) { const a = document.activeElement; return a && el.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName); }
   // legend for the terrain and supply map modes
   legend() {
-    const el = $('#legend'); const m = this.map.mode; if (m !== 'terrain' && m !== 'supply' && m !== 'airdef') { el.classList.add('hidden'); return; }
+    const el = $('#legend'); const m = this.map.mode;
+    if (m === 'crime') { const sw = (c, t) => `<span><i style="background:${c}"></i>${t}</span>`; el.innerHTML = `<b>Organised crime</b><div class="k">${sw('hsl(45 30% 82%)', 'Little')}${sw('hsl(25 55% 64%)', 'Strong')}${sw('hsl(0 85% 40%)', 'Cartels rule')}</div><div style="margin-top:4px;color:var(--mute)">Dashed lines are the drug routes: thicker where more gets through, red where more is seized. Policies and action abroad: the Crime and drugs tab.</div>`; el.classList.remove('hidden'); return; }
+    if (m !== 'terrain' && m !== 'supply' && m !== 'airdef') { el.classList.add('hidden'); return; }
     if (m === 'airdef') { const sw = (c, t) => `<span><i style="background:${c}"></i>${t}</span>`; el.innerHTML = `<b>Missile defense</b><div class="k">${sw('#d9d6cf', 'Open sky')}${sw('hsl(205 45% 70%)', 'Some air defense')}${sw('hsl(205 75% 40%)', 'Dense air defense')}${sw('hsl(255 55% 60%)', 'Plus missile defense')}</div><div style="margin-top:4px;color:var(--mute)">Chance to shoot down cruise missiles comes from Air Defense units within 300 km; ballistic missiles need national Missile Defense. Hypersonics mostly get through. Tap a province for exact odds.</div>`; el.classList.remove('hidden'); return; }
     const sw = (c, t) => `<span><i style="background:${c}"></i>${t}</span>`, ln = (c, t) => `<span><i class="ln" style="border-color:${c}"></i>${t}</span>`;
     el.innerHTML = m === 'terrain'
@@ -659,7 +663,7 @@ export class UI {
   openTab(t) { this.tab = t; $('#drawer').classList.toggle('hidden', !t); if (t) { $('#drawer').scrollTop = 0; this.renderDrawer(); } this.renderBadges(); }
   openDiplo(i) { this.dip = i; const k = this.G.W.codes[i]; if (this.G.S.unread) delete this.G.S.unread[k]; this.openTab('diplo'); }
   renderDrawer() {
-    const el = $('#drawer'); const st = el.scrollTop; const f = { brief: this.briefHTML, gov: this.govHTML, nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, news: this.newsHTML, un: this.unHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, stats: this.statsHTML, log: this.logHTML, help: this.helpHTML }[this.tab];
+    const el = $('#drawer'); const st = el.scrollTop; const f = { brief: this.briefHTML, gov: this.govHTML, crime: this.crimeHTML, nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, news: this.newsHTML, un: this.unHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, stats: this.statsHTML, log: this.logHTML, help: this.helpHTML }[this.tab];
     if (!f) return; const html = `<button class="x" data-act="closeTab" aria-label="Close">×</button>` + f.call(this);
     el.classList.toggle('wide', this.tab === 'research' && (this._rv || 'cat') === 'cat');
     if (html !== this._dh) { el.innerHTML = html; this._dh = html; el.scrollTop = st; const th = el.querySelector('.thread'); if (th && this._scrollThread) { th.scrollTop = th.scrollHeight; this._scrollThread = false; } }
@@ -738,6 +742,42 @@ export class UI {
       const it = br.items.filter(x => x.cat === c); if (!it.length) continue;
       h += `<div class="sec"><h3>${label}</h3>`;
       for (const x of it) h += `<div class="bitem${x.p != null ? ' bclick' : ''}" title="${x.p != null ? 'Show on the map' : ''}" ${x.p != null ? `data-act="bfocus" data-p="${x.p}"` : ''}><span class="conf ${x.conf}">${esc(CONF[x.conf])}</span><span class="bsrc">${esc(x.src)}</span><div>${esc(x.text)}</div></div>`;
+      h += `</div>`;
+    }
+    return h;
+  }
+  // Crime and drugs: the state of things at home, the drug market and where it comes from, policies, and action abroad
+  crimeHTML() {
+    const G = this.G, S = G.S, W = G.W, P = this.P; const K = S.crime; if (!K) return '<p class="note">No crime data.</p>'; const c = K.nat[P];
+    const step = (k, labels) => `<span class="step"><button data-act="cpol" data-k="${k}" data-d="-1" ${c[k] > 0 ? '' : 'disabled'} aria-label="Less">−</button><b>${labels[c[k]]}</b><button data-act="cpol" data-k="${k}" data-d="1" ${c[k] < 2 ? '' : 'disabled'} aria-label="More">+</button></span>`;
+    let h = `<div class="kick">Crime and drugs</div><h2 class="ttl">Organised crime ${Math.round(c.str)}<small class="note"> / 100</small></h2>`;
+    const hot = hotspots(G, P).slice(0, 3).map(x => W.provinces[x.p].n).join(', ');
+    h += `<div class="sec"><div class="row"><span>Homicides</span><b>${c.hom} per 100,000 a year</b></div><div class="row"><span>Overdose deaths</span><b>${c.od.toLocaleString()} a year (${od100k(G, P).toFixed(1)} per 100,000)</b></div>`;
+    h += `<div class="row"><span>Drug market</span><span>$${(c.deliv || 0).toFixed(1)}B a year reaches your streets</span></div><div class="row"><span>Trafficking money here</span><span>$${c.rev.toFixed(1)}B a year</span></div>`;
+    h += `<div class="row"><span>Corruption</span><span>${Math.round(c.corr * 100)}% of officials compromised (−${Math.round(c.corr * 8)}% tax)</span></div><div class="row"><span>Prisoners</span><span>${c.prison} per 100,000</span></div><div class="row"><span>Cost of police, borders, treatment, prisons</span><span>$${(c.cost || 0).toFixed(2)}B a day</span></div><p class="note">Crime concentrates in ${esc(hot)}. Switch to the Crime map mode to see the drug routes.</p></div>`;
+    // where your drugs come from
+    const mine = CORRIDORS.filter(k => k.to.includes(W.codes[P]) && K.flow[k.id]);
+    if (mine.length) { h += `<div class="sec"><h3>Where the drugs come from</h3>`; for (const k of mine) { const f = K.flow[k.id]; h += `<div class="row"><span>${esc(k.name)}</span><span>${Math.round(f.seized * 100)}% seized on the way</span></div>`; } h += `</div>`; }
+    const through = CORRIDORS.filter(k => (k.src[W.codes[P]] || k.via.includes(W.codes[P])) && K.flow[k.id]);
+    if (through.length) { h += `<div class="sec"><h3>Trafficking through your country</h3>`; for (const k of through) h += `<div class="row"><span>${esc(k.name)}</span><span>$${K.flow[k.id].delivered.toFixed(0)}B a year reaches buyers</span></div>`; h += `</div>`; }
+    // policies
+    h += `<div class="sec"><h3>Policies</h3>`;
+    h += `<div class="row"><span>Police</span>${step('police', ['Cut', 'Normal', 'Expanded'])}</div><div class="row"><span>Border security</span>${step('border', ['Light', 'Normal', 'Tight'])}</div><div class="row"><span>Addiction treatment</span>${step('treat', ['Minimal', 'Normal', 'Expanded'])}</div>`;
+    h += `<div class="row"><span>Anti-money-laundering</span><button class="mini${c.aml ? ' btn-blue' : ''}" data-act="cpol" data-k="aml">${c.aml ? 'Banks tracked' : 'Off'}</button></div>`;
+    h += `<div class="row"><span>Drug law</span><span>${Object.entries(DRUGLAW).map(([k, l]) => `<button class="mini${c.law === k ? ' btn-blue' : ''}" data-act="cpol" data-k="law" data-v="${k}" title="${esc(l)}">${esc(l.split(' ')[0])}</button>`).join('')}</span></div>`;
+    h += `<div class="row"><span>Gun law</span><span>${Object.entries(GUN).map(([k, l]) => `<button class="mini${c.gun === k ? ' btn-blue' : ''}" data-act="cpol" data-k="gun" data-v="${k}">${esc(l)}</button>`).join('')}</span></div>`;
+    h += `<p class="note">Police and border security seize more and push crime down, at a cost. Treatment and decriminalisation save lives; a legal market takes trade from the cartels; each angers someone. ${W.codes[P] === 'USA' ? 'Loose American gun laws arm the cartels from Mexico to Colombia.' : ''}</p></div>`;
+    // abroad: the cartel states that feed your market or border you
+    const feeders = new Set(); for (const k of mine) for (const x of [...Object.keys(k.src), ...k.via]) { const j = W.cidx[x]; if (j != null && j !== P && S.nations[j]?.alive) feeders.add(j); }
+    for (const j of K.nat.map((x, j) => j).filter(j => j !== P && S.nations[j]?.alive && K.nat[j].str >= 40)) if (W.coreProvs[P].some(p => W.provinces[p].nb.some(q => S.prov.o[q] === j))) feeders.add(j);
+    if (feeders.size) {
+      h += `<div class="sec"><h3>Action abroad</h3><p class="note">Joint operations need their consent. Strikes need the cartels designated as terrorists first; without consent they are a sovereignty crisis.</p>`;
+      for (const j of [...feeders].sort((a, b) => K.nat[b].str - K.nat[a].str).slice(0, 8)) {
+        const x = K.nat[j]; const jp = jointProblem(G, P, j), ep = extraditionProblem(G, P, j), sp = strikeLabsProblem(G, P, j); const des = c.desig.includes(j);
+        h += `<div class="agency"><div class="row"><span><b>${esc(nm(G, j))}</b></span><span>crime ${Math.round(x.str)} · ${x.hom} homicides/100k${x.joint[P] > S.t ? ' · <b>joint ops</b>' : ''}</span></div><div class="actions">`;
+        h += `<button class="mini" data-act="cjoint" data-n="${j}" ${jp ? `disabled title="${esc(jp)}"` : ''}>Joint operations ($2B)</button><button class="mini" data-act="cextr" data-n="${j}" ${ep ? `disabled title="${esc(ep)}"` : ''}>${c.extr.includes(j) ? 'Extradition agreed' : 'Extradition treaty'}</button>`;
+        h += `<button class="mini" data-act="cdesig" data-n="${j}" ${des ? 'disabled' : ''}>${des ? 'Designated terrorists' : 'Designate as terrorists'}</button><button class="mini${des ? ' btn-red' : ''}" data-act="cstrike" data-n="${j}" ${sp ? `disabled title="${esc(sp)}"` : ''}>Strike their labs ($3B)</button></div></div>`;
+      }
       h += `</div>`;
     }
     return h;
@@ -1048,6 +1088,11 @@ export class UI {
       case 'gover': r = oversight(G, P, b.dataset.k); if (r.ok) { sfx('build'); this.toast(r.msg); } break;
       case 'gplac': r = placate(G, P, b.dataset.k); if (r.ok) { sfx('build'); this.toast(r.msg); } break;
       case 'greform': r = reform(G, P, b.dataset.d); if (r.ok) { sfx('alert'); this.toast(r.msg); } break;
+      case 'cpol': { const k = b.dataset.k; const c = S.crime.nat[P]; const v = b.dataset.v != null ? b.dataset.v : (k === 'aml' ? !c.aml : c[k] + +b.dataset.d); setPolicy(G, P, k, ['police', 'border', 'treat'].includes(k) ? +v : v); break; }
+      case 'cjoint': r = jointOps(G, P, +b.dataset.n); if (r.ok) { sfx('order'); this.toast(r.msg); } break;
+      case 'cextr': r = extradition(G, P, +b.dataset.n); if (r.ok) { sfx('build'); this.toast(r.msg); } break;
+      case 'cdesig': r = designate(G, P, +b.dataset.n); if (r.ok) { sfx('alert'); this.toast(r.msg); } break;
+      case 'cstrike': r = strikeLabs(G, P, +b.dataset.n); if (r.ok) { sfx('nuke'); this.toast(r.msg); this.map.invalidate(); } break;
       case 'gorder': { const o = govOf(G, P).orders; o[b.dataset.k] = !o[b.dataset.k]; break; }
       case 'bfocus': { const p = +b.dataset.p; if (p >= 0) { this.map.focus(p, Math.max(this.map.cam.k, 2.2)); this.openProvince(p); } return; }
       case 'ttz': { const v = this._tt; v.k = Math.max(0.25, Math.min(2.5, v.k * +b.dataset.k)); const g = $('#ttg'); if (g) g.setAttribute('transform', `translate(${v.x},${v.y}) scale(${v.k})`); return; }

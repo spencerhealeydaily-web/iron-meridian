@@ -5,6 +5,7 @@ import { weeklyDiplomacy, initBlocs } from './worlddip.js';
 import { initLeaders, weeklyPolitics, onAttacked, isDemocracy } from './personality.js';
 import { initGov, weeklyGov, onDecision, incomeMult, wearMult, agencyCost, dailyBrief, standingOrders, agencyShare } from './government.js';
 import { ghosts, seen as seenBy } from './spy.js';
+import { initCrime, weeklyCrime, crimeIncome } from './crime.js';
 import { redeploy } from './ai.js';
 import { unDaily, onWar, unSanctionLoss, closeVotes, propose as unPropose } from './un.js';
 import { spyDaily, setSpyEmitter } from './spy.js';
@@ -45,7 +46,7 @@ export function makeG(W, S) {
   const G = { W, S, rnd: rng(S), warSet: new Set(), listeners: [], btl: new Set(), btlT: new Map() };
   if (!S.op0) S.op0 = S.op.slice();
   { const K = BLD_ORDER.length, P = W.P, k0 = S.prov.b.length / P; if (k0 !== K && Number.isInteger(k0)) { const b = new Array(P * K).fill(0); for (let p = 0; p < P; p++) for (let j = 0; j < Math.min(k0, K); j++) b[p * K + j] = S.prov.b[p * k0 + j]; S.prov.b = b; } } // saves from before new building kinds
-  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.atWar = (x, y) => atWar(G, x, y); G.unRegime = i => unSanctionLoss(G, i) > 0; G.hasT = (o, t) => hasT(S.nations[o], t); setNavalEmitter(emit); setAirEmitter(emit); setMissileEmitter(emit); initBlocs(G); initLeaders(G); initGov(G, isDemocracy); initDoctrine(G); initNPT(G); setSpyEmitter(emit); setCyberEmitter(emit); setPoliticsEmitter(emit); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
+  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.atWar = (x, y) => atWar(G, x, y); G.unRegime = i => unSanctionLoss(G, i) > 0; G.hasT = (o, t) => hasT(S.nations[o], t); setNavalEmitter(emit); setAirEmitter(emit); setMissileEmitter(emit); initBlocs(G); initLeaders(G); initGov(G, isDemocracy); G.op = (a, b) => op(G, a, b); G.addOp = (a, b, d) => addOp(G, a, b, d); G.declareWar = (a, b, r) => declareWar(G, a, b, r); initCrime(G); initDoctrine(G); initNPT(G); setSpyEmitter(emit); setCyberEmitter(emit); setPoliticsEmitter(emit); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
   return G;
 }
 export function emit(G, ev) { for (const f of G.listeners) try { f(ev); } catch (e) { console.error(e); } }
@@ -660,7 +661,7 @@ function daily(G) {
   tickDepots(G); dailySupply(G, allied, (S2, p) => getB(S2, p, 'port') > 0);
   updateBlockades(G);
   if (S.t % (24 * 7) === 0) { weeklyDiplomacy(G); weeklyPolitics(G); weeklyHomeFront(G); weeklyAlarms(G, nukeCtx(G)); weeklyNonProlif(G, nukeCtx(G)); weeklyTechTrade(G); weeklyEvents(G, { emit: ev => emit(G, ev), neighbors: i => neighborsOf(G, i), revolution: i => revolution(G, i) }); recordStats(G); warAid(G); } // blocs, demands, cables, elections: world news
-  if (S.t % (24 * 7) === 0) weeklyGov(G, govCtx(G)); // power blocs, agencies and ministers
+  if (S.t % (24 * 7) === 0) { weeklyGov(G, govCtx(G)); weeklyCrime(G); } // power blocs, agencies and ministers; crime and the drug trade
   standingOrders(G, { weekly: S.t % (24 * 7) === 0, redeploy: () => { const mine = S.armies.filter(a => a.o === S.player && !a.path.length && armyDomain(a) === 'land' && !G.btl.has(a.loc)); redeploy(G, S.player, mine); return mine.filter(a => a.path.length).length; } });
   dailyBrief(G, govCtx(G));
   unDaily(G); // UN votes, ceasefires, sanctions regimes, peacekeeping
@@ -683,7 +684,7 @@ function daily(G) {
     mult -= blockadeLoss(G, i) + unSanctionLoss(G, i) + cyberIncomeLoss(G, i); mult += DV.income + techFx(n, 'inc'); mult -= eventLoss(G, i); // pandemics, financial crises mult -= shortageLoss(G, i); // energy shortage
     const sanc = (S.sanctions || []).filter(s => s[1] === i).length; mult -= Math.min(0.4, sanc * 0.04);
     for (const e of enemiesOf(G, i)) if (hasT(S.nations[e], 'cyber2')) mult -= 0.1;
-    mult *= incomeMult(G, i); // a capable finance minister
+    mult *= incomeMult(G, i) * crimeIncome(G, i); // a capable finance minister; corruption
     const wf = winterFactor(G); const gross = Math.max(0, A.money * mult * wf); G._inc[i] = gross; // nuclear winter shrinks every economy
     const b = n.budget; const free = Math.max(0, 1 - b.res - b.dev - b.wel);
     n.money += gross * free - upk[i];

@@ -12,6 +12,7 @@
 //    purges clear them but cost competence and anger the security services.
 // The player also gets a daily brief: the day's intelligence, home and world items, each with a confidence and a source.
 import { addLog, addNews } from './state.js';
+import { crimeBrief } from './crime.js';
 
 export const REGIMES = {
   democracy: { name: 'Democracy', desc: 'Free elections every four years. Parliament must back wars; the press is free.', elect: true },
@@ -281,6 +282,7 @@ export function dailyBrief(G, ctx) {
   for (const [r, m] of Object.entries(g.cabinet)) if (!m) { items.push({ cat: 'home', conf: 'high', src: 'Chief of staff', text: `The ministry of ${ROLES[r].name} has no minister.` }); break; } else if (m.loy < 30) { items.push({ cat: 'home', conf: 'moderate', src: 'Chief of staff', text: `${m.name} (${ROLES[r].name}) is disloyal and may leak.` }); break; }
   const prot = ctx.protests(P); if (prot) items.push({ cat: 'home', conf: 'high', src: 'National police', text: `${prot} cit${prot > 1 ? 'ies' : 'y'} with protests or riots.` });
   if (holdsElections(G, P) && n.lead?.elect != null) { const d = Math.round((n.lead.elect - S.t) / 24); if (d < 120) items.push({ cat: 'home', conf: 'moderate', src: 'Party pollsters', text: `Election in ${d} days. Public approval ${g.approval}%.` }); }
+  for (const x of crimeBrief(G)) items.push(x);
   // 3. the economy
   { const f = S.flow?.[P]; items.push({ cat: 'econ', conf: 'high', src: 'Finance ministry', text: n.money < 0 ? 'The treasury is in deficit: we are running on debt.' : `Treasury $${n.money.toFixed(1)}B${f ? `, ${f.money >= 0 ? '+' : ''}$${f.money.toFixed(2)}B a day` : ''}${n.money < 5 ? '. Running low.' : '.'}` }); }
   // 4. the world: the latest big stories

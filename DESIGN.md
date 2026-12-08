@@ -919,3 +919,48 @@ their `im-` prefix, so existing saves still load.
   - military: the brief's confidence on satellite reports.
 - **Daily brief:** `S.brief`, built once a game day, or when the tab opens on a new day. It holds threats near the player's ground (live sightings, or satellite and agent reports with their age), the government's standing, low blocs, coup risk, rogue agencies, empty or disloyal posts, protests, an upcoming election, the treasury, and the three most important world stories of the last three days.
 - **Standing orders:** `solvent` (on by default) trims research and development spending when the treasury is below $2B. `defend` (off by default) runs the computer's weekly redeploy on the player's idle land armies.
+
+## Crime and drugs (Statecraft Phase 17)
+
+`game/js/crime.js`. `S.crime = { nat: [...per nation], cw: { corridor: weight }, flow: { corridor: { base, seized, delivered } } }`.
+
+**Per nation:** `str` (0..100), `police`, `border` and `treat` (0..2), `aml`, `law` (prohibition, decrim or legal), `gun` (loose, moderate or strict), `rev` ($B a year), `od` (overdose deaths a year), `hom` (homicides per 100k), `corr`, `prison` (per 100k), `joint`, `desig` and `extr`.
+
+**Markets and corridors:**
+
+- `MARKETS` gives retail $B a year and the synthetic share for about 40 nations.
+- `CORRIDORS` lists 12 routes, each with producers and weights, transit states, destinations, and the share of each destination's supply.
+
+**Weekly flow:**
+
+1. Base value = Σ over destinations of market × share × corridor weight × (1 − legal share).
+2. Pass = Π over producers and transit of (1 − seize rate), × (1 − the destinations' market-weighted seize rate). Seize rate = (0.03 + 0.05 × border + 0.03 × police + 0.08 if joint ops) × (1 − 0.6 × corruption), capped at 0.6.
+3. Delivered = base × pass^0.5 (inelastic demand). The traffickers' cut is 20% of base × pass^0.3.
+4. The cut is split 40% to producers (by weight) and 60% to transit states (rising toward the last one).
+5. A corridor seized above 35% loses weight to its siblings (0.4 to 1.6).
+
+**Strength target:**
+
+- target = start × 0.6 + 18 × log10(1 + 2 × revenue), minus 6 per police level above 1, 10 for joint operations, 3 for an extradition treaty and 3 for a legal market;
+- strength moves 5% a week toward it;
+- anti-money-laundering in the markets takes up to 15% of revenue, and each designation 8%.
+
+**Violence and corruption:**
+
+- Homicides = base(country) × gun factor (loose 1.3, moderate 1, strict 0.85) + 0.5 × (str/10)² × guns south (Americas: US loose 1.25, moderate 1.1) × 1.3 during a crackdown.
+- Corruption = str/100 × (1.1 − 0.5 × the Justice minister's competence). Income × (1 − 0.08 × corruption).
+
+**Overdoses and costs:**
+
+- Overdoses = synthetic $B delivered × 1000 × treatment factor (1 − 0.18 × treat, × 0.8 decrim, × 0.85 legal) / 0.82 + delivered $B × 60. This puts the US at about 55–75k.
+- Stability: −(hom − 4)/3 − (overdoses per 100k − 15)/4, capped at −12.
+- Costs: police, border and treatment as a share of output, plus prisons at $40k per prisoner a year.
+
+**Actions:**
+
+- `jointOps` needs the partner's opinion of you to be 20 or more, and $2B. It lasts 90 days, with a crackdown violence spike.
+- `extradition` needs an opinion of 10 or more.
+- `designate` costs −15 opinion.
+- `strike` needs a designation and $3B. With consent, crime −12. Without it, crime −9, the target's opinion −45, the world's −4, the target rallies, and a hawkish target declares war 25% of the time.
+
+**AI:** raises police and border and treatment by need. A hawkish government with more than 18 overdoses per 100k designates neighbouring cartel states (strength 45 or more) and strikes 3% of weeks.

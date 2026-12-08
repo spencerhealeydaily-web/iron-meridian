@@ -47,27 +47,27 @@ The foundation that every later phase uses.
 
 ## Phase 17: Crime, drugs and cartels
 
-- [ ] **Organised crime** per province: strength, revenue, violence, and corruption of local officials. Real starting values for known hotspots:
+- [x] **Organised crime** per province: strength, revenue, violence, and corruption of local officials. Real starting values for known hotspots:
   - Mexico;
   - Colombia;
   - the Golden Triangle;
   - the Balkans;
   - West Africa transit;
   - Central America.
-- [ ] **The drug trade** as a flow network:
+- [x] **The drug trade** as a flow network:
   - production regions (coca, opium, synthetic labs) feed transit routes, which feed consumer markets;
   - prices and purity respond to seizures, so pressure in one place displaces the trade elsewhere;
   - consumer countries suffer overdoses, addiction, crime and lost productivity;
   - the money launders through banks, real estate and casinos.
-- [ ] **Cross-border effects.** A strong Mexican cartel raises US overdose deaths, US border crime and US political pressure. Guns flow back the other way. Remittances and trade tie the two economies together.
-- [ ] **Responses,** each with real costs and side effects:
+- [x] **Cross-border effects.** A strong Mexican cartel raises US overdose deaths, US border crime and US political pressure. Guns flow back the other way. Remittances and trade tie the two economies together.
+- [x] **Responses,** each with real costs and side effects:
   - policing, border security, financial tracking (anti-money-laundering), extradition treaties;
   - joint operations with the producer state;
   - designating cartels as terrorist organisations;
   - military strikes on labs, with or without the host's consent, which brings a sovereignty crisis;
   - decriminalisation or legalisation.
-- [ ] **Crime and policing at home.** Crime rate, prison population, police funding and trust, gun laws, gang violence and its spillover into stability.
-- [ ] **CHECKPOINT:** a US run where Mexico's cartels grow unchecked for a year, then one where the US strikes them.
+- [x] **Crime and policing at home.** Crime rate, prison population, police funding and trust, gun laws, gang violence and its spillover into stability.
+- [x] **CHECKPOINT:** a US run where Mexico's cartels grow unchecked for a year, then one where the US strikes them. (playtest suggested, see FEEDBACK.md)
 
 ## Phase 18: Borders and immigration
 

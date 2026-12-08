@@ -10,6 +10,7 @@ import { airRange, kmScale, isAir } from './airwar.js';
 import { MISSILES } from './missiles.js';
 import { seen, ghosts, inSight } from './spy.js';
 import { protestIn } from './politics.js';
+import { provCrime, CORRIDORS } from './crime.js';
 import { atWar, allied, hasTreaty, op, armyDomain, findPath, extendMove, pathDays, displayProg, armyStrength, routeBlock } from './sim.js';
 
 const TAU = Math.PI * 2;
@@ -25,7 +26,7 @@ function nationColor(code) { // map-paint colours: mid-tone and fairly saturated
 const rgbOf = c => { const m = /^hsl\((\d+)\s+([\d.]+)%\s+([\d.]+)%\)/.exec(c); if (m) { const h = +m[1] / 360, s = +m[2] / 100, l = +m[3] / 100; const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q; const f = t => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 0.5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; }; return [f(h + 1 / 3) * 255, f(h) * 255, f(h - 1 / 3) * 255]; } const x = parseInt(c.slice(1), 16); return [x >> 16, (x >> 8) & 255, x & 255]; };
 // the land under the paint: a muted version of the province's land cover (forest, farmland, desert…)
 // Geographic map (the default, as in Call of War): provinces painted by what the land is, in a muted
-// atlas palette. Nations show through their borders, edged on the inside in the nation's colour.
+// atlas palette, with no national colours at all. Nations show through bold inked borders and their names.
 const GEO_COVER = { jungle: [74, 112, 74], forest: [88, 120, 86], farmland: [124, 146, 104], steppe: [160, 154, 110], desert: [204, 168, 116], tundra: [150, 160, 146], ice: [226, 230, 232], rock: [150, 136, 116], wetland: [96, 128, 108], urban: [150, 140, 118] };
 const PAINT_COVER = { jungle: [70, 104, 58], forest: [92, 118, 72], farmland: [168, 172, 112], steppe: [178, 160, 110], desert: [206, 182, 132], tundra: [160, 166, 150], ice: [232, 234, 236], rock: [140, 128, 112], wetland: [102, 128, 104], urban: [150, 130, 112] };
 
@@ -70,7 +71,7 @@ export class MapView {
     new ResizeObserver(() => this.resize()).observe(canvas);
   }
   setG(G) { this.G = G; this.rgb = []; this.colors = G.W.codes.map(c => nationColor(c)); this.colors[G.S.player] = PLAYER_COLOR; this.rebuildBorders(); this.rebuildLabels(); this.invalidate(); }
-  invalidate() { this.cacheOk = false; this.dirty = true; this._links = null; this._nat = null; } // map data or look changed: redraw the base map
+  invalidate() { this.cacheOk = false; this.dirty = true; this._links = null; } // map data or look changed: redraw the base map
   camMoved() { this.dirty = true; this.camT = performance.now(); } // camera only: reuse the cached base map
   ownersChanged() { this.rebuildBorders(); this.rebuildLabels(); this.invalidate(); }
 
@@ -229,11 +230,12 @@ export class MapView {
         if (!Number.isFinite(sm.cost[p]) || lv <= 0) return '#c9c7c2';
         const h = Math.round(lv * 120); return `hsl(${h} 62% ${58 - lv * 8}%)`; // red → amber → green
       }
+      case 'crime': { // organised crime: pale where it's weak, deep red where cartels run things
+        const v = provCrime(this.G, p) / 100; return `hsl(${Math.round(45 - v * 45)} ${30 + v * 55}% ${82 - v * 42}%)`;
+      }
       case 'geo': {
         const t = W.provinces[p].t; let r = 130, g = 146, b = 108;
         if (t) { let n = 0; r = g = b = 0; t.lc.forEach((v, i) => { if (!v) return; const c = GEO_COVER[W.terrain.cover[i]] || [130, 146, 108]; r += c[0] * v; g += c[1] * v; b += c[2] * v; n += v; }); if (n) { r /= n; g /= n; b /= n; } else { r = 130; g = 146; b = 108; } }
-        if (o === S.player) { r = r * 0.86 + 120 * 0.14; g = g * 0.86 + 150 * 0.14; b = b * 0.86 + 210 * 0.14; } // your land, a faint blue cast
-        else if (atWar(this.G, o, P)) { r = r * 0.86 + 210 * 0.14; g = g * 0.86 + 90 * 0.14; b = b * 0.86 + 80 * 0.14; } // enemy land, a faint red cast
         return `rgb(${r | 0},${g | 0},${b | 0})`;
       }
       default: { // political: the nation's colour washed over its land cover, so terrain reads through the borders
@@ -298,25 +300,26 @@ export class MapView {
       ctx.strokeStyle = 'rgba(122,32,24,0.9)'; ctx.lineWidth = 2.2 / k; ctx.stroke(tb.mtn);
       ctx.strokeStyle = 'rgba(40,110,210,0.9)'; ctx.lineWidth = 2 / k; ctx.stroke(tb.riv); }
     if (this.mode !== 'terrain') { ctx.strokeStyle = 'rgba(24,18,10,0.28)'; ctx.lineWidth = 5 / k; ctx.stroke(this.bNat); } // a soft inked band, then the line
-    ctx.strokeStyle = 'rgba(22,17,10,0.88)'; ctx.lineWidth = (this.mode === 'terrain' ? 0.8 : this.mode === 'geo' ? 2 : 1.5) / k; ctx.stroke(this.bNat);
-    if (this.mode === 'geo') this.drawNationBands(ctx, k, x0, y0, x1, y1);
+    ctx.strokeStyle = 'rgba(22,17,10,0.88)'; ctx.lineWidth = (this.mode === 'terrain' ? 0.8 : this.mode === 'geo' ? 2.4 : 1.5) / k; ctx.stroke(this.bNat);
     ctx.strokeStyle = 'rgba(12,22,26,0.85)'; ctx.lineWidth = 1.3 / k; ctx.stroke(this.bCoast);
     ctx.strokeStyle = '#e2473a'; ctx.lineWidth = 2.6 / k; ctx.setLineDash([6 / k, 4 / k]); ctx.stroke(this.bFront); ctx.setLineDash([]);
   }
 
-  // geographic mode: each nation's border edged on its own side in its colour (yours blue, enemies red)
-  natPaths() {
-    if (this._nat) return this._nat; const { S, W } = this.G; const m = new Map();
-    for (let i = 0; i < W.P; i++) { const o = S.prov.o[i]; if (o == null) continue; let e = m.get(o); if (!e) m.set(o, e = { path: new Path2D(), bb: [1e9, 1e9, -1e9, -1e9] }); e.path.addPath(this.paths[i].path); const b = this.paths[i].bb; e.bb = [Math.min(e.bb[0], b[0]), Math.min(e.bb[1], b[1]), Math.max(e.bb[2], b[2]), Math.max(e.bb[3], b[3])]; }
-    return (this._nat = m);
-  }
-  drawNationBands(ctx, k, x0, y0, x1, y1) {
-    const { S } = this.G; const P = S.player; const w = Math.min(7, Math.max(3, 3.2 * Math.sqrt(k))) / k;
-    for (const [o, e] of this.natPaths()) {
-      const b = e.bb; if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) continue;
-      const col = o === P ? '#3f6fc4' : atWar(this.G, o, P) ? '#d2473b' : this.colors[o];
-      ctx.save(); ctx.clip(e.path, 'nonzero'); ctx.globalAlpha = 0.75; ctx.strokeStyle = col; ctx.lineWidth = w * 2; ctx.stroke(this.bNat); ctx.globalAlpha = 0.25; ctx.lineWidth = w * 4.5; ctx.stroke(this.bNat); ctx.restore();
+  // crime map mode: the drug corridors, thick where much gets through, redder where much is seized
+  drawDrugRoutes(ctx) {
+    const { S, W } = this.G; const K = S.crime; if (!K) return; const cap = c => { const i = W.cidx[c]; const p = i != null ? S.nations[i]?.cap : null; return p != null ? this.toScreen(W.provinces[p].x, W.provinces[p].y) : null; };
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const k of CORRIDORS) {
+      const f = K.flow[k.id]; if (!f) continue; const src = Object.entries(k.src).sort((a, b) => b[1] - a[1])[0][0];
+      const pts = [src, ...k.via, k.to[0]].map(cap).filter(Boolean); if (pts.length < 2) continue;
+      const w = 1.5 + Math.sqrt(f.delivered) * 0.9; const sz = f.seized;
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) ctx.lineTo(q[0], q[1]);
+      ctx.strokeStyle = 'rgba(20,10,10,0.55)'; ctx.lineWidth = w + 3; ctx.stroke();
+      ctx.strokeStyle = `hsl(${Math.round(40 - sz * 40)} 85% ${58 - sz * 12}%)`; ctx.lineWidth = w; ctx.setLineDash([w * 2.2, w * 1.4]); ctx.lineDashOffset = -performance.now() / 60; ctx.stroke(); ctx.setLineDash([]);
+      const [ex, ey] = pts[pts.length - 1], [px, py] = pts[pts.length - 2]; const a = Math.atan2(ey - py, ex - px); // arrowhead
+      ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - Math.cos(a - 0.45) * (w * 3 + 6), ey - Math.sin(a - 0.45) * (w * 3 + 6)); ctx.lineTo(ex - Math.cos(a + 0.45) * (w * 3 + 6), ey - Math.sin(a + 0.45) * (w * 3 + 6)); ctx.closePath(); ctx.fillStyle = `hsl(${Math.round(40 - sz * 40)} 85% 55%)`; ctx.fill();
     }
+    ctx.restore(); this.dirty = true;
   }
   // the routes between neighbouring land provinces, as in Call of War: drawn once zoomed in, fading up.
   // Solid road where vehicles can pass; a faint dotted track where only foot troops can (no road over the mountains).
@@ -441,6 +444,7 @@ export class MapView {
     this.drawBattles(ctx, now);
     this.drawFloats(ctx, now);
     this.drawPreview(ctx);
+    if (this.mode === 'crime') this.drawDrugRoutes(ctx);
     ctx.setTransform(d, 0, 0, d, 0, 0);
     this.drawFx(ctx);
   }

@@ -690,6 +690,32 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
     check(pg.blocs.labor > l0, `welfare spending wins over labour (${l0} → ${pg.blocs.labor})`); }
   S.nations[P].money = m0;
 }
+// crime, drugs and cartels (Phase 17)
+{
+  const cr = await import('../game/js/crime.js'); const K = S.crime; const c = k => K.nat[W.cidx[k]];
+  check(c('MEX').str > 40 && c('USA').str < 20 && c('MEX').hom > c('USA').hom * 2, `cartel states start strong and violent (Mexico ${Math.round(c('MEX').str)}/${c('MEX').hom} homicides, US ${Math.round(c('USA').str)}/${c('USA').hom})`);
+  check(c('USA').od > 20000 && c('USA').od < 150000, `US overdose deaths in a realistic range (${c('USA').od.toLocaleString()} a year)`);
+  check(c('MEX').rev > c('COL').rev && c('MEX').rev > 3, `trafficking money flows to Mexico most ($${c('MEX').rev}B a year; Colombia $${c('COL').rev}B)`);
+  // seizures: tighter US border and police seize more on the Mexican corridor
+  const f0 = K.flow.mexus.seized; const u = c('USA'); const pb = [u.border, u.police]; u.border = 2; u.police = 2; cr.weeklyCrime(G, true); const f1 = K.flow.mexus.seized;
+  check(f1 > f0, `a tighter US border seizes more on the Mexico corridor (${Math.round(f0 * 100)}% → ${Math.round(f1 * 100)}%)`);
+  u.border = pb[0]; u.police = pb[1];
+  // treatment and decriminalisation cut overdose deaths
+  const od0 = u.od; const pl = [u.treat, u.law]; u.treat = 2; u.law = 'decrim'; cr.weeklyCrime(G, true); const od1 = u.od; u.treat = pl[0]; u.law = pl[1]; cr.weeklyCrime(G, true);
+  check(od1 < od0 * 0.85, `treatment and decriminalisation cut overdose deaths (${od0.toLocaleString()} → ${od1.toLocaleString()})`);
+  // loose US gun laws arm the cartels: strict laws cut Mexican homicides
+  const h0 = c('MEX').hom; const g0 = u.gun; u.gun = 'strict'; cr.weeklyCrime(G, true); const h1 = c('MEX').hom; u.gun = g0; cr.weeklyCrime(G, true);
+  check(h1 < h0, `stricter US gun laws mean fewer guns flowing south (Mexican homicides ${h0} → ${h1})`);
+  // diplomacy: joint operations need consent; designation then a strike without consent is a sovereignty crisis
+  const us = W.cidx.USA, mx = W.cidx.MEX; const sim = await import('../game/js/sim.js'); if (sim.atWar(G, us, mx)) sim.makePeace(G, us, mx); const opv = S.op[mx * W.N + us]; S.op[mx * W.N + us] = 0;
+  check(!!cr.jointProblem(G, us, mx), `Mexico refuses joint operations when it distrusts the US (${cr.jointProblem(G, us, mx)})`);
+  S.op[mx * W.N + us] = 40; S.nations[us].money += 20; const jo = cr.jointOps(G, us, mx);
+  check(jo.ok && K.nat[mx].joint[us] > S.t, `with consent, joint operations begin (${jo.msg})`);
+  K.nat[mx].joint = {}; const ds = cr.designate(G, us, mx); const o0 = S.op[mx * W.N + us]; const s0 = K.nat[mx].str; const rnd = G.rnd; G.rnd = () => 0.99; const st = cr.strike(G, us, mx); G.rnd = rnd;
+  check(ds.ok && st.ok && K.nat[mx].str < s0 && S.op[mx * W.N + us] <= o0 - 40 && S.news.some(n => n.kind === 'crime' && /without permission/.test(n.head)), `strikes without consent: cartels hit, Mexico furious (opinion ${o0} → ${S.op[mx * W.N + us]})`);
+  S.op[mx * W.N + us] = opv; K.nat[us].desig = []; K.nat[us].struck = {};
+  check(cr.crimeStab(G, mx) < cr.crimeStab(G, W.cidx.DEU), 'cartel violence weighs on stability');
+}
 // cyber warfare: attacks on grid, banks, comms and logistics; defense; attribution
 {
   const cy = await import('../game/js/cyber.js'); const sim = await import('../game/js/sim.js');
