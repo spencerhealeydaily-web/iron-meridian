@@ -1857,3 +1857,23 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
   - several existing checks made robust to RNG-sequence changes (coups changing leaders,
     regimes, a lucky interception);
   - UI `tests/ui/borders.py`.
+
+## 2026-12-08: Session 66, v0.67 citizenship law and wider removal programmes (Phase 18 addition)
+
+- **Citizenship by birth:** everyone born here, children of legal residents, or by descent only,
+  starting from each country's real law.
+  - Stricter laws keep the second generation foreign (counted), slow integration and reduce pull.
+  - Where birthright citizenship is constitutional (US, Canada, Mexico, Brazil, Argentina), a
+    democracy's change goes to the courts for about six months and may be struck down.
+  - Abroad it barely registers; at home it reshuffles the blocs.
+- **Foreign-born stocks** (citizens, residents, undocumented), from real numbers.
+- **Removal programmes beyond the undocumented:**
+  - removing non-citizen residents;
+  - stripping and expelling foreign-born citizens (usually blocked by the courts in a
+    democracy, allowed under less democratic regimes);
+  - both have economic, research, bloc and diplomatic costs.
+- **UI:** Borders tab rows for the law, pending court cases and the stocks. Handbook and
+  DESIGN.md updated.
+- **Tests:** sim (starting laws, the constitutional court path, the second generation, an
+  immediate change elsewhere, removing residents, the courts blocking citizen-stripping, an
+  autocracy proceeding); UI borders test.

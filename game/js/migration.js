@@ -14,7 +14,17 @@ import { addLog, addNews } from './state.js';
 
 export const POLICY = { open: 'Open', managed: 'Managed (quotas by skill and family)', closed: 'Closed' };
 export const ASYLUM = { generous: 'Generous', standard: 'Standard', restrictive: 'Restrictive' };
-export const PROGRAMS = { none: 'None', amnesty: 'Amnesty (a path to legal status)', deport: 'Deportation drive' };
+export const PROGRAMS = { none: 'None', amnesty: 'Amnesty (a path to legal status)', deport: 'Deport the undocumented', residents: 'Remove non-citizen residents', firstgen: 'Strip and remove foreign-born citizens' };
+// citizenship by birth: unconditional (most of the Americas), only for children of legal residents (the UK, Germany,
+// Australia, France), or by descent only (most of Europe, Asia, Africa and the Gulf)
+export const CITIZEN = { birth: 'Everyone born here', resident: 'Children of legal residents', descent: 'By descent only' };
+const BIRTH = ['USA', 'CAN', 'MEX', 'BRA', 'ARG', 'URY', 'PRY', 'BOL', 'PER', 'ECU', 'VEN', 'CHL', 'GTM', 'HND', 'SLV', 'NIC', 'CRI', 'PAN', 'CUB', 'JAM', 'BLZ', 'GUY', 'TTO', 'DMA', 'LCA', 'VCT', 'GRD', 'ATG', 'BRB', 'FJI', 'TZA', 'LSO', 'TCD'];
+const RESIDENT = ['GBR', 'IRL', 'AUS', 'NZL', 'DEU', 'FRA', 'PRT', 'ESP', 'BEL', 'NLD', 'GRC', 'ZAF', 'COL', 'DOM', 'HTI', 'IND', 'MYS', 'THA', 'KHM'];
+// where birthright citizenship is written into the constitution, changing it is a fight in the courts
+const CONSTITUTIONAL = ['USA', 'CAN', 'MEX', 'BRA', 'ARG'];
+// foreign-born residents, millions, and the share of them who are citizens (real orders of magnitude)
+const FB0 = { USA: [47, 0.5], DEU: [16, 0.45], SAU: [13, 0.02], RUS: [11.6, 0.6], GBR: [10, 0.5], ARE: [8.7, 0.01], FRA: [9, 0.5], CAN: [8.4, 0.75], AUS: [7.7, 0.65], ESP: [7.2, 0.3], ITA: [6.4, 0.2], TUR: [6, 0.3], UKR: [5, 0.8], KAZ: [3.7, 0.7], THA: [3.6, 0.1], MYS: [3.4, 0.1], JOR: [3.4, 0.2], KWT: [3.1, 0.02], IND: [4.8, 0.8], PAK: [3.3, 0.4], CHE: [2.8, 0.3], NLD: [2.4, 0.6], SWE: [2.1, 0.65], AUT: [2, 0.4], QAT: [2.2, 0.01], ARG: [2.3, 0.5], COL: [2.9, 0.1], JPN: [2.8, 0.1], KOR: [1.8, 0.2], CHL: [1.6, 0.2], IRN: [2.8, 0.05], BEL: [2.2, 0.5], OMN: [2.4, 0.02], SGP: [2.5, 0.3], ZAF: [2.9, 0.2], NGA: [1.3, 0.2] };
+const DEPORT_COST = 15e3;
 const ACCEPT = { open: 1, managed: 0.6, closed: 0.2 }; // share of arrivals admitted legally
 const PULL = { open: 1.25, managed: 1, closed: 0.6 };
 const P0 = { JPN: 'closed', KOR: 'managed', CHN: 'closed', PRK: 'closed', HUN: 'closed', SWE: 'open', CAN: 'managed', IRL: 'open', SAU: 'managed', ARE: 'managed', QAT: 'managed', KWT: 'managed', OMN: 'managed', BHR: 'managed', SGP: 'managed', MYS: 'managed' };
@@ -52,8 +62,11 @@ export function initMigration(G) {
   const { S, W } = G; if (S.migr) return false;
   const nat = S.nations.map((n, i) => {
     const c = W.codes[i]; const rich = n.tier <= 1;
+    const pop = popOf(G, i); const [fbM, natSh] = FB0[c] || [pop / 1e6 * (rich ? 0.1 : 0.02), rich ? 0.45 : 0.3]; const fb = Math.round(fbM * 1e6);
+    const irr0 = Math.round(rich ? pop * (c === 'USA' ? 0.033 : 0.01) : 0);
     return { pol: P0[c] || (rich ? 'managed' : n.tier === 2 ? 'managed' : 'closed'), asy: A0[c] || 'standard', prog: 'none', progT: 0,
-      dia: Math.round((DIASPORA[c] || 0) * 1e6), irr: Math.round(rich ? popOf(G, i) * (c === 'USA' ? 0.033 : 0.01) : 0), integ: rich ? 0.6 : 0.5,
+      cit: BIRTH.includes(c) ? 'birth' : RESIDENT.includes(c) ? 'resident' : 'descent', nat: Math.round(fb * natSh), res: Math.max(0, fb - Math.round(fb * natSh) - irr0), gen2: 0, removed: 0,
+      dia: Math.round((DIASPORA[c] || 0) * 1e6), irr: irr0, integ: rich ? 0.6 : 0.5,
       inW: 0, outW: 0, skIn: 0, skOut: 0, remIn: 0, remOut: 0, deal: {}, opened: {}, quota: 0, mood: 0 };
   });
   S.migr = { nat, flows: {} }; return true;
@@ -75,7 +88,7 @@ export function push(G, i) {
 }
 function routeOf(G, c) { return ROUTES.find(r => r.from.includes(c)); }
 // how attractive j is to migrants this week
-function pull(G, j) { const n = G.S.nations[j]; const m = M(G).nat[j]; return (({ 1: 3, 2: 1.6, 3: 0.7, 4: 0.3 })[n.tier] ?? 1) * PULL[m.pol] * (n.stab > 45 ? 1 : 0.5) * (m.prog === 'deport' ? 0.7 : m.amnestyT > G.S.t ? 1.2 : 1); }
+function pull(G, j) { const n = G.S.nations[j]; const m = M(G).nat[j]; return (({ 1: 3, 2: 1.6, 3: 0.7, 4: 0.3 })[n.tier] ?? 1) * PULL[m.pol] * (n.stab > 45 ? 1 : 0.5) * (m.prog === 'deport' ? 0.7 : m.prog === 'residents' ? 0.5 : m.prog === 'firstgen' ? 0.35 : m.amnestyT > G.S.t ? 1.2 : 1) * ({ birth: 1, resident: 0.96, descent: 0.92 })[m.cit || 'birth']; }
 // share of attempts through a transit country that are stopped (its border, plus any deal to hold them)
 function transitStop(G, t, dest) { const c = G.S.crime?.nat[t]; const m = M(G).nat[t]; const base = 0.05 + (c?.border ?? 1) * 0.05; return Math.min(0.85, base + (Object.keys(m.deal).some(d => m.deal[d] > G.S.t && (+d === dest || dest == null)) ? 0.45 : 0)); }
 
@@ -112,10 +125,19 @@ export function migrationWeekly(G, ctx, dry) { // dry: work out this week's flow
   for (let i = 0; i < N; i++) {
     const n = S.nations[i]; const m = K.nat[i]; if (!n.alive) continue; const pop = popOf(G, i); const g = n.gov;
     // deportation drives send people back (to the countries their diaspora came from; simplified to the stock shrinking)
-    if (m.prog === 'deport') { const k = Math.round(m.irr * 0.01); m.irr -= k; n.money -= k * 15e3 / 1e9; } // about $15k per removal
+    // removal programmes, from the undocumented up to foreign-born citizens; those removed go back along the routes
+    const removeOut = k => { if (k <= 0) return; m.removed += k; n.money -= k * DEPORT_COST / 1e9; const cap = n.cap; if (cap != null) { S.prov.pop[cap] = Math.max(0, S.prov.pop[cap] - k); S.prov.gdp[cap] *= 1 - k / pop * 0.6; }
+      const origins = ROUTES.filter(r => r.to[W.codes[i]]).flatMap(r => r.from).map(c => W.cidx[c]).filter(j => j != null && S.nations[j]?.alive && j !== i); for (const j of origins) { const cp = S.nations[j].cap; if (cp != null) S.prov.pop[cp] += k / origins.length; } };
+    if (m.prog === 'deport' || m.prog === 'residents' || m.prog === 'firstgen') { const k = Math.round(m.irr * 0.01); m.irr -= k; removeOut(k); }
+    if (m.prog === 'residents' || m.prog === 'firstgen') { const k = Math.round(m.res * 0.012); m.res -= k; removeOut(k); n.rp -= k * 0.00003; }
+    if (m.prog === 'firstgen') { const k = Math.round(m.nat * 0.008); m.nat -= k; removeOut(k); n.rp -= k * 0.00005; }
+    // citizenship law: under descent-only rules, the children born here to foreign parents stay foreigners
+    { const born = (m.res + m.irr + m.nat) * 0.012 / 52; if (m.cit !== 'birth') { const stay = born * (m.cit === 'descent' ? 1 : 0.5); m.gen2 += stay; m.res += stay; } }
+    if (m.citPending && S.t >= m.citPending.t) settleCitizenship(G, i);
     if (m.prog === 'amnesty' && m.amnestyT > S.t) { const k = Math.round(m.irr * 0.03); m.irr -= k; m.integ = Math.min(0.9, m.integ + 0.002); }
     // integration: managed policies integrate best; fast inflows strain it
-    const rate = m.inW * 52 / pop; m.integ = Math.max(0.2, Math.min(0.9, m.integ + 0.004 * (({ open: 0.8, managed: 1.2, closed: 0.6 })[m.pol]) - rate * 0.4));
+    const rate = m.inW * 52 / pop; m.integ = Math.max(0.2, Math.min(0.9, m.integ + 0.004 * (({ open: 0.8, managed: 1.2, closed: 0.6 })[m.pol]) * ({ birth: 1, resident: 0.9, descent: 0.75 })[m.cit || 'birth'] - rate * 0.4 - (m.prog === 'residents' ? 0.003 : m.prog === 'firstgen' ? 0.008 : 0)));
+    m.nat += m.inW * 0.004; // naturalisations
     // economy: arrivals add workers (more once integrated); the skilled add research; the skilled leaving costs both
     const cap = n.cap; if (cap != null) S.prov.gdp[cap] *= 1 + (m.inW * (0.6 + m.integ) - m.outW * 0.5) / pop * 0.25;
     n.rp += (m.skIn * 0.00004 - m.skOut * 0.00006) * Math.sqrt(Math.max(1, n.tier === 1 ? 4 : 1));
@@ -165,8 +187,10 @@ export function setPolicy(G, i, k, v) {
   const m = migOf(G, i); const g = G.S.nations[i].gov; const was = m[k];
   if (k === 'pol' && POLICY[v]) { m.pol = v; if (g && v !== was) { const d = ['closed', 'managed', 'open'].indexOf(v) - ['closed', 'managed', 'open'].indexOf(was); g.blocs.business = clamp(g.blocs.business + 4 * d); g.blocs.regions = clamp(g.blocs.regions - 4 * d); g.blocs.youth = clamp(g.blocs.youth + 2 * d); g.blocs.labor = clamp(g.blocs.labor - 2 * d); } }
   else if (k === 'asy' && ASYLUM[v]) { m.asy = v; if (v !== was) for (let j = 0; j < G.W.N; j++) if (j !== i && G.S.nations[j].gov?.regime === 'democracy') G.addOp?.(j, i, v === 'restrictive' ? -2 : v === 'generous' ? 2 : 0); }
+  else if (k === 'prog' && (v === 'residents' || v === 'firstgen')) { if (was === v) return { ok: true }; return removalDrive(G, i, v); }
   else if (k === 'prog' && PROGRAMS[v]) { m.prog = v === 'amnesty' ? 'none' : v; if (v === 'amnesty') { m.amnestyT = G.S.t + 24 * 365; if (g) { g.blocs.business = clamp(g.blocs.business + 5); g.blocs.regions = clamp(g.blocs.regions - 8); g.blocs.youth = clamp(g.blocs.youth + 5); } }
     if (v === 'deport' && was !== 'deport' && g) { g.blocs.regions = clamp(g.blocs.regions + 6); g.blocs.business = clamp(g.blocs.business - 6); g.blocs.media = clamp(g.blocs.media - 4); for (let j = 0; j < G.W.N; j++) if (j !== i && G.S.nations[j].gov?.regime === 'democracy') G.addOp?.(j, i, -2); } }
+  else if (k === 'cit' && CITIZEN[v]) return changeCitizenship(G, i, v);
   else if (k === 'quota') m.quota = Math.max(0, Math.min(500000, +v || 0));
   return { ok: true };
 }
@@ -200,3 +224,44 @@ export function takeRefugees(G, a, host, k, ref) {
 }
 // asylum rules decide whether a country takes in people fleeing war next door
 export const asylumAccepts = (G, host) => { const m = migOf(G, host); if (!m) return 1; return ({ generous: 1, standard: 0.8, restrictive: 0.3 })[m.asy]; };
+
+// ---- citizenship law ----
+// changing who is a citizen at birth. Where it is in the constitution (the US 14th Amendment, Canada, Mexico, Brazil,
+// Argentina) a democracy must win in the courts first: the change is pending for six months and may be struck down.
+// Most of the world gives citizenship by descent or residence, so abroad it barely registers; at home it splits the blocs.
+export function changeCitizenship(G, i, v) {
+  const { S, W } = G; const m = migOf(G, i); const g = S.nations[i].gov; if (m.cit === v) return { ok: false, msg: 'That is already the law' };
+  if (m.citPending) return { ok: false, msg: 'A change is already before the courts' };
+  const tighter = ['birth', 'resident', 'descent'].indexOf(v) > ['birth', 'resident', 'descent'].indexOf(m.cit);
+  if (g) { const d = tighter ? 1 : -1; g.blocs.regions = clamp(g.blocs.regions + 4 * d); g.blocs.clergy = clamp(g.blocs.clergy + 2 * d); g.blocs.media = clamp(g.blocs.media - 4 * d); g.blocs.youth = clamp(g.blocs.youth - 4 * d); g.blocs.business = clamp(g.blocs.business - 2 * d); }
+  const court = CONSTITUTIONAL.includes(W.codes[i]) && (g?.regime === 'democracy' || g?.regime === 'hybrid');
+  if (court) { m.citPending = { to: v, t: S.t + 24 * 180 }; addNews(S, { kind: 'politics', a: i, head: `${nm(G, i)} moves to change birthright citizenship`, text: `The change runs against the constitution as the courts have read it. Legal challenges were filed within hours; a final ruling is expected in about six months.` });
+    return { ok: true, msg: `Citizenship by birth: ${CITIZEN[v]}. It is in the constitution, so the courts will rule within about six months. They may strike it down.` }; }
+  m.cit = v; addNews(S, { kind: 'politics', a: i, head: `${nm(G, i)} changes its citizenship law`, text: `Citizenship by birth: ${CITIZEN[v].toLowerCase()}.` });
+  return { ok: true, msg: `Citizenship by birth is now: ${CITIZEN[v]}. Abroad few notice${tighter ? ': most of the world already works this way' : ''}. At home ${tighter ? 'the regions approve; the media and the young don\'t' : 'the media and the young approve; the regions don\'t'}.` };
+}
+function settleCitizenship(G, i) {
+  const { S } = G; const m = migOf(G, i); const g = S.nations[i].gov; const want = m.citPending.to; m.citPending = null;
+  const just = g?.cabinet?.justice; const odds = 0.35 + (just && ['hardliner', 'hawk'].includes(just.out) ? 0.2 : 0) + (g ? (g.approval - 50) / 200 : 0) + (g?.regime === 'hybrid' ? 0.3 : 0);
+  if (G.rnd() < odds) { m.cit = want; addNews(S, { kind: 'politics', a: i, head: `Courts uphold ${nm(G, i)}'s new citizenship law`, text: `Citizenship by birth is now: ${CITIZEN[want].toLowerCase()}.` }); if (i === S.player) addLog(S, 'diplo', `The courts upheld the citizenship change: ${CITIZEN[want]}.`); }
+  else { if (g) { g.legit = Math.max(0, g.legit - 3); g.blocs.regions = clamp(g.blocs.regions - 3); } addNews(S, { kind: 'politics', a: i, head: `Courts strike down ${nm(G, i)}'s citizenship change`, text: 'The ruling keeps the existing law. The government vows to try again.' }); if (i === S.player) addLog(S, 'war', 'The courts struck down the citizenship change: the old law stands.'); }
+}
+// removal drives beyond the undocumented: legal residents, then foreign-born citizens. The second is extreme almost
+// everywhere: in a democracy the courts are likely to stop it, and the world reacts like it does to persecution.
+function removalDrive(G, i, v) {
+  const { S, W } = G; const m = migOf(G, i); const g = S.nations[i].gov; const n = S.nations[i];
+  const origins = [...new Set(ROUTES.filter(r => r.to[W.codes[i]]).flatMap(r => r.from))].map(c => W.cidx[c]).filter(j => j != null && j !== i);
+  const demo = j => S.nations[j].gov?.regime === 'democracy';
+  if (v === 'firstgen' && g?.regime === 'democracy' && G.rnd() < 0.7) {
+    if (g) { g.legit = Math.max(0, g.legit - 4); g.blocs.media = clamp(g.blocs.media - 6); }
+    addNews(S, { kind: 'politics', a: i, head: `Courts block ${nm(G, i)}'s plan to strip citizenship`, text: 'Judges ruled that citizens cannot be stripped of citizenship and expelled for where they were born.' });
+    return { ok: false, msg: 'The courts blocked it: in a democracy, citizens cannot be stripped of citizenship for where they were born. A less democratic system (Government tab) would not stop you.' };
+  }
+  m.prog = v; const heavy = v === 'firstgen' ? 2 : 1;
+  if (g) { g.blocs.business = clamp(g.blocs.business - 12 * heavy); g.blocs.media = clamp(g.blocs.media - 8 * heavy); g.blocs.youth = clamp(g.blocs.youth - 6 * heavy); g.blocs.regions = clamp(g.blocs.regions + 6); g.blocs.labor = clamp(g.blocs.labor + 2); g.blocs.security = clamp(g.blocs.security + 3); }
+  n.stab = Math.max(0, n.stab - 4 * heavy);
+  for (const j of origins) G.addOp?.(j, i, -15 * heavy);
+  for (let j = 0; j < W.N; j++) if (j !== i && demo(j)) G.addOp?.(j, i, -4 * heavy);
+  addNews(S, { kind: 'politics', a: i, head: v === 'firstgen' ? `${nm(G, i)} begins stripping and expelling foreign-born citizens` : `${nm(G, i)} begins removing legal residents`, text: v === 'firstgen' ? 'Human rights groups and many governments condemn it. Neighbours brace for arrivals.' : 'Residents without citizenship, some here for decades, are losing their status. Their home countries protest.' });
+  return { ok: true, msg: v === 'firstgen' ? `Foreign-born citizens are being stripped of citizenship and removed (about 0.8% a week). Business, the media and the young turn on you, their home countries are furious (−30) and the democracies condemn it (−8).` : `Non-citizen residents are losing their status and being removed (about 1.2% a week, plus the undocumented). Business and the media turn on you; their home countries protest (−15) and the democracies frown (−4).` };
+}

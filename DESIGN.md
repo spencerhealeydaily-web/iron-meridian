@@ -1007,3 +1007,16 @@ their `im-` prefix, so existing saves still load.
 - `takeRefugees` moves 50k from a host: the host +12 opinion, the world +1, regions −3.
 
 **AI.** Under a sour mood, open → managed → closed. A rich nation under strain may buy a transit deal. Hawkish or opportunist transit countries may open their border toward rivals.
+
+**Citizenship and removal (added to Phase 18):**
+
+- **Starting citizenship law:** `cit` is `birth` (most of the Americas), `resident` (the UK, Germany, Australia, France, etc.) or `descent` (everyone else).
+- **Starting stocks:** foreign-born `nat` (citizens) and `res` (residents) come from real stocks, with defaults of 10% of the population for rich nations and 2% for others.
+- **Second generation:** births to the foreign-born (1.2% a year) stay foreigners under `descent` (all of them) or `resident` (half), and are counted in `gen2` and `res`.
+- **Pull and integration:** a stricter law cuts pull to ×0.96 (resident) or ×0.92 (descent), and integration speed to ×0.9 or ×0.75.
+- **Changing the law** (`changeCitizenship`) shifts the blocs: tighter means regions + and clergy +, media −, youth − and business −.
+- **Constitutional cases:** where it is in the constitution (USA, CAN, MEX, BRA, ARG) under a democracy or hybrid, the change is pending for 180 days. It is then upheld with probability 0.35 + 0.2 (a hardline or hawk Justice minister) + (approval − 50)/200 + 0.3 (hybrid). If struck down, legitimacy −3.
+- **Removal programmes:**
+  - `residents` removes 1.2% of `res` a week, plus the undocumented;
+  - `firstgen` also removes 0.8% of `nat` a week, and in a democracy the courts block it 70% of the time.
+- **Costs of removal:** $15k a removal, capital GDP × (1 − k/pop × 0.6), and research loss. Removed people go to the route origins. Home countries' opinion −15 (−30 for `firstgen`), democracies −4 (−8), stability −4 (−8), and a bloc reshuffle.
