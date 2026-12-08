@@ -60,3 +60,9 @@ Play two real weeks as the USA and as Iran. Questions:
 - Do bloc moves feel explainable?
 - Is coup risk in Iran scary but survivable?
 - Do resignations happen at believable moments?
+
+## Playtest suggested: Statecraft Phase 17 (crime, drugs and cartels)
+Two US runs: one where Mexico's cartels are left unchecked for a year, then one where you designate them and strike without consent. Questions:
+- Do overdose deaths and political anger feel right?
+- Is the sovereignty crisis with Mexico proportionate?
+- Do Mexican and Colombian runs give enough to do against the cartels?

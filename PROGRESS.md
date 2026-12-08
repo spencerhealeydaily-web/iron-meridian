@@ -1810,3 +1810,26 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
   - the oil-war test now checks the war premium (prices also move with supply and demand);
   - UI: new `tests/ui/government.py`; selection-clearing in `counters_groups`,
     `hover_waypoints` and `cow_controls`.
+
+## 2026-12-08: Session 64, v0.65 Call of War-plain map, Statecraft Phase 17 (crime, drugs and cartels)
+
+- **Geographic map without national colours:** terrain only, as in Call of War. Nations show
+  by bold inked borders and names; armies by their tokens.
+- **Phase 17** (crime.js; DESIGN.md "Crime and drugs"):
+  - organised crime strength per nation, concentrated in border, coastal and big provinces;
+  - 12 real drug corridors from producers through transit states to about 40 markets, with
+    seizures along the way, price-driven resilience and displacement between routes;
+  - trafficking revenue feeding cartels;
+  - overdose deaths (US about 55–75k a year), homicides (Mexico about 25, Honduras about 30,
+    US about 6) and corruption;
+  - US guns flowing south;
+  - prisons and their cost;
+  - stability and bloc effects.
+  - Player levers: police, border, treatment, anti-money-laundering, drug law, gun law, joint
+    operations, extradition, terrorist designation, and lab strikes with or without consent
+    (a sovereignty crisis).
+  - The computer responds too, including hawkish designations and strikes.
+  - A new Crime and drugs tab, a Crime map mode with animated routes, daily-brief items, and a
+    Handbook chapter.
+- **Tests:** sim (starting violence, overdose range, Mexico's take, seizures, treatment, guns
+  south, consent, a strike without consent, stability); UI `tests/ui/crime.py`.
