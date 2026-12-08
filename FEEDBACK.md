@@ -53,3 +53,10 @@ short note when they're handled.
   AI behavior). Work continues hourly either way; notes here jump the queue.
 
 ## Done
+
+## Playtest suggested: Statecraft Phase 16 (government, cabinet, loyalty, daily brief)
+Play two real weeks as the USA and as Iran. Questions:
+- Does the daily brief carry the session?
+- Do bloc moves feel explainable?
+- Is coup risk in Iran scary but survivable?
+- Do resignations happen at believable moments?

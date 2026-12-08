@@ -41,6 +41,8 @@ export function trade(G, i, k, q) {
   return { ok: true, msg: `${q > 0 ? 'Bought' : 'Sold'} ${Math.abs(q)} ${k} at $${(pr * 1000).toFixed(1)}M each` };
 }
 
+// the war premium on oil: producers at war (1 = none)
+export function oilWarShock(G) { const { S, W } = G; const w = S.wars.reduce((t, [a, b]) => t + (OIL[W.codes[a]] || 0) + (OIL[W.codes[b]] || 0), 0); return 1 + Math.min(1.5, w * 0.02); }
 // daily: prices follow supply and demand, war and blockade shocks; computer nations trade
 export function marketDaily(G, prod, use) {
   const { S, W } = G; const M = mk(G);

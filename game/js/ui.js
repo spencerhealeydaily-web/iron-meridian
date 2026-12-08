@@ -46,6 +46,8 @@ import { MISSILES as MSL, MSL_ORDER, stock, launchMissiles, launchProblem, buyMi
 import { MISSIONS, setMission, clearMission, missionProblem, airRange, isAir } from './airwar.js';
 import { opProblem, opEstimate, startOp, cancelOp, opProgress, STAGES, opThreats, threatLevel, pushThrough } from './ops.js';
 import { PLAYER_COLOR } from './map.js';
+import { govCtx } from './sim.js';
+import { dailyBrief, REGIMES, BLOCS, INFLUENCE, ROLES, OUTLOOKS, AGENCIES, PLACATE, CONF, gov as govOf, coupRisk, candidates, appoint, dismiss, setFunding, purge, oversight, placate, reform, reformProblem, agencyCost, legitimacy } from './government.js';
 
 const $ = s => document.querySelector(s);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -64,8 +66,10 @@ const ICONS = {
   stats: '<path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/>',
   help: '<path d="M5 4h9a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4z"/><path d="M5 16a4 4 0 0 1 4-4h9"/><path d="M10 7h5"/>',
   news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/>',
+  brief: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 11h7M9 14h7M9 17h4"/><circle cx="9" cy="7.5" r="1"/>',
+  gov: '<path d="M3 21h18M5 21V10m14 11V10M9 21V10m6 11V10M3 10l9-6 9 6z"/>',
 };
-const TABS = [['nation', 'Nation'], ['research', 'Research'], ['diplo', 'Diplomacy'], ['news', 'World news'], ['un', 'United Nations'], ['military', 'Military'], ['nuclear', 'Nuclear'], ['stats', 'Statistics'], ['log', 'Log'], ['help', 'Handbook']];
+const TABS = [['brief', 'Daily brief'], ['nation', 'Nation'], ['gov', 'Government'], ['research', 'Research'], ['diplo', 'Diplomacy'], ['news', 'World news'], ['un', 'United Nations'], ['military', 'Military'], ['nuclear', 'Nuclear'], ['stats', 'Statistics'], ['log', 'Log'], ['help', 'Handbook']];
 
 // research tree layout: one band per branch, column = depth in the prerequisite chain (computed once)
 let _tl = null;
@@ -213,6 +217,7 @@ export class UI {
   }
   renderBadges() {
     const S = this.G.S; const unread = Object.values(S.unread || {}).reduce((a, b) => a + b, 0) + (S.offers || []).length + (S.demands || []).length;
+    { const bb = $('#dock [data-tab=brief] .badge'); const br = S.brief; if (this.tab === 'brief' && br) br.read = true; const un = br && !br.read ? br.items.length : 0; if (bb) { bb.textContent = un; bb.classList.toggle('hidden', !un); } }
     const b = $('#dock [data-tab=diplo] .badge'); b.textContent = unread; b.classList.toggle('hidden', !unread);
     const uv = (S.un?.res || []).filter(r => r.status === 'voting' && r.pv == null && (UNK[r.kind].body === 'GA' || (S.un.sc || []).includes(this.P))).length; const ub = $('#dock [data-tab=un] .badge'); if (ub) { ub.textContent = uv; ub.classList.toggle('hidden', !uv); }
     if (this.tab === 'news') S.newsSeenN = S.newsN || 0; const nn = Math.min(99, (S.news || []).filter(n => n.id > (S.newsSeenN || 0)).length); /* bug bash: counting by length stuck at 0 once the 300-item feed was full */ const nb = $('#dock [data-tab=news] .badge'); if (nb) { nb.textContent = nn; nb.classList.toggle('hidden', nn <= 0); }
@@ -654,7 +659,7 @@ export class UI {
   openTab(t) { this.tab = t; $('#drawer').classList.toggle('hidden', !t); if (t) { $('#drawer').scrollTop = 0; this.renderDrawer(); } this.renderBadges(); }
   openDiplo(i) { this.dip = i; const k = this.G.W.codes[i]; if (this.G.S.unread) delete this.G.S.unread[k]; this.openTab('diplo'); }
   renderDrawer() {
-    const el = $('#drawer'); const st = el.scrollTop; const f = { nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, news: this.newsHTML, un: this.unHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, stats: this.statsHTML, log: this.logHTML, help: this.helpHTML }[this.tab];
+    const el = $('#drawer'); const st = el.scrollTop; const f = { brief: this.briefHTML, gov: this.govHTML, nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, news: this.newsHTML, un: this.unHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, stats: this.statsHTML, log: this.logHTML, help: this.helpHTML }[this.tab];
     if (!f) return; const html = `<button class="x" data-act="closeTab" aria-label="Close">×</button>` + f.call(this);
     el.classList.toggle('wide', this.tab === 'research' && (this._rv || 'cat') === 'cat');
     if (html !== this._dh) { el.innerHTML = html; this._dh = html; el.scrollTop = st; const th = el.querySelector('.thread'); if (th && this._scrollThread) { th.scrollTop = th.scrollHeight; this._scrollThread = false; } }
@@ -720,6 +725,55 @@ export class UI {
       }
       h += `</div>`;
     }
+    return h;
+  }
+  // the daily brief: today's intelligence, home and world items, each with a confidence and a source
+  briefHTML() {
+    const S = this.G.S; if (!S.brief || S.brief.day !== Math.floor(S.t / 24)) dailyBrief(this.G, govCtx(this.G)); // first morning, or a new day
+    const br = S.brief; if (br) br.read = true;
+    let h = `<div class="kick">Daily brief</div><h2 class="ttl">${br ? esc(fmtDate(br.t).replace(/ \d\d:\d\d$/, '')) : 'No brief yet'}</h2><p class="note">Prepared each morning by your agencies and ministries. Intelligence can be wrong: weigh the confidence and the source.</p>`;
+    if (!br || !br.items.length) return h + '<p class="note">Nothing that needs your attention today.</p>';
+    const CAT = { intel: 'Intelligence', home: 'Home front', econ: 'Economy', world: 'World' };
+    for (const [c, label] of Object.entries(CAT)) {
+      const it = br.items.filter(x => x.cat === c); if (!it.length) continue;
+      h += `<div class="sec"><h3>${label}</h3>`;
+      for (const x of it) h += `<div class="bitem${x.p != null ? ' bclick' : ''}" title="${x.p != null ? 'Show on the map' : ''}" ${x.p != null ? `data-act="bfocus" data-p="${x.p}"` : ''}><span class="conf ${x.conf}">${esc(CONF[x.conf])}</span><span class="bsrc">${esc(x.src)}</span><div>${esc(x.text)}</div></div>`;
+      h += `</div>`;
+    }
+    return h;
+  }
+  // Government: regime, legitimacy and the blocs, the cabinet, the agencies, standing orders
+  govHTML() {
+    const G = this.G, S = G.S, P = this.P; const g = govOf(G, P); if (!g) return '<p class="note">No government data.</p>';
+    const R = REGIMES[g.regime]; const W8 = INFLUENCE[g.regime]; const cr = coupRisk(G, P);
+    const bar = (v, col) => `<div class="hp"><i style="width:${Math.round(v)}%;background:${col || (v >= 55 ? 'var(--green)' : v >= 40 ? 'var(--amber)' : 'var(--red)')}"></i></div>`;
+    let h = `<div class="kick">Government</div><h2 class="ttl">${esc(R.name)}</h2><p class="note">${esc(R.desc)}</p>`;
+    h += `<div class="sec"><div class="row"><span>Public approval</span><b>${g.approval}%</b></div>${bar(g.approval)}<div class="row"><span title="How far the blocs that matter accept your right to rule">Legitimacy</span><b>${g.legit}</b></div>${bar(g.legit)}${cr > 0.005 ? `<div class="row"><span>Coup risk this week</span><b style="color:${cr > 0.03 ? 'var(--red)' : 'var(--amber)'}">${(cr * 100).toFixed(1)}%</b></div>` : ''}</div>`;
+    h += `<div class="sec"><h3>Power blocs</h3><p class="note">Approval of the government. Influence (the weight in legitimacy) depends on the regime.</p>`;
+    for (const k of Object.keys(BLOCS).sort((a, b) => W8[b] - W8[a])) {
+      const v = g.blocs[k]; const busy = g.placated?.[k] > S.t;
+      h += `<div class="bloc"><div class="row"><span><b>${esc(BLOCS[k].name)}</b> <small class="note">influence ${Math.round(W8[k] * 100)}%</small></span><span>${Math.round(v)}</span></div>${bar(v)}<button class="mini" data-act="gplac" data-k="${k}" ${busy ? 'disabled' : ''} title="${esc(PLACATE[k])}">${busy ? 'Placated recently' : esc(PLACATE[k])}</button></div>`;
+    }
+    h += `</div><div class="sec"><h3>Cabinet</h3>`;
+    for (const r of Object.keys(ROLES)) {
+      const m = g.cabinet[r];
+      h += `<div class="minister"><div class="row"><span><small class="note">${esc(ROLES[r].name)}</small><br>${m ? `<b>${esc(m.name)}</b> <small class="pill">${esc(OUTLOOKS[m.out])}</small>` : '<b style="color:var(--red)">Vacant</b>'}</span><span>${m ? `<small class="note">Competence</small> ${Math.round(m.comp * 100)} · <small class="note">Loyalty</small> <b style="color:${m.loy < 30 ? 'var(--red)' : m.loy < 50 ? 'var(--amber)' : 'inherit'}">${m.loy}</b>` : ''}</span></div>
+        <div class="actions"><button class="mini" data-act="gcand" data-r="${r}">${m ? 'Replace…' : 'Appoint…'}</button>${m ? `<button class="mini" data-act="gdismiss" data-r="${r}">Dismiss</button>` : ''}</div>`;
+      if (this._gc === r) { h += '<div class="cands">'; candidates(G, P, r).forEach((c, k) => { h += `<div class="urow"><span></span><div><b>${esc(c.name)}</b> <small class="pill">${esc(OUTLOOKS[c.out])}</small><div class="note">Competence ${Math.round(c.comp * 100)} · loyalty ${c.loy}</div></div><button class="mini btn-blue" data-act="gappoint" data-r="${r}" data-k="${k}">Appoint ($0.5B)</button></div>`; }); h += '</div>'; }
+      h += '</div>';
+    }
+    h += `<p class="note">Doves and reformers may resign when you go to war; hawks and hardliners when you make peace. Disloyal ministers leak.</p></div>`;
+    h += `<div class="sec"><h3>Security agencies</h3><p class="note">Funding costs about 0.5% of output per level per agency (now $${agencyCost(G, P).toFixed(2)}B a day). Underfunded, distrusted agencies grow rogue cells that act without orders.</p>`;
+    for (const [k, a] of Object.entries(g.agencies)) {
+      h += `<div class="agency"><div class="row"><span><b>${esc(AGENCIES[k].name)}</b><br><small class="note">${esc(AGENCIES[k].does)}</small></span><span class="step"><button data-act="gfund" data-k="${k}" data-d="-1" ${a.fund > 0 ? '' : 'disabled'} aria-label="Less funding">−</button><b title="Funding level">${['Cut', 'Normal', 'Expanded'][a.fund]}</b><button data-act="gfund" data-k="${k}" data-d="1" ${a.fund < 2 ? '' : 'disabled'} aria-label="More funding">+</button></span></div>
+        <div class="row"><span>Loyalty ${a.loy} · Competence ${Math.round(a.comp * 100)}</span><span style="color:${a.rogue > 0.2 ? 'var(--red)' : a.rogue > 0.08 ? 'var(--amber)' : 'inherit'}">Rogue ${Math.round(a.rogue * 100)}%</span></div>
+        <div class="actions"><button class="mini" data-act="gpurge" data-k="${k}" ${a.purged > S.t ? 'disabled' : ''}>Purge</button><button class="mini" data-act="gover" data-k="${k}" ${a.oversight > S.t ? 'disabled' : ''}>${a.oversight > S.t ? 'Oversight under way' : 'Reform oversight ($1B)'}</button></div></div>`;
+    }
+    h += `</div><div class="sec"><h3>Standing orders</h3><p class="note">What your ministers do without asking, including while you're away.</p>`;
+    h += `<label class="chk"><input type="checkbox" data-act="gorder" data-k="defend" ${g.orders.defend ? 'checked' : ''}> Defence moves idle armies toward threatened borders each week</label><br>`;
+    h += `<label class="chk"><input type="checkbox" data-act="gorder" data-k="solvent" ${g.orders.solvent ? 'checked' : ''}> Finance cuts research and development before the treasury runs dry</label></div>`;
+    const op = reformProblem(G, P, 'open'), cl = reformProblem(G, P, 'close');
+    h += `<div class="sec"><h3>Change the system</h3><p class="note">A crisis either way: stability −15 and the blocs reshuffle. Opening up pleases the young, the media and business and angers the security services. Closing down does the reverse.</p><div class="actions"><button data-act="greform" data-d="open" ${op ? `disabled title="${esc(op)}"` : ''}>Open up</button><button data-act="greform" data-d="close" ${cl ? `disabled title="${esc(cl)}"` : ''}>Tighten control</button></div></div>`;
     return h;
   }
   // research by category, laid out the way Call of War does it: a row of category tabs, and inside each a grid
@@ -986,6 +1040,16 @@ export class UI {
       case 'breport': this.battleReport(+b.dataset.id); return;
       case 'rview': this._rv = b.dataset.k; break;
       case 'rcat': this._rcat = b.dataset.k; break;
+      case 'gcand': this._gc = this._gc === b.dataset.r ? null : b.dataset.r; break;
+      case 'gappoint': r = appoint(G, P, b.dataset.r, +b.dataset.k); if (r.ok) { sfx('build'); this.toast(r.msg); this._gc = null; } break;
+      case 'gdismiss': r = dismiss(G, P, b.dataset.r); if (r.ok) this.toast(r.msg); break;
+      case 'gfund': { const a = govOf(G, P).agencies[b.dataset.k]; setFunding(G, P, b.dataset.k, a.fund + +b.dataset.d); break; }
+      case 'gpurge': r = purge(G, P, b.dataset.k); if (r.ok) { sfx('alert'); this.toast(r.msg); } break;
+      case 'gover': r = oversight(G, P, b.dataset.k); if (r.ok) { sfx('build'); this.toast(r.msg); } break;
+      case 'gplac': r = placate(G, P, b.dataset.k); if (r.ok) { sfx('build'); this.toast(r.msg); } break;
+      case 'greform': r = reform(G, P, b.dataset.d); if (r.ok) { sfx('alert'); this.toast(r.msg); } break;
+      case 'gorder': { const o = govOf(G, P).orders; o[b.dataset.k] = !o[b.dataset.k]; break; }
+      case 'bfocus': { const p = +b.dataset.p; if (p >= 0) { this.map.focus(p, Math.max(this.map.cam.k, 2.2)); this.openProvince(p); } return; }
       case 'ttz': { const v = this._tt; v.k = Math.max(0.25, Math.min(2.5, v.k * +b.dataset.k)); const g = $('#ttg'); if (g) g.setAttribute('transform', `translate(${v.x},${v.y}) scale(${v.k})`); return; }
       case 'tech': if (this._ttMoved) { this._ttMoved = false; return; } r = buyTech(G, P, b.dataset.id); if (r.ok) this.toast(`Researched ${TECH_BY_ID[b.dataset.id].name}`); break;
       case 'nukeprod': this.me.nukeProd = b.checked; return;

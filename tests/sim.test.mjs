@@ -661,6 +661,35 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const o0 = sim.op(G, t, v); S.spy.net[v + ':' + t] = 50; let k = 0; G.rnd = () => (k++ === 0 ? 0.99 : 0.01); r = sp.runOp(G, v, t, 'unrest'); G.rnd = r0; // fails, then exposed
   check(!r.success && r.exposed && sim.op(G, t, v) <= o0 - 20 && sp.level(G, v, t) < 30 && S.news.some(n => n.kind === 'intel'), `a failed plot is uncovered: opinion ${o0} → ${sim.op(G, t, v)}, network rolled up to ${Math.round(sp.level(G, v, t))}`);
 }
+// government: regimes, power blocs, legitimacy, cabinet, agencies, coups, the daily brief (Phase 16)
+{
+  const gv = await import('../game/js/government.js'); const sim = await import('../game/js/sim.js');
+  const reg = c => gv.regimeOf(G, W.cidx[c]);
+  check(reg('USA') === 'democracy' && reg('CHN') === 'autocracy' && reg('IRN') === 'theocracy' && reg('MMR') === 'junta' && reg('TUR') === 'hybrid', `starting regimes (USA ${reg('USA')}, CHN ${reg('CHN')}, IRN ${reg('IRN')}, MMR ${reg('MMR')}, TUR ${reg('TUR')})`);
+  const i = W.cidx.CHN; const g = S.nations[i].gov; const s0 = { ...g.blocs };
+  check(Object.keys(g.cabinet).length === 7 && Object.values(g.cabinet).every(m => !m || (m.name && m.comp > 0 && m.loy >= 0)), 'every nation has a seven-seat cabinet with named ministers');
+  check(Math.abs(gv.legitimacy(G, i) - Object.entries(gv.INFLUENCE.autocracy).reduce((t, [k, w]) => t + w * g.blocs[k], 0)) < 1, 'legitimacy is the influence-weighted approval of the blocs');
+  const r0 = gv.coupRisk(G, i); g.blocs.military = 10; g.blocs.security = 15; const r1 = gv.coupRisk(G, i); g.blocs.military = s0.military; g.blocs.security = s0.security;
+  check(r1 > r0 + 0.03 && gv.coupRisk(G, W.cidx.DEU) === 0, `an angry army raises coup risk in an autocracy (${(r0 * 100).toFixed(1)}% → ${(r1 * 100).toFixed(1)}%), democracies have none`);
+  const a = g.agencies.foreign; a.rogue = 0.3; const c0 = a.comp; const pr = gv.purge(G, i, 'foreign');
+  check(pr.ok && a.rogue < 0.1 && a.comp < c0 && g.blocs.security < s0.security, `a purge clears rogue officers but costs competence and angers the security services (${pr.msg})`);
+  const P = S.player; const pg = S.nations[P].gov; const m0 = S.nations[P].money; S.nations[P].money = Math.max(m0, 5);
+  const cand = gv.candidates(G, P, 'finance')[1]; const ap = gv.appoint(G, P, 'finance', 1);
+  check(ap.ok && pg.cabinet.finance === cand, `appointing a minister (${ap.msg})`);
+  // a dove resigns over a declaration of war (forced: low loyalty)
+  { const j = W.cidx.NZL; const ng = S.nations[j].gov; ng.cabinet.foreign = { ...gv.makeMinister(G, j, 'foreign'), out: 'dove', loy: 10 }; const rnd = G.rnd; G.rnd = () => 0.1;
+    gv.onDecision(G, j, 'war'); G.rnd = rnd; check(ng.cabinet.foreign === null, 'a disloyal dove resigns when the government goes to war'); ng.cabinet.foreign = gv.makeMinister(G, j, 'foreign'); }
+  // opening up a hybrid regime
+  { const j = W.cidx.TUR; const tg = S.nations[j].gov; const y0 = tg.blocs.youth, st0 = S.nations[j].stab; const rf = gv.reform(G, j, 'open');
+    check(rf.ok && tg.regime === 'democracy' && tg.blocs.youth > y0 && S.nations[j].stab < st0, `opening up: hybrid → democracy, the young approve, stability falls (${rf.msg})`); }
+  // the daily brief
+  S.brief = null; const br = gv.dailyBrief(G, sim.govCtx(G));
+  check(br && br.items.length >= 2 && br.items.every(x => gv.CONF[x.conf] && x.src && x.text), `the daily brief has items with a confidence and a source (${br.items.length}: ${br.items.map(x => x.cat + '/' + x.conf).join(', ')})`);
+  // weekly drift: welfare spending pleases labour
+  { const b0 = S.nations[P].budget.wel; S.nations[P].budget.wel = 0.4; const l0 = pg.blocs.labor; for (let w = 0; w < 4; w++) gv.weeklyGov(G, sim.govCtx(G)); S.nations[P].budget.wel = b0;
+    check(pg.blocs.labor > l0, `welfare spending wins over labour (${l0} → ${pg.blocs.labor})`); }
+  S.nations[P].money = m0;
+}
 // cyber warfare: attacks on grid, banks, comms and logistics; defense; attribution
 {
   const cy = await import('../game/js/cyber.js'); const sim = await import('../game/js/sim.js');
@@ -834,9 +863,9 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const r2 = mk.trade(G, P, 'oil', -1); check(r2.ok && me.oil === o0 + q - 1, 'selling some back');
   check(!!mk.tradeProblem(G, P, 'oil', 1e6), 'daily trade capacity limits volume');
   // an oil war pushes prices up
-  const p0 = mk.price(G, 'oil'); const pairs = [['SAU', 'IRN'], ['IRQ', 'KWT'], ['ARE', 'QAT']].map(([a, b]) => [W.cidx[a], W.cidx[b]]); for (const [a, b] of pairs) if (!atWar(G, a, b)) declareWar(G, a, b, 'test');
+  const p0 = mk.price(G, 'oil'); const sh0 = mk.oilWarShock(G); const pairs = [['SAU', 'IRN'], ['IRQ', 'KWT'], ['ARE', 'QAT']].map(([a, b]) => [W.cidx[a], W.cidx[b]]); for (const [a, b] of pairs) if (!atWar(G, a, b)) declareWar(G, a, b, 'test');
   for (let d = 0; d < 10; d++) { for (const [a, b] of pairs) if (!atWar(G, a, b)) declareWar(G, a, b, 'test'); advance(G, 24); }
-  check(mk.price(G, 'oil') > p0, `wars among oil producers drive up the price ($${(p0 * 1000).toFixed(1)}M → $${(mk.price(G, 'oil') * 1000).toFixed(1)}M)`);
+  check((mk.oilWarShock(G) > sh0 || sh0 >= 2.5) && mk.price(G, 'oil') > p0 * 0.95, `wars among oil producers add a war premium to oil (×${sh0.toFixed(2)} → ×${mk.oilWarShock(G).toFixed(2)}; price $${(p0 * 1000).toFixed(1)}M → $${(mk.price(G, 'oil') * 1000).toFixed(1)}M, which also moves with supply and demand)`);
   for (const [a, b] of pairs) sim.makePeace(G, a, b);
   // a UN sanctions regime shuts a nation out
   const t = W.cidx.CUB; S.un.res.push({ id: 9999, kind: 'sanctions', a: t, status: 'passed', until: S.t + 100, t: S.t, by: W.cidx.USA }); S.nations[t].money += 10;

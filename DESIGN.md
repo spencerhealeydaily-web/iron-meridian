@@ -897,3 +897,25 @@ decision the player accepts carries its ripples.
 
 The game is now called **War**. The newspaper is The World Chronicle. Storage keys keep
 their `im-` prefix, so existing saves still load.
+
+## Government (Statecraft Phase 16)
+
+`game/js/government.js`. Each nation has `n.gov = { regime, blocs, cabinet, agencies, approval, legit, orders }`.
+
+- **Regimes:** democracy (personality.js's list), hybrid, autocracy, theocracy and junta, from a starting table. A coup makes an AI nation a junta. Opening up or tightening control moves one step along democracy, hybrid and autocracy, at a cost of stability −15 and a reshuffle of the blocs.
+- **Blocs:** military, security, business, labor, clergy, media, youth and regions, each 0..100. Their weekly targets come from wars, losses, war weariness, agency funding, purges, growth, sanctions, debt, welfare, research and development spending, occupation and protests. Each moves 12% of the way to its target per week. `INFLUENCE[regime]` weights them, and legitimacy is the weighted mean. Legitimacy adds `(legit − 55) / 4` to stability, plus up to ±5 for Interior's competence.
+- **Public approval:** made from stability, war weariness, wars, the treasury and media mood. It drives elections, with +30 points for managed elections in hybrids. Elections follow `holdsElections` (democracy or hybrid); AI elections are skipped for non-democracies.
+- **Coup risk per week:** applies outside democracies. It rises with military and security approval under 40, stability under 25, and rogue officers, and falls with domestic security's competence. The cap is 20%.
+- **Cabinet:** seven roles, each tied to a bloc. Effects:
+  - Finance: income ±4%.
+  - Interior: stability.
+  - Defence: war weariness ×(1.25 − 0.4 × competence).
+  - Ministers leak when loyalty is under 25.
+  - `onDecision(war|peace)` makes clashing outlooks resign at loyalty 70 or less.
+- **Agencies:** foreign, domestic, military and police. Each has loyalty (following funding and legitimacy), competence (following funding) and a rogue share (growing below loyalty 50; purge ×0.25; oversight −1% a week). Funding costs 0.5% of output per agency per level. Effects:
+  - foreign: spy operations ×(0.85 + 0.3 × competence × (1 − rogue));
+  - domestic: counter-intelligence ±;
+  - police: protest chance ×(1.25 − 0.5 × competence);
+  - military: the brief's confidence on satellite reports.
+- **Daily brief:** `S.brief`, built once a game day, or when the tab opens on a new day. It holds threats near the player's ground (live sightings, or satellite and agent reports with their age), the government's standing, low blocs, coup risk, rogue agencies, empty or disloyal posts, protests, an upcoming election, the treasury, and the three most important world stories of the last three days.
+- **Standing orders:** `solvent` (on by default) trims research and development spending when the treasury is below $2B. `defend` (off by default) runs the computer's weekly redeploy on the player's idle land armies.

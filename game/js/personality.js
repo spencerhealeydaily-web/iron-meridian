@@ -59,7 +59,7 @@ export function weeklyPolitics(G) {
     // war weariness: a long war going badly discredits a hawk (outside elections, by protest or palace intrigue)
     if (n.lead.type === 'hawk' && longest > 120 && lost > 0.15 && n.stab < 35 && G.rnd() < 0.08) change(G, i, 'dove', `After ${Math.round(longest)} days of war and heavy losses, the war government falls.`);
     // elections
-    if (n.lead.elect != null && S.t >= n.lead.elect) {
+    if (n.lead.elect != null && S.t >= n.lead.elect && (!n.gov || n.gov.regime === 'democracy')) { // juntas and autocracies hold no real vote
       n.lead.elect = S.t + 24 * 1461;
       const atWar = wars.length > 0; const growth = (S.lastDaily?.[i]?.gdp || 0) > 0;
       const mood = n.stab / 100 + (atWar && lost > 0.1 ? -0.35 : atWar ? 0.1 : 0) + (growth ? 0.05 : 0); // incumbents survive on stability and a good war
