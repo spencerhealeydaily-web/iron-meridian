@@ -10,6 +10,7 @@ import { TECH_BY_ID, techFx } from './data.js';
 import { spaceUp } from './space.js';
 import { addLog, addNews, getB, setB } from './state.js';
 import { spyMult, ciBonus } from './government.js';
+import { personnel, aircraftOf, shipsOf } from './forces.js';
 
 export const OPS = {
   industry: { name: 'Sabotage industry', need: 40, cost: 0.4, base: 0.6, desc: 'Wreck a factory: one level of Industry in a major province' },
@@ -135,4 +136,22 @@ export function spyDaily(G) {
     if (level(G, a, b) < 60) fundNetwork(G, a, b);
     const ks = Object.keys(OPS).filter(k => !opProblem(G, a, b, k)); if (ks.length && G.rnd() < 0.5) runOp(G, a, b, ks[Math.floor(G.rnd() * ks.length)]);
   }
+}
+
+// What the player knows about nation o's forces, without putting them on the map: the forces in sight now, plus
+// the latest satellite and agent reports, as rounded totals with an uncertainty. Shown in the country's panel.
+export function intelEstimate(G, o) {
+  const { S } = G; const P = S.player; const I = updateIntel(G); const live = S.armies.filter(a => a.o === o && seen(G, P, a));
+  const rep = Object.entries(I.at).filter(([id, g]) => g.o === o && !live.some(a => a.id === +id)).map(([, g]) => g);
+  const units = [...live.flatMap(a => a.u), ...rep.flatMap(g => g.u)];
+  if (!units.length) return { known: false, live: 0, reports: 0 };
+  const by = rep.some(g => g.by === 'satellite') ? 'satellite' : rep.some(g => g.by === 'agents') ? 'agents' : 'sight';
+  const age = rep.length ? Math.max(...rep.map(g => S.t - g.t)) : 0;
+  const err = live.length && !rep.length ? 0.05 : by === 'satellite' ? 0.12 : 0.3; // agents' reports are rougher
+  const bias = 1 + (((o * 2654435761 + Math.floor(S.t / 168)) >>> 0) % 1000 / 1000 - 0.5) * err * 2; // a steady misreading, changing weekly
+  const round = x => { const v = x * bias; return v >= 1e5 ? Math.round(v / 1e4) * 1e4 : v >= 1e4 ? Math.round(v / 1e3) * 1e3 : Math.round(v / 100) * 100; };
+  // where they are massed, in words only: the largest groups by region
+  const groups = new Map(); for (const a of live) groups.set(a.loc, (groups.get(a.loc) || 0) + a.u.length); for (const g of rep) groups.set(g.loc, (groups.get(g.loc) || 0) + g.u.length);
+  const top = [...groups.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([loc, k]) => ({ loc, k }));
+  return { known: true, troops: round(personnel(units)), air: Math.round(aircraftOf(units) * bias), ships: Math.round(shipsOf(units) * bias), err, by, age, live: live.length, reports: rep.length, top };
 }

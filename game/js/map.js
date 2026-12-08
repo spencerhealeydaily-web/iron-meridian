@@ -735,7 +735,7 @@ export class MapView {
       });
       if (list.length > 4) { ctx.fillStyle = '#fff'; ctx.font = '600 10px Barlow, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`+${list.length - 4} more`, x, y + (shown.length / 2) * step + 8); }
     }
-    this.drawGhosts(ctx, s);
+    this.ghostRects = []; // heavier fog: reports of forces out of sight are not drawn on the map (see the country's panel)
     if (this.lasso && this.lasso.length > 1) { // the lasso being drawn
       const L = this.lasso; ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]); for (const q of L) ctx.lineTo(q[0], q[1]); ctx.closePath();
       ctx.fillStyle = 'rgba(255,214,90,0.13)'; ctx.fill(); ctx.strokeStyle = 'rgba(20,18,10,0.7)'; ctx.lineWidth = 4; ctx.stroke(); ctx.strokeStyle = '#ffd65a'; ctx.lineWidth = 1.8; ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]);
