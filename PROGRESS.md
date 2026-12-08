@@ -1729,3 +1729,13 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
     and continue the world from the cloud, sign out;
   - API checks (by curl): other players' saves and feed writes are refused, the daily
     limit holds, and cross-site writes are refused.
+
+## 2026-12-08: Session 60, Gemini as the website's AI
+
+- The website's AI proxy now speaks to Google Gemini when `GEMINI_API_KEY` is set (free tier,
+  default model `gemini-3.1-flash-lite`, JSON response mode), and to Claude otherwise.
+- A full upstream quota (HTTP 429) is treated like the daily limit: the game falls back to its
+  built-in AI.
+- DEPLOY.md: Gemini first, and an all-free setup with the Cloudflare and Gemini free limits.
+- Tests: the mock answers both APIs; `tests/web/site.py` passes with Gemini, and Claude
+  still answers through the same route.
