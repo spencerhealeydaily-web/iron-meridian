@@ -9,6 +9,7 @@ import { addLog, addNews } from './state.js';
 import { techFx } from './data.js';
 import { LEADERS } from './personality.js';
 import { crimeStab } from './crime.js';
+import { migrationStab } from './migration.js';
 import { stabBonus, protestMult, wearMult, holdsElections, regimeOf, coupRisk, gov, publicApproval } from './government.js';
 import { winterStab } from './nuclear.js';
 import { devEffects } from './devpath.js';
@@ -37,7 +38,7 @@ export function stabParts(G, i, ctx = {}) {
     ['Refugees', refugeeStrain(G, i).stab], ['World events', eventStab(G, i)],
     ['Default', n.defaulted > S.t ? -10 : 0], ['IMF austerity', n.imf?.until > S.t ? -4 : 0],
     ['Resource economy', devEffects(G, i, { wars: 0, trades: 0, coastal: 0 }).stab],
-    ['Government', stabBonus(G, i)], ['Crime and drugs', crimeStab(G, i)], // legitimacy, and how well the Interior ministry runs things
+    ['Government', stabBonus(G, i)], ['Crime and drugs', crimeStab(G, i)], ['Migration', migrationStab(G, i)], // legitimacy, and how well the Interior ministry runs things
   ].filter(([, v]) => v);
   return { parts, target: Math.max(5, Math.min(100, parts.reduce((t, [, v]) => t + v, 0))) };
 }

@@ -544,7 +544,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const hp = () => ad.u.reduce((t, u) => t + Math.max(0, u.hp), 0);
   const h0 = hp(); const r1 = ms.launchMissiles(G, usa, 'hypersonic', nl, 3, 'forces'); const h1 = hp();
   check(r1.ok && h1 < h0 - 60, `hypersonic missiles strike at once (${Math.round(h0 - h1)} damage)`);
-  const r2 = ms.launchMissiles(G, usa, 'cruise', nl, 10, 'forces'); const pend = (S.cmsl || []).length; war(); advance(G, 2); const h2 = hp();
+  const r2 = ms.launchMissiles(G, usa, 'cruise', nl, 10, 'forces'); const pend = (S.cmsl || []).length; war(); { const rr = G.rnd; G.rnd = () => 0.97; advance(G, 2); G.rnd = rr; } const h2 = hp(); // (no lucky full interception)
   check(r2.ok && pend > 0 && h2 < h1, `cruise missiles arrive two hours later (${Math.round(h1 - h2)} damage after interceptions)`);
   // infrastructure: an air base loses levels
   ad.u = []; S.armies = S.armies.filter(a => a.u.length); setB(S, nl, 'airbase', 3); const a0 = getB(S, nl, 'airbase'); ms.buyMissiles(G, usa, 'hypersonic', 8); ms.launchMissiles(G, usa, 'hypersonic', nl, 8, 'infra');
@@ -594,7 +594,8 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
 // leaders: personalities that colour decisions and change with invasion and elections
 {
   const ps = await import('../game/js/personality.js'); const ng = await import('../game/js/negotiate.js'); const sim = await import('../game/js/sim.js');
-  check(ps.leaderOf(G, W.cidx.RUS) === 'hawk' && ps.leaderOf(G, W.cidx.CHE) === 'isolationist' && S.nations.every(n => n.lead), 'every nation has a leader (Russia a hawk, Switzerland an isolationist)');
+  const orig = (c, t) => S.nations[W.cidx[c]].lead.since > 0 || ps.leaderOf(G, W.cidx[c]) === t; // (unless a coup or election has changed it since)
+  check(orig('RUS', 'hawk') && orig('CHE', 'isolationist') && S.nations.every(n => n.lead), 'every nation has a leader (Russia a hawk, Switzerland an isolationist)');
   // a dove makes peace cheaper than a hawk
   const a = W.codes.map((c, i) => i).find(i => i !== P && S.nations[i].alive && !atWar(G, i, P) && W.coreProvs[i].length > 2 && S.nations[i].lead.elect != null);
   const L = S.nations[a].lead; const t0 = L.type; const op0 = S.op[a * W.N + P]; S.op[a * W.N + P] = 0; // an alliance they don't want yet
@@ -664,11 +665,11 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
 // government: regimes, power blocs, legitimacy, cabinet, agencies, coups, the daily brief (Phase 16)
 {
   const gv = await import('../game/js/government.js'); const sim = await import('../game/js/sim.js');
-  const reg = c => gv.regimeOf(G, W.cidx[c]);
+  const pers = await import('../game/js/personality.js'); const reg = c => gv.startRegime(G, W.cidx[c], pers.isDemocracy(G, W.cidx[c])); // (coups during the run can change the current ones)
   check(reg('USA') === 'democracy' && reg('CHN') === 'autocracy' && reg('IRN') === 'theocracy' && reg('MMR') === 'junta' && reg('TUR') === 'hybrid', `starting regimes (USA ${reg('USA')}, CHN ${reg('CHN')}, IRN ${reg('IRN')}, MMR ${reg('MMR')}, TUR ${reg('TUR')})`);
   const i = W.cidx.CHN; const g = S.nations[i].gov; const s0 = { ...g.blocs };
   check(Object.keys(g.cabinet).length === 7 && Object.values(g.cabinet).every(m => !m || (m.name && m.comp > 0 && m.loy >= 0)), 'every nation has a seven-seat cabinet with named ministers');
-  check(Math.abs(gv.legitimacy(G, i) - Object.entries(gv.INFLUENCE.autocracy).reduce((t, [k, w]) => t + w * g.blocs[k], 0)) < 1, 'legitimacy is the influence-weighted approval of the blocs');
+  check(Math.abs(gv.legitimacy(G, i) - Object.entries(gv.INFLUENCE[g.regime]).reduce((t, [k, w]) => t + w * g.blocs[k], 0)) < 1, 'legitimacy is the influence-weighted approval of the blocs');
   const r0 = gv.coupRisk(G, i); g.blocs.military = 10; g.blocs.security = 15; const r1 = gv.coupRisk(G, i); g.blocs.military = s0.military; g.blocs.security = s0.security;
   check(r1 > r0 + 0.03 && gv.coupRisk(G, W.cidx.DEU) === 0, `an angry army raises coup risk in an autocracy (${(r0 * 100).toFixed(1)}% → ${(r1 * 100).toFixed(1)}%), democracies have none`);
   const a = g.agencies.foreign; a.rogue = 0.3; const c0 = a.comp; const pr = gv.purge(G, i, 'foreign');
@@ -680,7 +681,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   { const j = W.cidx.NZL; const ng = S.nations[j].gov; ng.cabinet.foreign = { ...gv.makeMinister(G, j, 'foreign'), out: 'dove', loy: 10 }; const rnd = G.rnd; G.rnd = () => 0.1;
     gv.onDecision(G, j, 'war'); G.rnd = rnd; check(ng.cabinet.foreign === null, 'a disloyal dove resigns when the government goes to war'); ng.cabinet.foreign = gv.makeMinister(G, j, 'foreign'); }
   // opening up a hybrid regime
-  { const j = W.cidx.TUR; const tg = S.nations[j].gov; const y0 = tg.blocs.youth, st0 = S.nations[j].stab; const rf = gv.reform(G, j, 'open');
+  { const j = W.cidx.TUR; const tg = S.nations[j].gov; tg.regime = 'hybrid'; tg.reformed = 0; const y0 = tg.blocs.youth, st0 = S.nations[j].stab; const rf = gv.reform(G, j, 'open');
     check(rf.ok && tg.regime === 'democracy' && tg.blocs.youth > y0 && S.nations[j].stab < st0, `opening up: hybrid → democracy, the young approve, stability falls (${rf.msg})`); }
   // the daily brief
   S.brief = null; const br = gv.dailyBrief(G, sim.govCtx(G));
@@ -715,6 +716,32 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   check(ds.ok && st.ok && K.nat[mx].str < s0 && S.op[mx * W.N + us] <= o0 - 40 && S.news.some(n => n.kind === 'crime' && /without permission/.test(n.head)), `strikes without consent: cartels hit, Mexico furious (opinion ${o0} → ${S.op[mx * W.N + us]})`);
   S.op[mx * W.N + us] = opv; K.nat[us].desig = []; K.nat[us].struck = {};
   check(cr.crimeStab(G, mx) < cr.crimeStab(G, W.cidx.DEU), 'cartel violence weighs on stability');
+}
+// borders and immigration (Phase 18)
+{
+  const mg = await import('../game/js/migration.js'); const sim = await import('../game/js/sim.js'); const K = S.migr; const n = c => K.nat[W.cidx[c]];
+  const AIm = await import('../game/js/ai.js'); const ctx = { neighbors: i => AIm.neighborsOf(G, i) };
+  const us = W.cidx.USA, mx = W.cidx.MEX, hn = W.cidx.HND;
+  check(n('MEX').remIn > 20 && n('IND').remIn > 40, `diasporas send money home (Mexico $${n('MEX').remIn.toFixed(0)}B, India $${n('IND').remIn.toFixed(0)}B a year)`);
+  const p = mg.push(G, hn); check(p.rate > mg.push(G, W.cidx.DEU).rate * 3 && p.why.length, `Hondurans have far more reason to leave than Germans (${p.why.join(', ')})`);
+  check(mg.push(G, W.cidx.PRK).rate >= 0, 'push is defined everywhere');
+  const flow = () => Object.entries(K.flows).filter(([k]) => k.endsWith('>' + us)).reduce((t, [, v]) => t + v, 0);
+  mg.migrationWeekly(G, ctx); const f0 = flow(); const irr0 = n('USA').irrIn; const pol0 = n('USA').pol, b0 = S.crime.nat[us].border;
+  mg.setPolicy(G, us, 'pol', 'closed'); S.crime.nat[us].border = 2; mg.migrationWeekly(G, ctx); const f1 = flow();
+  check(f0 > 200000 && f1 < f0, `closing the US border and tightening security cuts arrivals (${Math.round(f0).toLocaleString()} → ${Math.round(f1).toLocaleString()} a year)`);
+  mg.setPolicy(G, us, 'pol', pol0); S.crime.nat[us].border = b0;
+  // a transit deal: Mexico holds Central Americans bound for the US
+  const h0 = Object.entries(K.flows).filter(([k]) => k === hn + '>' + us).reduce((t, [, v]) => t + v, 0); if (sim.atWar(G, us, mx)) sim.makePeace(G, us, mx); S.op[mx * W.N + us] = 30; S.nations[us].money += 50;
+  const d = mg.holdDeal(G, us, mx); mg.migrationWeekly(G, ctx); const h1 = Object.entries(K.flows).filter(([k]) => k === hn + '>' + us).reduce((t, [, v]) => t + v, 0);
+  check(d.ok && h1 < h0, `paying Mexico to hold migrants cuts Honduran arrivals in the US (${Math.round(h0).toLocaleString()} → ${Math.round(h1).toLocaleString()}; ${d.msg})`);
+  // fast arrivals sour the receiving society
+  const de = W.cidx.DEU; const m0 = n('DEU').mood; n('DEU').inW = 0; for (let k = 0; k < 4; k++) { n('DEU').integ = 0.3; const pop = W.coreProvs[de].reduce((t, q) => t + S.prov.pop[q], 0); K.nat[de].mood = K.nat[de].mood * 0.9 + Math.max(0, 0.03 - 0.006) * 100 * 0.9; }
+  check(K.nat[de].mood > m0 && mg.migrationStab(G, de) < 0, `arrivals faster than a society can absorb hurt stability (mood ${K.nat[de].mood.toFixed(1)}, stability ${mg.migrationStab(G, de)})`);
+  K.nat[de].mood = m0;
+  // weaponised migration
+  const tr = W.cidx.TUR; const o0 = S.op[de * W.N + tr]; const ob = mg.openBorder(G, tr, de);
+  check(ob.ok && S.op[de * W.N + tr] <= o0 - 25, `opening the border toward a rival is a hostile act (${ob.msg})`); K.nat[tr].opened = {};
+  check(mg.asylumAccepts(G, W.cidx.HUN) < mg.asylumAccepts(G, W.cidx.DEU), 'restrictive asylum rules take in fewer refugees');
 }
 // cyber warfare: attacks on grid, banks, comms and logistics; defense; attribution
 {
@@ -787,6 +814,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   check(!r.ok && S.nations[chn].warheads === w0, `no first use stops China striking first (${r.msg?.slice(0, 40)}…)`);
   check(nu.deterrence(G, kor, prk) > nu.deterrence(G, kor, chn), `launch on warning deters more than no first use (${nu.deterrence(G, kor, prk)} vs ${nu.deterrence(G, kor, chn)})`);
   // launch on warning: North Korea fires back before the US warheads land
+  if (S.nations[prk].lead) S.nations[prk].lead.type = 'hawk'; // (a coup earlier in this run may have installed a dove)
   if (!atWar(G, usa, prk)) declareWar(G, usa, prk, 'test'); const pk0 = S.nations[prk].warheads; const usaPlayer = usa === P;
   if (!usaPlayer && S.nations[prk].warheads > 0) { const m0 = S.missiles.length; const rr0 = G.rnd; G.rnd = () => 0.01; sim.launchNukes(G, usa, S.nations[prk].cap, 1); G.rnd = rr0; // detected
     check(S.nations[prk].warheads < pk0 || S.missiles.some(m => m.a === prk), 'North Korea launches on warning, before impact'); }

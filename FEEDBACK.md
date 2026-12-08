@@ -66,3 +66,9 @@ Two US runs: one where Mexico's cartels are left unchecked for a year, then one 
 - Do overdose deaths and political anger feel right?
 - Is the sovereignty crisis with Mexico proportionate?
 - Do Mexican and Colombian runs give enough to do against the cartels?
+
+## Playtest suggested: Statecraft Phase 18 (borders and immigration)
+A Germany run through a large refugee wave (start a war next door, or let Turkey open its border). Questions:
+- Does the mood shift feel earned?
+- Do the transit deal and resettlement choices matter?
+- Are a Mexican or Indian diaspora's remittances noticeable?

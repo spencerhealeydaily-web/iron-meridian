@@ -230,6 +230,10 @@ export class MapView {
         if (!Number.isFinite(sm.cost[p]) || lv <= 0) return '#c9c7c2';
         const h = Math.round(lv * 120); return `hsl(${h} 62% ${58 - lv * 8}%)`; // red → amber → green
       }
+      case 'migration': { // net migration: blue where people arrive, orange where they leave
+        const pop = Math.max(1, W.coreProvs[o]?.reduce((t, q) => t + S.prov.pop[q], 0) || 1); const r = (S.mig?.[o] || 0) * 52 / pop * 100; // % of the population a year
+        const v = Math.max(-1, Math.min(1, r / 0.6)); return v >= 0 ? `hsl(205 ${25 + v * 50}% ${80 - v * 35}%)` : `hsl(28 ${25 - v * 55}% ${80 + v * 28}%)`;
+      }
       case 'crime': { // organised crime: pale where it's weak, deep red where cartels run things
         const v = provCrime(this.G, p) / 100; return `hsl(${Math.round(45 - v * 45)} ${30 + v * 55}% ${82 - v * 42}%)`;
       }
@@ -305,6 +309,20 @@ export class MapView {
     ctx.strokeStyle = '#e2473a'; ctx.lineWidth = 2.6 / k; ctx.setLineDash([6 / k, 4 / k]); ctx.stroke(this.bFront); ctx.setLineDash([]);
   }
 
+  // migration map mode: the biggest flows of people as arcs between capitals
+  drawMigrationFlows(ctx) {
+    const { S, W } = this.G; const F = S.migr?.flows; if (!F) return; const top = Object.entries(F).sort((a, b) => b[1] - a[1]).slice(0, 24); if (!top.length) return; const mx = top[0][1];
+    ctx.save(); ctx.lineCap = 'round';
+    for (const [k, v] of top) {
+      const [a, b] = k.split('>').map(Number); const pa = S.nations[a]?.cap, pb = S.nations[b]?.cap; if (pa == null || pb == null) continue;
+      const [x0, y0] = this.toScreen(W.provinces[pa].x, W.provinces[pa].y), [x1, y1] = this.toScreen(W.provinces[pb].x, W.provinces[pb].y);
+      const mxp = (x0 + x1) / 2 - (y1 - y0) * 0.2, myp = (y0 + y1) / 2 + (x1 - x0) * 0.2; const w = 1.2 + 5 * Math.sqrt(v / mx);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mxp, myp, x1, y1); ctx.strokeStyle = 'rgba(10,20,30,0.5)'; ctx.lineWidth = w + 2.5; ctx.stroke();
+      ctx.strokeStyle = 'rgba(120,190,255,0.9)'; ctx.lineWidth = w; ctx.setLineDash([w * 2, w * 1.5]); ctx.lineDashOffset = -performance.now() / 50; ctx.stroke(); ctx.setLineDash([]);
+      const ang = Math.atan2(y1 - myp, x1 - mxp); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - Math.cos(ang - 0.45) * (w * 2.5 + 6), y1 - Math.sin(ang - 0.45) * (w * 2.5 + 6)); ctx.lineTo(x1 - Math.cos(ang + 0.45) * (w * 2.5 + 6), y1 - Math.sin(ang + 0.45) * (w * 2.5 + 6)); ctx.closePath(); ctx.fillStyle = 'rgba(150,205,255,0.95)'; ctx.fill();
+    }
+    ctx.restore(); this.dirty = true;
+  }
   // crime map mode: the drug corridors, thick where much gets through, redder where much is seized
   drawDrugRoutes(ctx) {
     const { S, W } = this.G; const K = S.crime; if (!K) return; const cap = c => { const i = W.cidx[c]; const p = i != null ? S.nations[i]?.cap : null; return p != null ? this.toScreen(W.provinces[p].x, W.provinces[p].y) : null; };
@@ -445,6 +463,7 @@ export class MapView {
     this.drawFloats(ctx, now);
     this.drawPreview(ctx);
     if (this.mode === 'crime') this.drawDrugRoutes(ctx);
+    if (this.mode === 'migration') this.drawMigrationFlows(ctx);
     ctx.setTransform(d, 0, 0, d, 0, 0);
     this.drawFx(ctx);
   }
