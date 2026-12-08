@@ -109,7 +109,7 @@ function silhouette(ctx, t, P, u) {
   const L = (pts, close = true) => { ctx.beginPath(); pts.forEach(([x, y], i) => { const [a, b] = P(x, y); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); if (close) ctx.closePath(); };
   const C = (x, y, r) => { const [a, b] = P(x, y); ctx.beginPath(); ctx.arc(a, b, r * u, 0, Math.PI * 2); };
   const R = (x, y, w, h, rr = 0.08) => { const [a, b] = P(x, y); ctx.beginPath(); ctx.roundRect(a, b, w * u, h * u, rr * u); };
-  const line = (x0, y0, x1, y1, w) => { const [a, b] = P(x0, y0), [c, d] = P(x1, y1); ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.lineWidth = w * u; ctx.stroke(); };
+  const line = (x0, y0, x1, y1, w) => { const [a, b] = P(x0, y0), [c, d] = P(x1, y1); ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.lineWidth = w * u * 1.35; ctx.stroke(); };
   const fill = () => ctx.fill();
   const plane = (span, sweep, len, k = 1) => { L([[0, -len], [0.09 * k, -len + 0.2], [0.09 * k, -0.08], [span, sweep], [span, sweep + 0.12], [0.09 * k, 0.12], [0.07 * k, len - 0.12], [0.3 * k, len], [-0.3 * k, len], [-0.07 * k, len - 0.12], [-0.09 * k, 0.12], [-span, sweep + 0.12], [-span, sweep], [-0.09 * k, -0.08], [-0.09 * k, -len + 0.2]]); fill(); };
   switch (t) {
@@ -117,7 +117,8 @@ function silhouette(ctx, t, P, u) {
       C(0, 0.02, 0.2); fill(); // head
       L([[-0.62, 0.68], [-0.5, 0.36], [-0.22, 0.24], [0.22, 0.24], [0.5, 0.36], [0.62, 0.68]]); fill(); // shoulders
       if (t === 'militia') { L([[-0.3, -0.12], [0.3, -0.12], [0.34, -0.02], [-0.34, -0.02]]); fill(); R(-0.2, -0.3, 0.4, 0.2, 0.06); fill(); } // cap
-      else if (t === 'sof') { L([[-0.34, -0.08], [-0.24, -0.3], [0.2, -0.34], [0.36, -0.14], [0.3, -0.06]]); fill(); } // beret
+      else if (t === 'sof') { L([[-0.34, -0.08], [-0.24, -0.3], [0.2, -0.34], [0.36, -0.14], [0.3, -0.06]]); fill(); // beret, and a dagger instead of a rifle
+        ctx.fillStyle = INK; const st = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.08 : 0.19, a = -Math.PI / 2 + i * Math.PI / 5; st.push([r * Math.cos(a), 0.47 + r * Math.sin(a)]); } L(st); fill(); ctx.fillStyle = CREAM; }
       else { const [a, b] = P(0, -0.06); ctx.beginPath(); ctx.ellipse(a, b, 0.42 * u, 0.3 * u, 0, Math.PI, 0); ctx.closePath(); fill(); L([[-0.5, -0.08], [0.5, -0.08], [0.46, 0.0], [-0.46, 0.0]]); fill(); } // helmet
       line(0.62, 0.66, 0.9, -0.58, 0.09); // rifle
       break;
@@ -175,16 +176,25 @@ function shade(hex, f) { // lighten (f > 0) or darken (f < 0) a hex or hsl() col
   const t = f > 0 ? 255 : 0, a = Math.abs(f); return `rgb(${Math.round(r + (t - r) * a)},${Math.round(g + (t - g) * a)},${Math.round(b + (t - b) * a)})`;
 }
 // opts: { aff: you|friend|ally|hostile|neutral|other, type, s (half-height px), color, sel }
+// The plate's shape tells the domain at a glance: land units on a square-cornered plate, aircraft on a plate
+// with a pointed nose, ships on a plate with a rounded hull. The silhouette fills most of the plate.
+const DOMAIN = { fighter: 'air', bomber: 'air', drone: 'air', swarm: 'air', loiter: 'air', heli: 'air', navy: 'sea', carrier: 'sea', sub: 'sea' };
+function platePath(ctx, dom, x0, y0, w, h, s) {
+  ctx.beginPath();
+  if (dom === 'air') { const n = h * 0.42; ctx.moveTo(x0 + s * 0.3, y0); ctx.lineTo(x0 + w - n, y0); ctx.lineTo(x0 + w, y0 + h / 2); ctx.lineTo(x0 + w - n, y0 + h); ctx.lineTo(x0 + s * 0.3, y0 + h); ctx.quadraticCurveTo(x0, y0 + h, x0, y0 + h - s * 0.3); ctx.lineTo(x0, y0 + s * 0.3); ctx.quadraticCurveTo(x0, y0, x0 + s * 0.3, y0); ctx.closePath(); }
+  else if (dom === 'sea') { const r = h * 0.5; ctx.moveTo(x0, y0); ctx.lineTo(x0 + w, y0); ctx.lineTo(x0 + w, y0 + h - r); ctx.quadraticCurveTo(x0 + w, y0 + h, x0 + w - r * 1.4, y0 + h); ctx.lineTo(x0 + r * 1.4, y0 + h); ctx.quadraticCurveTo(x0, y0 + h, x0, y0 + h - r); ctx.closePath(); }
+  else ctx.roundRect(x0, y0, w, h, s * 0.18);
+}
 export function drawToken(ctx, cx, cy, o) {
-  const s = o.s || 9; const w = s * 3.1, h = s * 2.2, x0 = cx - w / 2, y0 = cy - h / 2; const col = o.color || '#777';
+  const s = o.s || 9; const w = s * 3.1, h = s * 2.2, x0 = cx - w / 2, y0 = cy - h / 2; const col = o.color || '#777'; const dom = DOMAIN[o.type] || 'land';
   ctx.save();
-  ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.roundRect(x0 + 1.5, y0 + 2.5, w, h, s * 0.45); ctx.fill(); // drop shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.45)'; platePath(ctx, dom, x0 + 1.5, y0 + 2.5, w, h, s); ctx.fill(); // drop shadow
   if (o.sel) { ctx.shadowColor = '#ffd24a'; ctx.shadowBlur = 10; }
   const g = ctx.createLinearGradient(0, y0, 0, y0 + h); g.addColorStop(0, shade(col, 0.22)); g.addColorStop(0.55, col); g.addColorStop(1, shade(col, -0.38));
-  ctx.beginPath(); ctx.roundRect(x0, y0, w, h, s * 0.45); ctx.fillStyle = g; ctx.fill(); ctx.shadowBlur = 0;
+  platePath(ctx, dom, x0, y0, w, h, s); ctx.fillStyle = g; ctx.fill(); ctx.shadowBlur = 0;
   ctx.lineWidth = o.sel ? 2.6 : Math.max(1.6, s * 0.2); ctx.strokeStyle = o.sel ? '#ffd24a' : (RIM[o.aff] || RIM.other); ctx.stroke();
-  ctx.beginPath(); ctx.roundRect(x0 + 2, y0 + 2, w - 4, h - 4, s * 0.35); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.stroke(); // bevel
-  const u = s * 0.92; const P = (x, y) => [cx + x * u * 1.2, cy + y * u * 1.2];
+  const u = s; const K = dom === 'land' ? 1.55 : 1.45; const P = (x, y) => [cx - (dom === 'air' ? s * 0.14 : 0) + x * u * K, cy + y * u * K - (dom === 'sea' ? s * 0.12 : 0)];
+  platePath(ctx, dom, x0 + 1, y0 + 1, w - 2, h - 2, s); ctx.clip(); // keep the silhouette inside the plate
   ctx.save(); ctx.translate(0.8, 1); ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineCap = 'round'; silhouette(ctx, o.type, P, u); ctx.restore(); // silhouette shadow
   ctx.fillStyle = CREAM; ctx.strokeStyle = CREAM; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; silhouette(ctx, o.type, P, u);
   ctx.restore();

@@ -641,6 +641,17 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   sp.fundNetwork(G, v, t); sp.fundNetwork(G, v, t); const l0 = sp.level(G, v, t); for (let d = 0; d < 8; d++) advance(G, 24);
   check(sp.level(G, v, t) > l0, `funding grows a spy network (${l0.toFixed(1)} → ${sp.level(G, v, t).toFixed(1)})`);
   S.spy.net[v + ':' + t] = 70; check(sp.seen(G, v, far) && sp.knowsArsenal(G, v, t), 'a network of 70 reveals their armies and arsenal');
+  // fog of war for the player: satellites take snapshots, they are not a live feed
+  { const P = S.player; const foe = S.armies.find(a => a.o !== P && !G.allied(a.o, P) && !sp.seen(G, P, a) && sp.level(G, P, a.o) < 20);
+    const hadSat = S.nations[P].techs.includes('sat1'); if (!hadSat) S.nations[P].techs.push('sat1'); G.techSet?.(P);
+    G.intel = null; const I = sp.updateIntel(G); const gh = sp.ghosts(G);
+    check(foe && !sp.seen(G, P, foe), 'fog: a far foreign army is hidden from the player');
+    check(!G.hasT(P, 'sat1') || gh.some(g => g.id === foe.id && g.by === 'satellite'), `fog: a satellite pass leaves a last-seen marker (${gh.length} reports)`);
+    const t0 = I.at[foe.id]?.t; advance(G, 6); sp.updateIntel(G);
+    check(!G.hasT(P, 'sat1') || I.at[foe.id]?.t === t0 || !I.at[foe.id], 'fog: no new photo before the next daily pass');
+    for (const g of Object.values(I.at)) g.t -= 100; I.last = null; sp.updateIntel(G);
+    check(Object.values(I.at).every(g => S.t - g.t <= 72), 'fog: reports older than three days are forgotten');
+    if (!hadSat) S.nations[P].techs.splice(S.nations[P].techs.indexOf('sat1'), 1); }
   // operations: force a success, then a failure that gets uncovered
   const r0 = G.rnd; const tn = S.nations[t], vn = S.nations[v]; vn.money += 10; const oil0 = tn.oil;
   G.rnd = () => 0.01; let r = sp.runOp(G, v, t, 'fuel'); G.rnd = () => 0.99; // success, not exposed
@@ -661,8 +672,8 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   check(r1.traced && S.news.some(n => n.kind === 'cyber'), 'a traced attack makes the news');
   check(cy.attackProblem(G, a, b, 'grid'), `the same attack can't be repeated at once (${cy.attackProblem(G, a, b, 'grid')})`);
   const d0 = cy.defense(G, b); S.nations[b].money += 5; cy.fundDefense(G, b); check(cy.defense(G, b) > d0, 'funding raises cyber defense');
-  for (let d = 0; d < 6; d++) advance(G, 24);
-  check(!cy.effectsOn(G, b).some(f => f.a === a), 'cyber damage wears off after a few days');
+  const tHit = S.t; for (let d = 0; d < 6; d++) advance(G, 24);
+  check(!cy.effectsOn(G, b).some(f => f.a === a && f.t <= tHit), 'cyber damage wears off after a few days'); // (the AI may have struck again since)
 }
 // internal politics: war weariness, protests, the player's elections, coups
 {

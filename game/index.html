@@ -277,6 +277,22 @@ input[type=range]{accent-color:var(--brass)}
 .news{border-bottom-color:#3d3a2e}.pill.realtag{background:#7a2f26;border-color:#c8463a;color:#fff;font-size:10px;letter-spacing:.06em;text-transform:uppercase;padding:0 6px}.news a{color:var(--brass)}.news.bloc b{color:#7fa8e8}
 #legend i{border-color:rgba(0,0,0,.4)}
 @media (max-width:760px){#side::before,#drawer::before{background:rgba(214,171,78,.45)}}
+/* ---- research by category (Call of War style) ---- */
+.rtabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:10px 0 8px}@media (max-width:760px){.rtabs{grid-template-columns:repeat(2,1fr)}}
+@media (min-width:761px){#drawer.wide{width:min(860px,calc(100vw - 110px))}}
+.rtab{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:6px 8px;background:linear-gradient(180deg,#3a3b31,#27281f);border:1px solid #4b4737;border-radius:4px;color:var(--mute);text-align:left}
+.rtab b{font:600 13px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.03em;color:var(--ink)}.rtab small{font-size:11px}
+.rtab.on{background:linear-gradient(180deg,#e0b65c,#b18834);border-color:#e9c776}.rtab.on b,.rtab.on small{color:#1d1a10}
+.rtab .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--brass);vertical-align:middle;margin-left:2px}.rtab.on .dot{background:#1d1a10}
+.rgrid{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;align-items:flex-start}
+.rcol{flex:0 0 190px;display:flex;flex-direction:column;gap:6px}
+.rtier{font:600 12px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--brass);border-bottom:1px solid #4b4737;padding-bottom:3px}
+.rcard{display:flex;flex-direction:column;gap:3px;padding:8px;border-radius:5px;background:#24251e;border:1px solid #4b4737}
+.rcard b{font-size:13px;line-height:1.2}.rcard small{font-size:11px;color:var(--mute);line-height:1.3}.rcard small.need{color:#d98b7a}
+.rcard button{margin-top:3px;min-height:28px;font-size:12px}
+.rcard.own{background:#26301f;border-color:#5f8a4a}.rcard.own .rdone{font-size:12px;color:var(--green);font-weight:700}
+.rcard.buy{border-color:var(--brass);box-shadow:0 0 0 1px rgba(214,171,78,.35)}
+.rcard.lock{opacity:.55}
 /* ---- Call of War-style unit panel, order bar and lasso ---- */
 @media (min-width:761px){#side.unitpanel{top:auto;bottom:58px;width:380px;max-height:min(64vh,600px)}}
 #side .orders{display:flex;gap:4px;margin:10px 0 4px;padding:5px;background:linear-gradient(180deg,#1f201a,#2b2c24);border:1px solid #4b4737;border-radius:6px}

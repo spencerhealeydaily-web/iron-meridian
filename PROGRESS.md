@@ -1758,3 +1758,29 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - **Tests:** new `tests/ui/cow_controls.py` (select, pan, lasso, Shift-click, attack preview,
   Attack mode); `move_preview.py` now selects and right-clicks; `mobile.py` closes the province
   sheet that its double tap opened before tapping an army (it had been covering it).
+
+## 2026-12-08: Session 62, v0.63 fog of war, routes, clearer tokens, research categories; Statecraft roadmap
+
+- **Fog of war** (spy.js "Fog of war"): live sight only in and next to your ground and forces
+  (drones two provinces out, air-mission target areas), through allies, and where your spy
+  network is 40+. Recon Satellites photograph foreign forces once a game day (the Military
+  Space Constellation every 6 hours); networks of 20+ report daily. Reports become faded
+  "last seen" markers with their age, forgotten after three days or when your own eyes see the
+  place empty. Battles show only where you can see or fight. Province panels list only forces
+  you can see. Intel reports are kept off the save (the next pass after loading refills them).
+- **Routes between provinces** once zoomed in, as in Call of War: pale roads where vehicles
+  pass, red dotted tracks where only foot troops can, nodes at province centres.
+- **Tokens:** plate shape by domain (square land, pointed-nose air, rounded-hull sea), larger
+  silhouettes clipped to the plate, a star for special forces.
+- **Research by category,** as in Call of War: ten tabs (Infantry, Armor, Artillery & Air
+  Defense, Air, Naval, Engineering, Secret Weapons, Intelligence & Cyber, Economy, Society),
+  tier columns, cards, a dot on tabs with something affordable; a wider drawer. Full tree
+  and List views remain.
+- **Handbook** updated for all of it.
+- **Statecraft roadmap** (ROADMAP_STATECRAFT.md, Phases 16–25): government and agency
+  loyalty, crime and cartels, immigration, laws, society and religion, media and propaganda,
+  untrustworthy intelligence and false flags, regime change without annexation, terrorism,
+  deeper economy, plus further ideas.
+- **Tests:** sim fog checks (hidden, satellite marker, no early re-photo, expiry); the cyber
+  expiry check now ignores new AI attacks; new `tests/ui/research_cats.py`; `tech_tree.py`
+  opens the full tree.

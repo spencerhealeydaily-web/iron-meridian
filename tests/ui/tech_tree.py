@@ -12,6 +12,7 @@ async def main():
         await pg.goto('http://localhost:8765/'); await pg.wait_for_selector('[data-act=start]', timeout=60000)
         await pg.click('[data-c=USA]'); await pg.click('[data-act=start]'); await pg.wait_for_timeout(1000)
         await pg.evaluate("() => { const {G} = window.__im; G.S.nations[G.S.player].rp = 500; }")
+        await pg.evaluate("() => { window.__im.ui._rv = 'tree'; }")
         await pg.click('#dock [data-tab=research]'); await pg.wait_for_timeout(400)
         nodes = await pg.evaluate("() => [document.querySelectorAll('#techtree .tn').length, document.querySelectorAll('#techtree .tn.buy').length, document.querySelectorAll('#techtree .te').length]")
         box = await pg.evaluate("() => { const r = document.querySelector('#techtree').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }")

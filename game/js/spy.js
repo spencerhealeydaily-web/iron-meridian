@@ -1,8 +1,8 @@
 // Espionage (no DOM; runs in Node). DESIGN.md "Espionage".
 // Each nation can build a spy network inside another (0..100). Networks grow while funded, decay slowly,
 // and are worn down by the target's counterintelligence. They bring:
-//  - intel: with a network of 40+ (or Recon Satellites) you see that nation's armies anywhere; otherwise you
-//    see only forces near your own ground and armies. With 30+ you know its arsenal (warheads, missiles)
+//  - intel: with a network of 40+ you see that nation's armies anywhere, live; with 20+ you get a daily report of
+//    where they are. With 30+ you know its arsenal (warheads, missiles). See "Fog of war" below
 //  - operations: sabotage industry, fuel depots or morale, or steal technology. Each one can fail, and a
 //    failed operation can be uncovered: the plot becomes public, opinion collapses, and the network is rolled up
 // Counterintelligence (Cyber Defense research and funding) slows hostile networks and uncovers their plots.
@@ -25,19 +25,52 @@ export const level = (G, a, b) => net(G).net[key(a, b)] || 0;
 // counterintelligence 0..1: research plus funded effort
 export function ci(G, b) { return Math.min(0.8, 0.12 + (G.hasT(b, 'cyber1') ? 0.15 : 0) + (G.hasT(b, 'cyber2') ? 0.05 : 0) + (net(G).ci[b] || 0) / 200); }
 
-// can `viewer` see army `a` in detail?
+// ---- Fog of war ----
+// Live sight: your own ground and the provinces your forces stand in, plus their neighbours; drones (in an
+// army) and air missions see two provinces out; allies share what they see; and a spy network of 40+ in a
+// nation shows its forces anywhere. Satellites are not a live feed: Recon Satellites photograph foreign forces
+// once a game day (a Military Space Constellation every 6 game hours), and a spy network of 20+ reports once a
+// day. Those reports leave "last seen" markers that age and fade. Everything else is hidden.
+const EYES = ['drone', 'swarm', 'loiter'];
 let vis = null;
-export function seen(G, viewer, a) {
-  const { S, W } = G; if (a.o === viewer || G.allied(a.o, viewer)) return true;
-  if (((G.hasT(viewer, 'sat1') || G.hasT(viewer, 'space1')) && spaceUp(G, viewer)) || level(G, viewer, a.o) >= 40) return true; // eyes in orbit (unless shot down)
-  if (!vis || vis.t !== S.t || vis.v !== viewer) { // provinces we watch: our ground, our armies, and their neighbours
-    const set = new Set(); const add = p => { set.add(p); if (p < W.P) for (const q of W.provinces[p].nb) set.add(q); };
-    for (let p = 0; p < W.P; p++) if (S.prov.o[p] === viewer) add(p);
-    for (const x of S.armies) if (x.o === viewer) add(x.loc);
-    vis = { t: S.t, v: viewer, set };
-  }
-  return vis.set.has(a.loc);
+export function sightSet(G, viewer) {
+  const { S, W } = G; if (vis && vis.t === S.t && vis.v === viewer && vis.n === S.armies.length) return vis.set;
+  const set = new Set(); const ring = (p, r) => { set.add(p); if (r <= 0) return; for (const e of W.edges[p] || []) { set.add(e.to); if (r > 1) for (const f of W.edges[e.to] || []) set.add(f.to); } };
+  const friend = o => o === viewer || G.allied(o, viewer);
+  for (let p = 0; p < W.P; p++) { const o = S.prov.o[p]; if (o != null && friend(o)) ring(p, 1); }
+  for (const x of S.armies) if (friend(x.o)) { ring(x.loc, x.u.some(u => EYES.includes(u.t)) ? 2 : 1); if (x.path?.length) set.add(x.path[0]); if (x.mis) ring(x.mis.p, 1); }
+  vis = { t: S.t, v: viewer, n: S.armies.length, set }; return set;
 }
+export const inSight = (G, viewer, p) => sightSet(G, viewer).has(p);
+// can `viewer` see army `a` right now?
+export function seen(G, viewer, a) {
+  if (a.o === viewer || G.allied(a.o, viewer)) return true;
+  if (level(G, viewer, a.o) >= 40) return true;
+  const set = sightSet(G, viewer); return set.has(a.loc) || (a.path?.length > 0 && set.has(a.path[0]));
+}
+// satellite and spy reports: last-known positions of forces out of sight (kept for the player only)
+export const SAT_EVERY = G => G.hasT(G.S.player, 'space1') ? 6 : 24;
+export function updateIntel(G) {
+  const { S } = G; const P = S.player; const I = (G.intel ||= { sat: -1, spy: -1, at: {} }); // not saved: the next pass after loading refills it
+  if (I.last === S.t) return I; I.last = S.t;
+  const sats = G.hasT(P, 'sat1') && spaceUp(G, P); const every = SAT_EVERY(G);
+  const satPass = sats && Math.floor(S.t / every) !== I.sat; if (satPass) I.sat = Math.floor(S.t / every);
+  const spyPass = Math.floor(S.t / 24) !== I.spy; if (spyPass) I.spy = Math.floor(S.t / 24);
+  const live = new Set();
+  for (const a of S.armies) {
+    if (a.o === P || G.allied(a.o, P)) continue;
+    const vis = seen(G, P, a); if (vis) live.add(a.id);
+    if (vis || satPass || (spyPass && level(G, P, a.o) >= 20)) I.at[a.id] = { o: a.o, loc: a.loc, u: a.u.map(u => ({ t: u.t, hp: u.hp })), t: S.t, by: vis ? 'sight' : satPass ? 'satellite' : 'agents' };
+  }
+  const set = sightSet(G, P);
+  for (const [id, g] of Object.entries(I.at)) { // forget reports that are old, or that our own eyes now contradict
+    if (live.has(+id)) continue;
+    if (S.t - g.t > 72 || set.has(g.loc)) delete I.at[id]; // gone from where we're looking, or three days stale
+  }
+  return I;
+}
+// last-known reports of forces not in sight now: [{ id, o, loc, u, t, by }]
+export function ghosts(G) { const I = updateIntel(G); const now = new Set(G.S.armies.filter(a => seen(G, G.S.player, a)).map(a => a.id)); return Object.entries(I.at).filter(([id]) => !now.has(+id)).map(([id, g]) => ({ id: +id, ...g })); }
 export const knowsArsenal = (G, viewer, o) => o === viewer || (G.hasT(viewer, 'sat1') && spaceUp(G, viewer)) || level(G, viewer, o) >= 30;
 
 export function fundProblem(G, a, b) { if (a === b) return 'That is you'; if (G.S.nations[a].money < NET_COST) return `Needs $${NET_COST}B`; if (level(G, a, b) >= 100) return 'The network is as large as it can get'; return null; }

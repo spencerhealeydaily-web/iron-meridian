@@ -302,6 +302,13 @@ below. See AGENT_INSTRUCTIONS.md "Two editions".
 - [ ] Final citizens balance pass and bug bash (extend the fuzzer and the UI sweep to
       characters, companies and cases)
 
+## Statecraft (Phases 16–25)
+
+Governing the country, not only fighting: crime and cartels, immigration, laws, society and religion,
+media and propaganda, intelligence you can't fully trust (including false flags), regime change without
+annexation, terrorism, and a deeper economy. The full plan is in [ROADMAP_STATECRAFT.md](ROADMAP_STATECRAFT.md).
+Not started; it applies to both editions.
+
 ## Ongoing (do between phases)
 - [x] Balance pass: run headless simulations and tune unit stats, economy, and AI aggression
 - [x] Bug bash from FEEDBACK.md

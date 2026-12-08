@@ -93,6 +93,29 @@ const RES_ICON = {
   Stability: svgURL("<path d='M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z' fill='#3b78d8' stroke='#0d1f3d'/><path d='M12 4.3l5.8 2.2v4.6c0 3.7-2.4 6.8-5.8 8.5z' fill='#6fa0ec'/><path d='M8 12l3 3 5-6' stroke='#fff' stroke-width='1.8' fill='none' stroke-linecap='round'/>"),
   Warheads: svgURL("<circle cx='11' cy='14' r='7' fill='#2a2b24' stroke='#0d0d0a'/><rect x='14' y='4' width='4' height='5' rx='1' transform='rotate(35 16 6.5)' fill='#4b4737'/><path d='M18 3l2-1M19 5l2.4.2M17 2l.3-1.8' stroke='#f0c35a' stroke-width='1.4' stroke-linecap='round'/><circle cx='8.5' cy='11.5' r='1.6' fill='#5b5c52'/>"),
 };
+// Research categories in the manner of Call of War: every technology sits in exactly one
+const RCATS = [
+  ['infantry', 'Infantry', ['sof1', 'inf2', 'inf3', 'land2', 'nvg', 'urb1', 'sof2', 'mtn2', 'land3']],
+  ['armor', 'Armor', ['mech1', 'armor1', 'mob1', 'armor2', 'mob2', 'apsys', 'armor3']],
+  ['artillery', 'Artillery & Air Defense', ['arty1', 'arty2', 'arty3', 'ad1', 'ad2', 'ew1', 'md1', 'md2', 'md3', 'md4']],
+  ['air', 'Air', null],
+  ['naval', 'Naval', null],
+  ['support', 'Engineering', null],
+  ['secret', 'Secret Weapons', null],
+  ['intel', 'Intelligence & Cyber', null],
+  ['economy', 'Economy', null],
+  ['society', 'Society', null],
+];
+const RCAT_BR = { air: 'Air', naval: 'Sea', support: 'Engineering', secret: 'Strategic', intel: 'Intel', economy: 'Economy', society: 'Society' };
+let _rcatMap = null;
+function rcatIds(k) {
+  if (!_rcatMap) { _rcatMap = {}; const taken = new Set(); for (const [c, , ids] of RCATS) if (ids) { _rcatMap[c] = ids.filter(id => TECH_BY_ID[id]); ids.forEach(id => taken.add(id)); }
+    for (const [c] of RCATS) if (!_rcatMap[c]) _rcatMap[c] = TECHS.filter(t => t.br === RCAT_BR[c] && !taken.has(t.id)).map(t => t.id);
+    const placed = new Set(Object.values(_rcatMap).flat()); for (const t of TECHS) if (!placed.has(t.id)) (_rcatMap[{ Land: 'infantry', Society: 'society' }[t.br] || 'society'] ||= []).push(t.id); }
+  return _rcatMap[k] || [];
+}
+const _depth = {}; function techDepth(id) { if (_depth[id] != null) return _depth[id]; const t = TECH_BY_ID[id]; return _depth[id] = t.req.length ? 1 + Math.max(...t.req.map(techDepth)) : 0; }
+
 export class UI {
   constructor(G, map, hooks) {
     this.G = G; this.map = map; this.hooks = hooks; this.tab = null; this.view = null; this.dip = null; this.moveMode = false; this.logFilter = 'all'; this.deltas = null; this.busy = false;
@@ -206,6 +229,7 @@ export class UI {
       if (this.attackMode && !this.map.hostile(dest)) { sfx('error'); this.toast('Not an enemy target: pick a province or army of a nation you are at war with, or use Move', true); return; }
       this.orderMoves(this.selected(), dest); this.setMove(false); this.map.preview = null; return;
     }
+    if (hit.ghost && !this.moveMode) { const g = hit.ghost; const age = this.G.S.t - g.t; this.toast(`${nm(this.G, g.o)}: about ${this.sizeLabel(g.u)} in ${pn(this.G, g.loc)}, last seen ${age < 48 ? Math.round(age) + ' game hours' : Math.round(age / 24) + ' game days'} ago (${g.by === 'satellite' ? 'satellite pass' : g.by === 'agents' ? "agents' report" : 'our own eyes'}). It may have moved.`); return; }
     if (hit.army && e?.shiftKey && hit.army.o === this.P) { // Shift-click: add to or take out of the selection
       const cur = new Set(this.selected()); cur.has(hit.army) ? cur.delete(hit.army) : cur.add(hit.army); const list = [...cur];
       list.length ? this.openGroup(list) : this.close(); return;
@@ -366,7 +390,7 @@ export class UI {
       h += `</div>`;
     }
     h += this.missileHTML(p);
-    const here = S.armies.filter(a => a.loc === p);
+    const here = S.armies.filter(a => a.loc === p && seen(this.G, this.P, a)); // fog of war
     if (here.length) {
       h += `<div class="sec"><h3>Forces here</h3>`;
       for (const a of here) h += `<div class="nl" data-act="army" data-id="${a.id}"><i style="background:${a.o === this.P ? PLAYER_COLOR : this.map.colors[a.o]}"></i><span>${esc(nm(this.G, a.o))} · ${a.u.length} ${armyDomain(a)} unit${a.u.length > 1 ? 's' : ''}</span><span class="note">${a.path.length ? 'moving' : this.G.btl.has(p) ? 'fighting' : 'holding'}</span></div>`;
@@ -631,6 +655,7 @@ export class UI {
   renderDrawer() {
     const el = $('#drawer'); const st = el.scrollTop; const f = { nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, news: this.newsHTML, un: this.unHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, stats: this.statsHTML, log: this.logHTML, help: this.helpHTML }[this.tab];
     if (!f) return; const html = `<button class="x" data-act="closeTab" aria-label="Close">×</button>` + f.call(this);
+    el.classList.toggle('wide', this.tab === 'research' && (this._rv || 'cat') === 'cat');
     if (html !== this._dh) { el.innerHTML = html; this._dh = html; el.scrollTop = st; const th = el.querySelector('.thread'); if (th && this._scrollThread) { th.scrollTop = th.scrollHeight; this._scrollThread = false; } }
   }
   nationHTML() {
@@ -681,8 +706,10 @@ export class UI {
   researchHTML() {
     const n = this.me; const S = this.G.S; const rpd = this.deltas?.rp;
     let h = `<div class="kick">Research</div><h2 class="ttl">${fmtN(n.rp)} RP available</h2><p class="note">No timers: unlock any tech the moment you can afford it. ${rpd != null ? `You earn about ${rpd.toFixed(1)} RP/day.` : ''} Raise the Research budget or build Research Labs to earn faster.</p>`;
-    h += `<div class="actions"><button class="mini${this._rv !== 'list' ? ' btn-blue' : ''}" data-act="rview" data-k="tree">Tree</button><button class="mini${this._rv === 'list' ? ' btn-blue' : ''}" data-act="rview" data-k="list">List</button><span class="note">${TECHS.filter(t => hasT(n, t.id)).length} of ${TECHS.length} researched</span></div>`;
-    if (this._rv !== 'list') return h + this.techTreeHTML();
+    const rv = this._rv || 'cat';
+    h += `<div class="actions"><button class="mini${rv === 'cat' ? ' btn-blue' : ''}" data-act="rview" data-k="cat">By category</button><button class="mini${rv === 'tree' ? ' btn-blue' : ''}" data-act="rview" data-k="tree">Full tree</button><button class="mini${rv === 'list' ? ' btn-blue' : ''}" data-act="rview" data-k="list">List</button><span class="note">${TECHS.filter(t => hasT(n, t.id)).length} of ${TECHS.length} researched</span></div>`;
+    if (rv === 'cat') return h + this.researchCatHTML();
+    if (rv === 'tree') return h + this.techTreeHTML();
     for (const br of BRANCHES) {
       h += `<div class="branch"><h4>${br}</h4>`;
       for (const t of TECHS.filter(t => t.br === br)) {
@@ -693,6 +720,25 @@ export class UI {
       h += `</div>`;
     }
     return h;
+  }
+  // research by category, laid out the way Call of War does it: a row of category tabs, and inside each a grid
+  // of cards in columns by tier (how deep the tech sits in the tree), cheapest and earliest on the left
+  researchCatHTML() {
+    const n = this.me; const cat = this._rcat || 'infantry';
+    const tabs = RCATS.map(([k, name]) => { const ids = rcatIds(k); const done = ids.filter(id => hasT(n, id)).length; const ready = ids.some(id => !hasT(n, id) && TECH_BY_ID[id].req.every(r => hasT(n, r)) && n.rp >= techCost(this.G, this.P, id));
+      return `<button class="rtab${k === cat ? ' on' : ''}" data-act="rcat" data-k="${k}"><b>${esc(name)}</b><small>${done}/${ids.length}${ready ? ' <i class="dot"></i>' : ''}</small></button>`; }).join('');
+    const ids = rcatIds(cat); const cols = new Map(); for (const id of ids) { const d = techDepth(id); cols.has(d) ? cols.get(d).push(id) : cols.set(d, [id]); }
+    const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+    let grid = ''; [...cols.keys()].sort((a, b) => a - b).forEach((d, ci) => {
+      grid += `<div class="rcol"><div class="rtier">Tier ${ROMAN[ci] || ci + 1}</div>`;
+      for (const id of cols.get(d).sort((a, b) => TECH_BY_ID[a].cost - TECH_BY_ID[b].cost)) {
+        const t = TECH_BY_ID[id]; const own = hasT(n, id); const ok = t.req.every(r => hasT(n, r)); const cost = techCost(this.G, this.P, id); const can = !own && ok && n.rp >= cost;
+        const need = !own && !ok ? t.req.filter(r => !hasT(n, r)).map(r => TECH_BY_ID[r].name).join(', ') : '';
+        grid += `<div class="rcard ${own ? 'own' : can ? 'buy' : ok ? 'ok' : 'lock'}"><b>${esc(t.name)}</b><small>${esc(t.eff)}</small>${need ? `<small class="need">Needs ${esc(need)}</small>` : ''}${own ? '<span class="rdone">✓ Researched</span>' : `<button data-act="tech" data-id="${id}" ${can ? 'class="btn-blue"' : 'disabled'}>${cost} RP${knownBy(this.G, this.P, id) ? ' · partners know it' : ''}</button>`}</div>`;
+      }
+      grid += `</div>`;
+    });
+    return `<div class="rtabs">${tabs}</div><div class="rgrid">${grid}</div>`;
   }
   // zoomable graph of the whole tree: one band per branch, columns by depth, lines to prerequisites
   techTreeHTML() {
@@ -938,6 +984,7 @@ export class UI {
       case 'oppush': { const op = (S.ops || []).find(o => o.id === +b.dataset.id); if (op) { const rr = pushThrough(G, op); if (rr.ok) this.toast(`Pushed through: ${rr.army.u.length} vehicle${rr.army.u.length === 1 ? '' : 's'} in ${pn(G, op.to)}`); } this.renderDrawer(); return; }
       case 'breport': this.battleReport(+b.dataset.id); return;
       case 'rview': this._rv = b.dataset.k; break;
+      case 'rcat': this._rcat = b.dataset.k; break;
       case 'ttz': { const v = this._tt; v.k = Math.max(0.25, Math.min(2.5, v.k * +b.dataset.k)); const g = $('#ttg'); if (g) g.setAttribute('transform', `translate(${v.x},${v.y}) scale(${v.k})`); return; }
       case 'tech': if (this._ttMoved) { this._ttMoved = false; return; } r = buyTech(G, P, b.dataset.id); if (r.ok) this.toast(`Researched ${TECH_BY_ID[b.dataset.id].name}`); break;
       case 'nukeprod': this.me.nukeProd = b.checked; return;
