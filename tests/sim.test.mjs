@@ -742,6 +742,26 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const tr = W.cidx.TUR; const o0 = S.op[de * W.N + tr]; const ob = mg.openBorder(G, tr, de);
   check(ob.ok && S.op[de * W.N + tr] <= o0 - 25, `opening the border toward a rival is a hostile act (${ob.msg})`); K.nat[tr].opened = {};
   check(mg.asylumAccepts(G, W.cidx.HUN) < mg.asylumAccepts(G, W.cidx.DEU), 'restrictive asylum rules take in fewer refugees');
+  // citizenship law: the US gives citizenship by birth (constitutional), Germany to residents' children, Japan by descent
+  check(n('USA').cit === 'birth' && n('DEU').cit === 'resident' && n('JPN').cit === 'descent', 'starting citizenship laws (US by birth, Germany residents, Japan descent)');
+  const usg = S.nations[us].gov; const reg0 = usg.regime; usg.regime = 'democracy'; const cc = mg.setPolicy(G, us, 'cit', 'descent');
+  check(cc.ok && n('USA').citPending && n('USA').cit === 'birth', `ending US birthright citizenship goes to the courts first (${cc.msg})`);
+  n('USA').citPending.t = S.t; const rr = G.rnd; G.rnd = () => 0.01; mg.migrationWeekly(G, ctx); G.rnd = rr;
+  check(n('USA').cit === 'descent' && !n('USA').citPending, 'the courts uphold it (forced) and the law changes');
+  const g2a = n('USA').gen2; mg.migrationWeekly(G, ctx); check(n('USA').gen2 > g2a, `children born to foreign parents now stay foreigners (${Math.round(n('USA').gen2).toLocaleString()})`);
+  n('USA').cit = 'birth'; n('USA').gen2 = 0;
+  // a non-constitutional change is immediate
+  const ita = W.cidx.ITA; const ci = mg.setPolicy(G, ita, 'cit', 'birth'); check(ci.ok && n('ITA').cit === 'birth', `elsewhere the law changes at once (${ci.msg})`); n('ITA').cit = 'descent';
+  // removing legal residents: their stock falls, their home countries protest
+  const res0 = n('USA').res, opm = S.op[mx * W.N + us]; const rd = mg.setPolicy(G, us, 'prog', 'residents'); mg.migrationWeekly(G, ctx);
+  check(rd.ok && n('USA').res < res0 && S.op[mx * W.N + us] < opm, `removing non-citizen residents (${Math.round(res0 - n('USA').res).toLocaleString()} this week; Mexico's opinion ${opm} → ${S.op[mx * W.N + us]})`);
+  n('USA').prog = 'none';
+  // stripping foreign-born citizens: blocked by the courts in a democracy (forced), allowed in an autocracy
+  G.rnd = () => 0.1; const fg = mg.setPolicy(G, us, 'prog', 'firstgen'); G.rnd = rr;
+  check(!fg.ok && n('USA').prog === 'none', `in a democracy the courts block stripping citizens (${fg.msg})`);
+  usg.regime = 'autocracy'; const nat0 = n('USA').nat; const fg2 = mg.setPolicy(G, us, 'prog', 'firstgen'); mg.migrationWeekly(G, ctx);
+  check(fg2.ok && n('USA').nat < nat0, `under an autocracy it goes ahead (${fg2.msg.slice(0, 60)}…)`);
+  n('USA').prog = 'none'; usg.regime = reg0;
 }
 // cyber warfare: attacks on grid, banks, comms and logistics; defense; attribution
 {
