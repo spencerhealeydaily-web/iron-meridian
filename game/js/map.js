@@ -8,7 +8,7 @@ import { provSeason } from './seasons.js';
 import { opProgress, STAGES } from './ops.js';
 import { airRange, kmScale, isAir } from './airwar.js';
 import { MISSILES } from './missiles.js';
-import { seen } from './spy.js';
+import { seen, ghosts, inSight } from './spy.js';
 import { protestIn } from './politics.js';
 import { atWar, allied, hasTreaty, op, armyDomain, findPath, extendMove, pathDays, displayProg, armyStrength, routeBlock } from './sim.js';
 
@@ -67,7 +67,7 @@ export class MapView {
     new ResizeObserver(() => this.resize()).observe(canvas);
   }
   setG(G) { this.G = G; this.rgb = []; this.colors = G.W.codes.map(c => nationColor(c)); this.colors[G.S.player] = PLAYER_COLOR; this.rebuildBorders(); this.rebuildLabels(); this.invalidate(); }
-  invalidate() { this.cacheOk = false; this.dirty = true; } // map data or look changed: redraw the base map
+  invalidate() { this.cacheOk = false; this.dirty = true; this._links = null; } // map data or look changed: redraw the base map
   camMoved() { this.dirty = true; this.camT = performance.now(); } // camera only: reuse the cached base map
   ownersChanged() { this.rebuildBorders(); this.rebuildLabels(); this.invalidate(); }
 
@@ -112,6 +112,7 @@ export class MapView {
   pick(sx, sy) {
     for (const r of this.battleRects) if (Math.hypot(sx - r.x, sy - r.y) <= r.r) return { battle: r.p, prov: r.p };
     for (const r of this.armyRects) if (sx >= r.x && sx <= r.x + r.w && sy >= r.y && sy <= r.y + r.h) return { army: r.a };
+    for (const r of this.ghostRects || []) if (sx >= r.x && sx <= r.x + r.w && sy >= r.y && sy <= r.y + r.h) return { ghost: r.g, prov: r.g.loc };
     const [x, y] = this.toWorld(sx, sy); const ctx = this.ctx; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     let hit = -1;
     for (let i = 0; i < this.paths.length; i++) { const b = this.paths[i].bb; if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue; if (ctx.isPointInPath(this.paths[i].path, x, y, 'evenodd')) { hit = i; break; } }
@@ -281,6 +282,7 @@ export class MapView {
       ctx.imageSmoothingQuality = 'high'; ctx.drawImage(this.relief, 0, 0, W.w, W.h); ctx.restore();
     }
     if (k > 1.6) { ctx.strokeStyle = 'rgba(30,24,14,0.3)'; ctx.lineWidth = 0.8 / k; ctx.setLineDash([3 / k, 2.5 / k]); ctx.stroke(this.bProv); ctx.setLineDash([]); }
+    if (k > 2 && this.mode !== 'terrain') this.drawLinks(ctx, k);
     if (this.mode === 'terrain') { const tb = this.terrainBorders();
       ctx.strokeStyle = 'rgba(160,130,90,0.75)'; ctx.lineWidth = 1.1 / k; ctx.stroke(tb.hill);
       ctx.strokeStyle = 'rgba(122,32,24,0.9)'; ctx.lineWidth = 2.2 / k; ctx.stroke(tb.mtn);
@@ -290,6 +292,30 @@ export class MapView {
     ctx.strokeStyle = 'rgba(12,22,26,0.85)'; ctx.lineWidth = 1.3 / k; ctx.stroke(this.bCoast);
     ctx.strokeStyle = '#e2473a'; ctx.lineWidth = 2.6 / k; ctx.setLineDash([6 / k, 4 / k]); ctx.stroke(this.bFront); ctx.setLineDash([]);
   }
+
+  // the routes between neighbouring land provinces, as in Call of War: drawn once zoomed in, fading up.
+  // Solid road where vehicles can pass; a faint dotted track where only foot troops can (no road over the mountains).
+  drawLinks(ctx, k) {
+    const W = this.G.W;
+    if (!this._links) {
+      const road = new Path2D(), foot = new Path2D();
+      W.edges.forEach((es, from) => { if (from >= W.P) return; for (const e of es) { if (e.sea || e.to >= W.P || e.to < from) continue;
+        const a = W.provinces[from], b = W.provinces[e.to]; const pth = e.mv && e.mv.v === 0 && !(e.wk && (e.wk.road || e.wk.tunnel) && !e.wk.cut) ? foot : road; pth.moveTo(a.x, a.y); pth.lineTo(b.x, b.y); } });
+      this._links = { road, foot };
+    }
+    const f = Math.min(1, (k - 2) / 1.5); ctx.save(); ctx.lineCap = 'round';
+    ctx.strokeStyle = `rgba(26,22,14,${0.42 * f})`; ctx.lineWidth = 2.6 / k; ctx.stroke(this._links.road);
+    ctx.strokeStyle = `rgba(242,228,190,${0.85 * f})`; ctx.lineWidth = 1.3 / k; ctx.setLineDash([5 / k, 3 / k]); ctx.stroke(this._links.road);
+    ctx.strokeStyle = `rgba(230,120,100,${0.55 * f})`; ctx.lineWidth = 1 / k; ctx.setLineDash([1 / k, 3.5 / k]); ctx.stroke(this._links.foot);
+    ctx.setLineDash([]);
+    // a small node at each province centre, where routes meet
+    if (k > 2.6) { const x0 = -this.cam.x / k, y0 = -this.cam.y / k, x1 = (this.vw + 2 * this.M - this.cam.x) / k, y1 = (this.vh + 2 * this.M - this.cam.y) / k; ctx.beginPath();
+      for (let p = 0; p < W.P; p++) { const q = W.provinces[p]; if (q.x < x0 - 50 || q.x > x1 + 50 || q.y < y0 - 50 || q.y > y1 + 50) continue; ctx.moveTo(q.x + 1.6 / k, q.y); ctx.arc(q.x, q.y, 1.6 / k, 0, TAU); }
+      ctx.fillStyle = `rgba(238,222,180,${0.8 * f})`; ctx.fill(); ctx.strokeStyle = `rgba(26,22,14,${0.6 * f})`; ctx.lineWidth = 0.8 / k; ctx.stroke(); }
+    ctx.restore();
+  }
+  // works that change a link (a new road or tunnel, one blown up) need the links redrawn
+  invalidateLinks() { this._links = null; }
 
   armyPos(a) {
     const W = this.G.W; const p = W.provinces[a.loc];
@@ -490,6 +516,7 @@ export class MapView {
       if (x < -30 || y < -30 || x > this.vw + 30 || y > this.vh + 30) continue;
       const here = S.armies.filter(a => a.loc === p); const mineIn = here.some(a => a.o === P);
       const far = this.cam.k < 0.8; if (far && !mineIn) continue;
+      if (!mineIn && !inSight(this.G, P, p)) continue; // fog of war
       const pulse = 0.5 + 0.5 * Math.sin(now / 220); const R = mineIn ? 12 : 9;
       ctx.beginPath(); ctx.arc(x, y, R + 2 + pulse * 3, 0, TAU); ctx.fillStyle = `rgba(226,71,58,${0.22 + pulse * 0.2})`; ctx.fill();
       ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fillStyle = mineIn ? '#c8322b' : '#8f3a34'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke();
@@ -630,6 +657,7 @@ export class MapView {
     const groups = new Map();
     for (const a of S.armies) {
       const far = k < 0.55; if (far && a.o !== S.player && !atWar(this.G, a.o, S.player) && !this.isSel(a)) continue;
+      if (!seen(this.G, S.player, a)) continue; // fog of war: out of sight
       const key = a.path.length && displayProg(this.G, a, this.frac) > 0 ? 'm' + a.id : 'p' + a.loc; let g = groups.get(key); if (!g) groups.set(key, g = []); g.push(a);
     }
     const s = (k < 0.9 ? 8 : k < 2.5 ? 10 : 12) + (this.coarse ? 3 : 0); // symbol half-height in px; bigger close up and for fingers
@@ -659,10 +687,31 @@ export class MapView {
       });
       if (list.length > 4) { ctx.fillStyle = '#fff'; ctx.font = '600 10px Barlow, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`+${list.length - 4} more`, x, y + (shown.length / 2) * step + 8); }
     }
+    this.drawGhosts(ctx, s);
     if (this.lasso && this.lasso.length > 1) { // the lasso being drawn
       const L = this.lasso; ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]); for (const q of L) ctx.lineTo(q[0], q[1]); ctx.closePath();
       ctx.fillStyle = 'rgba(255,214,90,0.13)'; ctx.fill(); ctx.strokeStyle = 'rgba(20,18,10,0.7)'; ctx.lineWidth = 4; ctx.stroke(); ctx.strokeStyle = '#ffd65a'; ctx.lineWidth = 1.8; ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]);
     } else if (this.box) { const b = this.box; ctx.fillStyle = 'rgba(255,210,63,0.12)'; ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]); ctx.fillRect(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1), Math.abs(b.x1 - b.x0), Math.abs(b.y1 - b.y0)); ctx.strokeRect(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1), Math.abs(b.x1 - b.x0), Math.abs(b.y1 - b.y0)); ctx.setLineDash([]); }
+  }
+  // fog of war: faded "last seen" markers from satellite passes and agents' reports, with their age
+  drawGhosts(ctx, s) {
+    const { S } = this.G; this.ghostRects = []; const k = this.cam.k; if (k < 0.55) return;
+    const byLoc = new Map(); for (const g of ghosts(this.G)) { const l = byLoc.get(g.loc); l ? l.push(g) : byLoc.set(g.loc, [g]); }
+    for (const [loc, list] of byLoc) {
+      const pr = this.G.W.provinces[loc]; const [x, y] = this.toScreen(pr.x, pr.y); if (x < -50 || y < -50 || x > this.vw + 50 || y > this.vh + 50) continue;
+      list.sort((a, b) => b.u.length - a.u.length); const shown = list.slice(0, 3); const step = s * 2.2 + 10;
+      shown.forEach((g, i) => {
+        const cy = y + (i - (shown.length - 1) / 2) * step + 4, cx = x + 4; ctx.save(); ctx.globalAlpha = 0.5;
+        const aff = this.affOf(g.o); const tok = unitStyle() === 'token';
+        if (tok) drawToken(ctx, cx, cy, { aff, type: stackType(g.u), s, color: this.colors[g.o], sel: false }); else drawSymbol(ctx, cx, cy, { aff, type: stackType(g.u), s, color: this.colors[g.o], sel: false });
+        ctx.restore();
+        const age = S.t - g.t; const lbl = `${badge(g.u)}${age < 1 ? '' : age < 48 ? ' · ' + Math.round(age) + 'h' : ' · ' + Math.round(age / 24) + 'd'}`;
+        ctx.font = `600 ${s + 1}px "Barlow Condensed", sans-serif`; const bx = cx + s * 1.55 + 1, bh = s * 1.5, bw = ctx.measureText(lbl).width + 8;
+        ctx.beginPath(); ctx.roundRect(bx, cy - bh / 2, bw, bh, 3); ctx.fillStyle = 'rgba(23,22,15,0.6)'; ctx.fill(); ctx.setLineDash([3, 2]); ctx.strokeStyle = 'rgba(226,178,74,0.5)'; ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(246,238,214,0.8)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lbl, bx + bw / 2, cy + 0.5);
+        this.ghostRects.push({ x: cx - s * 1.6, y: cy - s * 1.3, w: s * 3.2 + bw + 4, h: s * 2.6, g });
+      });
+    }
   }
   // player's armies inside a lasso drawn on screen. A lasso that is nearly a straight line is read as a box
   // from its first point to its last, so a quick diagonal drag still selects a rectangle.

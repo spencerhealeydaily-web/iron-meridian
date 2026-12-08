@@ -110,6 +110,13 @@ multiplayer, spies, courts, politics) is built in the **War: Citizens** edition 
 `citizens`. Its ROADMAP holds the 73 tasks. The classic game on this branch stays the simpler
 nation-only game. See AGENT_INSTRUCTIONS.md "Two editions".
 
+## Statecraft (Phases 16–25)
+
+Governing the country, not only fighting: crime and cartels, immigration, laws, society and religion,
+media and propaganda, intelligence you can't fully trust (including false flags), regime change without
+annexation, terrorism, and a deeper economy. The full plan is in [ROADMAP_STATECRAFT.md](ROADMAP_STATECRAFT.md).
+Not started; it applies to both editions.
+
 ## Ongoing (do between phases)
 - [x] Balance pass: run headless simulations and tune unit stats, economy, and AI aggression
 - [x] Bug bash from FEEDBACK.md

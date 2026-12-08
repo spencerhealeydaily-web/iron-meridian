@@ -58,6 +58,8 @@ export const CHAPTERS = [
     ${unitTable()}
     ${ul(['<b>Selecting:</b> left-click an army to select it. Shift-click adds or removes armies. Hold the <b>right</b> mouse button and draw round several armies to lasso them (Shift + left drag, or the Lasso button at the bottom right, does the same). Left-drag pans the map. Esc clears the selection.',
       '<b>Orders:</b> with armies selected, right-click a province to move there, or an enemy province or army to attack it. Hovering shows the route and arrival time: green to move, red to attack. Shift adds a waypoint. The order bar in the army panel (Move, Attack, Split, Merge, Stop) works on touch screens too; on touch you can also drag an army\'s marker.',
+      '<b>Map tokens:</b> the plate\'s shape gives the domain: square for land forces, a pointed nose for aircraft, a rounded hull for ships. The picture on it is the main unit type, and the number is troops, aircraft (✈) or ships (⚓).',
+      '<b>Routes:</b> zoom in to see the links between provinces: a pale road where vehicles can go, a red dotted track where only foot troops can (mountains with no road).',
       '<b>Split and merge</b> from the army panel. Armies in the same province can be merged.',
       '<b>Refits:</b> research raises the level each unit type can reach (0 to 3: +10% attack and −8% damage taken per level). Refit in friendly territory, out of battle, for a quarter of the unit\'s price per level.',
       '<b>Healing</b> is faster at home and much faster with hospitals.'])}` },
@@ -84,7 +86,7 @@ export const CHAPTERS = [
     <p><b>Conventional missiles</b> are built into a national arsenal and fired at forces or infrastructure in range.</p>${missileTable()}<p>The Air defense map mode shows each province's protection.</p>` },
   { id: 'research', title: 'Research', body: () => `
     <p>There are ${TECHS.length} technologies in eight branches: Land, Engineering, Air, Sea, Strategic, Economy, Society and Intel. Research has no timers: buy a tech with research points once its prerequisites are met. You earn RP from the research budget and Research Labs.</p>
-    ${ul(['The Research tab opens on a zoomable tree. Drag to pan, scroll to zoom, and tap a tech to buy it. Gold outlines mark what you can afford now.',
+    ${ul(['The Research tab opens <b>by category</b>, as in Call of War: Infantry, Armor, Artillery & Air Defense, Air, Naval, Engineering, Secret Weapons, Intelligence & Cyber, Economy and Society. Each shows its technologies in columns by tier; a dot on a tab means something there is affordable now. <b>Full tree</b> shows the whole zoomable graph, and <b>List</b> a plain list.',
       'Techs unlock units, buildings and abilities, and carry small bonuses: attack, speed, income, stability, healing and more.',
       'A tech is cheaper when allies or trade partners already have it (−15%, or −25% when three or more do). Techs can be traded in deals or stolen by spies.',
       'Late technologies include AI-assisted command, laser air defense and a military space constellation.'])}` },
@@ -98,7 +100,9 @@ export const CHAPTERS = [
       '<b>The United Nations:</b> table condemnations, ceasefires, sanctions regimes and peacekeeping. The Security Council has vetoes.',
       '<b>The world acts on its own:</b> blocs grow and split, new pacts form against rising powers, and strong nations make demands. All of it is in World news.'])}` },
   { id: 'intel', title: 'Intelligence and cyber', body: () => `
-    <p>You see foreign forces in detail only near your own ground and armies, with recon satellites, or with a spy network of 40 or more in that country. Elsewhere a force is only a "?" token.</p>
+    <p><b>Fog of war.</b> You see foreign forces live only in and next to your own ground and the provinces your forces stand in (drones see two provinces out, and an air mission shows its target area), through your allies' eyes, and anywhere in a country where your spy network is 40 or more. Everything else is hidden.</p>
+    ${ul(['<b>Satellites are not a live feed.</b> Recon Satellites photograph foreign forces once a game day; a Military Space Constellation does it every 6 game hours. A spy network of 20+ sends a daily report on that country. Reports leave faded "last seen" markers with their age (for example 8h). Click one for details. They vanish after three days, or as soon as your own eyes show the place is empty.',
+      'Battles are shown where you can see them, or where you fight.'])}
     ${ul(['<b>Spy networks</b> (0–100) grow while you fund them. At 30 you learn their arsenal. Operations need a minimum network and can fail: sabotage industry, burn fuel depots, stir unrest, or steal a technology you choose. A failed plot is likely to be exposed: their opinion of you drops by 25 and your network is rolled up.',
       '<b>Cyber attacks</b> (with Cyber Defense research) hit power grids, banks, military communications or logistics for a few days. Attacks can be traced back to you.',
       '<b>Anti-satellite strikes</b> blind an enemy in orbit for 60 days, and the debris angers everyone.'])}` },
