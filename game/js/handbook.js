@@ -28,7 +28,7 @@ export const CHAPTERS = [
     ${ul(['<b>The map</b> fills the screen. Drag to pan; scroll or pinch to zoom. Click a province to open its panel on the left.',
       '<b>The top bar</b> shows your resources and the date. The speed buttons sit beside the date.',
       '<b>The dock</b> on the right opens the big panels: Nation, Research, Diplomacy, World news, United Nations, Military, Nuclear, Statistics, Log and this Handbook.',
-      '<b>The map modes</b>, bottom right, recolour the map: political, diplomatic, economic, terrain, supply and air defense.',
+      '<b>The map modes</b>, bottom right, recolour the map. <b>Geographic</b> (the default) paints the land by what it is (forest, farmland, desert, tundra) and shows nations by their borders, edged in each nation\'s colour: yours blue, enemies red. <b>Political</b> fills each nation with its colour; diplomatic, economic, terrain, supply and air defense show the rest.',
       '<b>Keys:</b> Space pauses and resumes, Escape closes panels and cancels moves, M mutes the sound.'])}
     <p>New to the game? The guided tour (button above) walks you through your first few minutes.</p>` },
   { id: 'time', title: 'Time and speed', body: () => `

@@ -21,8 +21,11 @@ async def main():
         dest = await pg.evaluate("() => { const {G,map} = window.__im; const p = G.W.provinces.find(p => p.n === 'Ohio'); return map.toScreen(p.x, p.y); }")
         await pg.mouse.move(ox + dest[0], oy + dest[1], steps=3); await pg.wait_for_timeout(200)
         await pg.screenshot(path=os.path.join(OUT, f'group_preview.png'))
+        ids = await pg.evaluate("() => window.__im.ui.view.list.map(a => a.id)")
         await pg.mouse.click(ox + dest[0], oy + dest[1], button='right'); await pg.wait_for_timeout(150)
-        moving = await pg.evaluate("() => window.__im.ui.view.list.filter(a => a.path.length).length")
+        moving = await pg.evaluate(f"() => window.__im.G.S.armies.filter(a => {ids}.includes(a.id) && a.path.length).length")
+        cleared = await pg.evaluate("() => window.__im.ui.view == null")
+        print('selection cleared after the order', cleared)
         toasts = await pg.evaluate("() => [...document.querySelectorAll('#toast div')].map(d => d.textContent)")
         # open the biggest army, split by type via the panel, then merge back
         await pg.evaluate("() => { const {G,ui} = window.__im; const a = G.S.armies.filter(a => a.o === G.S.player && new Set(a.u.map(u=>u.t)).size > 1 && !a.path.length).sort((x,y)=>y.u.length-x.u.length)[0]; ui.openArmy(a); }")

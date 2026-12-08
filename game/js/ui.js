@@ -247,6 +247,7 @@ export class UI {
     let ok = 0; for (const a of list) { const r = add && a.path.length ? extendMove(this.G, a, p) : moveArmy(this.G, a, p); if (r.ok) ok++; }
     this.map.preview = null;
     sfx(ok ? 'order' : 'error'); this.toast(ok === list.length ? `${ok} armies ${add ? 'adding waypoint' : 'moving to'} ${pn(this.G, p)}` : `${ok} of ${list.length} armies can reach ${pn(this.G, p)}`, ok < list.length);
+    if (ok && !add) { this.close(); return; } // as in Call of War: once the order is given, the selection clears (Shift keeps it for more waypoints)
     this.renderSide();
   }
   orderMove(a, p, add) {
@@ -254,7 +255,7 @@ export class UI {
     if (!r.ok) {
       const o = this.G.S.prov.o[p];
       sfx('error'); this.toast(r.terrain || p >= this.G.W.P || o == null ? r.msg : o !== this.P && !atWar(this.G, this.P, o) && !allied(this.G, this.P, o) ? `Can't enter ${nm(this.G, o)} — you're not at war, allied, or granted access.` : r.msg, true);
-    } else { sfx('order'); this.toast(`${add && a.path.length ? 'Waypoint added:' : 'Moving to'} ${pn(this.G, p)}`); }
+    } else { sfx('order'); this.toast(`${add && a.path.length ? 'Waypoint added:' : 'Moving to'} ${pn(this.G, p)}`); if (!add) { this.close(); return; } }
     this.renderSide();
   }
 

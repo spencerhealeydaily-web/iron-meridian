@@ -24,13 +24,16 @@ function nationColor(code) { // map-paint colours: mid-tone and fairly saturated
 }
 const rgbOf = c => { const m = /^hsl\((\d+)\s+([\d.]+)%\s+([\d.]+)%\)/.exec(c); if (m) { const h = +m[1] / 360, s = +m[2] / 100, l = +m[3] / 100; const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q; const f = t => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 0.5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; }; return [f(h + 1 / 3) * 255, f(h) * 255, f(h - 1 / 3) * 255]; } const x = parseInt(c.slice(1), 16); return [x >> 16, (x >> 8) & 255, x & 255]; };
 // the land under the paint: a muted version of the province's land cover (forest, farmland, desert…)
+// Geographic map (the default, as in Call of War): provinces painted by what the land is, in a muted
+// atlas palette. Nations show through their borders, edged on the inside in the nation's colour.
+const GEO_COVER = { jungle: [74, 112, 74], forest: [88, 120, 86], farmland: [124, 146, 104], steppe: [160, 154, 110], desert: [204, 168, 116], tundra: [150, 160, 146], ice: [226, 230, 232], rock: [150, 136, 116], wetland: [96, 128, 108], urban: [150, 140, 118] };
 const PAINT_COVER = { jungle: [70, 104, 58], forest: [92, 118, 72], farmland: [168, 172, 112], steppe: [178, 160, 110], desert: [206, 182, 132], tundra: [160, 166, 150], ice: [232, 234, 236], rock: [140, 128, 112], wetland: [102, 128, 104], urban: [150, 130, 112] };
 
 export class MapView {
   constructor(canvas, G) {
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.G = G; const W = G.W;
     this.cam = { x: 0, y: 0, k: 1 }; this.dpr = Math.min(2, window.devicePixelRatio || 1);
-    this.sel = null; this.selArmy = null; this.selArmies = new Set(); this.box = null; this.mode = 'political'; this.hover = -1;
+    this.sel = null; this.selArmy = null; this.selArmies = new Set(); this.box = null; this.mode = 'geo'; this.hover = -1;
     this.onClick = () => {}; this.onRight = () => {}; this.onDragMove = () => {}; this.onBoxSelect = () => {}; this.onLongPress = () => {}; this.boxMode = false; this.fling = null; this.coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches; this.preview = null; this.dragArmy = null; this.dirty = true; this.cacheOk = false;
     this.armyRects = []; this.battleRects = []; this.floats = []; this.frac = 0; this.stats = { redraws: 0 };
     // decode arcs
@@ -67,7 +70,7 @@ export class MapView {
     new ResizeObserver(() => this.resize()).observe(canvas);
   }
   setG(G) { this.G = G; this.rgb = []; this.colors = G.W.codes.map(c => nationColor(c)); this.colors[G.S.player] = PLAYER_COLOR; this.rebuildBorders(); this.rebuildLabels(); this.invalidate(); }
-  invalidate() { this.cacheOk = false; this.dirty = true; this._links = null; } // map data or look changed: redraw the base map
+  invalidate() { this.cacheOk = false; this.dirty = true; this._links = null; this._nat = null; } // map data or look changed: redraw the base map
   camMoved() { this.dirty = true; this.camT = performance.now(); } // camera only: reuse the cached base map
   ownersChanged() { this.rebuildBorders(); this.rebuildLabels(); this.invalidate(); }
 
@@ -226,6 +229,13 @@ export class MapView {
         if (!Number.isFinite(sm.cost[p]) || lv <= 0) return '#c9c7c2';
         const h = Math.round(lv * 120); return `hsl(${h} 62% ${58 - lv * 8}%)`; // red → amber → green
       }
+      case 'geo': {
+        const t = W.provinces[p].t; let r = 130, g = 146, b = 108;
+        if (t) { let n = 0; r = g = b = 0; t.lc.forEach((v, i) => { if (!v) return; const c = GEO_COVER[W.terrain.cover[i]] || [130, 146, 108]; r += c[0] * v; g += c[1] * v; b += c[2] * v; n += v; }); if (n) { r /= n; g /= n; b /= n; } else { r = 130; g = 146; b = 108; } }
+        if (o === S.player) { r = r * 0.86 + 120 * 0.14; g = g * 0.86 + 150 * 0.14; b = b * 0.86 + 210 * 0.14; } // your land, a faint blue cast
+        else if (atWar(this.G, o, P)) { r = r * 0.86 + 210 * 0.14; g = g * 0.86 + 90 * 0.14; b = b * 0.86 + 80 * 0.14; } // enemy land, a faint red cast
+        return `rgb(${r | 0},${g | 0},${b | 0})`;
+      }
       default: { // political: the nation's colour washed over its land cover, so terrain reads through the borders
         const t = W.provinces[p].t; const nc = this.rgb[o] || (this.rgb[o] = rgbOf(this.colors[o]));
         let r = 150, g = 145, b = 120;
@@ -275,7 +285,7 @@ export class MapView {
       ctx.fillStyle = this.fillColor(i); ctx.fill(this.paths[i].path, 'evenodd');
       if (S.prov.fall[i] > 1) { ctx.fillStyle = `rgba(180,200,40,${Math.min(0.55, S.prov.fall[i] / 140)})`; ctx.fill(this.paths[i].path, 'evenodd'); }
       const occ = W.cidx[W.provinces[i].c] !== S.prov.o[i];
-      if (occ && this.mode === 'political') { ctx.save(); ctx.clip(this.paths[i].path, 'evenodd'); ctx.strokeStyle = this.colors[W.cidx[W.provinces[i].c]]; ctx.globalAlpha = 0.55; ctx.lineWidth = 3 / k; ctx.beginPath(); for (let x = b[0] - (b[3] - b[1]); x < b[2]; x += 9 / k) { ctx.moveTo(x, b[3]); ctx.lineTo(x + (b[3] - b[1]), b[1]); } ctx.stroke(); ctx.restore(); }
+      if (occ && (this.mode === 'political' || this.mode === 'geo')) { ctx.save(); ctx.clip(this.paths[i].path, 'evenodd'); ctx.strokeStyle = this.colors[W.cidx[W.provinces[i].c]]; ctx.globalAlpha = 0.55; ctx.lineWidth = 3 / k; ctx.beginPath(); for (let x = b[0] - (b[3] - b[1]); x < b[2]; x += 9 / k) { ctx.moveTo(x, b[3]); ctx.lineTo(x + (b[3] - b[1]), b[1]); } ctx.stroke(); ctx.restore(); }
     }
     if (this.relief && this.showRelief) {
       ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = k <= 3 ? 0.62 + 0.12 * Math.log2(Math.max(1, k)) : Math.max(0.3, 0.81 - 0.22 * Math.log2(k / 3)); // fade past 3x: the 4000px relief has no more detail
@@ -288,11 +298,26 @@ export class MapView {
       ctx.strokeStyle = 'rgba(122,32,24,0.9)'; ctx.lineWidth = 2.2 / k; ctx.stroke(tb.mtn);
       ctx.strokeStyle = 'rgba(40,110,210,0.9)'; ctx.lineWidth = 2 / k; ctx.stroke(tb.riv); }
     if (this.mode !== 'terrain') { ctx.strokeStyle = 'rgba(24,18,10,0.28)'; ctx.lineWidth = 5 / k; ctx.stroke(this.bNat); } // a soft inked band, then the line
-    ctx.strokeStyle = 'rgba(22,17,10,0.88)'; ctx.lineWidth = (this.mode === 'terrain' ? 0.8 : 1.5) / k; ctx.stroke(this.bNat);
+    ctx.strokeStyle = 'rgba(22,17,10,0.88)'; ctx.lineWidth = (this.mode === 'terrain' ? 0.8 : this.mode === 'geo' ? 2 : 1.5) / k; ctx.stroke(this.bNat);
+    if (this.mode === 'geo') this.drawNationBands(ctx, k, x0, y0, x1, y1);
     ctx.strokeStyle = 'rgba(12,22,26,0.85)'; ctx.lineWidth = 1.3 / k; ctx.stroke(this.bCoast);
     ctx.strokeStyle = '#e2473a'; ctx.lineWidth = 2.6 / k; ctx.setLineDash([6 / k, 4 / k]); ctx.stroke(this.bFront); ctx.setLineDash([]);
   }
 
+  // geographic mode: each nation's border edged on its own side in its colour (yours blue, enemies red)
+  natPaths() {
+    if (this._nat) return this._nat; const { S, W } = this.G; const m = new Map();
+    for (let i = 0; i < W.P; i++) { const o = S.prov.o[i]; if (o == null) continue; let e = m.get(o); if (!e) m.set(o, e = { path: new Path2D(), bb: [1e9, 1e9, -1e9, -1e9] }); e.path.addPath(this.paths[i].path); const b = this.paths[i].bb; e.bb = [Math.min(e.bb[0], b[0]), Math.min(e.bb[1], b[1]), Math.max(e.bb[2], b[2]), Math.max(e.bb[3], b[3])]; }
+    return (this._nat = m);
+  }
+  drawNationBands(ctx, k, x0, y0, x1, y1) {
+    const { S } = this.G; const P = S.player; const w = Math.min(7, Math.max(3, 3.2 * Math.sqrt(k))) / k;
+    for (const [o, e] of this.natPaths()) {
+      const b = e.bb; if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) continue;
+      const col = o === P ? '#3f6fc4' : atWar(this.G, o, P) ? '#d2473b' : this.colors[o];
+      ctx.save(); ctx.clip(e.path, 'nonzero'); ctx.globalAlpha = 0.75; ctx.strokeStyle = col; ctx.lineWidth = w * 2; ctx.stroke(this.bNat); ctx.globalAlpha = 0.25; ctx.lineWidth = w * 4.5; ctx.stroke(this.bNat); ctx.restore();
+    }
+  }
   // the routes between neighbouring land provinces, as in Call of War: drawn once zoomed in, fading up.
   // Solid road where vehicles can pass; a faint dotted track where only foot troops can (no road over the mountains).
   drawLinks(ctx, k) {

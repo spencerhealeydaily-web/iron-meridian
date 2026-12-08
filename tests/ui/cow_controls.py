@@ -63,6 +63,7 @@ async def main():
         check('attack mode refuses a friendly target', r[0] is True and r[1] == 0, r)
         r = await pg.evaluate(f"() => {{ const ui = window.__im.ui; ui.onMapClick({{prov: {res['t']}}}, {{}}); return [ui.moveMode, window.__im.G.S.armies.find(a => a.id === {res['id']}).path.length]; }}")
         check('attack mode sends the army at the enemy', r[0] is False and r[1] > 0, r)
+        check('the order clears the selection', await pg.evaluate("() => window.__im.ui.view == null"))
         await pg.evaluate(f"() => {{ const {{G,map}} = window.__im; map.focus({res['t']}, 3); map.setPreview([G.S.armies.find(a => a.id === {res['id']})], {res['t']}); }}"); await pg.wait_for_timeout(200)
         await pg.screenshot(path=os.path.join(OUT, 'attack_preview.png'))
         check('no page errors', not errs, errs)
