@@ -1739,3 +1739,6 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - DEPLOY.md: Gemini first, and an all-free setup with the Cloudflare and Gemini free limits.
 - Tests: the mock answers both APIs; `tests/web/site.py` passes with Gemini, and Claude
   still answers through the same route.
+
+- The server now creates its database tables on first use, so setting up the site needs no
+  SQL step. Tested against a brand-new empty database.

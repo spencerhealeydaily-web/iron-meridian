@@ -1,5 +1,5 @@
--- War website database (Cloudflare D1). Run once:
---   npx wrangler d1 execute war-db --remote --file=schema.sql
+-- War website database (Cloudflare D1). The server creates these tables itself on first use
+-- (functions/api/[[path]].js, SCHEMA); this file is the same SQL for reference or manual setup.
 -- Safe to run again: nothing is dropped.
 CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, salt TEXT NOT NULL, hash TEXT NOT NULL, created INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires INTEGER NOT NULL);
