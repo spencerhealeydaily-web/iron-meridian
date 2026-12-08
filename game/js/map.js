@@ -140,7 +140,11 @@ export class MapView {
     cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.offsetX, e.offsetY]); moved = false; this.fling = null;
       if (pts.size === 1) {
         drag = { x: e.offsetX, y: e.offsetY, cx: this.cam.x, cy: this.cam.y, btn: e.button, touch: touchy(e) }; trail.length = 0; trail.push([performance.now(), e.offsetX, e.offsetY]);
-        if (e.button === 0) { const h = this.pick(e.offsetX, e.offsetY); if (h.army && h.army.o === this.G.S.player) drag.army = h.army; else if (e.shiftKey || this.boxMode) drag.box = true; }
+        // Mouse, as in Call of War: left click selects and left drag pans; hold the right button and draw round
+        // armies to lasso them (Shift + left drag, or the Lasso button, does the same). A right click gives orders.
+        // On touch there is no right button: drag an army's marker to move it, or use the Lasso button.
+        if (drag.touch) { if (this.boxMode) drag.box = true; else if (e.button === 0) { const h = this.pick(e.offsetX, e.offsetY); if (h.army && h.army.o === this.G.S.player) drag.army = h.army; } }
+        else if (e.button === 2 || (e.button === 0 && (e.shiftKey || this.boxMode))) drag.box = true;
         // long-press (touch): province menu
         if (drag.touch && !drag.box) { const x = e.offsetX, y = e.offsetY; press = { timer: setTimeout(() => { if (!drag || moved || pts.size !== 1) return; drag.used = true; press = null; navigator.vibrate?.(12); this.onLongPress(this.pick(x, y), x, y); }, 480) }; }
       }
@@ -153,7 +157,7 @@ export class MapView {
       }
       if (drag) {
         const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.abs(dx) + Math.abs(dy) > (drag.touch ? 10 : 5)) { moved = true; cancelPress(); }
-        if (moved && drag.box) { this.box = { x0: drag.x, y0: drag.y, x1: e.offsetX, y1: e.offsetY }; return; }
+        if (moved && drag.box) { const L = this.lasso || (this.lasso = [[drag.x, drag.y]]); const q = L[L.length - 1]; if (Math.hypot(e.offsetX - q[0], e.offsetY - q[1]) > 3) L.push([e.offsetX, e.offsetY]); this.box = { x0: drag.x, y0: drag.y, x1: e.offsetX, y1: e.offsetY }; return; }
         if (moved && drag.army) { this.dragArmy = drag.army; const h = this.pick(e.offsetX, e.offsetY); this.setPreview(this.selArmies.has(drag.army) ? [...this.selArmies] : [drag.army], h.army ? h.army.loc : h.prov, e.shiftKey); return; }
         if (moved) { this.cam.x = drag.cx + dx; this.cam.y = drag.cy + dy; this.clampCam(); this.camMoved(); trail.push([performance.now(), e.offsetX, e.offsetY]); if (trail.length > 6) trail.shift(); }
       }
@@ -165,7 +169,7 @@ export class MapView {
       }
       if (pts.size < 2) pinch = null;
       if (drag?.used) { /* long-press handled it */ }
-      else if (drag && moved && drag.box && pts.size === 0) { const b = this.box; this.box = null; if (b) this.onBoxSelect(this.armiesInBox(b), e); }
+      else if (drag && moved && drag.box && pts.size === 0) { const L = this.lasso; this.lasso = null; this.box = null; if (L) this.onBoxSelect(this.armiesInLasso(L), e); }
       else if (drag && moved && drag.army && pts.size === 0) { const pv = this.preview; this.dragArmy = null; this.preview = null; if (pv && pv.items.some(it => it.a === drag.army) && (pv.dest !== drag.army.loc || pv.add)) this.onDragMove(drag.army, pv.dest, pv.add); }
       else if (drag && moved && pts.size === 0 && drag.touch) { // flick: keep gliding
         const now = performance.now(); const t0 = trail.find(t => now - t[0] < 120); const t1 = trail[trail.length - 1];
@@ -181,7 +185,7 @@ export class MapView {
       }
       if (pts.size === 0) drag = null;
     };
-    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); cancelPress(); drag = null; pinch = null; this.dragArmy = null; this.preview = null; this.box = null; });
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); cancelPress(); drag = null; pinch = null; this.dragArmy = null; this.preview = null; this.box = null; this.lasso = null; });
     cv.addEventListener('wheel', e => { e.preventDefault(); this.zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
     cv.addEventListener('dblclick', e => { if (e.pointerType !== 'touch' && !this.coarse) this.zoomAt(e.offsetX, e.offsetY, 2); });
   }
@@ -309,7 +313,13 @@ export class MapView {
       const why = path ? null : routeBlock(this.G, add && a.path.length ? { ...a, loc: a.path[a.path.length - 1] } : a, dest);
       return { a, path, why, days: path && path.length ? pathDays(this.G, a, path) : 0 };
     });
-    this.preview = { key, dest, add: !!add, items };
+    this.preview = { key, dest, add: !!add, items, attack: this.hostile(dest) };
+  }
+  // is a province a target to attack: held by a nation we're at war with, or holding its forces
+  hostile(p) {
+    const { S } = this.G; const P = S.player; if (p == null || p < 0) return false; const o = S.prov.o[p];
+    if (o != null && o !== P && atWar(this.G, P, o)) return true;
+    return S.armies.some(a => a.loc === p && a.o !== P && atWar(this.G, P, a.o));
   }
   drawPreview(ctx) {
     const pv = this.preview; if (!pv) return; const { W } = this.G; const k = this.cam.k; const d = this.dpr;
@@ -322,15 +332,17 @@ export class MapView {
       const [sx, sy] = this.armyPos(it.a); ctx.beginPath(); ctx.moveTo(sx, sy);
       for (const p of it.path) ctx.lineTo(W.provinces[p].x, W.provinces[p].y);
       ctx.strokeStyle = 'rgba(10,30,20,0.55)'; ctx.lineWidth = 5 / k; ctx.stroke();
-      ctx.strokeStyle = '#7fe0a0'; ctx.lineWidth = 2.4 / k; ctx.stroke();
-      if (go.length === 1) for (const p of it.path.slice(0, -1)) { const q = W.provinces[p]; ctx.beginPath(); ctx.arc(q.x, q.y, 1.8 / k, 0, TAU); ctx.fillStyle = '#7fe0a0'; ctx.fill(); }
+      ctx.strokeStyle = pv.attack ? '#ff7a63' : '#7fe0a0'; ctx.lineWidth = 2.4 / k; ctx.stroke();
+      if (go.length === 1) for (const p of it.path.slice(0, -1)) { const q = W.provinces[p]; ctx.beginPath(); ctx.arc(q.x, q.y, 1.8 / k, 0, TAU); ctx.fillStyle = pv.attack ? '#ff7a63' : '#7fe0a0'; ctx.fill(); }
     }
     ctx.setTransform(d, 0, 0, d, 0, 0);
     if (go.length) {
-      ctx.beginPath(); ctx.arc(dx, dy, 7, 0, TAU); ctx.fillStyle = 'rgba(127,224,160,0.25)'; ctx.fill(); ctx.strokeStyle = '#7fe0a0'; ctx.lineWidth = 2; ctx.stroke();
+      const atk = pv.attack; const col = atk ? '#ff7a63' : '#7fe0a0';
+      ctx.beginPath(); ctx.arc(dx, dy, 7, 0, TAU); ctx.fillStyle = atk ? 'rgba(255,122,99,0.25)' : 'rgba(127,224,160,0.25)'; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
+      if (atk) { ctx.beginPath(); ctx.moveTo(dx - 4, dy - 4); ctx.lineTo(dx + 4, dy + 4); ctx.moveTo(dx + 4, dy - 4); ctx.lineTo(dx - 4, dy + 4); ctx.stroke(); }
       const days = Math.max(...go.map(it => it.days)); const t = days < 1 ? Math.max(1, Math.round(days * 24)) + ' h' : (days < 10 ? days.toFixed(1) : Math.round(days)) + ' days';
-      const lbl = `${items.length > 1 ? `${go.length}/${items.length} · ` : ''}${t}${pv.add ? ' total' : ''}`;
-      this.tag(ctx, dx, dy - 18, lbl, bad.length ? '#3a2a10' : '#123222', bad.length ? '#ffe2a8' : '#c9f5d8');
+      const lbl = `${atk ? 'Attack · ' : 'Move · '}${items.length > 1 ? `${go.length}/${items.length} · ` : ''}${t}${pv.add ? ' total' : ''}`;
+      this.tag(ctx, dx, dy - 18, lbl, bad.length ? '#3a2a10' : atk ? '#3a1612' : '#123222', bad.length ? '#ffe2a8' : atk ? '#ffd3c8' : '#c9f5d8');
     } else {
       ctx.strokeStyle = '#ff6b5e'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(dx - 6, dy - 6); ctx.lineTo(dx + 6, dy + 6); ctx.moveTo(dx + 6, dy - 6); ctx.lineTo(dx - 6, dy + 6); ctx.stroke();
       const why = bad.find(it => it.why)?.why; this.tag(ctx, dx, dy - 18, why ? why.short : 'No route', '#3a1210', '#ffd3cf');
@@ -647,7 +659,23 @@ export class MapView {
       });
       if (list.length > 4) { ctx.fillStyle = '#fff'; ctx.font = '600 10px Barlow, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`+${list.length - 4} more`, x, y + (shown.length / 2) * step + 8); }
     }
-    if (this.box) { const b = this.box; ctx.fillStyle = 'rgba(255,210,63,0.12)'; ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]); ctx.fillRect(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1), Math.abs(b.x1 - b.x0), Math.abs(b.y1 - b.y0)); ctx.strokeRect(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1), Math.abs(b.x1 - b.x0), Math.abs(b.y1 - b.y0)); ctx.setLineDash([]); }
+    if (this.lasso && this.lasso.length > 1) { // the lasso being drawn
+      const L = this.lasso; ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]); for (const q of L) ctx.lineTo(q[0], q[1]); ctx.closePath();
+      ctx.fillStyle = 'rgba(255,214,90,0.13)'; ctx.fill(); ctx.strokeStyle = 'rgba(20,18,10,0.7)'; ctx.lineWidth = 4; ctx.stroke(); ctx.strokeStyle = '#ffd65a'; ctx.lineWidth = 1.8; ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]);
+    } else if (this.box) { const b = this.box; ctx.fillStyle = 'rgba(255,210,63,0.12)'; ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]); ctx.fillRect(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1), Math.abs(b.x1 - b.x0), Math.abs(b.y1 - b.y0)); ctx.strokeRect(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1), Math.abs(b.x1 - b.x0), Math.abs(b.y1 - b.y0)); ctx.setLineDash([]); }
+  }
+  // player's armies inside a lasso drawn on screen. A lasso that is nearly a straight line is read as a box
+  // from its first point to its last, so a quick diagonal drag still selects a rectangle.
+  armiesInLasso(L) {
+    const xs = L.map(q => q[0]), ys = L.map(q => q[1]); let area = 0;
+    for (let i = 0; i < L.length; i++) { const [x0, y0] = L[i], [x1, y1] = L[(i + 1) % L.length]; area += x0 * y1 - x1 * y0; }
+    const bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
+    if (L.length < 4 || Math.abs(area / 2) < 0.15 * bw * bh) { const a = L[0], b = L[L.length - 1]; return this.armiesInBox({ x0: a[0], y0: a[1], x1: b[0], y1: b[1] }); }
+    const inside = (x, y) => { let c = false; for (let i = 0, j = L.length - 1; i < L.length; j = i++) { const [xi, yi] = L[i], [xj, yj] = L[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+    const P = this.G.S.player; const out = new Set();
+    for (const r of this.armyRects) if (r.a.o === P && inside(r.cx, r.cy)) out.add(r.a);
+    for (const a of this.G.S.armies) { if (a.o !== P || out.has(a)) continue; const [sx, sy] = this.toScreen(...this.armyPos(a)); if (inside(sx, sy)) out.add(a); }
+    return [...out];
   }
   // player's armies whose marker centre falls inside a screen rectangle
   armiesInBox(b) {

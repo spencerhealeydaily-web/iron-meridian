@@ -1742,3 +1742,19 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 
 - The server now creates its database tables on first use, so setting up the site needs no
   SQL step. Tested against a brand-new empty database.
+
+## 2026-12-08: Session 61, v0.62 Call of War-style controls and unit panel
+
+- **Selection, as in Call of War:** left-click selects and left-drag pans (armies are no
+  longer dragged with the mouse); hold the right button and draw round armies to lasso them
+  (Shift + left drag and the Lasso button do the same; a nearly straight drag reads as a box);
+  Shift-click adds or removes an army; right-click orders. Touch keeps marker dragging.
+- **Attack:** route previews are green to move and red to attack (enemy ground or enemy forces),
+  with "Move · time" / "Attack · time" tags and a crosshair cursor over targets. An Attack order
+  mode only accepts enemy targets.
+- **Unit panel:** docks bottom-left with an order bar (Move, Attack, Split, Merge, Stop,
+  Province; Rebase for air). Groups get Move, Attack, Merge, Stop. Unit descriptions moved to
+  tooltips, and the long help text went into the Handbook and tour.
+- **Tests:** new `tests/ui/cow_controls.py` (select, pan, lasso, Shift-click, attack preview,
+  Attack mode); `move_preview.py` now selects and right-clicks; `mobile.py` closes the province
+  sheet that its double tap opened before tapping an army (it had been covering it).

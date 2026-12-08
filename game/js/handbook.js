@@ -56,8 +56,8 @@ export const CHAPTERS = [
   { id: 'military', title: 'Armies and units', body: () => `
     <p>Armies are stacks of units. Recruit units in a province you own (its panel, on the left). They join the province's queue and appear when trained. Aircraft need an Air Base, and ships need a Naval Port.</p>
     ${unitTable()}
-    ${ul(['<b>Moving:</b> select an army, then drag it onto a province or right-click one. Shift adds waypoints. The panel\'s <b>Move…</b> button works on touch screens. Hover to preview the route and arrival time.',
-      '<b>Several armies:</b> Shift-drag a box, or use Box select at the bottom right.',
+    ${ul(['<b>Selecting:</b> left-click an army to select it. Shift-click adds or removes armies. Hold the <b>right</b> mouse button and draw round several armies to lasso them (Shift + left drag, or the Lasso button at the bottom right, does the same). Left-drag pans the map. Esc clears the selection.',
+      '<b>Orders:</b> with armies selected, right-click a province to move there, or an enemy province or army to attack it. Hovering shows the route and arrival time: green to move, red to attack. Shift adds a waypoint. The order bar in the army panel (Move, Attack, Split, Merge, Stop) works on touch screens too; on touch you can also drag an army\'s marker.',
       '<b>Split and merge</b> from the army panel. Armies in the same province can be merged.',
       '<b>Refits:</b> research raises the level each unit type can reach (0 to 3: +10% attack and −8% damage taken per level). Refit in friendly territory, out of battle, for a quarter of the unit\'s price per level.',
       '<b>Healing</b> is faster at home and much faster with hospitals.'])}` },

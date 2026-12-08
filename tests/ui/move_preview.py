@@ -21,10 +21,11 @@ async def main():
         r = await pg.evaluate(f'() => {{ const r = window.__im.map.armyRects.find(r => r.a.id === {info["id"]}); return r && [r.x + r.w/2, r.y + r.h/2]; }}')
         box = await pg.locator('#map').bounding_box()
         sx, sy = box['x'] + r[0], box['y'] + r[1]; tx, ty = box['x'] + info['tx'] + 60, box['y'] + info['ty'] + 40
-        await pg.mouse.move(sx, sy); await pg.mouse.down(); await pg.mouse.move(sx + 20, sy + 10, steps=3); await pg.mouse.move(tx, ty, steps=8)
+        # as in Call of War: left-click selects, hovering previews the route, right-click orders the move
+        await pg.mouse.click(sx, sy); await pg.wait_for_timeout(150); await pg.mouse.move(tx, ty, steps=8)
         await pg.wait_for_timeout(250); pv = await pg.evaluate('() => { const p = window.__im.map.preview; const it = p && p.items[0]; return p && {dest:p.dest, len: it.path && it.path.length, days: it.days}; }')
         await pg.screenshot(path=os.path.join(OUT, f'drag_preview.png'))
-        await pg.mouse.up(); await pg.wait_for_timeout(300)
+        await pg.mouse.click(tx, ty, button='right'); await pg.wait_for_timeout(300)
         moving = await pg.evaluate(f'() => {{ const a = window.__im.G.S.armies.find(a => a.id === {info["id"]}); return a && a.path.length; }}')
         # speed up and sample the marker position over time to confirm it glides
         await pg.evaluate('() => { window.__im.G.S.speed = 120; window.__im.G.S.paused = false; }')
