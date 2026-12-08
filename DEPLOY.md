@@ -30,9 +30,7 @@ Go to **dash.cloudflare.com** and sign up (free).
 ## 3. Create the database
 
 1. In the left menu, open **Storage & Databases → D1 SQL Database → Create**.
-2. Name the database `war-db`, then create it.
-3. Open `war-db` and go to the **Console** tab.
-4. Paste the whole of [`schema.sql`](schema.sql) and press **Execute**.
+2. Name the database `war-db`, then create it. That's all: the site creates its tables itself the first time it runs.
 
 ## 4. Create the website from your GitHub repo
 

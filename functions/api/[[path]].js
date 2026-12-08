@@ -164,12 +164,24 @@ async function feed(req, env) {
   return json({ ok: true, items: all.length });
 }
 
+// The tables are created on first use, so setting up the database needs no extra step (schema.sql is the same SQL).
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, salt TEXT NOT NULL, hash TEXT NOT NULL, created INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id)`,
+  `CREATE TABLE IF NOT EXISTS docs (path TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS usage (user_id TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (user_id, day))`,
+];
+let ready = null;
+const ensureTables = env => ready ||= env.DB.batch(SCHEMA.map(q => env.DB.prepare(q))).catch(e => { ready = null; throw e; });
+
 export async function onRequest({ request: req, env, params }) {
   if (!env.DB) return fail('no_database', 503, 'The DB binding is missing: see DEPLOY.md.');
   const route = (params.path || []).join('/'), m = req.method;
   // Writes must come from this site (stops other pages using a signed-in visitor's cookie).
   if (m !== 'GET') { const o = req.headers.get('origin'); if (o && o !== new URL(req.url).origin) return fail('bad_origin', 403); }
   try {
+    await ensureTables(env);
     if (route === 'health') return json({ ok: true, edition: edition(env), claude: !!provider(env), ai: provider(env) });
     if (route === 'register' && m === 'POST') return await register(req, env);
     if (route === 'login' && m === 'POST') return await login(req, env);
