@@ -1,5 +1,7 @@
 # Put War online
 
+**Live:** https://iron-meridian-2jw.pages.dev (Cloudflare Pages project `iron-meridian`, D1 `war-db`, Gemini free tier).
+
 War can run as its own website. Players get accounts, their worlds are saved on the server (so a world keeps going for months, on any device), and foreign leaders answer through an AI using **your** API key: Google Gemini (has a free tier) or Claude. The key stays on the server: no player ever sees it.
 
 It runs on **Cloudflare Pages**. The whole thing can run for $0: Cloudflare's free plan covers the site, accounts and saves, and Gemini's free tier covers the AI. Setup takes about 15 minutes in the browser. You don't need to install anything.
