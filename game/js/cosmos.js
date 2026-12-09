@@ -58,7 +58,7 @@ export function initCosmos(G) {
 export const sitesOf = (G, b) => C(G).sites.filter(s => s.b === b);
 export const siteById = (G, id) => C(G).sites[id];
 export const portOf = (G, i) => !!C(G)?.ports[i];
-export const canReach = (G, i, b) => !!BODIES[b] && G.hasT(i, BODIES[b].need);
+export const canReach = (G, i, b) => !!BODIES[b] && !BODIES[b].dyn && G.hasT(i, BODIES[b].need);
 // travel days between two bodies (shortest route); the fusion drive cuts it by two thirds
 export function travel(G, i, a, b) {
   if (a === b) return 0; const dist = { [a]: 0 }; const q = [a]; const edges = Object.entries(LINKS).map(([k, d]) => [...k.split('|'), d]);
@@ -168,7 +168,7 @@ export function aiCosmos(G, i) {
   const { S } = G; const n = S.nations[i]; if (i === S.player || !n.alive || !spacePower(G, i) || !G.hasT(i, 'launch1')) return; const K = C(G); const budget = n.money * 0.1; if (budget < 4) return;
   if (!portOf(G, i)) { if (n.money > PORT_COST * 3) buildPort(G, i); return; }
   // colonise: nearest reachable body with free sites, ice and helium-3 first
-  const order = ['luna', 'mars', 'belt', 'europa', 'titan'].filter(b => canReach(G, i, b));
+  const order = ['luna', 'mars', 'venus', 'belt', 'europa', 'ganymede', 'callisto', 'titan', 'enceladus'].filter(b => canReach(G, i, b));
   const target = order.map(b => sitesOf(G, b).filter(s => s.o === -1).sort((a, c) => ({ ice: 0, he3: 1, rare: 2, metal: 3 }[a.r] ?? 5) - ({ ice: 0, he3: 1, rare: 2, metal: 3 }[c.r] ?? 5))[0]).find(Boolean);
   for (const f of K.fleets) if (f.o === i && !f.dest && f.at !== 'leo' && f.ships.transport) { const free = sitesOf(G, f.at).find(x => x.o === -1); if (free) colonize(G, i, free.id); else if (f.at !== 'leo' && canReach(G, i, order.find(bb => sitesOf(G, bb).some(x => x.o === -1)) || 'x')) sendFleet(G, i, f.id, order.find(bb => sitesOf(G, bb).some(x => x.o === -1)), 'transport'); } // idle settlers go to work
   const mine = K.sites.filter(s => s.o === i).length; const inFlight = K.fleets.some(f => f.o === i && f.dest && f.order?.k === 'colonize');

@@ -17,11 +17,14 @@ import { fres } from './frontwar.js';
 import { frOf } from './frontier.js';
 import { newArmy } from './state.js';
 import { surface } from './frontmap.js';
+import * as SW from './starwar.js';
 
 const DAY = 24;
 const nm = (G, i) => G.W.countries[G.W.codes[i]]?.name || '?';
 const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
-export function initEnd(G) { const S = G.S; S.eg ||= {}; const E = S.eg; E.law ||= { regime: 'ost', last: -1e9, hist: [] }; E.pact ||= { members: [], since: 0 }; E.cd ||= {}; E.probes ||= []; E.surv ||= {}; E.worlds ||= []; E.ships ||= []; E.gates ||= []; E.unis ||= []; E.next ||= 1; E.viol ||= {}; return E; }
+const synced = new WeakSet();
+const hashSeed = str => [...str].reduce((t, c) => (t * 31 + c.charCodeAt(0)) >>> 0, 7);
+export function initEnd(G) { const S = G.S; S.eg ||= {}; const E = S.eg; E.sf ||= []; E.rep ||= []; E.seen ||= {}; E.plans ||= {}; E.dyn ||= {}; E.law ||= { regime: 'ost', last: -1e9, hist: [] }; E.pact ||= { members: [], since: 0 }; E.cd ||= {}; E.probes ||= []; E.surv ||= {}; E.worlds ||= []; E.ships ||= []; E.gates ||= []; E.unis ||= []; E.next ||= 1; E.viol ||= {}; if (!synced.has(E) && S.cos) { synced.add(E); SW.syncWorlds(G); } return E; }
 const EG = G => initEnd(G);
 const cd = (G, k, days) => { const E = EG(G); if ((E.cd[k] || -1e9) > G.S.t) return Math.ceil((E.cd[k] - G.S.t) / DAY); if (days) E.cd[k] = G.S.t + days * DAY; return 0; };
 
@@ -155,12 +158,12 @@ export function colonyProblem(G, i, st, w) {
   if (G.S.nations[i].money < SHIP_COST.money) return `Needs $${SHIP_COST.money}B`; if (fres(G, i).mat < SHIP_COST.mat) return `Needs ${SHIP_COST.mat} materials`; return null;
 }
 export function sendColony(G, i, st, w) { const why = colonyProblem(G, i, st, w); if (why) return { ok: false, msg: why }; G.S.nations[i].money -= SHIP_COST.money; fres(G, i).mat -= SHIP_COST.mat; const d = voyageDays(G, i, st, 'ship'); EG(G).ships.push({ id: EG(G).next++, o: i, star: st, w, t0: G.S.t, eta: G.S.t + d * DAY }); return { ok: true, msg: `A colony ship leaves for ${STARS[st].worlds[w][0]}: ${d} days.` }; }
-export const FOCUS = { grow: 'Grow', industry: 'Industry', science: 'Science' };
+export const FOCUS = { grow: 'Grow', industry: 'Industry', science: 'Science', defend: 'Defend' };
 export function setFocus(G, i, id, f) { const x = EG(G).worlds.find(y => y.id === id && y.o === i); if (!x || !FOCUS[f]) return { ok: false, msg: 'No such colony' }; const d = gated(G, i, x.star) ? 0 : lightDelay(x.star); x.next = { f, at: G.S.t + d * DAY }; return { ok: true, msg: d ? `Order sent at light speed: it reaches ${x.name} in ${d} days.` : `Through the gate: ${x.name} has its orders.` }; }
 export function gateProblem(G, i, st) { if (!G.hasT(i, 'gate')) return 'Needs Jump Gates research'; if (!EG(G).worlds.some(x => x.o === i && x.star === st)) return 'Needs a colony there'; if (EG(G).gates.some(g => g.o === i && g.star === st)) return 'Already gated'; if (G.S.nations[i].money < 200) return 'Needs $200B'; return null; }
 export function buildGate(G, i, st) { const why = gateProblem(G, i, st); if (why) return { ok: false, msg: why }; G.S.nations[i].money -= 200; EG(G).gates.push({ o: i, star: st, done: G.S.t + 60 * DAY }); return { ok: true, msg: `A jump gate is being built at ${STARS[st].name}: 60 days.` }; }
 export function reuniteProblem(G, i, id) { const x = EG(G).worlds.find(y => y.id === id); if (!x || x.o !== -1 || x.was !== i) return 'Not a branch of ours'; if (!gated(G, i, x.star)) return 'Needs a jump gate there'; if (G.S.nations[i].money < 50) return 'Needs $50B'; return null; }
-export function reunite(G, i, id) { const why = reuniteProblem(G, i, id); if (why) return { ok: false, msg: why }; G.S.nations[i].money -= 50; const x = EG(G).worlds.find(y => y.id === id); if (G.rnd() < 0.55) { Object.assign(x, { o: i, name: x.name.replace(/^Free /, ''), drift: 20 }); return { ok: true, msg: `${x.name} rejoins us.` }; } return { ok: true, msg: `${x.name} refuses. They have their own ways now.` }; }
+export function reunite(G, i, id) { const why = reuniteProblem(G, i, id); if (why) return { ok: false, msg: why }; G.S.nations[i].money -= 50; const x = EG(G).worlds.find(y => y.id === id); if (G.rnd() < 0.55) { Object.assign(x, { o: i, name: x.name.replace(/^Free /, ''), drift: 20, bships: 0 }); SW.transferWorld(G, SW.worldKey(x), -1, i); SW.landColony(G, SW.worldKey(x), i, 3); return { ok: true, msg: `${x.name} rejoins us.` }; } return { ok: true, msg: `${x.name} refuses. They have their own ways now.` }; }
 // universes: generated, each with its own physics
 export const PHYSICS = [
   { k: 'grav', name: 'Stronger gravity', desc: 'Dense worlds with thick air: they hold many people but ships climb out slowly.', pay: 1.2, sci: 0.9 },
@@ -188,17 +191,19 @@ export function dailyEnd(G) {
   for (const sh of [...E.ships]) if (sh.eta <= S.t) { E.ships.splice(E.ships.indexOf(sh), 1); const taken = E.worlds.find(x => x.star === sh.star && x.w === sh.w && x.o !== -1); const [name, r] = STARS[sh.star].worlds[sh.w];
     if (taken) { if (sh.o === S.player) addLog(S, 'diplo', `Our colony ship found ${name} already settled; it holds in orbit.`); continue; }
     const old = E.worlds.find(x => x.star === sh.star && x.w === sh.w); if (old) E.worlds.splice(E.worlds.indexOf(old), 1);
-    E.worlds.push({ id: E.next++, o: sh.o, star: sh.star, w: sh.w, name, r, pop: 10, since: S.t, drift: 0, f: 'grow', next: null });
+    const nw = { id: E.next++, o: sh.o, star: sh.star, w: sh.w, name, r, pop: 10, since: S.t, drift: 0, f: 'grow', next: null }; E.worlds.push(nw);
+    const key = SW.worldKey(nw); SW.ensureWorldMap(G, key, { name, type: SW.typeFor(r, nw.id * 7919 + sh.w), seed: hashSeed(key + name), star: sh.star, w: sh.w }); SW.landColony(G, key, sh.o, 2);
     addNews(S, { kind: 'econ', a: sh.o, head: `${nm(G, sh.o)} founds the first colony at ${STARS[sh.star].name}`, text: `${name}: ten thousand settlers, ${STARS[sh.star].ly} light-years from home.` }); }
   for (const x of E.worlds) { if (x.o < 0) continue; const n = S.nations[x.o]; if (!n?.alive) { x.o = -1; continue; }
     if (x.next && x.next.at <= S.t) { x.f = x.next.f; x.next = null; }
-    x.pop = Math.min(2000, x.pop * (1 + (x.f === 'grow' ? 0.012 : 0.005)) + 0.1); const k = x.pop / 100; n.money += k * (x.f === 'industry' ? 0.25 : 0.08); n.rp += k * (x.f === 'science' ? 3 : 1);
+    x.pop = Math.min(2000, x.pop * (1 + (x.f === 'grow' ? 0.012 : 0.005)) + 0.1); const k = x.blockaded ? 0 : x.pop / 100 * (x.f === 'defend' ? 0.5 : 1); n.money += k * (x.f === 'industry' ? 0.25 : 0.08); n.rp += k * (x.f === 'science' ? 3 : 1);
     // drift: far colonies with no gate grow apart; past 100 they break away
     if (gated(G, x.o, x.star)) x.drift = Math.max(0, x.drift - 1); else if (S.t - x.since > 60 * DAY) x.drift += STARS[x.star].ly / 40 * (G.hasT(x.o, 'warp') ? 0.6 : 1);
-    if (x.drift >= 100) { x.was = x.o; x.o = -1; x.name = 'Free ' + x.name; addNews(S, { kind: 'politics', a: x.was, head: `${x.name} declares independence from ${nm(G, x.was)}`, text: `After years of messages crawling across ${STARS[x.star].ly} light-years, the colonists govern themselves.` }); if (x.was === S.player) addLog(S, 'politics', `${x.name} has broken away. A jump gate there would let us try to win them back.`); } }
+    if (x.drift >= 100) { x.was = x.o; SW.transferWorld(G, SW.worldKey(x), x.o, -1); x.o = -1; x.name = 'Free ' + x.name; addNews(S, { kind: 'politics', a: x.was, head: `${x.name} declares independence from ${nm(G, x.was)}`, text: `After years of messages crawling across ${STARS[x.star].ly} light-years, the colonists govern themselves.` }); if (x.was === S.player) addLog(S, 'politics', `${x.name} has broken away. A jump gate there would let us try to win them back.`); } }
   for (const u of E.unis) { if (u.eta > S.t) continue; const n = S.nations[u.o]; if (!n?.alive) continue; const ph = physicsOf(u);
-    if (!u.arrived) { u.arrived = true; u.worlds[0].settled = true; u.worlds[0].pop = 20; addNews(S, { kind: 'econ', a: u.o, head: `${nm(G, u.o)}'s ark arrives in the ${u.name}`, text: `${ph.name}: ${ph.desc}` }); }
-    if ((S.t - u.eta) % (20 * DAY) < DAY) { const nx = u.worlds.find(w => !w.settled); if (nx) { nx.settled = true; nx.pop = 5; } }
+    const settle = k => { const w = u.worlds[k]; const key = `u${u.id}_${k}`; SW.ensureWorldMap(G, key, { name: w.name, type: ['ocean', 'super', 'eyeball', 'ice', 'desert'][(u.seed + k) % 5], seed: u.seed + k * 101, uni: u.id, w: k }); SW.landColony(G, key, u.o, 2); };
+    if (!u.arrived) { u.arrived = true; u.worlds[0].settled = true; u.worlds[0].pop = 20; settle(0); addNews(S, { kind: 'econ', a: u.o, head: `${nm(G, u.o)}'s ark arrives in the ${u.name}`, text: `${ph.name}: ${ph.desc}` }); }
+    if ((S.t - u.eta) % (20 * DAY) < DAY) { const nx = u.worlds.findIndex(w => !w.settled); if (nx >= 0) { u.worlds[nx].settled = true; u.worlds[nx].pop = 5; settle(nx); } }
     for (const w of u.worlds) if (w.settled) { w.pop = Math.min(3000, w.pop * 1.01 + 0.2); n.money += w.pop / 100 * 0.1 * ph.pay; n.rp += w.pop / 100 * 1.5 * ph.sci; } }
 }
 export function weeklyEnd(G) { weeklySociety2(G); inspections(G); }

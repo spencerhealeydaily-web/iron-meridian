@@ -1968,3 +1968,9 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 ## 2026-12-09: Session 75 (cont.), v0.78 The long road
 - All the remaining Frontier phases: Earth and orbit (orbital drops, space solar power, the space elevator, orbital recon, anti-satellite fire on fleets), law in space (UN votes on three regimes, disputes, joint colonies, settlements in deals), life after superintelligence (AI rights, AI in government, augmentation, a four-day week, anti-machine protests), the outer system (Venus cloud cities, Ganymede, Callisto, Enceladus), AI arms control (a pause with inspections, sabotage, AI diplomats), other stars (probes, colony ships, light-speed orders), faster than light (jump gates, colonies that drift and break away) and other universes (brane arks).
 - 14 new research topics; a Beyond view in the Frontier; new sections in the AI and Space tabs.
+
+## 2026-12-09: Session 75 (cont.), v0.79 War among the stars, world maps, long plans and the war-room look
+- F17: star fleets with sealed orders, colony defences, battles, landings, blockades, raiding branches, light-speed reports.
+- F18: generated surface maps for star colonies and other universes, with their own physics.
+- F19: long plans for computer countries (Gemini can write them), new actions and briefings, Frontier offers in diplomacy.
+- New look: holographic war-room display; Earth-like provinces; colonies that visibly grow with buildings; medical centers; early-Earth style settlement.

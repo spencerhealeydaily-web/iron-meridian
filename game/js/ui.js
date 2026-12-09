@@ -53,6 +53,7 @@ import * as SG from './strategist.js';
 import * as FR from './frontier.js';
 import * as CO from './cosmos.js';
 import * as EG from './endgame.js';
+import * as SW from './starwar.js';
 import * as INC from './incidents.js';
 const justified = (G, a, b) => INC.justified(G, a, b);
 import * as IV from './intervene.js';
@@ -203,7 +204,7 @@ export class UI {
     document.addEventListener('keydown', e => { if (e.target.closest('input,textarea')) return; if (e.key === 'Escape') { this.setMove(false); this.setBoxMode(false); this.close(); } if (e.key === ' ') { e.preventDefault(); hooks.togglePause(); this.renderTop(); } if (e.key === 'm' || e.key === 'M') { sound.setOn(!sound.on); this.toast(sound.on ? 'Sound on' : 'Sound muted'); } });
     document.addEventListener('click', e => { if (e.target.closest('button:not([disabled])')) sfx('click'); }, true);
   }
-  setG(G) { this.G = G; this.dip = null; this.view = null; this.close(); if (this.front) { this.front.layers = {}; this.front.views = {}; this.front.sel = null; if (this.front.on) this.front.toggle(false); } }
+  setG(G) { this.G = G; this.dip = null; this.view = null; this.close(); if (this.front) { this.front.layers = {}; this.front.masks = {}; this.front.views = {}; this.front.sel = null; if (this.front.on) this.front.toggle(false); } }
 
   // ---------- helpers ----------
   get P() { return this.G.S.player; }
@@ -900,7 +901,7 @@ export class UI {
     // system map
     const xs = { leo: 40, luna: 110, venus: 180, mars: 255, belt: 335, europa: 420, ganymede: 480, callisto: 540, titan: 640, enceladus: 720 }; const R = { leo: 22, luna: 11, venus: 15, mars: 14, belt: 18, europa: 9, ganymede: 11, callisto: 10, titan: 12, enceladus: 8 };
     let svg = `<svg viewBox="0 0 800 170" width="100%" role="img" aria-label="Map of the solar system"><line x1="20" y1="85" x2="780" y2="85" stroke="rgba(200,180,120,.25)" stroke-dasharray="4 6"/>`;
-    for (const [k, B] of Object.entries(CO.BODIES)) { const x = xs[k]; const on = k === b; const open = k === 'leo' ? G.hasT(P, 'orbit1') : CO.canReach(G, P, k);
+    for (const [k, B] of Object.entries(CO.BODIES)) { if (B.dyn) continue; const x = xs[k]; const on = k === b; const open = k === 'leo' ? G.hasT(P, 'orbit1') : CO.canReach(G, P, k);
       svg += `<g data-act="sbody" data-k="${k}" style="cursor:pointer"><circle cx="${x}" cy="85" r="${R[k] + 10}" fill="transparent"/>${k === 'belt' ? Array.from({ length: 14 }, (_, n) => `<circle cx="${x + Math.cos(n) * 22}" cy="${85 + Math.sin(n * 1.7) * 20}" r="2.5" fill="#8b8173"/>`).join('') : `<circle cx="${x}" cy="85" r="${R[k]}" fill="${({ leo: '#2f6fb0', luna: '#b8b5ad', mars: '#c0532f', europa: '#d9c9a8', titan: '#c99a3e' })[k]}" stroke="${on ? '#ffd24a' : 'none'}" stroke-width="3"/>`}
       <text x="${x}" y="${85 + R[k] + 24}" text-anchor="middle" font-size="13" fill="${open ? 'currentColor' : 'rgba(180,180,180,.5)'}">${B.name}</text>`;
       if (k !== 'leo') { const st = CO.sitesOf(G, k); st.forEach((s, n) => { svg += `<circle cx="${x - (st.length - 1) * 4 + n * 8}" cy="${85 - R[k] - 14}" r="3" fill="${col(s.o)}"/>`; }); }
@@ -915,7 +916,7 @@ export class UI {
     const mine = K.fleets.filter(f => f.o === P);
     for (const f of mine) { const ships = Object.entries(f.ships).filter(([, n]) => n).map(([k, n]) => `${n} ${CO.SHIPS[k].name.toLowerCase()}${n > 1 ? 's' : ''}`).join(', ');
       h += `<div class="agency"><div class="row"><b>${f.dest ? `Under way to ${esc(CO.BODIES[f.dest].name)}` : esc(CO.BODIES[f.at].name)}</b><small class="note">${f.dest ? `arrives in ${Math.ceil((f.eta - S.t) / 24)} days` : ''}</small></div><p class="note">${esc(ships)}</p>`;
-      if (!f.dest) h += `<div class="wrapbtns" style="justify-content:flex-start">${Object.keys(CO.BODIES).filter(k => k !== f.at).map(k => { const why = CO.sendProblem(G, P, f.id, k, 'all'); return `<button class="mini" data-act="ssend" data-f="${f.id}" data-k="${k}" ${why ? `disabled title="${esc(why)}"` : `title="${CO.travel(G, P, f.at, k)} days"`}>To ${esc(CO.BODIES[k].name)}</button>`; }).join('')}</div>`;
+      if (!f.dest) h += `<div class="wrapbtns" style="justify-content:flex-start">${Object.keys(CO.BODIES).filter(k => k !== f.at && !CO.BODIES[k].dyn).map(k => { const why = CO.sendProblem(G, P, f.id, k, 'all'); return `<button class="mini" data-act="ssend" data-f="${f.id}" data-k="${k}" ${why ? `disabled title="${esc(why)}"` : `title="${CO.travel(G, P, f.at, k)} days"`}>To ${esc(CO.BODIES[k].name)}</button>`; }).join('')}</div>`;
       h += '</div>'; }
     h += '</div>';
     // sites on the chosen body
@@ -1210,7 +1211,7 @@ export class UI {
     const offers = S.offers || [], demands = S.demands || [];
     if (offers.length || demands.length) {
       h += `<div class="sec"><h3>Inbox</h3>`;
-      for (const o of offers) h += `<div class="offer"><b>${esc(nm(this.G, o.from))}</b> proposes a ${esc(PROPOSAL_LABEL[o.type] || o.type)}.<div class="actions"><button class="btn-green" data-act="offerYes" data-id="${o.id}">Accept</button><button data-act="offerNo" data-id="${o.id}">Decline</button><button data-act="nat" data-n="${o.from}">Open</button></div></div>`;
+      for (const o of offers) h += `<div class="offer"><b>${esc(nm(this.G, o.from))}</b> proposes a ${esc(PROPOSAL_LABEL[o.type] || SW.OFFER_LABEL[o.type] || o.type)}.${o.sid != null ? ' ' + esc(o.text) : ''}<div class="actions"><button class="btn-green" data-act="offerYes" data-id="${o.id}">Accept</button><button data-act="offerNo" data-id="${o.id}">Decline</button><button data-act="nat" data-n="${o.from}">Open</button></div></div>`;
       demands.forEach((d, k) => { h += `<div class="offer"><b>${esc(nm(this.G, d.from))}</b> demands $${fmtB(d.amt)}.<div class="actions"><button data-act="payDemand" data-k="${k}">Pay</button><button class="btn-red" data-act="refuseDemand" data-k="${k}">Refuse</button></div></div>`; });
       h += `</div>`;
     }
@@ -1522,7 +1523,7 @@ export class UI {
       case 'aid': this.aidModal(i); return;
       case 'offerYes': case 'offerNo': {
         const o = (S.offers || []).find(x => x.id === +b.dataset.id); if (!o) return; S.offers = S.offers.filter(x => x !== o);
-        if (act === 'offerYes') { if (o.type === 'peace') makePeace(G, o.from, P); else addTreaty(G, o.from, P, o.type); this.toast(`${PROPOSAL_LABEL[o.type]} with ${nm(G, o.from)} signed`); }
+        if (act === 'offerYes') { if (o.type === 'jointcol') { const r3 = EG.shareSite(G, o.from, o.sid, P); this.toast(r3.msg, !r3.ok); } else if (o.type === 'sitepeace') { const s3 = S.cos?.sites[o.sid]; if (s3 && s3.o === o.from) { s3.o = P; s3.q = null; } makePeace(G, o.from, P); this.toast(`Peace with ${nm(G, o.from)}: ${s3?.name || 'the settlement'} is ours`); } else { if (o.type === 'peace') makePeace(G, o.from, P); else addTreaty(G, o.from, P, o.type); this.toast(`${PROPOSAL_LABEL[o.type]} with ${nm(G, o.from)} signed`); } }
         else S.op[o.from * G.W.N + P] -= 3;
         this.map.ownersChanged(); break;
       }

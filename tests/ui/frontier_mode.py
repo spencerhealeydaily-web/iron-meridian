@@ -106,6 +106,15 @@ async def main():
         txt = await J("() => document.querySelector('#fpanel').textContent")
         check('Beyond: click Alpha Centauri and launch a probe', pr == ['acen'] and 'Proxima b' in txt, (pr, txt[:80]))
         await pg.screenshot(path=os.path.join(OUT, 'frontier_beyond.png'))
+        # a star colony has a surface map of its own; the bar shows the way back
+        await J("""async () => { const { G } = window.__im; const P = G.S.player; const EG = await import('./js/endgame.js'); const SW = await import('./js/starwar.js'); const E = EG.initEnd(G);
+          const x = { id: E.next++, o: P, star: 'acen', w: 0, name: 'Proxima b', r: 'ice', pop: 30, since: G.S.t, drift: 0, f: 'grow' }; E.worlds = E.worlds.filter(y => !(y.star === 'acen' && y.w === 0)); E.worlds.push(x);
+          const key = SW.worldKey(x); SW.ensureWorldMap(G, key, { name: x.name, type: 'ocean', seed: 1234, star: 'acen', w: 0 }); SW.landColony(G, key, P, 3); window.__im.ui.front.refresh(true); }""")
+        await pg.wait_for_timeout(300)
+        await pg.click('#fpanel [data-f=surface]'); await pg.wait_for_timeout(700)
+        st = await J("() => [window.__im.ui.front.body, document.querySelector('#fbar .fflag')?.textContent || '', document.querySelector('#fpanel').textContent.slice(0, 60)]")
+        check('a star colony opens its own surface map, with a way back', st[0].startswith('w') and 'Beyond' in st[1] and 'Proxima b' in st[1], st)
+        await pg.screenshot(path=os.path.join(OUT, 'frontier_starworld.png'))
         await pg.click('#fbar [data-f=earth]'); await pg.wait_for_timeout(300)
         vis = await J("() => [getComputedStyle(document.querySelector('#map')).display, getComputedStyle(document.querySelector('#fmap')).display]")
         nvis = await J("() => [...document.querySelectorAll('#modes button')].filter(b => b.offsetParent).map(b => b.textContent)")

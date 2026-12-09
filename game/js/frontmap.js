@@ -57,7 +57,8 @@ export const TERRAIN = {
   plains: { name: 'Plains', def: 1, move: 1 }, highlands: { name: 'Highlands', def: 1.3, move: 0.75 }, crater: { name: 'Crater', def: 1.15, move: 0.85 },
   canyon: { name: 'Canyon', def: 1.25, move: 0.7 }, ice: { name: 'Polar ice', def: 1.1, move: 0.8 }, sea: { name: 'Hydrocarbon sea', def: 1, move: 0.5 }, rock: { name: 'Asteroid', def: 1.2, move: 1 }, clouds: { name: 'Cloud layer', def: 0.9, move: 1.3 },
 };
-function terrainOf(b, name, lat) {
+function terrainOf(b, name, lat, terr) {
+  if (terr) return terr;
   if (b === 'belt') return 'rock'; if (b === 'venus') return 'clouds'; if (/Mare\b|Lacus/.test(name) && b === 'titan') return 'sea';
   if (Math.abs(lat) > 75 || /Planum (Boreum|Australe)/.test(name)) return 'ice';
   if (/Vall|Rupes|Fossae|Linea|Chaos/.test(name)) return 'canyon'; if (/Mons|Mountains|Massif|Terra\b|Terra |Plateau|Regio|Mensae/.test(name)) return 'highlands';
@@ -70,7 +71,7 @@ export const hexXY = (c, r) => [c + (r % 2 ? 0.5 : 0), r * 0.866];
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 export function surface(b) {
   if (cache[b]) return cache[b]; const F = FEATURES[b]; if (!F) return null; const [Wd, Ht] = SIZE[b]; const rnd = rng([...b].reduce((t, ch) => t * 31 + ch.charCodeAt(0), 7));
-  const seeds = F.map(([name, lat, lon, res], k) => ({ k, name, res: res || null, lat, lon, x: (lon + 180) / 360 * (Wd - 1), y: (90 - lat) / 180 * (Ht - 1) * 0.866 }));
+  const seeds = F.map(([name, lat, lon, res, terr], k) => ({ k, name, res: res || null, lat, lon, terr, x: (lon + 180) / 360 * (Wd - 1), y: (90 - lat) / 180 * (Ht - 1) * 0.866 }));
   const cells = new Int16Array(Wd * Ht).fill(-1);
   const belt = b === 'belt';
   for (let r = 0; r < Ht; r++) for (let c = 0; c < Wd; c++) {
@@ -79,7 +80,7 @@ export function surface(b) {
     if (belt && bd > 5.5 + rnd() * 3) continue; // empty space between the asteroids
     cells[r * Wd + c] = best;
   }
-  const regions = seeds.map(s => ({ ...s, t: terrainOf(b, s.name, s.lat), hexes: [], adj: new Set(), cx: 0, cy: 0 }));
+  const regions = seeds.map(s => ({ ...s, t: terrainOf(b, s.name, s.lat, s.terr), hexes: [], adj: new Set(), cx: 0, cy: 0 }));
   const nb = (c, r) => { const odd = r % 2; return [[c - 1, r], [c + 1, r], [c - 1 + odd, r - 1], [c + odd, r - 1], [c - 1 + odd, r + 1], [c + odd, r + 1]]; };
   for (let r = 0; r < Ht; r++) for (let c = 0; c < Wd; c++) {
     const k = cells[r * Wd + c]; if (k < 0) continue; regions[k].hexes.push(r * Wd + c);
@@ -92,3 +93,7 @@ export function surface(b) {
   return (cache[b] = out);
 }
 export const BODY_KEYS = Object.keys(FEATURES);
+
+// worlds made during play (star colonies, other universes): registered from the save, generated from a seed
+export const KIND = {};
+export function registerBody(b, feats, size, kind) { if (FEATURES[b]) return; FEATURES[b] = feats; SIZE[b] = size; KIND[b] = kind; delete cache[b]; }
