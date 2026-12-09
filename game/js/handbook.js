@@ -157,6 +157,17 @@ export const CHAPTERS = [
       '<b>Campaigns</b> run 60 days: rally for war against a named enemy, calm the country, or blame outsiders.',
       '<b>War support</b> rises when you defend, name an enemy and rally the country, and falls with losses (faster under a free press). In a democracy an unpopular war wears the country down faster.',
       '<b>Abroad:</b> foreign-language broadcasting, covert influence campaigns that sap a rival\'s stability and trust, and election interference. Any of it can be exposed: their opinion of you −30, the democracies −3. A counter-disinformation agency blunts what others do to you and catches more of it.'])}` },
+  { id: 'frontier', title: 'AI, automation and superintelligence', body: () => `
+    ${ul(['<b>The AI branch</b> of research runs from frontier models to general intelligence and superintelligence, with alignment research and the policies a post-work economy needs.',
+      '<b>Automation</b> (AI and automation tab) rises toward a ceiling your research sets. It makes the country richer and multiplies research, and it puts people out of work: unemployment and inequality rise, and labour and the young turn on you.',
+      '<b>Share the gains:</b> retraining turns displaced workers into new kinds of work, a robot tax pays for it but slows adoption, and a universal basic income takes much of the anger out of joblessness, at a price.',
+      '<b>The risk:</b> general intelligence and superintelligence go wrong without alignment research, safety spending or rules: sabotage, runaway systems, and at worst a loss of control. Provably Aligned Superintelligence ends the risk.',
+      '<b>The race:</b> the first country to general or superintelligence alarms the rest.'])}` },
+  { id: 'space', title: 'Space: the race for the solar system', body: () => `
+    ${ul(['<b>The Space branch</b> opens the Moon, Mars, the asteroid belt, Europa and Titan. Build a spaceport (Space tab), launch transports and send them to found outposts on free sites. A major power can reach Mars in about six months.',
+      '<b>Settlements</b> grow from outposts into colonies and cities, and yield money, research and steel. Water ice grows them fastest; helium-3 and rare elements pay best.',
+      '<b>War in space:</b> warships fight fleets of countries you are at war with; troop landers seize enemy settlements whose defenses they beat once the orbit is yours; orbital defenses protect your own.',
+      '<b>From orbit:</b> with Kinetic Bombardment, warships in Earth orbit strike enemy provinces; orbital lasers add a level of missile defense.'])}` },
   { id: 'aileaders', title: 'AI leaders', body: () => `
     <p>On the website, the other governments are run by an AI model (Gemini). Every few game days a batch of them reviews the world: the headlines, real-world news, their wars, economy, elections and the incidents involving them. Each then decides what to do, in character.</p>
     <p>Reviews alternate between foreign policy and home affairs. In a cabinet review a government sets its budget for research, development and welfare, decides whether its army should grow or shrink, picks what to research and build and its development path, and acts on prices, crime, migration and its laws. All of it follows one rulebook for competent government: invest for the long term, keep the books healthy, arm in proportion to real threats, fit laws to the society, diplomacy before force, and answer the news in proportion.</p>

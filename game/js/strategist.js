@@ -33,6 +33,8 @@ import { stabParts } from './politics.js';
 import * as CR from './crime.js';
 import * as MG from './migration.js';
 import { TECHS, BUILDINGS } from './data.js';
+import * as FR from './frontier.js';
+import * as CO from './cosmos.js';
 import { techCost } from './techtrade.js';
 
 // The governing rulebook every review follows: how a competent government runs and develops a country.
@@ -40,7 +42,7 @@ export const RULEBOOK = `HOW A COMPETENT GOVERNMENT RUNS ITS COUNTRY (follow the
 1. Interests first: security, prosperity and the survival of the government, in the way this particular country and its system pursue them (a democracy answers to voters and courts, an autocracy to its elites and security services).
 2. Grow the economy over decades: in peacetime put money into development and research; keep the treasury positive; avoid debt that markets punish; welfare enough to keep stability above 50.
 3. Spend on the military in proportion to real threats: neighbours that are hostile and strong, wars under way, alliance duties. Do not build armies you cannot pay for; do not leave the country defenceless.
-4. Research what the country needs: the economy and society first in peace, the arms that answer the threats it actually faces, intelligence when rivals are active. Nuclear weapons only for countries that already have them or face an existential threat.
+4. Research what the country needs: the economy and society first in peace, the arms that answer the threats it actually faces, intelligence when rivals are active. Nuclear weapons only for countries that already have them or face an existential threat. Big economies with space programmes race for artificial intelligence and for the Moon, Mars and beyond: claim the best sites before rivals do, defend them, and use AI's gains to pay for the people it puts out of work (retraining, robot taxes, a basic income) and keep advanced AI safe (alignment research, safety spending, regulation).
 5. Fight inflation with an independent central bank and higher rates; subsidise food and energy only in a real crisis; build housing when prices outrun incomes; keep unemployment down; treat the drug trade and organised crime as threats to the state.
 6. Laws should fit what the society believes; change them gradually, and only for a reason. Censorship, purges and emergency powers cost legitimacy and friends abroad.
 7. Diplomacy before force: trade and agreements with partners, deterrence against rivals, coalitions against aggressors. Wars need a reason the public accepts, a fair chance of success, and an exit.
@@ -71,6 +73,8 @@ export const ACTIONS = {
   counter_terror: 'arg: "watch:<0-2>" or "screen:<0-2>" or "raid:<group id>" or "drone:<group id>"',
   propose_law: 'arg: "<law>=<option>" (see laws)', religion: 'arg: "state=<state|neutral|secular>" or "fund=<0-2>"',
   media: 'arg: "theme:<theme>" or "campaign:<war|calm|blame>" (target for war) or "license:<free|pressured|controlled>" or "platforms:<open|throttled|banned>"',
+  ai_policy: 'arg: "ubi:<0-2>" or "retrain:<0-2>" or "robotax:<0-2>" or "compute:<0-2>" or "safety:<0-2>" or "reg:<open|licensed|restricted>" (artificial intelligence and automation)',
+  space: 'arg: "port" (build a spaceport) or "build:<transport|lander|warship|torch>:<n>" or "colonize:<luna|mars|belt|europa|titan>" or "invade:<body>" (target: the country whose settlement to seize) or "strike" (target: a country at war with you; kinetic bombardment from orbit)',
   economy: 'arg: "rate:<percent>" (captured central bank only) or "cb:<indep|captured>" or "subsidy_energy:<0-2>" or "subsidy_food:<0-2>" or "health:<0-2>" or "lockdown:<on|off>" or "borders:<open|closed>" or "corruption:<genuine|purge>"',
 };
 
@@ -120,6 +124,7 @@ export function briefNation(G, i) {
     media: md ? { press_freedom: R(md.free), themes: md.themes, campaign: md.camp?.until > S.t ? md.camp.k : undefined } : undefined,
     military: { strength: R(myStr), warheads: n.warheads || 0, nuclear_doctrine: n.warheads ? doctrineOf(G, i) : undefined, posture: plan?.posture },
     wars, security: { terror_threat: TR.threat(G, i), groups, watch_lists: ct?.watch, screening: ct?.screen }, occupations: occ.length ? occ : undefined,
+    frontier: frontierFacts(G, i),
     incidents: incs.length ? incs : undefined, countries_that_matter: rel,
     news_about_us: (S.news || []).filter(x => (x.a === i || x.b === i) && !NOISE.test(x.head || '')).slice(-6).map(x => `${fmtDate(x.t)}: ${x.head}${x.text ? ' — ' + String(x.text).slice(0, 160) : ''}`),
     with_the_player: withPlayer, considering: X.consider?.[i] && S.t - X.consider[i].t < DAY * 20 ? `your generals and ministers urge ${X.consider[i].what}; decide whether it is wise` : undefined,
@@ -192,6 +197,14 @@ export function execute(G, i, a) {
     case 'religion': { const [k, v] = arg.split('='); return r2(SO.setReligion(G, i, k, k === 'fund' ? +v : v)); }
     case 'media': { const [k, v] = arg.split(':'); if (k === 'theme') return r2(MD.setMedia(G, i, 'theme', v)); if (k === 'campaign') return r2(MD.campaign(G, i, v, t)); if (k === 'license') return r2(MD.setMedia(G, i, 'lic', v)); if (k === 'platforms') return r2(MD.setMedia(G, i, 'plat', v)); return res(false, 'unknown media step'); }
     case 'economy': { const [k, v] = arg.split(':'); const map = { rate: ['rate', +v], cb: ['cb', v], subsidy_energy: ['subE', +v], subsidy_food: ['subF', +v], health: ['health', +v], lockdown: ['lock', v === 'on' ? 'lockdown' : 'none'], borders: ['border', v === 'closed'] }; if (k === 'corruption') return r2(LV.corruptionDrive(G, i, v)); const m = map[k]; if (!m) return res(false, 'unknown economic step'); const r = LV.setLiving(G, i, m[0], m[1]); return res(r.ok, r.msg || (r.ok ? 'set' : 'refused')); }
+    case 'ai_policy': { const [k, v] = arg.split(':'); return r2(FR.setFrontier(G, i, k, k === 'reg' ? v : +v)); }
+    case 'space': { const [k, v, n2] = arg.split(':'); const K = S.cos; const leo = K.fleets.find(f => f.o === i && f.at === 'leo' && !f.dest);
+      if (k === 'port') return r2(CO.buildPort(G, i));
+      if (k === 'build') return r2(CO.buildShips(G, i, v, Math.max(1, Math.min(10, +n2 || 1))));
+      if (k === 'colonize') { const site = CO.sitesOf(G, v).find(s => s.o === -1); if (!site) return res(false, 'no free site there'); const here = K.fleets.find(f => f.o === i && f.at === v && !f.dest && f.ships.transport); if (here) return r2(CO.colonize(G, i, site.id)); if (!leo?.ships.transport) return res(false, 'no transport in Earth orbit: build one first'); return r2(CO.sendFleet(G, i, leo.id, v, 'transport', { k: 'colonize', site: site.id })); }
+      if (k === 'invade') { const w = need(); if (w) return res(false, w); const site = CO.sitesOf(G, v).filter(s => s.o === t).sort((a, b) => b.lvl - a.lvl)[0]; if (!site) return res(false, 'they have no settlement there'); const here = K.fleets.find(f => f.o === i && f.at === v && !f.dest && f.ships.lander); if (here) return r2(CO.invade(G, i, site.id)); if (!leo?.ships.lander) return res(false, 'no landers in Earth orbit'); return r2(CO.sendFleet(G, i, leo.id, v, 'war', { k: 'invade', site: site.id })); }
+      if (k === 'strike') { const w = need(); if (w) return res(false, w); const p = S.nations[t].cap; return r2(CO.orbitalStrike(G, i, p)); }
+      return res(false, 'unknown space order'); }
     default: return res(false, `unknown action ${a.do}`);
   }
 }
@@ -244,7 +257,7 @@ export function cabinetBrief(G, i) {
     society: so ? { values: Object.fromEntries(Object.entries(so.val).map(([k, v]) => [k, R(v)])), misfit_laws: Object.keys(so.laws).filter(k => SO.lawFit(G, i, k).gap > 0.25), movements: so.moves.map(x => `${x.k} ${R(x.str)}`) } : undefined,
     crime: c ? { cartels: R(c.str), homicides_per_100k: c.hom, overdoses_per_100k: c.od && W.countries[W.codes[i]]?.pop ? +(c.od / (W.countries[W.codes[i]].pop / 1e5)).toFixed(1) : undefined, corruption: R(c.corr * 100) + '%', police: c.police, drug_law: c.law } : undefined,
     migration: m ? { policy: m.pol, arrivals_per_week: R(m.inW), leaving_per_week: R(m.outW), public_mood: +(m.mood || 0).toFixed(2) } : undefined,
-    terror_threat: TR.threat(G, i), research_options: avail, last_policy: n.policy ? { aims: n.policy.aims, days_ago: R((S.t - n.policy.t) / DAY) } : undefined,
+    terror_threat: TR.threat(G, i), frontier: frontierFacts(G, i), research_options: avail, last_policy: n.policy ? { aims: n.policy.aims, days_ago: R((S.t - n.policy.t) / DAY) } : undefined,
   };
 }
 export function buildCabinetPrompt(G, picks) {
@@ -259,7 +272,7 @@ For each country decide its home policy for the next few months:
 - "research": the branches to research, most important first, from ${JSON.stringify(BRANCHES)}.
 - "build": building types to build first, from ${JSON.stringify(Object.keys(BUILDINGS))}.
 - "path": a development path from the list (it can change only every two years), or "keep".
-- "actions": up to 3 domestic actions from: ${JSON.stringify(Object.fromEntries(['propose_law', 'religion', 'media', 'economy', 'counter_terror', 'crime', 'migration'].map(k => [k, ACTIONS[k] || (k === 'crime' ? 'arg: "police:<0-2>" or "border:<0-2>" or "treat:<0-2>" or "drug_law:<prohibition|decrim|legal>" or "guns:<loose|moderate|strict>"' : 'arg: "policy:<open|managed|closed>" or "asylum:<restrictive|standard|generous>" or "program:<none|amnesty|deport>"')])))}. Laws: ${JSON.stringify(Object.fromEntries(Object.entries(SO.LAWS).map(([k, L]) => [k, Object.keys(L.opts)])))}.
+- "actions": up to 3 domestic actions from: ${JSON.stringify(Object.fromEntries(['propose_law', 'religion', 'media', 'economy', 'ai_policy', 'space', 'counter_terror', 'crime', 'migration'].map(k => [k, ACTIONS[k] || (k === 'crime' ? 'arg: "police:<0-2>" or "border:<0-2>" or "treat:<0-2>" or "drug_law:<prohibition|decrim|legal>" or "guns:<loose|moderate|strict>"' : 'arg: "policy:<open|managed|closed>" or "asylum:<restrictive|standard|generous>" or "program:<none|amnesty|deport>"')])))}. Laws: ${JSON.stringify(Object.fromEntries(Object.entries(SO.LAWS).map(([k, L]) => [k, Object.keys(L.opts)])))}.
 - Only a government that controls its central bank can set the interest rate ("economy" rate:<percent>); with an independent bank, change policy by other means or take control first (cb:captured), which markets punish.
 - "aims": what this cabinet is trying to achieve at home, max 20 words.
 
@@ -267,6 +280,15 @@ COUNTRIES (their situation as their ministries report it):
 ${JSON.stringify(picks.map(i => cabinetBrief(G, i)))}
 
 Reply with ONLY a JSON array: [{"code": "<code>", "aims": "...", "budget": {"res": 0.15, "dev": 0.2, "wel": 0.1}, "army": "hold", "research": ["Economy", "..."], "build": ["industry", "..."], "path": "keep", "actions": [{"do": "economy", "arg": "rate:6", "why": "max 15 words"}]}]`;
+}
+// where a government stands in the AI and space races (for both kinds of review)
+function frontierFacts(G, i) {
+  const { S, W } = G; const x = FR.frOf(G, i); const c = CO.cosmosSummary(G, i); const K = S.cos;
+  const reach = Object.keys(CO.BODIES).filter(b => b !== 'leo' && CO.canReach(G, i, b));
+  const rivals = S.nations.map((n, j) => [j, CO.cosmosSummary(G, j)]).filter(([j, s]) => j !== i && s.sites).sort((a, b) => b[1].sites - a[1].sites).slice(0, 4).map(([j, s]) => `${W.codes[j]} ${s.sites} sites`);
+  if (!x && !c.sites && !G.hasT(i, 'launch1')) return undefined;
+  return { ai_level: FR.level(G, i), automation: x ? Math.round(x.auto) + '%' : undefined, workers_displaced: x ? +FR.displacedPts(G, i).toFixed(1) : undefined, ai_policy: x ? { ubi: x.ubi, retrain: x.retrain, robotax: x.robotax, compute: x.compute, safety: x.safety, reg: x.reg } : undefined, ai_risk: x ? Math.round(x.risk) : undefined,
+    space: G.hasT(i, 'launch1') ? { spaceport: CO.portOf(G, i), can_reach: reach, settlements: c.sites, people_k: c.pop, ships: c.ships, free_sites: Object.fromEntries(reach.map(b => [b, CO.sitesOf(G, b).filter(s => s.o === -1).length])), rivals, ships_can_build: Object.keys(CO.SHIPS).filter(k => G.hasT(i, CO.SHIPS[k].need)) } : undefined };
 }
 const num = (x, a, b, d) => { const v = +x; return Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d; };
 export function applyCabinet(G, picks, out) {
@@ -282,7 +304,7 @@ export function applyCabinet(G, picks, out) {
       try {
         if (a.do === 'crime') { const [k, v] = String(a.arg || '').split(':'); const key = { police: 'police', border: 'border', treat: 'treat', drug_law: 'law', guns: 'gun' }[k]; res2 = key ? (CR.setPolicy(G, i, key, ['police', 'border', 'treat'].includes(key) ? +v : v) || { ok: true }) : { ok: false, msg: 'unknown crime policy' }; }
         else if (a.do === 'migration') { const [k, v] = String(a.arg || '').split(':'); const key = { policy: 'pol', asylum: 'asy', program: 'prog' }[k]; res2 = key ? (MG.setPolicy(G, i, key, v) || { ok: true }) : { ok: false, msg: 'unknown migration policy' }; }
-        else if (['propose_law', 'religion', 'media', 'economy', 'counter_terror'].includes(a.do)) res2 = execute(G, i, { do: a.do, arg: a.arg, target: a.target });
+        else if (['propose_law', 'religion', 'media', 'economy', 'ai_policy', 'space', 'counter_terror'].includes(a.do)) res2 = execute(G, i, { do: a.do, arg: a.arg, target: a.target });
         else res2 = { ok: false, msg: 'not a domestic action' };
       } catch (e) { res2 = { ok: false, msg: 'error: ' + String(e.message || e).slice(0, 60) }; }
       acts.push({ do: a.do, arg: a.arg ?? null, why: String(a.why || '').slice(0, 100), ok: res2?.ok !== false, msg: res2?.msg || '' });

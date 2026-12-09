@@ -1012,7 +1012,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
 // the expanded research tree: ~150 techs in 8 branches, generic effects
 {
   const D = await import('../game/js/data.js'); const sim = await import('../game/js/sim.js');
-  check(D.TECHS.length >= 140 && D.BRANCHES.length === 8 && D.TECHS.every(t => t.req.every(r => D.TECH_BY_ID[r])), `${D.TECHS.length} techs in ${D.BRANCHES.length} branches, every prerequisite exists`);
+  check(D.TECHS.length >= 140 && D.BRANCHES.length === 10 && D.TECHS.every(t => t.req.every(r => D.TECH_BY_ID[r])), `${D.TECHS.length} techs in ${D.BRANCHES.length} branches, every prerequisite exists`);
   const n = S.nations[P]; const t0 = [...n.techs]; const hp0 = sim.maxHP(n, 'infantry'); const inc0 = D.techFx(n, 'inc');
   for (const id of ['inf2', 'inf3', 'fin1', 'fin2']) if (!n.techs.includes(id)) n.techs.push(id);
   check(sim.maxHP(n, 'infantry') > hp0 && D.techFx(n, 'inc') > inc0, `research effects apply (infantry strength ${hp0.toFixed(0)} → ${sim.maxHP(n, 'infantry').toFixed(0)}, income +${Math.round(D.techFx(n, 'inc') * 100)}%)`);
@@ -1404,8 +1404,58 @@ if (pn.warheads) {
   check(S.econ.nat[NGA].cb === 'indep' && S.crime.nat[NGA].police === 2 && pl.actions.some(a => !a.ok), 'home actions are carried out; foreign or unknown ones refused');
   n.rp = 500; const rnd0 = G.rnd; ai.aiDaily(G, NGA); G.rnd = rnd0;
   check(n.budget.res === pl.budget.res && n.techs.length > t0 && n.dev?.k === 'manufacturing', `the built-in government follows it: budget, research (${n.techs.length - t0} new), development path`);
-  const newTech = n.techs.slice(t0).map(id => G.W ? id : id); const T = (await import('../game/js/data.js')).TECH_BY_ID; check(newTech.every(id => T[id].br === 'Economy'), `research follows the cabinet's priorities (${newTech.map(id => T[id].name).join(', ')})`);
+  const newTech = n.techs.slice(t0).map(id => G.W ? id : id); const T = (await import('../game/js/data.js')).TECH_BY_ID; check(newTech.every(id => ['Economy', 'Society'].includes(T[id].br)), `research follows the cabinet's priorities (${newTech.map(id => T[id].name).join(', ')})`);
   delete n.policy; delete n.lastTech; n.rp = 500; const t1 = n.techs.length; ai.aiDaily(G, NGA); check(n.techs.length > t1, 'without the AI, computer countries still research on their own');
+}
+// The Frontier: automation, AGI and ASI; space colonies, fleets and war (ROADMAP_FRONTIER.md)
+{
+  const FR = await import('../game/js/frontier.js'); const CO = await import('../game/js/cosmos.js'); const D = await import('../game/js/data.js'); const P = S.player;
+  const A = W.cidx.USA, B = W.cidx.CHN, C3 = W.cidx.JPN; revive(A, B, C3);
+  check(S.nations[A].techs.includes('launch1') && S.nations[B].techs.includes('ai1'), 'the US and China start with frontier AI and reusable rockets');
+  // automation: richer, and people out of work
+  const na = S.nations[A]; const x = FR.frOf(G, A); const t0 = [...na.techs]; for (const t of ['compute1', 'agents', 'agi']) if (!na.techs.includes(t)) na.techs.push(t);
+  x.auto = 2; x.reg = 'open'; x.compute = 2; x.ubi = 0; x.retrain = 0; for (let k = 0; k < 60; k++) FR.weeklyFrontier(G);
+  check(x.auto > 40 && x.auto <= 55, `with AGI, automation climbs toward its ceiling (${Math.round(x.auto)}% of work, ceiling ${FR.ceiling(G, A)}%)`);
+  check(FR.aiIncomeMult(G, A) > 1.2 && FR.aiResearchMult(G, A) === 1.5, `it pays: income ×${FR.aiIncomeMult(G, A).toFixed(2)}, research ×${FR.aiResearchMult(G, A)}`);
+  const net0 = FR.displacedPts(G, A); check(net0 > 5, `and it displaces workers: ${net0.toFixed(1)}% net out of work`);
+  na.techs.push('retrain', 'ubi'); FR.setFrontier(G, A, 'retrain', 2); FR.setFrontier(G, A, 'ubi', 2); FR.weeklyFrontier(G); check(FR.displacedPts(G, A) < net0 && FR.ubiRelief(G, A) > 0.5, `retraining and a basic income soften it (${FR.displacedPts(G, A).toFixed(1)}% net; the basic income removes ${Math.round(FR.ubiRelief(G, A) * 100)}% of the pain)`);
+  check(!FR.setFrontier(G, B, 'ubi', 1).ok || S.nations[B].techs.includes('ubi'), 'a basic income needs the research');
+  { const lv = await import('../game/js/living.js'); const e = lv.econOf(G, A); const u0 = e.unemp; x.ubi = 0; x.retrain = 0; for (let k = 0; k < 20; k++) { FR.weeklyFrontier(G); lv.weeklyLiving(G); } check(e.unemp > u0, `automation shows up in unemployment (${u0.toFixed(1)}% → ${e.unemp.toFixed(1)}%)`); }
+  // AGI first: the world notices; ASI without alignment is risky
+  check(S.fr.first.agi != null, `someone is first to general intelligence (${nm(G, S.fr.first.agi)})`);
+  na.techs.push('recurse', 'asi'); x.risk = 0; x.safety = 0; for (let k = 0; k < 10; k++) FR.weeklyFrontier(G); const r1 = x.risk; check(r1 > 10, `superintelligence without alignment is risky (risk ${Math.round(r1)})`);
+  na.techs.push('align1', 'align2', 'align3'); FR.weeklyFrontier(G); check(x.risk === 0, 'provably aligned superintelligence ends the risk');
+  na.techs = t0; Object.assign(x, { auto: 2, ubi: 0, retrain: 0, compute: 0, risk: 0 });
+  // space: a spaceport, a transport, the Moon
+  const K = S.cos; const nb = S.nations[C3]; const t1 = [...nb.techs]; for (const t of ['launch1', 'orbit1', 'lunar1', 'sfleet1', 'sland', 'kinetic']) if (!nb.techs.includes(t)) nb.techs.push(t);
+  nb.money += 500; nb.steel += 20000; delete K.ports[C3];
+  check(CO.buildPort(G, C3).ok && CO.portOf(G, C3), 'Japan builds a spaceport');
+  check(CO.buildShips(G, C3, 'transport', 2).ok, 'and launches two transports into Earth orbit');
+  const site = CO.sitesOf(G, 'luna').find(s => s.o < 0) || (() => { const s2 = CO.sitesOf(G, 'luna')[0]; Object.assign(s2, { o: -1, lvl: 0, pop: 0 }); return s2; })();
+  const leo = K.fleets.find(f => f.o === C3 && f.at === 'leo' && !f.dest); const rs = CO.sendFleet(G, C3, leo.id, 'luna', 'transport', { k: 'colonize', site: site.id });
+  check(rs.ok && CO.travel(G, C3, 'leo', 'luna') === 3 && CO.travel(G, C3, 'leo', 'mars') === 30, `to the Moon in 3 days (Mars would take 30): ${rs.msg}`);
+  const tStart = S.t; S.t += 24 * 3; for (const f of K.fleets) if (f.o !== C3) f.order = null; /* other countries' colony ships may be heading for the same site */ CO.dailyCosmos(G); check(site.o === C3 && site.lvl === 1, `an outpost is founded at ${site.name}`);
+  { const had = nb.techs.filter(t => ['mars1', 'fusion'].includes(t)); nb.techs = nb.techs.filter(t => !had.includes(t)); CO.buildShips(G, C3, 'transport', 1); const lf = K.fleets.find(f => f.o === C3 && f.at === 'leo' && !f.dest); check(lf && /Mars Colonization/.test(CO.sendProblem(G, C3, lf.id, 'mars', 'all') || ''), 'Mars needs its own research'); nb.techs.push(...had); }
+  nb.techs.push('isru'); site.pop = 7; CO.dailyCosmos(G); check(site.lvl === 2, 'with In-Situ Resource Use it grows into a colony');
+  const m0 = nb.money; const rp0 = nb.rp; CO.dailyCosmos(G); check(nb.money > m0 || nb.rp > rp0, 'settlements yield money and research');
+  // war in space: warships fight, landers seize a colony; orbital strikes on Earth
+  const ch = S.nations[B]; revive(B, C3); const t2 = [...ch.techs]; for (const t of ['launch1', 'orbit1', 'lunar1', 'sfleet1', 'sland']) if (!ch.techs.includes(t)) ch.techs.push(t); ch.money += 500; ch.steel += 20000; K.ports[B] = S.t;
+  if (!G.atWar(B, C3)) G.declareWar(B, C3);
+  CO.buildShips(G, B, 'warship', 4); CO.buildShips(G, B, 'lander', 6); const cf = K.fleets.find(f => f.o === B && f.at === 'leo' && !f.dest); CO.sendFleet(G, B, cf.id, 'luna', 'war');
+  S.t += 24 * 3; CO.dailyCosmos(G); const rnd0 = G.rnd; G.rnd = () => 0.9; const ri = CO.invade(G, B, site.id); G.rnd = rnd0;
+  check(ri.ok && ri.won && site.o === B, `China's landers seize ${site.name} from Japan (${ri.msg})`);
+  { for (const f of K.fleets) if (f.at === 'luna' && !f.dest) f.ships = { transport: 0, lander: 0, warship: 0, torch: 0 }; K.fleets = K.fleets.filter(f => f.dest || f.at !== 'luna');
+    K.fleets.push({ id: 9001, o: B, at: 'luna', dest: null, eta: 0, ships: { transport: 0, lander: 0, warship: 4, torch: 0 }, order: null }, { id: 9002, o: C3, at: 'luna', dest: null, eta: 0, ships: { transport: 0, lander: 0, warship: 3, torch: 0 }, order: null });
+    const pow = () => K.fleets.filter(f => f.at === 'luna' && !f.dest).reduce((t, f) => t + CO.power(f), 0); const before = pow(); const rnd1 = G.rnd; G.rnd = () => 0.05; CO.dailyCosmos(G); G.rnd = rnd1; const after = pow();
+    check(after < before, `fleets that meet in war fight (firepower at the Moon ${before} → ${after})`); }
+  CO.buildShips(G, C3, 'warship', 1); const p = W.coreProvs[B].find(q => S.prov.o[q] === B); const g0 = S.prov.gdp[p]; const ro = CO.orbitalStrike(G, C3, p);
+  check(ro.ok && S.prov.gdp[p] < g0 && !CO.orbitalStrike(G, C3, p).ok, `kinetic bombardment from orbit (${ro.msg}); then a reload`);
+  G.makePeace(B, C3); nb.techs = t1; ch.techs = t2; S.t = Math.max(S.t, tStart);
+  { const SG = await import('../game/js/strategist.js'); const K2 = W.cidx.KOR; revive(K2); const nk = S.nations[K2]; const tk = [...nk.techs]; for (const t of ['launch1', 'orbit1', 'lunar1', 'agents', 'ubi']) if (!nk.techs.includes(t)) nk.techs.push(t); nk.money += 300; nk.steel += 5000; delete S.cos.ports[K2];
+    const r1 = SG.execute(G, K2, { do: 'space', arg: 'port' }), r2 = SG.execute(G, K2, { do: 'space', arg: 'build:transport:1' }), r3 = SG.execute(G, K2, { do: 'ai_policy', arg: 'ubi:1' }), r4 = SG.execute(G, K2, { do: 'space', arg: 'colonize:luna' });
+    check(r1.ok && r2.ok && r3.ok && FR.frOf(G, K2).ubi === 1, `the AI's reviews can run the space programme and AI policy (${[r1, r2, r3, r4].map(r => r.msg.slice(0, 40)).join(' | ')})`);
+    const pr = SG.buildPrompt(G, SG.pickBatch(G, 8)); const cp = SG.buildCabinetPrompt(G, SG.pickCabinet(G, 8)); check(pr.length < 60000 && cp.length < 60000 && pr.includes('"space"') && cp.includes('ai_level'), `both briefings still fit one request (${pr.length} and ${cp.length} characters)`); nk.techs = tk; }
+  check(D.TECHS.filter(t => t.br === 'AI').length >= 12 && D.TECHS.filter(t => t.br === 'Space').length >= 14, 'the AI and Space branches are in the research tree');
 }
 const json = JSON.stringify(S); console.log('save json size', (json.length / 1024).toFixed(0), 'KB');
 console.log(fails ? `${fails} FAILURES` : 'ALL OK'); process.exit(fails ? 1 : 0);

@@ -1,0 +1,67 @@
+# Roadmap: the Frontier (AGI, ASI and a multi-planetary race)
+
+The game never ends, so the long game needs somewhere to go. After the present day comes the race for artificial general intelligence and superintelligence, and the race to settle the solar system, all while running a nation on Earth: wars, economy, elections and people put out of work by machines.
+
+**Pacing target.** A competent player leading a major power reaches the Moon in about 3 months of game time, general intelligence in 3 to 5 months, and Mars in about 6 months. Smaller nations get there later, through alliances, trade and stolen plans. Computer countries race on the same rules: in a test year, 19 countries reached the Moon, 12 got Mars research and China was first to general intelligence.
+
+## F1. Orders like Call of War (done, v0.75)
+- [x] Ordering an army into a country you are not at war with (by right-click, drag, move mode or the long-press menu) asks "Declare war on X?". The prompt lists who will likely join them, how the world will see it (justified, betrayal or aggression), their strength and their nuclear weapons. Yes declares war and the army moves; Cancel keeps the peace.
+- [x] Allies' land is passage. To attack an ally on purpose, use Ctrl + right-click or the long-press menu's "Attack". The prompt warns of betrayal, and the alliance ends.
+- [x] Right-clicking another country's army also asks first.
+
+## F2. The research tree goes on (done, v0.75)
+- [x] **AI branch** (13 technologies):
+  - capability: Frontier AI Models → Hyperscale Compute → Autonomous Agents → General Intelligence → Recursive Self-Improvement → Superintelligence;
+  - alignment: AI Alignment Research → Interpretability and Control → Provably Aligned Superintelligence;
+  - society: Retraining, Robot Taxation, Universal Basic Income, Post-Scarcity Economy.
+- [x] **Space branch** (15 technologies):
+  - getting there: Reusable Rockets → Orbital Stations → Lunar Landers → In-Situ Resource Use → Lunar Industry;
+  - further out: Nuclear Thermal Propulsion → Mars Colonization → Asteroid Mining → Fusion Drive → Terraforming;
+  - military: Orbital Warships → Drop Troops, Kinetic Bombardment, Orbital Lasers, Torch Warships.
+- [x] Costs set to the pacing target.
+- [x] The US and China start with frontier AI and reusable rockets.
+
+## F3. AI and the economy (done, v0.75)
+- [x] **Automation** rises toward a ceiling set by research (10% of all work up to 95%). Compute investment and open regulation make it faster; restrictive regulation caps it at half of all work.
+- [x] **Gains:** income up to +60% at full automation; research ×1.5 with general intelligence, ×2 with self-improving AI, ×3 with superintelligence.
+- [x] **Costs:** workers are displaced, net of the new kinds of work AI creates. That raises unemployment and inequality, angers labour and the young, and grows labour movements.
+- [x] **Policies:**
+  - retraining: fewer displaced, more new jobs;
+  - robot and compute tax: revenue, slower adoption, unhappy business;
+  - universal basic income: removes 30–60% of the political pain of joblessness and wins labour, but costs 3–6% of income;
+  - compute investment, safety spending and regulation.
+
+## F4. General intelligence and superintelligence (done, v0.75)
+- [x] The first country to reach AGI or ASI alarms the world: rivals' opinion of it falls.
+- [x] **Risk** grows with capability unless alignment research, safety spending and regulation contain it. Incidents escalate with risk:
+  - AI sabotage: days of income lost;
+  - a runaway system: weeks of income lost, stability falls, angry neighbours;
+  - loss of control of a superintelligence: two months of income, stability −25, legitimacy −15, the world alarmed.
+- [x] Provably Aligned Superintelligence ends the risk.
+
+## F5. Space: a second map to claim (done, v0.75)
+- [x] **Six destinations:** Earth orbit, the Moon (12 sites), Mars (16), the asteroid belt (8), Europa (5) and Titan (5). All are real places with resources: water ice, helium-3, metals, rare elements.
+- [x] **Ships:** a spaceport launches transports, troop landers, warships and torch warships.
+- [x] **Travel times:** Moon 3 days, Mars 30, belt 25 from Mars. The Fusion Drive cuts them by two thirds.
+- [x] **Settlements:** a transport founds an outpost. It grows into a colony (needs In-Situ Resource Use) and then a city (needs Lunar Industry on the Moon, Terraforming elsewhere). Settlements yield money, research and steel.
+- [x] **Space tab:** a system map showing claimed sites and fleets, a card for every site, the spaceport and fleets, and the race standings.
+
+## F6. War in space and from space (done, v0.75)
+- [x] Fleets of countries at war fight where they meet.
+- [x] Troop landers seize enemy settlements whose garrison and orbital defenses they beat, once the orbit is clear. Landing on a country you are not at war with brings up the declare-war prompt.
+- [x] Kinetic bombardment: warships in Earth orbit strike enemy provinces on Earth (units and buildings), one strike every 3 days.
+- [x] Orbital laser platforms add a missile-defense level on Earth.
+
+## F7. Computer countries in the race (done, v0.75)
+- [x] **Research:** space powers (countries with real programmes today, or rich ones) put AI and Space in their research rotation.
+- [x] **Space:** they build spaceports and settle the best free sites, with a programme sized to their economy. In war they build fleets and landers, take enemy settlements and strike from orbit.
+- [x] **AI policy:** they fund compute, retrain and pay a basic income when displacement bites, and fund safety when risk rises.
+- [x] **Gemini reviews** see each country's place in both races and can order space and AI-policy actions; the rulebook tells them how.
+
+## Next
+- [ ] **F8. Planet surface maps:** zoomable province maps of the Moon and Mars on the main map canvas, so armies fight there with the same controls as on Earth, plus supply lines from orbit.
+- [ ] **F9. Earth and orbit together:** drop troops from orbit onto Earth provinces; space-based solar power; space elevators; orbital recon that lifts the fog of war; anti-satellite war on fleets.
+- [ ] **F10. Law in space:** Outer Space Treaty votes at the UN, claims and disputes over sites, joint colonies with allies, trading settlements in peace deals.
+- [ ] **F11. Life after superintelligence:** AI rights and AI in government; human augmentation and brain-computer interfaces; a four-day week; inequality between AI owners and everyone else; protest movements against machines.
+- [ ] **F12. The outer system and beyond:** Ganymede, Callisto and Enceladus; Venus cloud cities; interstellar probes as a very long-term goal.
+- [ ] **F13. AI arms control:** treaties to pause or share superintelligence, inspections of compute, sabotage of rivals' data centres, a superintelligence that negotiates for its country.

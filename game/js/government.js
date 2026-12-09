@@ -20,6 +20,8 @@ import { incidentBrief } from './incidents.js';
 import { interveneBrief } from './intervene.js';
 import { terrorBrief } from './terror.js';
 import { livingBrief, livingApproval } from './living.js';
+import { frontierBrief } from './frontier.js';
+import { cosmosBrief } from './cosmos.js';
 
 export const REGIMES = {
   democracy: { name: 'Democracy', desc: 'Free elections every four years. Parliament must back wars; the press is free.', elect: true },
@@ -297,6 +299,8 @@ export function dailyBrief(G, ctx) {
   for (const x of interveneBrief(G)) items.push(x);
   for (const x of terrorBrief(G)) items.push(x);
   for (const x of livingBrief(G)) items.push(x);
+  for (const x of frontierBrief(G)) items.push(x);
+  for (const x of cosmosBrief(G)) items.push(x);
   // 3. the economy
   { const f = S.flow?.[P]; items.push({ cat: 'econ', conf: 'high', src: 'Finance ministry', text: n.money < 0 ? 'The treasury is in deficit: we are running on debt.' : `Treasury $${n.money.toFixed(1)}B${f ? `, ${f.money >= 0 ? '+' : ''}$${f.money.toFixed(2)}B a day` : ''}${n.money < 5 ? '. Running low.' : '.'}` }); }
   // 4. the world: the latest big stories

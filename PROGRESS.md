@@ -1942,3 +1942,10 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - Gemini now also runs home affairs: cabinet reviews alternate with foreign-policy reviews; one rulebook for competent government in every prompt.
 - Found and fixed: computer countries never spent research points. They now research by priority, paced to one technology every 8–18 days.
 - Tests: cabinet block; two older tests adjusted for countries that now research.
+
+## 2026-12-09: Session 74, v0.75 The Frontier: war prompts, AGI to ASI, automation, the space race
+
+- Call of War-style declare-war prompt on every way of ordering an attack on a country we are not at war with; Ctrl + right-click or the long-press menu to attack an ally.
+- AI and Space research branches (28 technologies); `frontier.js` (automation, displacement, basic income and other policies, AGI/ASI and their risks); `cosmos.js` (six destinations, 46 sites, ships, colonies, space battles, landings, kinetic bombardment); AI and automation tab; Space tab with a system map.
+- Computer countries research in rotation, race for space by real programme and economy size, and set AI policy; Gemini reviews can do both.
+- ROADMAP_FRONTIER.md: F1–F7 done; F8–F13 next.
