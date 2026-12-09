@@ -24,8 +24,28 @@ import * as TR from './terror.js';
 import * as LV from './living.js';
 import * as SO from './society.js';
 import * as MD from './media.js';
-import { fmtDate, addNews, addLog } from './state.js';
+import { fmtDate, addNews, addLog, getB } from './state.js';
 import { office } from './voice.js';
+import { BRANCHES } from './ai.js';
+import { PATHS, pathOf } from './devpath.js';
+import { rating } from './debt.js';
+import { stabParts } from './politics.js';
+import * as CR from './crime.js';
+import * as MG from './migration.js';
+import { TECHS, BUILDINGS } from './data.js';
+import { techCost } from './techtrade.js';
+
+// The governing rulebook every review follows: how a competent government runs and develops a country.
+export const RULEBOOK = `HOW A COMPETENT GOVERNMENT RUNS ITS COUNTRY (follow these unless the situation clearly demands otherwise):
+1. Interests first: security, prosperity and the survival of the government, in the way this particular country and its system pursue them (a democracy answers to voters and courts, an autocracy to its elites and security services).
+2. Grow the economy over decades: in peacetime put money into development and research; keep the treasury positive; avoid debt that markets punish; welfare enough to keep stability above 50.
+3. Spend on the military in proportion to real threats: neighbours that are hostile and strong, wars under way, alliance duties. Do not build armies you cannot pay for; do not leave the country defenceless.
+4. Research what the country needs: the economy and society first in peace, the arms that answer the threats it actually faces, intelligence when rivals are active. Nuclear weapons only for countries that already have them or face an existential threat.
+5. Fight inflation with an independent central bank and higher rates; subsidise food and energy only in a real crisis; build housing when prices outrun incomes; keep unemployment down; treat the drug trade and organised crime as threats to the state.
+6. Laws should fit what the society believes; change them gradually, and only for a reason. Censorship, purges and emergency powers cost legitimacy and friends abroad.
+7. Diplomacy before force: trade and agreements with partners, deterrence against rivals, coalitions against aggressors. Wars need a reason the public accepts, a fair chance of success, and an exit.
+8. React to the news: attacks, incidents, sanctions, elections, protests, prices and disasters call for a response proportionate to their size; most weeks call for steady management, not drama.
+9. Be consistent: keep to your goals unless something changes, and make your words match your deeds.`;
 
 const DAY = 24;
 export const DEFAULTS = { on: true, budget: 400, gapSec: 20, batch: 8, everyDays: 3 };
@@ -115,7 +135,8 @@ export function worldBrief(G) {
 }
 export function buildPrompt(G, picks) {
   const lawList = Object.fromEntries(Object.entries(SO.LAWS).map(([k, L]) => [k, Object.keys(L.opts)]));
-  return `You are the leaderships of several governments in "War", a present-day grand strategy game with the real countries of the world. The game never ends; decisions should follow from each government's real interests, history, alliances, doctrine and character, from the news below, and from what it can actually do. Do not act at random. Most weeks most governments make no dramatic move; a sound reason in the news or in their situation comes before war, strikes, covert operations or false flags. Respect deterrence: nuclear-armed countries and strong alliances are rarely attacked. Weigh public support, the economy and elections. One government is human-played (marked is_player): treat it as you would that country.
+  return `You are the leaderships of several governments in "War", a present-day grand strategy game with the real countries of the world. The game never ends; decisions should follow from each government's real interests, history, alliances, doctrine and character, from the news below, and from what it can actually do. Do not act at random. Most weeks most governments make no dramatic move; a sound reason in the news or in their situation comes before war, strikes, covert operations or false flags. Respect deterrence: nuclear-armed countries and strong alliances are rarely attacked. Weigh public support, the economy and elections.
+${RULEBOOK} One government is human-played (marked is_player): treat it as you would that country.
 These leaders are competent, well-informed people who write back. When a government has reason to address the human player (the player wrote and awaits a reply, the player did something that affects it, it wants a deal, a warning, or an end to a war), write message_to_player as its head of government would: first person plural, specific, referring to real facts from the briefing, 1-4 sentences, no greeting formulas, never naming a real person. Otherwise leave it empty. A government's message and its actions must agree.
 
 WORLD: ${JSON.stringify(worldBrief(G))}
@@ -198,6 +219,80 @@ export function applyDecisions(G, picks, out) {
   return done;
 }
 // weekly: stances pull opinions; old plans expire (the rule AI takes over again)
+// ---- cabinet reviews: running the country at home ----
+export function pickCabinet(G, size = DEFAULTS.batch) {
+  const { S, W } = G; const P = S.player; const score = [];
+  for (let i = 0; i < W.N; i++) {
+    const n = S.nations[i]; if (i === P || !n.alive) continue; const since = (S.t - (n.policy?.t ?? -1e9)) / DAY; if (since < 30) continue;
+    const e = LV.econOf(G, i); const trouble = (n.stab < 40 ? 20 : 0) + (e && e.col > 20 ? 15 : 0) + (e && e.unemp > e.nat + 2 ? 10 : 0) + (n.money < 0 ? 20 : 0);
+    score.push([i, Math.log10(1 + (dailyIncome(G, i) || 0) * 1000) * 14 + Math.min(60, since * 0.5) + trouble * 0.6]); // big economies first, then countries in trouble
+  }
+  return score.sort((a, b) => b[1] - a[1]).slice(0, size).map(([i]) => i);
+}
+export function cabinetBrief(G, i) {
+  const { S, W } = G; const n = S.nations[i]; const g = n.gov; const e = LV.econOf(G, i); const so = SO.socOf(G, i); const c = S.crime?.nat?.[i]; const m = S.migr?.nat?.[i]; const inc = dailyIncome(G, i) || 0;
+  const parts = stabParts(G, i, { wars: enemiesOf(G, i).length }).parts.filter(([, v]) => v < -1).sort((a, b) => a[1] - b[1]).slice(0, 5).map(([k, v]) => `${k} ${R(v)}`);
+  const avail = {}; for (const br of BRANCHES) { const o = TECHS.filter(t => t.br === br && !n.techs.includes(t.id) && t.req.every(r => n.techs.includes(r))).map(t => `${t.name} (${techCost(G, i, t.id)} RP: ${t.eff})`).slice(0, 3); if (o.length) avail[br] = o; }
+  const blds = {}; for (const k of Object.keys(BUILDINGS)) blds[k] = 0; for (const p of W.coreProvs[i]) if (S.prov.o[p] === i) for (const k of Object.keys(BUILDINGS)) blds[k] += getB(S, p, k) || 0;
+  let upkeep = 0; for (const a of S.armies) if (a.o === i) upkeep += a.u.length; const hostile = neighborsOf(G, i).filter(j => op(G, i, j) < -40).map(j => `${W.codes[j]} (strength ×${(nationStrength(G, j) / (nationStrength(G, i) + 1)).toFixed(1)})`);
+  return {
+    code: W.codes[i], name: nm(G, i), government: g?.regime, leader: n.lead ? LEADERS[n.lead.type].name : undefined, character: n.persona || undefined, development_level: ['', 'advanced', 'upper-middle', 'middle', 'developing', 'fragile'][n.tier],
+    money: { income_per_day: fmtB(inc), treasury: fmtB(n.money), debt_vs_year_of_income: +((n.debt || 0) / Math.max(0.01, inc * 365)).toFixed(2), credit_rating: rating(G, i), budget_now: n.budget, research_points: R(n.rp) },
+    economy: e ? { inflation: +e.infl.toFixed(1), rate: +e.rate.toFixed(1), central_bank: e.cb, unemployment: +e.unemp.toFixed(1), normal_unemployment: e.nat, inequality: R(e.ineq), prices_vs_start: { energy: R(e.energy), food: R(e.food), housing: R(e.house) }, cost_of_living_pain: R(e.col), subsidies: e.subs, health_funding: e.health, strike: e.strike > S.t || undefined } : undefined,
+    development_path: pathOf(G, i)?.k || 'none', paths: Object.keys(PATHS), buildings: blds, army_units: upkeep, hostile_neighbours: hostile, wars: enemiesOf(G, i).map(j => W.codes[j]),
+    stability: R(n.stab), stability_drags: parts, approval: g?.approval, legitimacy: g?.legit, unhappy_blocs: g ? Object.entries(g.blocs).filter(([, v]) => v < 40).map(([k, v]) => `${k} ${R(v)}`) : [], next_election_days: n.lead?.elect ? R((n.lead.elect - S.t) / DAY) : undefined,
+    society: so ? { values: Object.fromEntries(Object.entries(so.val).map(([k, v]) => [k, R(v)])), misfit_laws: Object.keys(so.laws).filter(k => SO.lawFit(G, i, k).gap > 0.25), movements: so.moves.map(x => `${x.k} ${R(x.str)}`) } : undefined,
+    crime: c ? { cartels: R(c.str), homicides_per_100k: c.hom, overdoses_per_100k: c.od && W.countries[W.codes[i]]?.pop ? +(c.od / (W.countries[W.codes[i]].pop / 1e5)).toFixed(1) : undefined, corruption: R(c.corr * 100) + '%', police: c.police, drug_law: c.law } : undefined,
+    migration: m ? { policy: m.pol, arrivals_per_week: R(m.inW), leaving_per_week: R(m.outW), public_mood: +(m.mood || 0).toFixed(2) } : undefined,
+    terror_threat: TR.threat(G, i), research_options: avail, last_policy: n.policy ? { aims: n.policy.aims, days_ago: R((S.t - n.policy.t) / DAY) } : undefined,
+  };
+}
+export function buildCabinetPrompt(G, picks) {
+  return `You are the cabinets of several governments in "War", a present-day grand strategy game with the real countries of the world. The game never ends: run each country competently for the long term, the way its real government would at its best, and develop it at a realistic pace.
+${RULEBOOK}
+
+DATE: ${fmtDate(G.S.t)}. WORLD HEADLINES: ${JSON.stringify(worldBrief(G).headlines.slice(-10))}
+
+For each country decide its home policy for the next few months:
+- "budget": shares of gross income for research ("res"), development ("dev": growth) and welfare ("wel": stability), each 0-0.4; the rest pays the army, interest and savings. Typical peacetime: res 0.1-0.25, dev 0.1-0.3, wel 0.06-0.15. Lower them when the treasury is negative or debt is high.
+- "army": grow | hold | shrink.
+- "research": the branches to research, most important first, from ${JSON.stringify(BRANCHES)}.
+- "build": building types to build first, from ${JSON.stringify(Object.keys(BUILDINGS))}.
+- "path": a development path from the list (it can change only every two years), or "keep".
+- "actions": up to 3 domestic actions from: ${JSON.stringify(Object.fromEntries(['propose_law', 'religion', 'media', 'economy', 'counter_terror', 'crime', 'migration'].map(k => [k, ACTIONS[k] || (k === 'crime' ? 'arg: "police:<0-2>" or "border:<0-2>" or "treat:<0-2>" or "drug_law:<prohibition|decrim|legal>" or "guns:<loose|moderate|strict>"' : 'arg: "policy:<open|managed|closed>" or "asylum:<restrictive|standard|generous>" or "program:<none|amnesty|deport>"')])))}. Laws: ${JSON.stringify(Object.fromEntries(Object.entries(SO.LAWS).map(([k, L]) => [k, Object.keys(L.opts)])))}.
+- "aims": what this cabinet is trying to achieve at home, max 20 words.
+
+COUNTRIES (their situation as their ministries report it):
+${JSON.stringify(picks.map(i => cabinetBrief(G, i)))}
+
+Reply with ONLY a JSON array: [{"code": "<code>", "aims": "...", "budget": {"res": 0.15, "dev": 0.2, "wel": 0.1}, "army": "hold", "research": ["Economy", "..."], "build": ["industry", "..."], "path": "keep", "actions": [{"do": "economy", "arg": "rate:6", "why": "max 15 words"}]}]`;
+}
+const num = (x, a, b, d) => { const v = +x; return Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d; };
+export function applyCabinet(G, picks, out) {
+  const { S, W } = G; const X = ST(G); const done = [];
+  for (const r of Array.isArray(out) ? out : []) {
+    const i = W.cidx[String(r?.code || '').toUpperCase()]; if (i == null || !picks.includes(i) || !S.nations[i].alive) continue; const n = S.nations[i];
+    const b = r.budget || {}; let res = num(b.res, 0, 0.4, 0.12), dev = num(b.dev, 0, 0.4, 0.15), wel = num(b.wel, 0, 0.4, 0.08); const sum = res + dev + wel; if (sum > 0.7) { res *= 0.7 / sum; dev *= 0.7 / sum; wel *= 0.7 / sum; }
+    const research = (Array.isArray(r.research) ? r.research : []).filter(x => BRANCHES.includes(x)).slice(0, 5); const build = (Array.isArray(r.build) ? r.build : []).filter(x => BUILDINGS[x]).slice(0, 4);
+    n.policy = { t: S.t, aims: String(r.aims || '').slice(0, 160), budget: { res: +res.toFixed(3), dev: +dev.toFixed(3), wel: +wel.toFixed(3) }, army: ['grow', 'hold', 'shrink'].includes(r.army) ? r.army : 'hold', research, build, path: PATHS[r.path] ? r.path : null };
+    const acts = [];
+    for (const a of (Array.isArray(r.actions) ? r.actions : []).slice(0, 3)) {
+      if (!a) continue; let res2;
+      try {
+        if (a.do === 'crime') { const [k, v] = String(a.arg || '').split(':'); const key = { police: 'police', border: 'border', treat: 'treat', drug_law: 'law', guns: 'gun' }[k]; res2 = key ? (CR.setPolicy(G, i, key, ['police', 'border', 'treat'].includes(key) ? +v : v) || { ok: true }) : { ok: false, msg: 'unknown crime policy' }; }
+        else if (a.do === 'migration') { const [k, v] = String(a.arg || '').split(':'); const key = { policy: 'pol', asylum: 'asy', program: 'prog' }[k]; res2 = key ? (MG.setPolicy(G, i, key, v) || { ok: true }) : { ok: false, msg: 'unknown migration policy' }; }
+        else if (['propose_law', 'religion', 'media', 'economy', 'counter_terror'].includes(a.do)) res2 = execute(G, i, { do: a.do, arg: a.arg, target: a.target });
+        else res2 = { ok: false, msg: 'not a domestic action' };
+      } catch (e) { res2 = { ok: false, msg: 'error: ' + String(e.message || e).slice(0, 60) }; }
+      acts.push({ do: a.do, arg: a.arg ?? null, why: String(a.why || '').slice(0, 100), ok: res2?.ok !== false, msg: res2?.msg || '' });
+    }
+    n.policy.actions = acts;
+    X.log.push({ t: S.t, i, kind: 'cabinet', goal: n.policy.aims, assessment: '', actions: acts }); if (X.log.length > 200) X.log.splice(0, X.log.length - 200);
+    done.push(i);
+  }
+  return done;
+}
+
 export function weeklyStrategy(G) {
   const { S } = G; const X = S.strat; if (!X) return;
   for (const [k, p] of Object.entries(X.plans)) {
@@ -228,11 +323,13 @@ export function shouldRun(G, ask, store, now = Date.now()) {
   return G.S.t - ST(G).lastT >= DAY * s.everyDays;
 }
 export async function runReview(G, ask, store, opts = {}) {
-  const s = settings(store, SITE); const picks = opts.picks || pickBatch(G, s.batch); if (!picks.length) return { used: 'none', done: [] };
-  busy = true; lastAt = Date.now(); ST(G).lastT = G.S.t; count(store);
+  const s = settings(store, SITE); const X = ST(G); const kind = opts.kind || (X.nextKind === 'cabinet' ? 'cabinet' : 'foreign'); X.nextKind = kind === 'cabinet' ? 'foreign' : 'cabinet'; // alternate: foreign policy, then home affairs
+  let picks = opts.picks || (kind === 'cabinet' ? pickCabinet(G, s.batch) : pickBatch(G, s.batch)); if (!picks.length && kind === 'cabinet' && !opts.picks) picks = pickBatch(G, s.batch); if (!picks.length) return { used: 'none', done: [] };
+  const asCabinet = kind === 'cabinet' && (opts.picks || pickCabinet(G, s.batch).length);
+  busy = true; lastAt = Date.now(); X.lastT = G.S.t; count(store);
   try {
-    const out = await ask(buildPrompt(G, picks), { max_tokens: 6000 });
-    const done = applyDecisions(G, picks, out); ST(G).calls++; lastError = done.length ? '' : 'The AI answered without usable decisions.'; backoff = 5 * 60e3;
+    const out = await ask(asCabinet ? buildCabinetPrompt(G, picks) : buildPrompt(G, picks), { max_tokens: 6000 });
+    const done = asCabinet ? applyCabinet(G, picks, out) : applyDecisions(G, picks, out); ST(G).calls++; lastError = done.length ? '' : 'The AI answered without usable decisions.'; backoff = 5 * 60e3;
     return { used: 'ai', done };
   } catch (e) {
     const code = e?.code || ''; lastError = String(e?.message || e).slice(0, 160);

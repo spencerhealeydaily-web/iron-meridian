@@ -1117,3 +1117,10 @@ Two docks: home affairs on the left (daily brief, nation, government, economy, l
 - Markets price inflation, a captured central bank, a bank cutoff and state failure into the credit rating, which sets borrowing costs.
 - Instability feeds inflation (capital flight); food prices hurt 1.7× more in poorer countries.
 - A proven chemical attack, airliner shoot-down or state sponsorship of terror brings sanctions from up to four democracies.
+
+## Cabinet reviews and the rulebook (v0.74)
+
+- `RULEBOOK` (strategist.js) is in every AI prompt: interests first; grow the economy for the long term; arm in proportion to real threats; research what the country needs; sound money; laws that fit the society; diplomacy before force; answer the news in proportion; be consistent.
+- Reviews alternate: foreign policy, then a **cabinet review** (`pickCabinet`: big economies first, then countries in trouble; each country at most every 30 game days). The cabinet sees its books (income, treasury, debt, credit rating, budget, research points), the economy, stability drags, blocs, society and misfit laws, crime, migration, terror, buildings, hostile neighbours and the next research options per branch. It answers with a budget (each share 0–0.4, total ≤ 0.7), army aim (grow/hold/shrink), research branch order, building order, development path and up to three domestic actions (laws, religion, media, economy, counter-terrorism, crime policy, migration policy).
+- `n.policy` lasts 120 days; `aiDaily` follows it for the budget, research, buildings, army growth and path.
+- **Built-in government** (no AI, or between reviews): computer countries now research (they never did before), by the situation (war: land, air, engineering; peace: economy and society first), at a realistic pace of one technology every 8–18 days by development level. Budgets react to debt and instability.

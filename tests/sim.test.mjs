@@ -261,7 +261,7 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   const ukrAll = [...around].map(p => [p, S.prov.o[p]]); for (const [p] of ukrAll) S.prov.o[p] = ukr; /* the Ukrainian provinces around the test area in Ukrainian hands (earlier tests may have changed them) */
   for (const n of chain) S.prov.o[pv(n).id] = rus;
   const lv = n => sp.supplyMap(G, rus).lvl[pv(n).id];
-  check(lv('Kharkiv') > lv('Poltava') && lv('Poltava') > lv('Cherkasy') && lv('Vinnytsya') < 0.2, `supply thins with depth into conquered land (${['Kharkiv', 'Poltava', 'Cherkasy', 'Vinnytsya'].map(n => lv(n).toFixed(2)).join(' → ')})`);
+  check(lv('Kharkiv') > lv('Poltava') && lv('Poltava') > lv('Cherkasy') && lv('Vinnytsya') < lv('Cherkasy') && lv('Vinnytsya') < 0.35, /* computer nations research logistics now, so the deep end is a little better supplied */ `supply thins with depth into conquered land (${['Kharkiv', 'Poltava', 'Cherkasy', 'Vinnytsya'].map(n => lv(n).toFixed(2)).join(' → ')})`);
   const dp = sp.buildDepot(G, rus, pv('Cherkasy').id); const t0 = S.t; S.t += 49; const withDepot = lv('Vinnytsya'); S.t = t0;
   check(dp.ok && withDepot > 0.5, `a forward depot in Cherkasy pushes supply on (Vinnytsya ${withDepot.toFixed(2)})`);
   S.prov.o[pv('Poltava').id] = ukr; check(lv('Cherkasy') === 0, 'retaking Poltava cuts off everything beyond it');
@@ -1047,7 +1047,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
 // late tech: AI-assisted command, directed-energy air defense, space assets and anti-satellite strikes
 {
   const sp = await import('../game/js/space.js'); const ms = await import('../game/js/missiles.js'); const spy = await import('../game/js/spy.js'); const nu = await import('../game/js/nuclear.js'); const sim = await import('../game/js/sim.js');
-  const a = W.cidx.CHN, b = W.cidx.USA; const nb = S.nations[b]; const t0 = [...nb.techs];
+  const a = W.cidx.CHN, b = W.cidx.USA; const nb = S.nations[b]; const t0 = [...nb.techs]; nb.techs = nb.techs.filter(t => !['ad2', 'laser1', 'laser2'].includes(t)); // it may have researched them itself by now
   const p = W.coreProvs[b].find(q => S.prov.o[q] === b); const ic0 = ms.interceptChance(G, 'cruise', p); nb.techs.push('ad2', 'laser1');
   check(ms.interceptChance(G, 'cruise', p) > ic0 + 0.2, `lasers stop far more cruise missiles (${Math.round(ic0 * 100)}% → ${Math.round(ms.interceptChance(G, 'cruise', p) * 100)}%)`);
   const hp0 = sim.maxHP(nb, 'infantry'); const f0 = (await import('../game/js/data.js')).techFx(nb, 'atk.soft'); nb.techs.push('aicmd'); check((await import('../game/js/data.js')).techFx(nb, 'atk.soft') > f0, 'AI-assisted command raises attack');
@@ -1390,6 +1390,22 @@ if (pn.warheads) {
       check(/urge war with/.test(SG.briefNation(G, j).considering || ''), 'the review is told what is being urged'); S.op[j * W.N + nb] = 0; S.op[nb * W.N + j] = 0; }
     X.live = false; }
   check(SG.briefNation(G, FRA).with_the_player.thread.length > 0, 'the review sees the conversation with the player');
+}
+// Cabinet reviews (home policy by the AI) and a competent built-in government
+{
+  const SG = await import('../game/js/strategist.js'); const ai = await import('../game/js/ai.js'); const P = S.player; const IND = W.cidx.IND, NGA = W.cidx.NGA; revive(IND, NGA);
+  const picks = SG.pickCabinet(G, 8); check(picks.length === 8 && !picks.includes(P), `cabinets to review: ${picks.map(i => W.codes[i]).join(' ')}`);
+  const pr = SG.buildCabinetPrompt(G, [IND, NGA]); check(pr.length < 60000 && pr.includes('HOW A COMPETENT GOVERNMENT') && pr.includes('"code":"IND"') && pr.includes('research_options'), `the cabinet briefing carries the rulebook and the country's books (${pr.length} characters)`);
+  check(SG.buildPrompt(G, [IND]).includes('HOW A COMPETENT GOVERNMENT'), 'foreign-policy reviews follow the same rulebook');
+  const n = S.nations[NGA]; delete n.policy; delete n.dev; delete n.lastTech; const t0 = n.techs.length;
+  const done = SG.applyCabinet(G, [IND, NGA], [{ code: 'NGA', aims: 'Cut inflation, grow industry, fight the cartels', budget: { res: 0.3, dev: 0.5, wel: 0.3 }, army: 'hold', research: ['Economy', 'Society', 'Fireworks'], build: ['industry', 'castle'], path: 'manufacturing', actions: [{ do: 'economy', arg: 'cb:indep' }, { do: 'crime', arg: 'police:2' }, { do: 'launch_nukes' }] }]);
+  const pl = n.policy; const sum = pl.budget.res + pl.budget.dev + pl.budget.wel;
+  check(done.length === 1 && Math.abs(sum - 0.7) < 0.01 && pl.research.join() === 'Economy,Society' && pl.build.join() === 'industry', `the cabinet's policy is kept within limits (budget ${JSON.stringify(pl.budget)}, research ${pl.research})`);
+  check(S.econ.nat[NGA].cb === 'indep' && S.crime.nat[NGA].police === 2 && pl.actions.some(a => !a.ok), 'home actions are carried out; foreign or unknown ones refused');
+  n.rp = 500; const rnd0 = G.rnd; ai.aiDaily(G, NGA); G.rnd = rnd0;
+  check(n.budget.res === pl.budget.res && n.techs.length > t0 && n.dev?.k === 'manufacturing', `the built-in government follows it: budget, research (${n.techs.length - t0} new), development path`);
+  const newTech = n.techs.slice(t0).map(id => G.W ? id : id); const T = (await import('../game/js/data.js')).TECH_BY_ID; check(newTech.every(id => T[id].br === 'Economy'), `research follows the cabinet's priorities (${newTech.map(id => T[id].name).join(', ')})`);
+  delete n.policy; delete n.lastTech; n.rp = 500; const t1 = n.techs.length; ai.aiDaily(G, NGA); check(n.techs.length > t1, 'without the AI, computer countries still research on their own');
 }
 const json = JSON.stringify(S); console.log('save json size', (json.length / 1024).toFixed(0), 'KB');
 console.log(fails ? `${fails} FAILURES` : 'ALL OK'); process.exit(fails ? 1 : 0);

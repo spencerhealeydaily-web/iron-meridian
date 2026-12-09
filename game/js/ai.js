@@ -1,5 +1,7 @@
 // Rule-based AI for all computer nations. Claude-driven reasoning lives in claude.js
 // and layers on top of this for nations engaged with the player.
+import { techCost } from './techtrade.js';
+import { choosePath } from './devpath.js';
 import { hasBridge, demolish, isRiver } from './bridges.js';
 import { deployWeights, allocate } from './forces.js';
 import { opProblem, startOp } from './ops.js';
@@ -13,11 +15,11 @@ import { trait, leaderOf } from './personality.js';
 import { guarded } from './un.js';
 import { aiTerms, masterOf } from './peace.js';
 import { deterrence, doctrineOf, usedNukes, secondStrike, ruleResponse, plannedResponse, escLevel, rungOf } from './nuclear.js';
-import { UNITS, BUILDINGS, NUKES } from './data.js';
+import { UNITS, BUILDINGS, NUKES, TECHS } from './data.js';
 import { getB, addLog } from './state.js';
 import {
   op, addOp, atWar, allied, hasTreaty, enemiesOf, nationStrength, armyDomain, moveArmy, recruit, build, canRecruit, canBuild,
-  declareWar, makePeace, addTreaty, launchNukes, nukeDelivery, dailyIncome, hasT, nm, mergeAt, maxHP, splitArmy,
+  declareWar, makePeace, addTreaty, launchNukes, nukeDelivery, dailyIncome, hasT, nm, mergeAt, maxHP, splitArmy, buyTech,
 } from './sim.js';
 
 
@@ -28,12 +30,21 @@ export function neighborsOf(G, i) {
   const out = [...set]; G._nb.set(i, out); return out;
 }
 
+// a cabinet review's home policy, if fresh (strategist.js)
+const policyOf = (G, i) => { const p = G.S.nations[i].policy; return p && G.S.t - p.t < 24 * 120 ? p : null; };
 export function aiDaily(G, i) {
   const { S, W } = G; const n = S.nations[i]; if (!n.alive) return;
   const plan = S.strat?.plans?.[i] && S.t - S.strat.plans[i].t < 24 * 45 ? S.strat.plans[i] : null; // a strategic review's decisions (strategist.js)
   const enemies = enemiesOf(G, i); if (plan?.focus != null && enemies.includes(plan.focus)) enemies.sort((a, b) => (b === plan.focus) - (a === plan.focus)); const war = enemies.length > 0;
   const income = dailyIncome(G, i) || 0.001;
-  n.budget = war ? { res: 0.08, dev: 0.05, wel: 0.08 } : n.money > income * 40 ? { res: 0.25, dev: 0.3, wel: 0.1 } : { res: 0.12, dev: 0.15, wel: 0.08 }; // a big treasury in peacetime goes into research and development (balance pass)
+  const pol = policyOf(G, i); // a cabinet review's home policy (strategist.js), if fresh
+  if (pol?.budget) n.budget = { ...pol.budget };
+  else { // built-in: invest in peacetime, pay for the war in wartime, steady the country when it shakes, borrow less when debt piles up
+    const debtHeavy = (n.debt || 0) > income * 365 * 0.9; const shaky = n.stab < 40;
+    n.budget = war ? { res: 0.08, dev: 0.05, wel: shaky ? 0.12 : 0.08 } : n.money > income * 40 ? { res: 0.25, dev: 0.3, wel: shaky ? 0.16 : 0.1 } : debtHeavy ? { res: 0.08, dev: 0.1, wel: shaky ? 0.1 : 0.06 } : { res: 0.12, dev: 0.15, wel: shaky ? 0.14 : 0.08 };
+  }
+  aiResearch(G, i, pol, war);
+  if (pol?.path && n.dev?.k !== pol.path && (!n.dev || S.t - n.dev.t >= 24 * 730)) choosePath(G, i, pol.path);
   const myStr = nationStrength(G, i);
   const myProvs = []; for (let p = 0; p < W.P; p++) if (S.prov.o[p] === i) myProvs.push(p);
   if (!myProvs.length) return;
@@ -43,7 +54,8 @@ export function aiDaily(G, i) {
   const hostileNb = neighborsOf(G, i).filter(j => op(G, i, j) < -40 || op(G, j, i) < -40);
   let threat = hostileNb.reduce((m, j) => Math.max(m, nationStrength(G, j) / (myStr + 1)), 0);
   if (plan?.posture === 'mobilize') threat = Math.max(threat, 1.2); else if (plan?.posture === 'stand_down' && !war) threat = Math.min(threat, 0.5);
-  const peaceBuild = !war && threat <= 0.9 && upkeepShare < 0.04 * trait(G, i, 'mil') && G.rnd() < 0.012; // in peacetime, a standing army that grows slowly with the economy (balance pass)
+  const armyAim = pol?.army || 'hold'; // grow / hold / shrink, from the cabinet review
+  const peaceBuild = !war && threat <= 0.9 && armyAim !== 'shrink' && upkeepShare < (armyAim === 'grow' ? 0.08 : 0.04) * trait(G, i, 'mil') && G.rnd() < (armyAim === 'grow' ? 0.05 : 0.012); // in peacetime, a standing army that grows slowly with the economy (balance pass)
   const wantArmy = war || threat > 0.9 || peaceBuild;
   const reserve = income * (war ? 2 : 6);
   let guard = 0; let raised = 0; const invadedHome = war && W.coreProvs[i].some(p => S.prov.o[p] !== i && enemies.includes(S.prov.o[p]));
@@ -54,7 +66,7 @@ export function aiDaily(G, i) {
       const p = pickRecruitProv(G, i, t, myProvs); if (p == null) break;
       if (!recruit(G, i, p, t).ok) break; raised++; upkeepShare += UNITS[t].upkeep / income; if (peaceBuild && !war && threat <= 0.9) break; // one unit at a time in peacetime
     } else {
-      const choice = pickBuilding(G, i, myProvs); if (!choice) break;
+      const choice = pickBuilding(G, i, myProvs, pol?.build); if (!choice) break;
       if (!build(G, i, choice[0], choice[1]).ok) break;
     }
   }
@@ -167,6 +179,18 @@ function aiDiplomacy(G, i, myStr) {
   if (!S.ai.enabled && o > 45 && !hasTreaty(G, i, P, 'trade') && !atWar(G, i, P) && G.rnd() < 0.01) offer(G, i, 'trade', `${nm(G, i)} would welcome closer economic ties. We propose a trade agreement.`);
 }
 
+// research: spend research points on what the country needs (the cabinet's priorities, or the situation's)
+export const BRANCHES = ['Economy', 'Society', 'Engineering', 'Intel', 'Land', 'Air', 'Sea', 'Strategic'];
+function aiResearch(G, i, pol, war) {
+  const n = G.S.nations[i]; if (n.rp < 25) return;
+  const gap = 24 * ({ 1: 8, 2: 9, 3: 12, 4: 15, 5: 18 }[n.tier] || 12); if (G.S.t - (n.lastTech ?? -1e9) < gap) return; // a country adopts new technology at a realistic pace, however much it spends
+  const coastal = G.W.coreProvs[i].some(p => G.W.provinces[p].coast);
+  const order = pol?.research?.length ? pol.research : war ? ['Land', 'Air', 'Engineering', 'Economy'] : n.tier <= 2 ? ['Economy', 'Society', 'Intel', 'Air', 'Engineering', 'Land', ...(coastal ? ['Sea'] : [])] : ['Economy', 'Society', 'Engineering', 'Land', 'Intel'];
+  for (const br of order) {
+    const opts = TECHS.filter(t => t.br === br && !n.techs.includes(t.id) && t.req.every(r => n.techs.includes(r)) && !/^nuke/.test(t.id)).map(t => [t, techCost(G, i, t.id)]).sort((a, b) => a[1] - b[1]);
+    if (!opts.length) continue; const [t, c] = opts[0]; if (n.rp >= c) { if (buyTech(G, i, t.id).ok) n.lastTech = G.S.t; return; } return; // save up for the next one in the top branch
+  }
+}
 export function offer(G, from, type, text) {
   const S = G.S; S.offers = S.offers || [];
   if (S.offers.some(o => o.from === from && o.type === type)) return;
@@ -198,13 +222,13 @@ function pickRecruitProv(G, i, t, provs) {
   const front = ok.filter(p => G.W.provinces[p].nb.some(q => atWar(G, i, S.prov.o[q])));
   const list = front.length ? front : ok; return list.sort((a, b) => S.prov.pop[b] - S.prov.pop[a])[0];
 }
-function pickBuilding(G, i, provs) {
+function pickBuilding(G, i, provs, prefer) {
   const { S } = G; const n = S.nations[i];
   const top = provs.filter(p => G.W.provinces[p].c === G.W.codes[i]).sort((a, b) => S.prov.gdp[b] - S.prov.gdp[a]).slice(0, 6);
   const r = G.rnd();
   const enemies = enemiesOf(G, i);
   if (enemies.length && r < 0.35) { for (const p of chokePoints(G, i, enemies).slice(0, 4)) if (!canBuild(G, i, p, 'fort') && S.prov.q[p].length < 1) return [p, 'fort']; } // fortify the passes and river lines
-  const order = r < 0.45 ? ['industry', 'infra', 'lab', 'hospital'] : r < 0.75 ? ['infra', 'industry', 'hospital'] : r < 0.9 ? ['lab', 'industry'] : ['hospital', 'fort'];
+  const order = prefer?.length && r < 0.8 ? [...prefer] : r < 0.45 ? ['industry', 'infra', 'lab', 'hospital'] : r < 0.75 ? ['infra', 'industry', 'hospital'] : r < 0.9 ? ['lab', 'industry'] : ['hospital', 'fort'];
   if (n.techs.includes('energy1') && (n.flow?.oil ?? 0) < 0 && r < 0.3) order.unshift('renew'); // oil importers build wind and solar
   for (const k of order) for (const p of top) if (!canBuild(G, i, p, k) && S.prov.q[p].length < 1) return [p, k];
   return null;
