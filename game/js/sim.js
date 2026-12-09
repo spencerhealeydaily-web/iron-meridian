@@ -14,6 +14,7 @@ import { weeklyIntervene, strangleLoss } from './intervene.js';
 import { initTerror, weeklyTerror } from './terror.js';
 import { initLiving, weeklyLiving, livingMult } from './living.js';
 import { weeklyStrategy } from './strategist.js';
+import { dailyCorrespondence } from './voice.js';
 import { startProtest, coup } from './politics.js';
 import { redeploy } from './ai.js';
 import { unDaily, onWar, unSanctionLoss, closeVotes, propose as unPropose } from './un.js';
@@ -435,6 +436,7 @@ export function tick(G) {
   if (S.t % 24 === 0) { daily(G); chronicleDaily(G, { emit: ev => emit(G, ev) }); checkAchievements(G, { emit: ev => emit(G, ev) }); }
   const h = S.t % 24;
   for (let i = h; i < G.W.N; i += 24) if (S.nations[i].alive && i !== S.player) aiDaily(G, i);
+  if (h === 12) dailyCorrespondence(G); // leaders write to the player on their own (voice.js; quiet while the AI writes)
 }
 
 function processQueue(G, p, dt = 0) {

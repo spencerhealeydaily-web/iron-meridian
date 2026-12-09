@@ -1922,3 +1922,10 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - Budget: one request at a time, 20 s apart, every 3 game days, a daily budget (default 400) and a back-off when the provider's quota is used. The server's default `DAILY_LIMIT` rises to 1500 and the output cap to 8,000 tokens.
 - Diplomacy tab: AI leaders panel (on/off, budget, status, run now, recent decisions); country panel: their intentions, gated by spy network or alliance.
 - Tests: strategist sim block with a stand-in model; `ai_leaders.py`.
+
+## 2026-12-09: Session 71, v0.72 Leaders who type back; the AI decides the big things
+
+- `voice.js`: built-in replies that answer what the player wrote and give reasons; unprompted letters about the player's wars, sanctions, aid, attacks, peace and trade; signed by offices.
+- The rule AI hands random wars to the next AI review when the AI is live; reviews see the player conversation and write messages.
+- No Claude permission prompt in the Claude-hosted versions; the panel points to the website (Gemini) and offers Claude on request. "Claude" wording replaced by "the AI" on the website.
+- Tests: writer, correspondence, hand-off; `ai_artifact.py`.

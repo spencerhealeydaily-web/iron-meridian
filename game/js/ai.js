@@ -151,7 +151,10 @@ function aiDiplomacy(G, i, myStr) {
       const deterred = G.rnd() < deterrence(G, i, j); // reading their nuclear doctrine
       const opp = leaderOf(G, i) === 'opportunist' && (enemiesOf(G, j).length > 0 || ratio > 3) ? 2 : 1; // opportunists pounce on the weak or distracted
       const p = 0.003 * aggr * opp * (j === S.player ? (S.aggr ?? 1) : 1);
-      if (ratio > 1.8 && !deterred && !hasTreaty(G, i, j, 'nap') && G.rnd() < p) { declareWar(G, i, j, 'after months of rising tension'); return; }
+      if (ratio > 1.8 && !deterred && !hasTreaty(G, i, j, 'nap') && G.rnd() < p) {
+        // a big decision: with the AI available, the government's leaders decide it at their next review (strategist.js)
+        if (S.strat?.live) { const X = S.strat; X.queue[i] = Math.max(X.queue[i] || 0, 70); (X.consider ||= {})[i] = { what: `war with ${nm(G, j)}`, target: G.W.codes[j], t: S.t }; return; }
+        declareWar(G, i, j, 'after months of rising tension'); return; }
     }
     if (j !== S.player) {
       if (o > 35 && !hasTreaty(G, i, j, 'trade') && G.rnd() < 0.02 * trait(G, i, 'treaty')) addTreaty(G, i, j, 'trade');

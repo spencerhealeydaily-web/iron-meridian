@@ -2,6 +2,7 @@
 // (sending a message, making a proposal, or pressing "Consult world leaders").
 // Falls back to rule-based replies when Claude is unavailable.
 import { NUKES } from './data.js';
+import { reply as voiceReply, ruleOpinionChange, office } from './voice.js';
 import { fmtDate } from './state.js';
 import {
   op, addOp, atWar, allied, hasTreaty, enemiesOf, treatiesOf, nationStrength, declareWar, makePeace, addTreaty, cancelTreaty,
@@ -15,9 +16,14 @@ import { RUNGS, DOCTRINES, doctrineOf, secondStrike, escLevel } from './nuclear.
 
 let sample = null; let state = 'unknown'; // unknown | ready | off
 export async function initClaude() {
-  try { sample = window.claude ? await window.claude.use('sample') : null; } catch { sample = null; }
-  state = sample ? 'ready' : 'off'; return state;
+  // On the website the model is the site's (Gemini) and needs no permission. Inside a Claude artifact the only model is
+  // Claude, which asks the player for access: ask only if the player has chosen to use it (enableClaude).
+  const site = !!window.claude?.site; let optIn = false; try { optIn = localStorage.getItem('war.claude.optin') === '1'; } catch { }
+  if (window.claude && (site || optIn)) { try { sample = await window.claude.use('sample'); } catch { sample = null; } }
+  state = sample ? 'ready' : window.claude && !site ? 'optional' : 'off'; return state;
 }
+export async function enableClaude() { try { localStorage.setItem('war.claude.optin', '1'); } catch { } try { sample = await window.claude.use('sample'); } catch { sample = null; } state = sample ? 'ready' : 'optional'; return state; }
+export function disableClaude() { try { localStorage.removeItem('war.claude.optin'); } catch { } if (!window.claude?.site) { sample = null; state = 'optional'; } return state; }
 export const claudeState = () => state;
 // for the AI leaders' strategic reviews (strategist.js); null when no model is available
 export function aiAsk() { return sample ? (prompt, opts = {}) => sample.json(prompt, { cache: false, ...opts }) : null; }
@@ -253,6 +259,10 @@ Reply with ONLY a JSON array, one object per government:
 
 // ---------- rule fallback ----------
 function ruleReply(G, ai, proposal, text) {
+  const ok0 = proposal ? ruleEvaluate(G, ai, proposal) : null; // built-in judgement, written up like a real reply (voice.js)
+  return { reply: voiceReply(G, ai, proposal, text, ok0), accept: ok0, opinion_change: proposal ? (ok0 ? 3 : -1) : ruleOpinionChange(text), action: 'none' };
+}
+function ruleReplyOld(G, ai, proposal, text) {
   const o = op(G, ai, G.S.player); const name = nm(G, ai);
   if (proposal) {
     const ok = ruleEvaluate(G, ai, proposal);
@@ -262,7 +272,8 @@ function ruleReply(G, ai, proposal, text) {
   const hostileWords = /(war|attack|destroy|invade|nuke|surrender|threat)/i.test(text || '');
   return { reply: `${tone}`, accept: null, opinion_change: hostileWords ? -6 : 1, action: 'none' };
 }
-function ruleConsult(G, i) {
+function ruleConsult(G, i) { const r = ruleConsult0(G, i); if (r.message) r.message += `\n— ${office(G, i).charAt(0).toUpperCase() + office(G, i).slice(1)}`; return r; }
+function ruleConsult0(G, i) {
   const P = G.S.player; const o = op(G, i, P);
   if (atWar(G, i, P) && nationStrength(G, i) < nationStrength(G, P) * 0.7) return { code: G.W.codes[i], message: 'This war is costing both our nations dearly. We are prepared to discuss peace.', action: 'offer_peace' };
   if (o > 50 && !hasTreaty(G, i, P, 'trade')) return { code: G.W.codes[i], message: 'Our economies would both gain from closer ties.', action: 'offer_trade' };

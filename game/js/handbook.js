@@ -92,7 +92,7 @@ export const CHAPTERS = [
       'Late technologies include AI-assisted command, laser air defense and a military space constellation.'])}` },
   { id: 'diplomacy', title: 'Diplomacy', body: () => `
     <p>Every pair of nations has an opinion of each other, from −100 to 100. It moves with treaties, aid, threats, wars, and what you do to their friends.</p>
-    ${ul(['<b>Talk:</b> open a nation (Diplomacy tab, or right-click its land) and write to its leader. With Claude on, leaders reply in their own voice and decide from their interests and personality: hawk, dove, opportunist or isolationist.',
+    ${ul(['<b>Talk:</b> open a nation (Diplomacy tab, or right-click its land) and write to its leader. With the AI on, leaders reply in their own voice and decide from their interests and personality: hawk, dove, opportunist or isolationist.',
       '<b>Deals:</b> offer money, goods, provinces (never a capital), technology and treaties in any mix. The panel shows how their advisers see the offer. They may accept, refuse or counter-offer.',
       '<b>Treaties:</b> trade agreements (income for both), non-aggression pacts, military access, defensive alliances, ceasefire and peace.',
       '<b>Pressure:</b> aid, sanctions, demands, ultimatums and declarations of war.',
@@ -162,7 +162,8 @@ export const CHAPTERS = [
     ${ul(['<b>What they can do</b> is what you can: war and peace, treaties, sanctions and aid, spying and covert influence, false flags, proxies, strikes, regime change, laws, media, the central bank. Each choice is checked against the same rules you face.',
       '<b>Their armies</b> still move and fight under the built-in AI, which reacts every hour.',
       '<b>Their intentions</b> show in a country\'s panel when your spy network there is strong enough, or when they are your ally.',
-      '<b>A daily budget</b> (Diplomacy tab) keeps the game inside the AI\'s free quota. When the quota or the budget runs out, governments follow built-in rules until it resets.'])}` },
+      '<b>A daily budget</b> (Diplomacy tab) keeps the game inside the AI\'s free quota. When the quota or the budget runs out, governments follow built-in rules until it resets, and still write back.',
+      '<b>Inside Claude</b>, pages can\'t reach the website, so the Gemini-powered leaders live on the website version. Claude can stand in there if you choose it.'])}` },
   { id: 'incidents', title: 'Incidents and false flags', body: () => `
     <p>Intelligence is never certain (Incidents tab). Reports of a chemical attack, a missile strike, troops massing, a secret bomb programme or an airliner shot down arrive with a confidence level, and some are wrong.</p>
     ${ul(['<b>Why a report may be false:</b> a misreading or a source who lied; a rogue faction of your own agencies faking it to push you to war; another country staging it to set you against the accused.',
@@ -194,11 +195,11 @@ export const CHAPTERS = [
       'Below 35% protests cut city output, and below 20% they become riots. Unstable autocracies risk a coup.',
       '<b>Elections:</b> democracies, yours included, vote every four years. A win brings a mandate; a loss brings a hostile parliament.',
       '<b>World events:</b> earthquakes, hurricanes, floods, droughts and wildfires where they really happen, pandemics that spread until a vaccine arrives, global financial crises, and revolutions in collapsing states.',
-      '<b>The World Chronicle</b> (World news) is a monthly newspaper review of the world. Claude can write it in a period style.'])}` },
+      '<b>The World Chronicle</b> (World news) is a monthly newspaper review of the world. The AI can write it in a period style.'])}` },
   { id: 'real', title: 'Real-world news', body: () => `
     <p>Real headlines can shape your world. Each report becomes a handful of effects: tensions between nations, stability, economic shocks, disasters, sanctions, treaties, wars and ceasefires, changes of government, and commodity prices.</p>
     ${ul(['<b>The daily wire:</b> when it is set up and you are signed in, the game picks up new reports every 15 minutes.',
-      '<b>Paste a headline</b> (World news → Real-world news) and Claude turns it into effects. You see them before anything changes.',
+      '<b>Paste a headline</b> (World news → Real-world news) and the AI turns it into effects. You see them before anything changes.',
       '<b>Your world may have diverged:</b> each effect is checked against it. A ceasefire between two countries that are not at war in your world, or news about a nation you have conquered, is skipped, with the reason shown.',
       '<b>Your own nation</b> is never changed without your say. Choose <i>Ask me first</i> (the default), <i>Let it happen</i>, or <i>Keep my nation out</i>.',
       'It pairs naturally with Real speed and a calendar matched to today.'])}` },

@@ -25,6 +25,7 @@ import * as LV from './living.js';
 import * as SO from './society.js';
 import * as MD from './media.js';
 import { fmtDate, addNews, addLog } from './state.js';
+import { office } from './voice.js';
 
 const DAY = 24;
 export const DEFAULTS = { on: true, budget: 400, gapSec: 20, batch: 8, everyDays: 3 };
@@ -88,7 +89,9 @@ export function briefNation(G, i) {
   const incs = INC.incidents(G).filter(x => !x.closed && !x.known && (x.vic === i || x.acc === i) && S.t - x.t < DAY * 60 && x.truth !== 'staged').slice(-4).map(x => ({ id: x.id, report: INC.claimOf(G, x), confidence: R(x.conf * 100) + '%', against_us: x.acc === i || undefined, acted: x.acted || undefined, inquiry: x.inv ? (x.inv.done ? `finding: ${x.found}` : 'under way') : undefined }));
   const groups = TR.groups(G).filter(gp => gp.cells[i] || gp.foes.includes(i)).slice(0, 3).map(gp => ({ id: gp.id, name: gp.name, home: W.codes[gp.home], cells_here: gp.cells[i] || 0, strength: R(gp.str) }));
   const occ = Object.entries(S.interv?.occ || {}).filter(([, o]) => o.by === i).map(([k, o]) => ({ country: W.codes[+k], phase: o.phase, insurgency: R(o.insurg), our_dead: o.deaths }));
-  const plan = X.plans[i]; const rej = X.rejected[i];
+  const plan = X.plans[i]; const rej = X.rejected[i]; const P = S.player;
+  const thread = (S.msgs?.[code] || []).slice(-6); const unanswered = thread.length && thread[thread.length - 1].who === 'me';
+  const withPlayer = { thread: thread.map(m => `${fmtDate(m.t)} ${m.who === 'me' ? 'Player' : 'Us'}: ${String(m.text).slice(0, 300)}`), player_wrote_last_and_awaits_reply: unanswered || undefined, recent_events: S.log.filter(l => (l.a === i && l.b === P) || (l.a === P && l.b === i)).slice(-5).map(l => `${fmtDate(l.t)}: ${l.msg}`) };
   return {
     code, name: nm(G, i), government: g?.regime, leader: n.lead ? `${LEADERS[n.lead.type].name}: ${LEADERS[n.lead.type].desc}` : undefined, character: n.persona || undefined,
     economy: { income_per_day: fmtB(dailyIncome(G, i)), treasury: fmtB(n.money), inflation: e && +e.infl.toFixed(1), interest_rate: e && +e.rate.toFixed(1), central_bank: e?.cb, unemployment: e && +e.unemp.toFixed(1), cost_of_living_pain: e && R(e.col), corruption: R((S.crime?.nat?.[i]?.corr || 0) * 100) },
@@ -99,6 +102,7 @@ export function briefNation(G, i) {
     wars, security: { terror_threat: TR.threat(G, i), groups, watch_lists: ct?.watch, screening: ct?.screen }, occupations: occ.length ? occ : undefined,
     incidents: incs.length ? incs : undefined, countries_that_matter: rel,
     news_about_us: (S.news || []).filter(x => (x.a === i || x.b === i) && !NOISE.test(x.head || '')).slice(-6).map(x => `${fmtDate(x.t)}: ${x.head}${x.text ? ' — ' + String(x.text).slice(0, 160) : ''}`),
+    with_the_player: withPlayer, considering: X.consider?.[i] && S.t - X.consider[i].t < DAY * 20 ? `your generals and ministers urge ${X.consider[i].what}; decide whether it is wise` : undefined,
     your_last_plan: plan ? { goal: plan.goal, days_ago: R((S.t - plan.t) / DAY) } : undefined, rejected_last_time: rej?.length ? rej : undefined,
   };
 }
@@ -112,6 +116,7 @@ export function worldBrief(G) {
 export function buildPrompt(G, picks) {
   const lawList = Object.fromEntries(Object.entries(SO.LAWS).map(([k, L]) => [k, Object.keys(L.opts)]));
   return `You are the leaderships of several governments in "War", a present-day grand strategy game with the real countries of the world. The game never ends; decisions should follow from each government's real interests, history, alliances, doctrine and character, from the news below, and from what it can actually do. Do not act at random. Most weeks most governments make no dramatic move; a sound reason in the news or in their situation comes before war, strikes, covert operations or false flags. Respect deterrence: nuclear-armed countries and strong alliances are rarely attacked. Weigh public support, the economy and elections. One government is human-played (marked is_player): treat it as you would that country.
+These leaders are competent, well-informed people who write back. When a government has reason to address the human player (the player wrote and awaits a reply, the player did something that affects it, it wants a deal, a warning, or an end to a war), write message_to_player as its head of government would: first person plural, specific, referring to real facts from the briefing, 1-4 sentences, no greeting formulas, never naming a real person. Otherwise leave it empty. A government's message and its actions must agree.
 
 WORLD: ${JSON.stringify(worldBrief(G))}
 
@@ -185,7 +190,8 @@ export function applyDecisions(G, picks, out) {
       else if (SERIOUS.has(a.do)) addNews(S, { kind: a.do === 'declare_war' ? 'war' : 'diplo', a: i, b: W.cidx[String(a.target || '').toUpperCase()] ?? null, head: `${nm(G, i)}: ${a.do.replace(/_/g, ' ')}${a.target ? ` (${nm(G, W.cidx[String(a.target).toUpperCase()])})` : ''}`, text: String(a.why || '').slice(0, 140) });
     }
     plan.actions = acts; X.rejected[i] = rej.slice(0, 4); X.last[i] = S.t; delete X.queue[i];
-    const msg = String(r.message_to_player || '').trim().slice(0, 400); if (msg && i !== P) { pushMsg(G, i, 'them', msg); }
+    const msg = String(r.message_to_player || '').trim().slice(0, 600); if (msg && i !== P) { const o = office(G, i); pushMsg(G, i, 'them', `${msg}\n— ${o.charAt(0).toUpperCase() + o.slice(1)}`); }
+    if (X.consider) delete X.consider[i];
     X.log.push({ t: S.t, i, goal: plan.goal, assessment: plan.assessment, actions: acts }); if (X.log.length > 200) X.log.splice(0, X.log.length - 200);
     done.push(i);
   }
@@ -214,6 +220,8 @@ export function saveSettings(store, s) { try { store?.setItem('war.ai.settings',
 export function usage(store) { let u = {}; try { u = JSON.parse(store?.getItem('war.ai.usage') || '{}'); } catch { } return u.day === pacificDay() ? u : { day: pacificDay(), n: 0 }; }
 function count(store) { const u = usage(store); u.n++; try { store?.setItem('war.ai.usage', JSON.stringify(u)); } catch { } return u.n; }
 export const status = () => ({ busy, pauseUntil, lastError, lastAt });
+// is the AI writing and deciding right now? (when not, the built-in AI decides big things itself and voice.js writes)
+export function isLive(G, ask, store, now = Date.now()) { if (!ask) return false; const s = settings(store, SITE); return !!s.on && now >= pauseUntil && usage(store).n < s.budget; }
 export function shouldRun(G, ask, store, now = Date.now()) {
   if (!ask || busy || G.S.over || G.S.paused) return false; const s = settings(store, SITE); if (!s.on) return false;
   if (now < pauseUntil || now - lastAt < s.gapSec * 1000) return false; if (usage(store).n >= s.budget) return false;
