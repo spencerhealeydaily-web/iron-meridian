@@ -19,8 +19,9 @@
 import { addNews, addLog } from './state.js';
 import { atWar, declareWar, makePeace, addTreaty, hasTreaty, sanction, addOp, allied } from './sim.js';
 import { OIL } from './data.js';
+import { newsAttack } from './terror.js';
 
-export const KINDS = ['tension', 'stability', 'economy', 'disaster', 'sanction', 'treaty', 'war', 'peace', 'leader', 'price', 'note'];
+export const KINDS = ['tension', 'stability', 'economy', 'disaster', 'sanction', 'treaty', 'war', 'peace', 'leader', 'price', 'overdose', 'surge', 'strike', 'inflation', 'attack', 'note'];
 const LEAD_TYPES = ['hawk', 'dove', 'opportunist', 'isolationist'];
 const DIS = { quake: 'Earthquake', hurricane: 'Hurricane', flood: 'Floods', drought: 'Drought', wildfire: 'Wildfires' };
 const clamp = (x, a, b) => Math.max(a, Math.min(b, Number.isFinite(+x) ? +x : 0));
@@ -45,6 +46,11 @@ export function describe(G, e) {
     case 'peace': return `${N(e.a)} and ${N(e.b)} make peace`;
     case 'leader': return `a new government in ${N(e.n)}`;
     case 'price': return `the world price of ${e.good} moves ${e.pct > 0 ? 'up' : 'down'} ${Math.abs(Math.round(clamp(e.pct, -50, 80)))}%`;
+    case 'overdose': return `overdose deaths in ${N(e.n)} rise ${Math.round(clamp(e.pct, 5, 100))}% for three months`;
+    case 'surge': return `${Math.round(clamp(e.people, 1000, 500000)).toLocaleString()} people cross into ${N(e.n)} irregularly`;
+    case 'strike': return `a general strike in ${N(e.n)} for ${Math.round(clamp(e.weeks, 1, 6))} week(s)`;
+    case 'inflation': return `inflation in ${N(e.n)} ${e.d < 0 ? 'falls' : 'rises'} ${Math.abs(clamp(e.d, -5, 20)).toFixed(1)} points`;
+    case 'attack': return `a ${['small', 'major', 'mass'].includes(e.size) ? e.size : 'major'} terror attack in ${N(e.n)}`;
     default: return 'news only';
   }
 }
@@ -52,7 +58,7 @@ export function describe(G, e) {
 // does this effect still make sense in the game world? returns null if fine, else the reason it is skipped
 export function problem(G, e) {
   if (!KINDS.includes(e.k)) return 'unknown kind of effect';
-  const two = ['tension', 'sanction', 'treaty', 'war', 'peace'].includes(e.k), one = ['stability', 'economy', 'disaster', 'leader'].includes(e.k);
+  const two = ['tension', 'sanction', 'treaty', 'war', 'peace'].includes(e.k), one = ['stability', 'economy', 'disaster', 'leader', 'overdose', 'surge', 'strike', 'inflation', 'attack'].includes(e.k);
   const a = idx(G, e.a), b = idx(G, e.b), n = idx(G, e.n);
   if (two && (a == null || b == null)) return 'one of these nations no longer exists in this world';
   if (two && a === b) return 'the same nation twice';
@@ -87,6 +93,11 @@ function apply(G, e) {
     case 'war': declareWar(G, a, b, 'real-world events'); break;
     case 'peace': makePeace(G, a, b); break;
     case 'leader': { const L = S.nations[n].lead || {}; S.nations[n].lead = { ...L, type: LEAD_TYPES.includes(e.type) ? e.type : LEAD_TYPES[Math.floor(G.rnd() * 4)], since: S.t }; S.nations[n].stab = clamp(S.nations[n].stab - 3, 0, 100); break; }
+    case 'overdose': { const c = S.crime?.nat?.[n]; if (c) c.odBoost = { m: 1 + clamp(e.pct, 5, 100) / 100, until: S.t + 24 * 90 }; break; }
+    case 'surge': { const m = S.migr?.nat?.[n]; if (m) { const k = Math.round(clamp(e.people, 1000, 500000)); const pop = W.coreProvs[n].reduce((t, p) => t + (S.prov.o[p] === n ? S.prov.pop[p] : 0), 0) || 1; m.irr = (m.irr || 0) + k; m.mood = +(m.mood + Math.min(3, k / pop * 3000)).toFixed(2); } break; }
+    case 'strike': { const x = S.econ?.nat?.[n]; if (x) x.strike = Math.max(x.strike || 0, S.t + 24 * 7 * Math.round(clamp(e.weeks, 1, 6))); break; }
+    case 'inflation': { const x = S.econ?.nat?.[n]; if (x) x.infl = Math.max(-2, x.infl + clamp(e.d, -5, 20)); break; }
+    case 'attack': newsAttack(G, n, ['small', 'major', 'mass'].includes(e.size) ? e.size : 'major'); break;
     case 'price': { if (S.mkt?.p?.[e.good] != null) S.mkt.p[e.good] *= 1 + clamp(e.pct, -50, 80) / 100; break; }
   }
 }

@@ -142,6 +142,11 @@ Effects you may use (at most 4, only what the report actually states; nothing in
 - {"k":"peace","a":ISO3,"b":ISO3}  only for an actual ceasefire or peace deal
 - {"k":"leader","n":ISO3,"type":"hawk|dove|opportunist|isolationist"}  a change of government
 - {"k":"price","good":"oil|steel|uranium","pct":-50..80}
+- {"k":"overdose","n":ISO3,"pct":5..100}  a reported rise in overdose deaths
+- {"k":"surge","n":ISO3,"people":1000..500000}  irregular border crossings into n
+- {"k":"strike","n":ISO3,"weeks":1..6}  a general or national strike
+- {"k":"inflation","n":ISO3,"d":-5..20}  inflation moves by d percentage points
+- {"k":"attack","n":ISO3,"size":"small|major|mass"}  a terror attack in n
 Keep sizes proportionate: routine diplomacy is +/-5 to 10; a major crisis -20 to -40.
 Write the headline in your own words (max 14 words) and a one-sentence neutral summary.
 Reply with ONLY JSON: {"headline": string, "summary": string, "date": "YYYY-MM-DD or empty", "events": [ ... ]}`;

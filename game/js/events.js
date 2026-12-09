@@ -4,6 +4,7 @@
 //  - pandemics that spread along borders and trade routes until a vaccine arrives; medical research blunts them
 //  - global financial crises that cut incomes and raise borrowing costs for months
 //  - revolutions in deeply unstable nations, which bring a new government
+import { pandemicFactor, closedBorders } from './living.js';
 import { addLog, addNews, getB, setB } from './state.js';
 import { techFx } from './data.js';
 
@@ -25,12 +26,12 @@ const ev = G => (G.S.ev ||= { dis: [] });
 // income lost to events for nation i
 export function eventLoss(G, i) {
   const E = ev(G); let x = 0;
-  if (E.pan && E.pan.hit.includes(i)) x += 0.08 * E.pan.sev * medFactor(G, i);
+  if (E.pan && E.pan.hit.includes(i)) x += 0.08 * E.pan.sev * medFactor(G, i) * pandemicFactor(G, i);
   if (E.fin && E.fin.until > G.S.t) x += 0.06 * (G.S.nations[i].debt > 0 ? 1.4 : 1);
   for (const r of E.real || []) if (r.i === i && r.until > G.S.t) x += r.loss; // real-world economic news (realnews.js); negative = a boost
   return Math.max(-0.05, x);
 }
-export function eventStab(G, i) { const E = ev(G); let x = 0; if (E.pan && E.pan.hit.includes(i)) x -= Math.round(5 * E.pan.sev * medFactor(G, i)); if (E.fin && E.fin.until > G.S.t) x -= 3; const d = E.dis.filter(d => d.i === i && d.until > G.S.t).length; return x - 3 * d; }
+export function eventStab(G, i) { const E = ev(G); let x = 0; if (E.pan && E.pan.hit.includes(i)) x -= Math.round(5 * E.pan.sev * medFactor(G, i) * pandemicFactor(G, i)); if (E.fin && E.fin.until > G.S.t) x -= 3; const d = E.dis.filter(d => d.i === i && d.until > G.S.t).length; return x - 3 * d; }
 export const finCrisis = G => !!(ev(G).fin && ev(G).fin.until > G.S.t);
 const medFactor = (G, i) => { const n = G.S.nations[i]; return (n.techs.includes('med2') ? 0.5 : 1) * (n.techs.includes('med3') ? 0.7 : 1) * (n.techs.includes('pubh') ? 0.8 : 1); };
 
@@ -60,7 +61,7 @@ export function weeklyEvents(G, ctx) {
   if (E.pan) {
     if (S.t >= E.pan.vac) { addNews(S, { kind: 'event', head: 'A vaccine ends the pandemic', text: `Mass vaccination is bringing ${E.pan.name} under control after reaching ${E.pan.hit.length} countries.` }); if (E.pan.hit.includes(S.player)) addLog(S, 'diplo', 'A vaccine is ending the pandemic.'); E.pan = null; }
     else {
-      const add = []; for (const i of E.pan.hit) for (const j of ctx.neighbors(i).concat(S.treaties.filter(t => t.type === 'trade' && (t.a === i || t.b === i)).map(t => t.a === i ? t.b : t.a))) if (!E.pan.hit.includes(j) && !add.includes(j) && G.rnd() < 0.18 * medFactor(G, j)) add.push(j);
+      const add = []; for (const i of E.pan.hit) for (const j of ctx.neighbors(i).concat(S.treaties.filter(t => t.type === 'trade' && (t.a === i || t.b === i)).map(t => t.a === i ? t.b : t.a))) if (!E.pan.hit.includes(j) && !add.includes(j) && !(closedBorders(G, j) && G.rnd() < 0.75) && G.rnd() < 0.18 * medFactor(G, j)) add.push(j);
       for (const j of add) { E.pan.hit.push(j); if (j === S.player) addLog(S, 'war', `The pandemic (${E.pan.name}) has reached our country: output and stability will fall until a vaccine arrives.`); }
       if (add.length > 3) addNews(S, { kind: 'event', head: `Pandemic spreads to ${E.pan.hit.length} countries`, text: `${E.pan.name} is now in ${add.slice(0, 4).map(j => nm(G, j)).join(', ')}${add.length > 4 ? ' and more' : ''}.` });
       for (const i of E.pan.hit) for (const p of W.coreProvs[i]) if (S.prov.o[p] === i) S.prov.pop[p] = Math.round(S.prov.pop[p] * (1 - 0.0002 * E.pan.sev * medFactor(G, i)));

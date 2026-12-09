@@ -157,6 +157,32 @@ export const CHAPTERS = [
       '<b>Campaigns</b> run 60 days: rally for war against a named enemy, calm the country, or blame outsiders.',
       '<b>War support</b> rises when you defend, name an enemy and rally the country, and falls with losses (faster under a free press). In a democracy an unpopular war wears the country down faster.',
       '<b>Abroad:</b> foreign-language broadcasting, covert influence campaigns that sap a rival\'s stability and trust, and election interference. Any of it can be exposed: their opinion of you −30, the democracies −3. A counter-disinformation agency blunts what others do to you and catches more of it.'])}` },
+  { id: 'incidents', title: 'Incidents and false flags', body: () => `
+    <p>Intelligence is never certain (Incidents tab). Reports of a chemical attack, a missile strike, troops massing, a secret bomb programme or an airliner shot down arrive with a confidence level, and some are wrong.</p>
+    ${ul(['<b>Why a report may be false:</b> a misreading or a source who lied; a rogue faction of your own agencies faking it to push you to war; another country staging it to set you against the accused.',
+      '<b>Your choices:</b> go to war, a limited strike, sanctions or a condemnation; investigate first (real days, $0.5B and some political capital; the faction behind it will obstruct you); or set it aside.',
+      '<b>The truth comes out</b> through an inquiry, a leak (likelier with a free press and disloyal ministers) or, months later, history. Acting on a lie costs legitimacy, approval and friends.',
+      '<b>A false flag of your own</b> makes a war look justified for 60 days. If it is exposed, legitimacy collapses, allies leave and you face a tribunal and a snap election, or a coup.'])}` },
+  { id: 'interv', title: 'Interventions abroad', body: () => `
+    ${ul(['<b>Regime change</b> (Interventions tab): win the war, take the capital, dissolve the government. The country stays on the map as your client under an occupation authority. Hold elections after 60 days, then leave or stay.',
+      '<b>Occupation:</b> purging the old regime feeds an insurgency, and so do foreign fighters and a divided society. Your troops, reconstruction contracts and time wear it down. Casualties come home as war weariness.',
+      '<b>Precision campaigns:</b> strike the leadership, nuclear and chemical sites, the air force or the navy, or impose a no-fly zone. The state survives, and hates you.',
+      '<b>Strangling a state:</b> cut it off from the banks and seize its reserves. The regime collapses or digs in; everyone else wonders if their money is safe with you.',
+      '<b>Proxies:</b> arm rebels, fund the opposition, back a coup or separatists. They can be exposed, and they can turn on you.',
+      '<b>Failed states</b> breed refugees, armed groups and smuggling, and the region remembers who broke them.'])}` },
+  { id: 'security', title: 'Terrorism and security', body: () => `
+    ${ul(['<b>Armed groups</b> (Security tab) have a home, cells in other countries, a cause and sometimes a state backer. Wars, occupations, strikes and proxies that turn make them grow.',
+      '<b>Domestic extremism</b> grows from nationalism, intolerance, anger about migration, recession and distrust.',
+      '<b>Protection</b> comes from surveillance law (Laws and society), watch lists, border screening and a competent domestic security service, and costs civil liberties. Abuses pile up and may come out in a scandal.',
+      '<b>Raids and drone strikes</b> break up cells and kill leaders. Raids abroad violate sovereignty; drone strikes kill civilians often enough to recruit more fighters.',
+      '<b>After a big attack</b> a prepared government gets a rally and an unprepared one the blame. For 60 days people want tougher laws.'])}` },
+  { id: 'econ', title: 'Economy and daily life', body: () => `
+    ${ul(['<b>Inflation and rates</b> (Economy tab): an independent central bank raises rates when prices rise; a bank under your control lets you keep money cheap, and inflation follows.',
+      '<b>Prices people pay:</b> energy, food and housing add up to a cost of living that moves approval and stability. Subsidies help and cost money every week. A squeeze brings strikes and protests.',
+      '<b>Jobs and inequality:</b> unemployment follows rates and growth; inequality follows taxes, the minimum wage, welfare and corruption.',
+      '<b>Public health:</b> extra funding, lockdowns, closed borders and vaccination drives in a pandemic; overdoses come from the drug trade.',
+      '<b>Corruption:</b> a genuine drive cuts it and scares the bosses; a fake one jails your rivals.',
+      'Starting figures are approximate (late 2026).'])}` },
   { id: 'home', title: 'Stability, politics and world events', body: () => `
     ${ul(['<b>Stability</b> (0–100%) moves toward a target built from welfare, wars and war weariness, sanctions, occupation, debt, protests, elections and world events. The Nation tab lists every part.',
       'Below 35% protests cut city output, and below 20% they become riots. Unstable autocracies risk a coup.',

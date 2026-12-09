@@ -1041,3 +1041,46 @@ their `im-` prefix, so existing saves still load.
 - **Campaigns** (60 days, ~1.5 days' income): rally for war against the named enemy, calm the country, blame outsiders.
 - **War support** (`warSupport`): 50 base, +22 defending, +12 enemy image, +20 rally campaign, nationalism, minus war weariness (more with a free press). `wearSupport` multiplies war-weariness growth in democracies and hybrids (1.5 − support/100).
 - **Abroad:** broadcasting warms open-platform publics; covert influence ops (−stability, −trust, −youth) and election meddling (`meddleShift` ±0.12 to the incumbent, less with the target's counter-disinformation agency). Exposure 2–10% a week: target opinion −30, democracies −3.
+
+## Incidents (Statecraft Phase 22)
+
+`game/js/incidents.js`. `S.inc.list[]`: `{ kind, acc, vic, truth, by, fac, conf, src, reveal, known, acted, inv, found, near }`.
+
+- **Truths:** real, mistake, rogue (a faction of the victim's own agencies; likelier with rogue officers), foreign (a third country hostile to the accused), staged (a deliberate false flag).
+- **Reports:** about one every 10–20 weeks for the player, from nations at war with it or below −40 opinion. Confidence overlaps between true and false reports; military intelligence competence narrows the noise. `border` and `mass` only for neighbours.
+- **Acting:** war, limited strike, sanctions, condemnation. `justified(G, a, b)` (a recent report, confidence ≥ 0.5) cuts the world's penalty for declaring war from −8 to −2.
+- **Inquiries:** $0.5B, approval −2, 20–45 days; obstructed by the faction (+30 days, 35% chance of the wrong finding).
+- **The truth comes out** through an inquiry, a leak (1% + press freedom + disloyal ministers, weekly) or history (4–20 months). Acting on a lie: legitimacy −12, approval −14, democracies −12 (×1.5 if an inquiry had said so). An exposed false flag: legitimacy −30, approval −25, world −30, 60% of alliances end, peace with the accused, a snap election (democracies) or a 35% coup chance. Exposure risk from agency competence, loyalty, rogue share and press freedom (`ffRisk`).
+- **AI:** neighbours accuse each other; a hawk may go to war on a confident report.
+
+## Interventions (Statecraft Phase 23)
+
+`game/js/intervene.js`. `S.interv = { occ, nfz, swift, frozen, proxies, failed, broke, griev }`.
+
+- **Regime change** (`rcProblem`): at war, holding the starting capital, the enemy holding ≤ 60% of its core. Peace; provinces returned; army dissolved; access treaty; a puppet (`S.peace.puppets`); occupation authority (junta). Optional purge (+18 insurgency).
+- **Insurgency** weekly: +0.6, +1.4 purge, +0.35 per hostile neighbour, divided society; −1.2 per occupier land unit per province (max 2.5), −0.6 as a client, time. Attacks wound units and add war weariness at home. Elections after 60 days (fair if insurgency < 40). Leaving with insurgency > 50: 4% a week the client falls.
+- **Precision strikes** (leadership, nuclear and chemical sites, air force, navy) need jets, drones or two air units; success 65% ± tech and air defence; 14-day cooldown. No-fly zones damage the target's air units weekly.
+- **Strangling:** SWIFT-style cutoff −12% income (more with allies), cancels trade with you and your allies; reserve seizure takes 35% of the treasury (half to you). Autocracies under 20% stability may collapse (5% a week) or dig in.
+- **Proxies:** rebels, opposition (meddling), coup (one roll), separatists. Exposure 15% (coup 40%). Proxies may turn (grievance against the sponsor feeds terror groups).
+- **Failed states:** eight weeks under 12% stability. Corruption rises, new armed groups, the region's opinion of whoever broke it falls.
+
+## Terrorism (Statecraft Phase 24)
+
+`game/js/terror.js`. `S.terror = { groups[], nat[], attacks[] }`. Groups have invented names, a motive, a home, foes, cells (0–10 per country), strength, a leader, maybe a sponsor.
+
+- **Protection** `ctEff`: surveillance law, watch lists, screening, domestic security competence, scaled by state capacity (tier).
+- **Attacks:** weekly chance cells × strength / 2500 × (1 − protection); small, major or mass. Domestic extremism from nationalism, intolerance, migration mood, recession, distrust and unemployment.
+- **Effects:** stability, values (nationalism up, tolerance down), approval (a rally if prepared, blame if not, through `g.amod`), 60 days in which tougher laws are popular, and Phase 22 incidents (a sponsor accused, or a rogue/mistaken link to an enemy).
+- **Counter-terrorism:** watch lists and screening (cost and abuses), raids (special forces; sovereignty cost abroad), drone strikes (30% civilian casualties: grievance). Abuses surface as scandals, likelier with a free press.
+
+## Daily life (Statecraft Phase 25)
+
+`game/js/living.js`. `S.econ.nat[i] = { infl, base, rate, cb, unemp, nat, ineq, energy, food, house, subs, health, lock, border, vacc, strike, drive, growth, col }`.
+
+- **Inflation** moves toward a target (base, oil price, wars, sanctions, isolation, debt, the rate). An independent bank sets the rate at inflation + 1.5; a captured one keeps it low (the player sets it).
+- **Unemployment** follows the rate and growth against trend; **inequality** follows taxes, the minimum wage, welfare and corruption.
+- **Prices:** energy (oil, shortages, the energy law, subsidies), food (inflation, drought, war, sanctions, subsidies), housing (arrivals, growth, rates, the housing law). The **cost of living** index (0–60) costs approval and stability; strikes (−6% income) and protests follow.
+- **Health:** extra funding, lockdowns (pandemic damage ×0.45, output −7%), closed borders (75% of spread blocked), vaccination drives.
+- **Corruption** is crime.js's `corr`: a genuine drive (−0.012 a week for six months) or a purge (rivals gone, security pleased).
+- **Approval:** `publicApproval` adds `livingApproval` and `g.amod`, a lasting modifier from shocks that fades 10% a week.
+- **Real-world news** gains `overdose`, `surge`, `strike`, `inflation` and `attack` effects.

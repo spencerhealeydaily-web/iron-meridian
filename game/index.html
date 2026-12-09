@@ -57,6 +57,10 @@ h1,h2,h3,h4{font-family:"Barlow Condensed",sans-serif;margin:0;line-height:1.05;
 #side{left:12px;top:calc(var(--top,54px) + 12px);width:340px;max-height:calc(100% - var(--top,54px) - 78px);border-radius:10px;padding:14px}
 #drawer{right:64px;top:calc(var(--top,54px) + 12px);width:400px;max-height:calc(100% - var(--top,54px) - 78px);border-radius:10px;padding:14px}
 #dock{position:fixed;right:12px;top:calc(var(--top,54px) + 12px);display:flex;flex-direction:column;gap:6px;z-index:16}
+/* twenty tabs: compact buttons on shorter screens, and the column scrolls if it still doesn't fit */
+#dock{max-height:calc(100vh - var(--top,54px) - 64px);overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding:5px 6px 8px 8px;margin:-5px -6px 0 0}
+#dock::-webkit-scrollbar{display:none}
+@media (max-height:1080px){#dock{gap:4px}#dock button{width:38px!important;height:38px!important}#dock button svg{width:18px;height:18px}}
 #dock button{width:44px;height:44px;padding:0;display:grid;place-items:center;background:var(--paper);box-shadow:0 4px 14px rgba(0,0,0,.3);position:relative;font-family:"Barlow Condensed";font-size:11px;font-weight:600;line-height:1}
 #dock button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7}
 #dock button.on{background:var(--ink);color:var(--paper)}

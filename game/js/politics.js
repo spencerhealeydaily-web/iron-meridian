@@ -5,6 +5,8 @@
 //  - Low stability brings protests in the largest cities (output there falls), then riots (GDP shrinks)
 //  - Democracies (the player too) hold elections every four years; losing one costs stability and research
 //  - Unstable autocracies face coups: a new leader takes power; for the player, the army is purged
+import { terrorStab } from './terror.js';
+import { livingStab } from './living.js';
 import { addLog, addNews } from './state.js';
 import { techFx } from './data.js';
 import { LEADERS } from './personality.js';
@@ -40,7 +42,7 @@ export function stabParts(G, i, ctx = {}) {
     ['Refugees', refugeeStrain(G, i).stab], ['World events', eventStab(G, i)],
     ['Default', n.defaulted > S.t ? -10 : 0], ['IMF austerity', n.imf?.until > S.t ? -4 : 0],
     ['Resource economy', devEffects(G, i, { wars: 0, trades: 0, coastal: 0 }).stab],
-    ['Government', stabBonus(G, i)], ['Crime and drugs', crimeStab(G, i)], ['Migration', migrationStab(G, i)], ['Laws and society', societyStab(G, i)], // legitimacy, and how well the Interior ministry runs things
+    ['Government', stabBonus(G, i)], ['Crime and drugs', crimeStab(G, i)], ['Migration', migrationStab(G, i)], ['Laws and society', societyStab(G, i)], ['Terror attacks', terrorStab(G, i)], ['Cost of living and jobs', livingStab(G, i)], // legitimacy, and how well the Interior ministry runs things
   ].filter(([, v]) => v);
   return { parts, target: Math.max(5, Math.min(100, parts.reduce((t, [, v]) => t + v, 0))) };
 }
