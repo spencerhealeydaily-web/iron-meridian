@@ -37,7 +37,7 @@ if (web.on && web.me) {
   const sample = { async json(prompt, opts = {}) { const r = await api('claude', { method: 'POST', body: JSON.stringify({ prompt, max_tokens: opts.max_tokens }) }); return r.json; } };
   const user = { id: async () => web.me.id, name: async () => web.me.name };
   const caps = { db, user, ...(web.claude ? { sample } : {}) };
-  window.claude = { async use(name) { if (caps[name]) return caps[name]; const e = new Error(name + ' is not available'); e.code = 'not_granted'; throw e; } };
+  window.claude = { site: true, async use(name) { if (caps[name]) return caps[name]; const e = new Error(name + ' is not available'); e.code = 'not_granted'; throw e; } };
 }
 
 // ---- Account button and sign-in box ----

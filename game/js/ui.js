@@ -7,7 +7,7 @@ import {
   nukeDelivery, mdLevel, dailyIncome, hasT, nm, pn, fmtB, fmtPop, maxHP, TREATY_NAME, missing, findPath,
 } from './sim.js';
 import { neighborsOf } from './ai.js';
-import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing, escalationPlans, chronicleClaude, chronicleAuto, headlineToItem } from './claude.js';
+import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing, escalationPlans, chronicleClaude, chronicleAuto, headlineToItem , aiAsk, aiIsSite } from './claude.js';
 import { chronicles, dateline } from './chronicle.js';
 import { SCENARIO_DEFAULT, TENSION, AGGR, scenarioLabel } from './scenario.js';
 import { METRICS, nationStats, ranking, history, growth } from './stats.js';
@@ -48,6 +48,7 @@ import { MISSIONS, setMission, clearMission, missionProblem, airRange, isAir } f
 import { opProblem, opEstimate, startOp, cancelOp, opProgress, STAGES, opThreats, threatLevel, pushThrough } from './ops.js';
 import { PLAYER_COLOR } from './map.js';
 import { govCtx } from './sim.js';
+import * as SG from './strategist.js';
 import * as INC from './incidents.js';
 import * as IV from './intervene.js';
 import * as TR from './terror.js';
@@ -727,7 +728,7 @@ export class UI {
     h += sl('wel', 'Welfare', 'Raises stability, which boosts all output and resists war weariness.');
     h += `<div class="row"><span>To treasury</span><span>${Math.round(Math.max(0, 1 - b.res - b.dev - b.wel) * 100)}%</span></div></div>`;
     if (hasT(n, 'nuke2')) h += `<div class="sec"><h3>Warhead production</h3><label class="row"><span>Build 1 warhead/day (5 uranium)</span><input type="checkbox" data-act="nukeprod" ${n.nukeProd ? 'checked' : ''}></label></div>`;
-    h += `<div class="sec"><h3>Claude leaders</h3><p class="note">${claudeState() === 'ready' ? 'On. Foreign leaders answer your messages and proposals with Claude, using your Claude usage.' : 'Off in this view. Leaders reply with simple rules.'}</p></div>`;
+    h += `<div class="sec"><h3>AI leaders</h3><p class="note">${claudeState() === 'ready' ? `On. Foreign leaders answer your messages and review their strategy with ${aiIsSite() ? 'the site\'s AI (Gemini)' : 'Claude, using your Claude usage'} (Diplomacy tab).` : 'Off in this view. Leaders follow simple rules.'}</p></div>`;
     return h;
   }
   researchHTML() {
@@ -797,6 +798,26 @@ export class UI {
     h += `<div class="sec"><h3>Social movements</h3>`;
     if (!x.moves.length) h += '<p class="note">No movement threatens you now. They grow from grievances: angry unions, believers who feel left behind, frustrated young people, nationalists, restless regions.</p>';
     for (const m of x.moves) h += `<div class="agency"><div class="row"><span><b>${esc(MOVES[m.k].name)}</b><br><small class="note">${esc(MOVES[m.k].why)}</small></span><span>strength ${Math.round(m.str)}</span></div><div class="hp"><i style="width:${Math.round(m.str)}%;background:var(--red)"></i></div><div class="actions"><button class="mini" data-act="lmove" data-id="${m.id}" data-how="grant">Give them what they want</button><button class="mini" data-act="lmove" data-id="${m.id}" data-how="coopt">Co-opt the leaders</button><button class="mini btn-red" data-act="lmove" data-id="${m.id}" data-how="suppress">Suppress</button></div></div>`;
+    return h + '</div>';
+  }
+  // AI leaders: strategic reviews by the model (strategist.js), their status, budget and recent decisions
+  aiLeadersHTML() {
+    const G = this.G, S = G.S; const st = SG.localStore(); const site = aiIsSite(); const set = SG.settings(st, site); const u = SG.usage(st); const live = !!aiAsk(); const x = SG.status();
+    const COVERT = new Set(['spy_network', 'spy_op', 'influence_campaign', 'meddle_election', 'stage_false_flag', 'back_proxy']);
+    let h = `<div class="sec"><h3>AI leaders</h3><p class="note">${!live ? 'No AI model is available here, so governments follow built-in rules.' : set.on ? `Every few game days ${set.batch} governments review the world and the news with ${site ? 'the site\'s AI (Gemini)' : 'Claude (your own Claude usage)'} and decide what to do; their choices are checked against the same rules you face. Armies and battles stay with the built-in AI.` : `Off. Governments follow built-in rules.${site ? '' : ' Turning this on here uses your own Claude usage.'}`}</p>`;
+    h += `<div class="row"><span>Strategic reviews</span><button class="mini${set.on ? ' btn-blue' : ''}" data-act="aion" ${live ? '' : 'disabled'}>${set.on ? 'On' : 'Off'}</button></div>`;
+    h += `<div class="row"><span>Reviews today</span><span class="step"><button data-act="aibud" data-d="-100" aria-label="Lower the budget">−</button><b>${u.n} / ${set.budget}</b><button data-act="aibud" data-d="100" aria-label="Raise the budget">+</button></span></div>`;
+    const paused = x.pauseUntil > Date.now(); h += `<p class="note">${x.busy ? 'Leaders are deliberating…' : paused ? `The AI's free quota is used up for now; trying again at ${new Date(x.pauseUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Built-in rules meanwhile.` : u.n >= set.budget ? 'Today\'s budget is spent; built-in rules until midnight Pacific.' : x.lastError ? `Last attempt: ${esc(x.lastError)}` : S.strat?.calls ? `${S.strat.calls} reviews so far in this game.` : 'The first review runs once the clock is moving.'} Google's free tier allows a fixed number of requests a day per project; the budget keeps the game inside it.</p>`;
+    if (live && set.on) h += `<div class="actions"><button class="mini" data-act="airun" ${x.busy || paused ? 'disabled' : ''}>Run a review now</button></div>`;
+    const log = (S.strat?.log || []).slice(-10).reverse();
+    if (log.length) { h += '<h3 style="margin-top:8px">Recent decisions</h3>'; for (const l of log) { const rd = SG.readOf(G, l.i); const acts = l.actions.filter(a => a.ok && (rd?.full || !COVERT.has(a.do))); h += `<div class="row"><span><b>${esc(nm(G, l.i))}</b>${rd ? `<br><small class="note">${esc(rd.goal || '')}</small>` : ''}</span><small class="note" style="text-align:right">${acts.length ? acts.map(a => esc(a.do.replace(/_/g, ' ') + (a.target ? ' ' + (G.W.cidx[String(a.target).toUpperCase()] != null ? nm(G, G.W.cidx[String(a.target).toUpperCase()]) : a.target) : ''))).join('<br>') : 'no visible move'}</small></div>`; } }
+    return h + '</div>';
+  }
+  // what another government is thinking, as far as our intelligence reaches
+  thinkingHTML(i) {
+    const G = this.G; const rd = SG.readOf(G, i); if (!rd) return SG.planOf(G, i) ? '<div class="sec"><h3>Their intentions</h3><p class="note">Their leaders have reviewed their strategy, but we have no one close enough to know what they decided. A stronger spy network there would tell us.</p></div>' : '';
+    let h = `<div class="sec"><h3>Their intentions</h3><p class="note">${rd.full ? 'From sources close to their leadership' : 'Our analysts\' best guess'}, ${Math.max(0, Math.round((G.S.t - rd.t) / 24))} days ago.</p><div class="row"><span>Aim</span><span>${esc(rd.goal || '—')}</span></div>`;
+    if (rd.full) { if (rd.assessment) h += `<p class="note">“${esc(rd.assessment)}”</p>`; const st = Object.entries(rd.stance || {}); if (st.length) h += `<div class="row"><span>How they see others</span><small class="note" style="text-align:right">${st.map(([j, v]) => `${esc(nm(G, +j))}: ${esc(v)}`).join('<br>')}</small></div>`; if (rd.posture && rd.posture !== 'steady') h += `<div class="row"><span>Armed forces</span><span>${rd.posture === 'mobilize' ? 'building up' : 'standing down'}</span></div>`; }
     return h + '</div>';
   }
   // Incidents and intelligence: reports you can't fully trust, inquiries, and false flags of your own
@@ -1043,7 +1064,8 @@ export class UI {
   diploListHTML() {
     const { S, W } = this.G; const P = this.P;
     let h = `<div class="kick">Diplomacy</div><h2 class="ttl">Foreign affairs</h2>`;
-    h += `<div class="actions"><button class="btn-blue" data-act="consult" ${this.busy ? 'disabled' : ''}>${this.busy ? 'Leaders are deliberating…' : 'Consult world leaders'}</button></div><p class="note">${claudeState() === 'ready' ? 'Asks Claude to play the governments most engaged with you. Each may message you, make offers, protest, sanction, or act.' : 'Claude is off in this view: leaders respond with simple rules.'}</p>`;
+    h += `<div class="actions"><button class="btn-blue" data-act="consult" ${this.busy ? 'disabled' : ''}>${this.busy ? 'Leaders are deliberating…' : 'Consult world leaders'}</button></div><p class="note">${claudeState() === 'ready' ? `Asks ${aiIsSite() ? 'the AI' : 'Claude'} to play the governments most engaged with you right now. Each may message you, make offers, protest, sanction, or act.` : 'No AI model in this view: leaders respond with simple rules.'}</p>`;
+    h += this.aiLeadersHTML();
     const offers = S.offers || [], demands = S.demands || [];
     if (offers.length || demands.length) {
       h += `<div class="sec"><h3>Inbox</h3>`;
@@ -1067,7 +1089,7 @@ export class UI {
     const { S, W } = this.G; const P = this.P; const n = S.nations[i]; const d = S.lastDaily?.[i] || {}; const war = atWar(this.G, i, P);
     let h = `<button data-act="back" style="min-height:30px;padding:2px 10px">← All nations</button><div class="kick" style="margin-top:8px">${esc(W.countries[W.codes[i]].sub || W.countries[W.codes[i]].cont)}</div><h2 class="ttl">${esc(nm(this.G, i))}</h2><div>${this.relPill(i)} ${n.warheads ? `<span class="pill">Nuclear power</span>` : ''}</div>`;
     const me = S.lastDaily?.[P] || {};
-    if (i !== P) h += this.intelHTML(i);
+    if (i !== P) h += this.intelHTML(i) + this.thinkingHTML(i);
     h += `<div class="sec cmp"><span></span><b>Them</b><b>You</b><span>GDP</span><span>$${fmtB((d.gdp || 0) / 1000)}</span><span>$${fmtB((me.gdp || 0) / 1000)}</span><span>Military</span><span>${spyLevel(this.G, P, i) >= 40 || allied(this.G, i, P) ? Math.round(nationStrength(this.G, i)) : '~' + Math.round(nationStrength(this.G, i) / 100) * 100}</span><span>${Math.round(nationStrength(this.G, P))}</span><span>Warheads</span><span>${knowsArsenal(this.G, P, i) ? n.warheads : '?'}</span><span>${this.me.warheads}</span><span>Stability</span><span>${Math.round(n.stab)}%</span><span>${Math.round(this.me.stab)}%</span></div>`;
     { const m = masterOf(this.G, i), pp = puppetsOf(this.G, i), rp = reparationsOf(this.G, i); if (m != null || pp.length || rp.length) h += `<div class="sec"><h3>Peace terms in force</h3>${m != null ? `<div class="row"><span>Puppet of</span><span>${esc(nm(this.G, m))}</span></div>` : ''}${pp.length ? `<div class="row"><span>Puppets</span><span>${pp.map(x => esc(nm(this.G, x))).join(', ')}</span></div>` : ''}${rp.map(r => `<div class="row"><span>Reparations ${r.from === i ? 'to' : 'from'} ${esc(nm(this.G, r.from === i ? r.to : r.from))}</span><span>${Math.round(r.share * 100)}% of income until ${esc(fmtDate(r.until))}</span></div>`).join('')}</div>`; }
     if (n.lead) { const L = LEADERS[n.lead.type]; h += `<div class="sec"><h3>Leadership</h3><div class="row"><span>Outlook</span><span><b>${esc(L.name)}</b></span></div><p class="note">${esc(L.desc[0].toUpperCase() + L.desc.slice(1))}.${n.lead.since ? ` In power since ${esc(fmtDate(n.lead.since))}.` : ''} ${isDemocracy(this.G, i) && n.lead.elect != null ? `Next election ${esc(fmtDate(n.lead.elect))}.` : 'No free elections.'}</p></div>`; }
@@ -1380,6 +1402,9 @@ export class UI {
       case 'chi': this._chi = +b.dataset.k; this._dh = null; this.renderDrawer(); return;
       case 'chronai': { const e = chronicles(G)[+b.dataset.k]; this.busy = true; this._dh = null; this.renderDrawer(); let r = null; try { r = await chronicleClaude(G, e); } finally { this.busy = false; } if (!r) this.toast('Claude could not write the review just now'); this._dh = null; this.renderDrawer(); return; }
       case 'brief': { this.busy = true; this._dh = null; this.renderDrawer(); try { await briefing(G); } finally { this.busy = false; } this._dh = null; this.renderDrawer(); return; }
+      case 'aion': { const st = SG.localStore(); const set = SG.settings(st, aiIsSite()); set.on = !set.on; SG.saveSettings(st, set); this.toast(set.on ? 'AI leaders on: governments will review their strategy every few days.' : 'AI leaders off: built-in rules only.'); break; }
+      case 'aibud': { const st = SG.localStore(); const set = SG.settings(st, aiIsSite()); set.budget = Math.max(50, Math.min(5000, set.budget + +b.dataset.d)); SG.saveSettings(st, set); break; }
+      case 'airun': { const ask = aiAsk(); if (!ask) break; this._dh = null; const p = SG.runReview(G, ask, SG.localStore()); this.renderDrawer(); const res = await p; this.toast(res.used === 'ai' ? `${res.done.length} governments reviewed their strategy` : `The review failed: ${res.error || 'no answer'}`, res.used !== 'ai'); this.map.ownersChanged?.(); this.renderBadges(); break; }
       case 'consult': {
         this.busy = true; this._dh = null; this.renderDrawer();
         let res; try { res = await consult(G); } finally { this.busy = false; }
