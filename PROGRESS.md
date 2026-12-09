@@ -1974,3 +1974,8 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - F18: generated surface maps for star colonies and other universes, with their own physics.
 - F19: long plans for computer countries (Gemini can write them), new actions and briefings, Frontier offers in diplomacy.
 - New look: holographic war-room display; Earth-like provinces; colonies that visibly grow with buildings; medical centers; early-Earth style settlement.
+
+## 2026-12-09: Session 75 (cont.), v0.80 Cities like Call of War, softer routes, planet maps that fit
+- Cities are drawn as a sprawl of rooftops sized by population, with the name in letter-spaced capitals on a dark band; only real cities (100,000+ and capitals), smaller ones appearing as you zoom in.
+- Routes between provinces are thin, pale and soft; province nodes are subtle.
+- Planet maps no longer repeat at the edges: the whole surface fits on the war-room table in a glowing frame with latitude and longitude ticks; zoom and pan are kept to the map; province names no longer pile on top of each other.

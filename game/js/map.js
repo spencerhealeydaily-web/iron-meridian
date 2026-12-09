@@ -30,6 +30,22 @@ const rgbOf = c => { const m = /^hsl\((\d+)\s+([\d.]+)%\s+([\d.]+)%\)/.exec(c); 
 const GEO_COVER = { jungle: [74, 112, 74], forest: [88, 120, 86], farmland: [124, 146, 104], steppe: [160, 154, 110], desert: [204, 168, 116], tundra: [150, 160, 146], ice: [226, 230, 232], rock: [150, 136, 116], wetland: [96, 128, 108], urban: [150, 140, 118] };
 const PAINT_COVER = { jungle: [70, 104, 58], forest: [92, 118, 72], farmland: [168, 172, 112], steppe: [178, 160, 110], desert: [206, 182, 132], tundra: [160, 166, 150], ice: [232, 234, 236], rock: [140, 128, 112], wetland: [102, 128, 104], urban: [150, 130, 112] };
 
+// a sprawl of rooftops, made once per variant and reused: dense and taller in the middle, thinning out, with streets
+const SPRITES = [];
+function citySprite(seed) {
+  const v = Math.abs(seed) % 8; if (SPRITES[v]) return SPRITES[v]; const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  let s = 1234567 + v * 7919; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const ROOF = ['#c98f86', '#b9787a', '#d9aaa1', '#a86868', '#c7a29a', '#8f8d93', '#b4a8a4', '#e2c3bb', '#9e5f62'];
+  g.strokeStyle = 'rgba(70,60,55,.35)'; g.lineWidth = 1; for (let i = 0; i < 6; i++) { const a = rnd() * TAU; g.beginPath(); g.moveTo(S / 2, S / 2); g.lineTo(S / 2 + Math.cos(a) * S * 0.48, S / 2 + Math.sin(a) * S * 0.48); g.stroke(); }
+  const blobs = Array.from({ length: 4 }, () => [S / 2 + (rnd() - 0.5) * S * 0.35, S / 2 + (rnd() - 0.5) * S * 0.35, S * (0.18 + rnd() * 0.16)]);
+  { const gr = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S * 0.48); gr.addColorStop(0, 'rgba(120,95,90,.35)'); gr.addColorStop(0.7, 'rgba(120,95,90,.18)'); gr.addColorStop(1, 'rgba(120,95,90,0)'); g.fillStyle = gr; g.fillRect(0, 0, S, S); }
+  for (let i = 0; i < 4200; i++) {
+    const [bx, by, br] = blobs[i % blobs.length]; const a = rnd() * TAU, d = Math.pow(rnd(), 0.75) * br * 1.5; const x = bx + Math.cos(a) * d, y = by + Math.sin(a) * d; const far = Math.hypot(x - S / 2, y - S / 2) / (S / 2); if (far > 0.96 || rnd() < far * far * 0.9) continue;
+    const w = 2.2 + rnd() * 3.6 * (1 - far * 0.45), h = 2.2 + rnd() * 3.6 * (1 - far * 0.45); const ang = Math.floor(rnd() * 4) * 0.4 - 0.6;
+    g.save(); g.translate(x, y); g.rotate(ang); g.fillStyle = 'rgba(40,30,30,.45)'; g.fillRect(-w / 2 + 0.8, -h / 2 + 0.8, w, h); g.fillStyle = ROOF[Math.floor(rnd() * ROOF.length)]; g.fillRect(-w / 2, -h / 2, w, h); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(-w / 2, -h / 2, w, 0.8); g.restore();
+  }
+  return (SPRITES[v] = c);
+}
 export class MapView {
   constructor(canvas, G) {
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.G = G; const W = G.W;
@@ -350,14 +366,14 @@ export class MapView {
       this._links = { road, foot };
     }
     const f = Math.min(1, (k - 2) / 1.5); ctx.save(); ctx.lineCap = 'round';
-    ctx.strokeStyle = `rgba(26,22,14,${0.42 * f})`; ctx.lineWidth = 2.6 / k; ctx.stroke(this._links.road);
-    ctx.strokeStyle = `rgba(242,228,190,${0.85 * f})`; ctx.lineWidth = 1.3 / k; ctx.setLineDash([5 / k, 3 / k]); ctx.stroke(this._links.road);
-    ctx.strokeStyle = `rgba(230,120,100,${0.55 * f})`; ctx.lineWidth = 1 / k; ctx.setLineDash([1 / k, 3.5 / k]); ctx.stroke(this._links.foot);
+    // soft, thin and pale like Call of War's: easy to follow without shouting over the map
+    ctx.strokeStyle = `rgba(236,214,150,${0.42 * f})`; ctx.lineWidth = 1.15 / k; ctx.stroke(this._links.road);
+    ctx.strokeStyle = `rgba(236,200,170,${0.32 * f})`; ctx.lineWidth = 1 / k; ctx.setLineDash([1.5 / k, 3.5 / k]); ctx.stroke(this._links.foot);
     ctx.setLineDash([]);
     // a small node at each province centre, where routes meet
     if (k > 2.6) { const x0 = -this.cam.x / k, y0 = -this.cam.y / k, x1 = (this.vw + 2 * this.M - this.cam.x) / k, y1 = (this.vh + 2 * this.M - this.cam.y) / k; ctx.beginPath();
       for (let p = 0; p < W.P; p++) { const q = W.provinces[p]; if (q.x < x0 - 50 || q.x > x1 + 50 || q.y < y0 - 50 || q.y > y1 + 50) continue; ctx.moveTo(q.x + 1.6 / k, q.y); ctx.arc(q.x, q.y, 1.6 / k, 0, TAU); }
-      ctx.fillStyle = `rgba(238,222,180,${0.8 * f})`; ctx.fill(); ctx.strokeStyle = `rgba(26,22,14,${0.6 * f})`; ctx.lineWidth = 0.8 / k; ctx.stroke(); }
+      ctx.fillStyle = `rgba(150,150,140,${0.55 * f})`; ctx.fill(); ctx.strokeStyle = `rgba(40,40,35,${0.35 * f})`; ctx.lineWidth = 0.7 / k; ctx.stroke(); }
     ctx.restore();
   }
   // works that change a link (a new road or tunnel, one blown up) need the links redrawn
@@ -532,28 +548,26 @@ export class MapView {
       }
     }
   }
-  // city dots and names: bigger cities appear first as you zoom in; national capitals get a ringed dot
+  // cities as Call of War draws them: a sprawl of rooftops sized by population, with the name on a dark band.
+  // Big cities show first, smaller ones as you zoom in; towns under 100,000 people are left out.
   drawTowns(ctx, placed) {
     const T = this.G.W.towns; if (!T) return; const k = this.cam.k;
     const minPop = k > 7 ? 100 : k > 4.5 ? 250 : k > 2.8 ? 700 : k > 1.7 ? 2000 : k > 1.15 ? 6000 : Infinity; const capsOn = k > 1.15;
     if (!capsOn) return;
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    for (const [n, x, y, pop, cap] of T) {
-      if (!(cap || pop >= minPop)) continue;
-      const [sx, sy] = this.toScreen(x, y); if (sx < -10 || sy < -10 || sx > this.vw + 10 || sy > this.vh + 10) continue;
-      const big = cap || pop >= 5000; const fs = big ? 12 : 11; ctx.font = `${big ? 600 : 500} ${fs}px "Barlow Condensed", "Barlow", sans-serif`;
-      const w = ctx.measureText(n).width; const lx = sx + (cap ? 11 : 9); const r = [sx - 8, sy - 10, lx + w + 8, sy + 9];
-      if (placed.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) continue; placed.push(r);
-      if (cap) { // a gold star on a dark roundel
-        ctx.beginPath(); ctx.arc(sx, sy, 7.5, 0, TAU); ctx.fillStyle = '#17160f'; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = '#e2b24a'; ctx.stroke();
-        ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 2.4 : 5.6; ctx.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); } ctx.closePath(); ctx.fillStyle = '#f0c35a'; ctx.fill();
-      } else { // a little cluster of buildings, taller for bigger cities
-        const hs = big ? [6, 10, 7] : [4, 7, 5]; const bw = big ? 3.4 : 2.8; const x0 = sx - bw * 1.5;
-        hs.forEach((hh, i) => { const bx = x0 + i * bw; ctx.fillStyle = '#efe5c8'; ctx.fillRect(bx, sy + 3 - hh, bw, hh); ctx.lineWidth = 0.9; ctx.strokeStyle = '#1b1710'; ctx.strokeRect(bx, sy + 3 - hh, bw, hh); });
-        ctx.fillStyle = '#1b1710'; ctx.fillRect(x0 - 1, sy + 3, bw * 3 + 2, 1.4);
-      }
-      ctx.beginPath(); ctx.roundRect(lx - 4, sy - fs / 2 - 2, w + 8, fs + 4, 3); ctx.fillStyle = 'rgba(23,22,15,0.78)'; ctx.fill();
-      ctx.fillStyle = cap ? '#f0c35a' : '#f1e8cf'; ctx.fillText(n, lx, sy + 0.5);
+    const list = T; // only real cities (100,000 people or more, and capitals): no small towns, to keep the map clean
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const t of list) {
+      const [n, x, y, pop, cap] = t; if (!(cap || pop >= minPop)) continue;
+      const [sx, sy] = this.toScreen(x, y); if (sx < -120 || sy < -120 || sx > this.vw + 120 || sy > this.vh + 120) continue;
+      const rw = 0.5 + Math.sqrt(pop) * 0.075; const rp = Math.min(150, rw * k); // the city's footprint
+      const big = cap || pop >= 5000; const fs = big ? 11 : 10; ctx.font = `600 ${fs}px Georgia, "Times New Roman", serif`; ctx.letterSpacing = '3px';
+      const label = n.toUpperCase(); const w = ctx.measureText(label).width; const ly = sy + Math.max(6, rp * 0.45); const r = [sx - w / 2 - 10, ly - fs / 2 - 3, sx + w / 2 + 10, ly + fs / 2 + 3];
+      if (placed.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) { ctx.letterSpacing = '0px'; continue; } placed.push(r);
+      if (rp >= 5) { const sp = citySprite((x * 7 + y * 13) | 0); ctx.globalAlpha = Math.min(1, (rp - 4) / 6); ctx.drawImage(sp, sx - rp, sy - rp, rp * 2, rp * 2); ctx.globalAlpha = 1; }
+      else { ctx.beginPath(); ctx.arc(sx, sy, 2.2, 0, TAU); ctx.fillStyle = '#c99289'; ctx.fill(); ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgba(30,25,20,.7)'; ctx.stroke(); }
+      ctx.fillStyle = 'rgba(28,30,30,0.74)'; ctx.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+      if (cap) { const cx = r[0] - 8; ctx.beginPath(); ctx.arc(cx, ly, 7, 0, TAU); ctx.fillStyle = '#17160f'; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = '#e2b24a'; ctx.stroke(); ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 2.2 : 5.2; ctx.lineTo(cx + Math.cos(a) * rr, ly + Math.sin(a) * rr); } ctx.closePath(); ctx.fillStyle = '#f0c35a'; ctx.fill(); }
+      ctx.fillStyle = cap ? '#f3d27a' : '#f4f1e8'; ctx.fillText(label, sx + 1.5, ly + 0.5); ctx.letterSpacing = '0px';
     }
   }
 
