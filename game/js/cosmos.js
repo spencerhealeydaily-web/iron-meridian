@@ -58,7 +58,7 @@ export const canReach = (G, i, b) => !!BODIES[b] && G.hasT(i, BODIES[b].need);
 export function travel(G, i, a, b) {
   if (a === b) return 0; const dist = { [a]: 0 }; const q = [a]; const edges = Object.entries(LINKS).map(([k, d]) => [...k.split('|'), d]);
   while (q.length) { const x = q.shift(); for (const [u, v, d] of edges) for (const [p, r] of [[u, v], [v, u]]) if (p === x && (dist[r] == null || dist[x] + d < dist[r])) { dist[r] = dist[x] + d; q.push(r); } }
-  return dist[b] == null ? Infinity : Math.max(1, Math.round(dist[b] * (G.hasT(i, 'fusion') ? 0.33 : 1)));
+  return dist[b] == null ? Infinity : Math.max(1, Math.round(dist[b] * (G.hasT(i, 'fusion') ? 0.33 : 1) * (G.hasT(i, 'nearlight') ? 0.15 : 1)));
 }
 const fleetAt = (G, i, b) => C(G).fleets.find(f => f.o === i && f.at === b && !f.dest);
 const empty = () => ({ transport: 0, lander: 0, warship: 0, torch: 0 });

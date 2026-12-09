@@ -14,6 +14,7 @@
 //   brings supply runs from Earth; a comms relay keeps the machines connected.
 import { addLog, addNews } from './state.js';
 import { surface, TERRAIN } from './frontmap.js';
+import { presence } from './starcmd.js';
 
 const nm = (G, i) => G.W.countries[G.W.codes[i]]?.name || '?';
 const DAY = 24;
@@ -55,7 +56,7 @@ export const crewRoom = (G, i) => crewCap(G, i) - crewUsed(G, i);
 
 // ---- buildings and outposts ----
 export function buildProblem(G, i, sid, k) { const s = C(G).sites[sid]; const B = FBLD[k]; if (!s || s.o !== i) return 'Not ours'; if (!B) return 'No such building'; if (k === 'he3' && s.r !== 'he3') return 'Only on helium-3 ground'; if ((s.bl[k] || 0) >= 3) return 'Fully built'; if (s.q) return 'Already building'; if (fres(G, i).mat < B.mat) return `Needs ${B.mat} materials`; return null; }
-export function buildHere(G, i, sid, k) { const why = buildProblem(G, i, sid, k); if (why) return { ok: false, msg: why }; const s = C(G).sites[sid]; fres(G, i).mat -= FBLD[k].mat; s.q = { k, done: G.S.t + FBLD[k].days * DAY }; return { ok: true, msg: `${FBLD[k].name} under construction at ${s.name}: ${FBLD[k].days} days.` }; }
+export function buildHere(G, i, sid, k) { const why = buildProblem(G, i, sid, k); if (why) return { ok: false, msg: why }; const s = C(G).sites[sid]; fres(G, i).mat -= FBLD[k].mat; s.q = { k, done: G.S.t + Math.round(FBLD[k].days * DAY * (1 - presence(G, i, s.b) * 2)) }; return { ok: true, msg: `${FBLD[k].name} under construction at ${s.name}: ${FBLD[k].days} days.` }; }
 // expand over land from a neighbouring region of ours where our crew or frames stand
 export function outpostProblem(G, i, sid) { const s = C(G).sites[sid]; if (!s) return 'No such region'; if (s.o !== -1) return 'Already claimed'; const M = surface(s.b); const reg = M.regions[s.k]; if (!reg.adj.some(k => site(G, s.b, k)?.o === i)) return 'Must border a region of ours'; if (!troopsAt(G, s.b, s.k).some(t => t.o === i && t.u.some(u => FUNITS[u.t].hold))) return 'Move crewed troops (or assault frames) in first'; if (fres(G, i).mat < OUTPOST_MAT) return `Needs ${OUTPOST_MAT} materials`; return null; }
 export function foundOutpost(G, i, sid) { const why = outpostProblem(G, i, sid); if (why) return { ok: false, msg: why }; const s = C(G).sites[sid]; fres(G, i).mat -= OUTPOST_MAT; Object.assign(s, { o: i, lvl: 1, pop: 1, def: 5, since: G.S.t, bl: s.bl || {} }); return { ok: true, msg: `Outpost founded at ${s.name}.` }; }
@@ -86,7 +87,8 @@ function autoMult(G, i, b, k) {
   if (C(G).troops.some(t => t.o === i && t.b === b && t.loc === k && t.u.some(u => u.t === 'node'))) m *= G.hasT(i, 'asi') ? 1.5 : 1.25;
   return m;
 }
-function firepower(G, i, b, k, foeHasPdl) { let f = 0; for (const t of C(G).troops) if (t.o === i && t.b === b && (t.loc === k || (t.u.some(u => u.t === 'rail') && surface(b).regions[t.loc].adj.includes(k)))) for (const u of t.u) { const U = FUNITS[u.t]; if (t.loc !== k && !U.range) continue; let a = U.atk * (u.hp / U.hp); if (U.auto) a *= autoMult(G, i, b, t.loc); if (u.t === 'swarm' && foeHasPdl) a *= 0.4; f += a; } return f; }
+function firepower(G, i, b, k, foeHasPdl) { return firepower0(G, i, b, k, foeHasPdl) * (1 + presence(G, i, b)); }
+function firepower0(G, i, b, k, foeHasPdl) { let f = 0; for (const t of C(G).troops) if (t.o === i && t.b === b && (t.loc === k || (t.u.some(u => u.t === 'rail') && surface(b).regions[t.loc].adj.includes(k)))) for (const u of t.u) { const U = FUNITS[u.t]; if (t.loc !== k && !U.range) continue; let a = U.atk * (u.hp / U.hp); if (U.auto) a *= autoMult(G, i, b, t.loc); if (u.t === 'swarm' && foeHasPdl) a *= 0.4; f += a; } return f; }
 // ---- hourly: moving, fighting, taking ground, building ----
 export function hourlyFront(G) {
   const { S } = G; const K = C(G); if (!K?.troops) return;

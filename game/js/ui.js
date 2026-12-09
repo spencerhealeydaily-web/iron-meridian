@@ -161,7 +161,8 @@ export class UI {
     { const L = { all: 'Troops: all', foes: 'Troops: ours + enemies', mine: 'Troops: ours' }; const order = ['all', 'foes', 'mine']; try { map.troops = localStorage.getItem('war.troops') || 'all'; } catch { map.troops = 'all'; } if (!L[map.troops]) map.troops = 'all';
       const show = () => { const b = $('#troopBtn'); b.textContent = L[map.troops]; b.classList.toggle('on', map.troops !== 'all'); b.setAttribute('aria-pressed', map.troops !== 'all'); }; show();
       $('#troopBtn').onclick = () => { map.troops = order[(order.indexOf(map.troops) + 1) % 3]; try { localStorage.setItem('war.troops', map.troops); } catch { } show(); map.invalidate?.(); this.toast({ all: 'Showing every force we can see.', foes: 'Showing our forces and our enemies\' only.', mine: 'Showing only our forces.' }[map.troops]); }; }
-    $('#modes').onclick = e => { const b = e.target.closest('button[data-m]'); if (!b) return; map.mode = b.dataset.m; map.invalidate(); for (const x of $('#modes').children) x.classList.toggle('on', x === b); this.legend(); };
+    { const setShut = v => { $('#modes').classList.toggle('shut', v); $('#modesBtn').textContent = v ? 'Show' : 'Hide'; try { localStorage.setItem('im-modes', v ? 'shut' : 'open'); } catch { } }; let shut = true; try { shut = localStorage.getItem('im-modes') !== 'open'; } catch { } setShut(shut); $('#modesBtn').onclick = () => setShut(!$('#modes').classList.contains('shut')); }
+    $('#modes').onclick = e => { const b = e.target.closest('button[data-m]'); if (!b) return; map.mode = b.dataset.m; map.invalidate(); for (const x of $('#modes').querySelectorAll('button[data-m]')) x.classList.toggle('on', x === b); this.legend(); };
     $('#speed').onclick = e => { const b = e.target.closest('button[data-s]'); if (b) hooks.setSpeed(+b.dataset.s); this.renderTop(); };
     $('#menuBtn').onclick = () => this.menu();
     $('#moveCancel').onclick = () => this.setMove(false);

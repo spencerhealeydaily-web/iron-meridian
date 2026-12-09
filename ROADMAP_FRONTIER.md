@@ -75,6 +75,20 @@ The design follows the evidence of 2026, not science fiction that writes soldier
 - **Humans keep judgement over force, by policy.** US policy (DoD Directive 3000.09, 2023) requires that autonomous weapons let commanders exercise "appropriate levels of human judgment over the use of force". Scholars argue the speed of autonomy will strain that rule. In the game, the rules of engagement trade speed and punch against mistakes that anger democracies and raise AI risk.
 - **Why the Moon matters.** Military writing on cislunar space points to the Lagrange points, the lunar water ice (fuel and radiation shielding) and the advantage of launching from the Moon's shallow gravity well, while others argue keeping people alive in space is too costly for military presence. In the game: ice regions double ice output, helium-3 pays Earth, and crews are costly and need life support.
 
+## F9. Command from the stars (done, v0.77)
+- [x] **The Frontier opens on the solar system** (EVE-style): the Sun, the planets and moons moving with game time, the asteroid belt, the Earth–Moon L5 point, every fleet in flight and every flagship. Ownership shows as coloured arcs round each world. Earth stays the home map.
+- [x] **A flagship you command from:** commission it at a spaceport and send it between worlds by right-clicking them. The voyage takes real game days and the stars drift while it is under way. Where it is, your forces fight better (+10% to +30%) and buildings and stations go up faster. Research refits it: command corvette, cruiser, torch carrier, world-ship, starship.
+- [x] **Stations:** habitat rings (from Orbital Stations) and O'Neill cylinders (new research) in Earth orbit, at L5 and in orbit round each world where you hold ground. Built from Frontier materials and money, they fill with people, pay and research.
+- [x] **Visible colonies:** claimed regions show domes, towers, solar fields, mines, ice rigs, helium-3 crawlers, factories, landing pads, relays, turrets and scaffolding, joined by roads, growing with the settlement.
+- [x] **Near-Light Drive** (new research): transits are about seven times faster; the flagship becomes a starship.
+- [x] **Computer countries and Gemini reviews** commission flagships, move them to where the fighting or their colonies are, and build stations.
+- [x] Earth's map views fold away behind a Show/Hide button.
+
+## The long road (design, not built yet)
+- **F14. Other stars:** with the starship, interstellar voyages of years at a fraction of light speed (Alpha Centauri, Barnard's Star, TRAPPIST-1), generation ships and probes ahead of them; new systems as further maps on the same system view; light-speed delay on orders, so distant colonies govern themselves under your standing orders.
+- **F15. Faster than light:** speculative physics, flagged as such in the game: warp-field research, then jump gates between systems; contact and conflict between human branches that have drifted apart.
+- **F16. Other universes:** the far end-game and openly science fiction: a "brane" drive that crosses to new universes with different constants, each a fresh map to settle. Earth and the home system stay where they were and keep running.
+
 ## Next
 - [ ] **F9. Earth and orbit together:** drop troops from orbit onto Earth provinces; space-based solar power; space elevators; orbital recon that lifts the fog of war; anti-satellite war on fleets.
 - [ ] **F10. Law in space:** Outer Space Treaty votes at the UN, claims and disputes over sites, joint colonies with allies, trading settlements in peace deals.
