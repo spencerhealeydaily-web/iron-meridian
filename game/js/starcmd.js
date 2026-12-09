@@ -43,7 +43,7 @@ export function commission(G, i, name) {
 }
 // days for the flagship from where it is to b
 export const flagDays = (G, i, b) => { const f = flagOf(G, i); return f ? travel(G, i, f.at, b) : Infinity; };
-export function flagGoProblem(G, i, b) { const f = flagOf(G, i); if (!f) return 'No flagship'; if (!BODIES[b]) return 'No such place'; if (!G.hasT(i, BODIES[b].need)) return `Needs ${BODIES[b].need} research`; if (f.dest) return `Under way to ${BODIES[f.dest].name}: new orders when it arrives`; if (f.at === b) return 'Already there'; return null; }
+export function flagGoProblem(G, i, b) { const f = flagOf(G, i); if (!f) return 'No flagship'; if (!BODIES[b] || BODIES[b].dyn) return 'No such place'; if (!G.hasT(i, BODIES[b].need)) return `Needs ${BODIES[b].need} research`; if (f.dest) return `Under way to ${BODIES[f.dest].name}: new orders when it arrives`; if (f.at === b) return 'Already there'; return null; }
 export function flagGo(G, i, b) {
   const why = flagGoProblem(G, i, b); if (why) return { ok: false, msg: why }; const f = flagOf(G, i); const days = travel(G, i, f.at, b);
   Object.assign(f, { from: f.at, dest: b, t0: G.S.t, eta: G.S.t + days * DAY }); return { ok: true, msg: `${f.name} under way to ${BODIES[b].name}: ${days} day${days > 1 ? 's' : ''}.` };

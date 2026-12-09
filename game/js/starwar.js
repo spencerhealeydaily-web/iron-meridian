@@ -48,8 +48,9 @@ export function ensureWorldMap(G, key, d) { const E = EG(G); E.dyn ||= {}; if (!
 export const isDyn = b => !!BODIES[b]?.dyn;
 export const worldKey = x => `w${x.id}`;
 // a first settlement on a new world: region 0 with a pad and a habitat
-export function landColony(G, key, o, pop = 1) { const s = G.S.cos.sites.find(y => y.b === key && y.k === 0); if (s) Object.assign(s, { o, lvl: 1, pop, def: 8, since: G.S.t, bl: { pad: 1, hab: 1 }, q: null }); }
-export function transferWorld(G, key, from, to) { for (const s of G.S.cos.sites) if (s.b === key && s.o === from) { s.o = to; s.q = null; } }
+export function landColony(G, key, o, pop = 1) { const s = G.S.cos.sites.find(y => y.b === key && y.k === 0 && y.o === -1) || G.S.cos.sites.find(y => y.b === key && y.o === -1); if (s) Object.assign(s, { o, lvl: 1, pop, def: 8, since: G.S.t, bl: { pad: 1, hab: 1 }, q: null }); }
+// hand a world's settlements over; a breakaway's regions are marked so that only they come back, not every free region
+export function transferWorld(G, key, from, to) { for (const s of G.S.cos.sites) { if (s.b !== key) continue; if (from === -1 ? s.br : s.o === from) { s.o = to; s.q = null; if (to === -1) s.br = true; else delete s.br; } } }
 // a universe's physics on its worlds
 export const physAt = (G, b) => { if (!b || b[0] !== 'u') return null; const u = EG(G).unis.find(x => b.startsWith(`u${x.id}_`)); return u ? physicsOf(u) : null; };
 export const physMove = (G, b) => ({ grav: 0.75, fast: 1.25 })[physAt(G, b)?.k] || 1;
@@ -89,7 +90,7 @@ export function dailyStarWar(G) {
       const tgt = E.worlds.find(x => x.star === st && ((x.o >= 0 && x.o !== f.o && G.atWar(f.o, x.o)) || (x.o === -1))); if (!tgt) continue;
       const guarded = E.sf.some(g => g !== f && g.star === st && g.here && (g.o === tgt.o) && pow(g.ships) > 0) || (tgt.o === -1 && (tgt.bships || 0) > 0); if (guarded) continue;
       const atk = f.ships.lander * 10; const was = tgt.o;
-      if (atk > defOf(tgt)) { f.ships.lander = 0; const key = worldKey(tgt); transferWorld(G, key, was === -1 ? -1 : was, f.o); if (was === -1) landColony(G, key, f.o, 3); Object.assign(tgt, { o: f.o, drift: 0, since: S.t, name: tgt.name.replace(/^Free /, ''), bships: 0 }); report(G, st, [f.o, was], `${nm(G, f.o)} took ${tgt.name} by force.`); addNews(S, { kind: 'war', a: f.o, b: was >= 0 ? was : undefined, head: `${nm(G, f.o)} seizes ${tgt.name} at ${STARS[st].name}`, text: was >= 0 ? `The colony belonged to ${nm(G, was)}.` : 'The breakaway colonists could not hold out.' }); }
+      if (atk > defOf(tgt)) { f.ships.lander = 0; const key = worldKey(tgt); transferWorld(G, key, was, f.o); if (was === -1 && !G.S.cos.sites.some(s => s.b === key && s.o === f.o)) landColony(G, key, f.o, 3); Object.assign(tgt, { o: f.o, drift: 0, since: S.t, name: tgt.name.replace(/^Free /, ''), bships: 0 }); report(G, st, [f.o, was], `${nm(G, f.o)} took ${tgt.name} by force.`); addNews(S, { kind: 'war', a: f.o, b: was >= 0 ? was : undefined, head: `${nm(G, f.o)} seizes ${tgt.name} at ${STARS[st].name}`, text: was >= 0 ? `The colony belonged to ${nm(G, was)}.` : 'The breakaway colonists could not hold out.' }); }
       else { f.ships.lander = Math.floor(f.ships.lander / 2); report(G, st, [f.o, was], `A landing on ${tgt.name} was thrown back.`); }
     }
     // blockades: a colony with enemy warships overhead and none of its own produces nothing
