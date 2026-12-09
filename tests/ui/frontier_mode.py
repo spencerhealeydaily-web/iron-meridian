@@ -106,6 +106,11 @@ async def main():
         txt = await J("() => document.querySelector('#fpanel').textContent")
         check('Beyond: click Alpha Centauri and launch a probe', pr == ['acen'] and 'Proxima b' in txt, (pr, txt[:80]))
         await pg.screenshot(path=os.path.join(OUT, 'frontier_beyond.png'))
+        k0 = await J("() => window.__im.ui.front.view.k")
+        await pg.mouse.move(500, 450); await pg.mouse.wheel(0, -200); await pg.wait_for_timeout(150)
+        k1 = await J("() => window.__im.ui.front.view.k")
+        vis = await J("() => window.__im.ui.front.deepPts.filter(q => q.x > 0 && q.x < 1400 && q.y > 0 && q.y < 900).length")
+        check('zooming the star map is gentle and keeps the stars in view', k0 < k1 < k0 * 2 and vis >= 3, (k0, k1, vis))
         # a star colony has a surface map of its own; the bar shows the way back
         await J("""async () => { const { G } = window.__im; const P = G.S.player; const EG = await import('./js/endgame.js'); const SW = await import('./js/starwar.js'); const E = EG.initEnd(G);
           const x = { id: E.next++, o: P, star: 'acen', w: 0, name: 'Proxima b', r: 'ice', pop: 30, since: G.S.t, drift: 0, f: 'grow' }; E.worlds = E.worlds.filter(y => !(y.star === 'acen' && y.w === 0)); E.worlds.push(x);

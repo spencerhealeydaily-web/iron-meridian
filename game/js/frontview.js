@@ -81,7 +81,7 @@ export class FrontView {
     this.bar.addEventListener('change', e => { if (e.target.id === 'fother' && e.target.value) { this.setBody(e.target.value); return; } if (e.target.id === 'froe') { FW.setROE(this.G, this.P, e.target.value); this.ui.toast(FW.ROE[e.target.value].name + ': ' + FW.ROE[e.target.value].desc); this.refresh(true); } });
     window.addEventListener('keydown', e => { if (!this.on || e.target.closest?.('input,textarea,select')) return; if (e.key === 'Escape') { this.sel = null; this.refresh(true); } });
   }
-  zoomAt(x, y, f) { const v = this.view; const lo = v.fitK ? v.fitK * 0.9 : 6; const k = Math.max(lo, Math.min(160, v.k * f)); f = k / v.k; v.x = x - (x - v.x) * f; v.y = y - (y - v.y) * f; v.k = k; this.clampView(); }
+  zoomAt(x, y, f) { const v = this.view; const wide = this.body === 'sys' || this.body === 'deep'; const lo = v.fitK ? v.fitK * 0.9 : wide ? 0.35 : 6; const k = Math.max(lo, Math.min(wide ? 12 : 160, v.k * f)); f = k / v.k; v.x = x - (x - v.x) * f; v.y = y - (y - v.y) * f; v.k = k; this.clampView(); }
   // a surface map stays on the table: no repeating edges, and it cannot be dragged away
   clampView() { const v = this.view; if (!v?.fitK || this.body === 'sys' || this.body === 'deep') return; const M = surface(this.body); const W = this.cv.width / this.dpr, H = this.cv.height / this.dpr; const mw = M.W * v.k, mh = M.H * 0.866 * v.k; const b = this.box || { aw: W, top: 60, ah: H - 60 };
     if (mw <= b.aw) v.x = (b.aw - mw) / 2; else v.x = Math.min(40, Math.max(b.aw - mw - 40, v.x)); if (mh <= b.ah) v.y = b.top + (b.ah - mh) / 2; else v.y = Math.min(b.top + 40, Math.max(b.top + b.ah - mh - 40, v.y)); }
