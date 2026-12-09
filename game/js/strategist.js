@@ -238,7 +238,7 @@ export function cabinetBrief(G, i) {
   return {
     code: W.codes[i], name: nm(G, i), government: g?.regime, leader: n.lead ? LEADERS[n.lead.type].name : undefined, character: n.persona || undefined, development_level: ['', 'advanced', 'upper-middle', 'middle', 'developing', 'fragile'][n.tier],
     money: { income_per_day: fmtB(inc), treasury: fmtB(n.money), debt_vs_year_of_income: +((n.debt || 0) / Math.max(0.01, inc * 365)).toFixed(2), credit_rating: rating(G, i), budget_now: n.budget, research_points: R(n.rp) },
-    economy: e ? { inflation: +e.infl.toFixed(1), rate: +e.rate.toFixed(1), central_bank: e.cb, unemployment: +e.unemp.toFixed(1), normal_unemployment: e.nat, inequality: R(e.ineq), prices_vs_start: { energy: R(e.energy), food: R(e.food), housing: R(e.house) }, cost_of_living_pain: R(e.col), subsidies: e.subs, health_funding: e.health, strike: e.strike > S.t || undefined } : undefined,
+    economy: e ? { inflation: +e.infl.toFixed(1), rate: +e.rate.toFixed(1), central_bank: e.cb === 'indep' ? 'independent (sets the rate itself; you cannot)' : 'under government control (you set the rate)', unemployment: +e.unemp.toFixed(1), normal_unemployment: e.nat, inequality: R(e.ineq), prices_vs_start: { energy: R(e.energy), food: R(e.food), housing: R(e.house) }, cost_of_living_pain: R(e.col), subsidies: e.subs, health_funding: e.health, strike: e.strike > S.t || undefined } : undefined,
     development_path: pathOf(G, i)?.k || 'none', paths: Object.keys(PATHS), buildings: blds, army_units: upkeep, hostile_neighbours: hostile, wars: enemiesOf(G, i).map(j => W.codes[j]),
     stability: R(n.stab), stability_drags: parts, approval: g?.approval, legitimacy: g?.legit, unhappy_blocs: g ? Object.entries(g.blocs).filter(([, v]) => v < 40).map(([k, v]) => `${k} ${R(v)}`) : [], next_election_days: n.lead?.elect ? R((n.lead.elect - S.t) / DAY) : undefined,
     society: so ? { values: Object.fromEntries(Object.entries(so.val).map(([k, v]) => [k, R(v)])), misfit_laws: Object.keys(so.laws).filter(k => SO.lawFit(G, i, k).gap > 0.25), movements: so.moves.map(x => `${x.k} ${R(x.str)}`) } : undefined,
@@ -260,6 +260,7 @@ For each country decide its home policy for the next few months:
 - "build": building types to build first, from ${JSON.stringify(Object.keys(BUILDINGS))}.
 - "path": a development path from the list (it can change only every two years), or "keep".
 - "actions": up to 3 domestic actions from: ${JSON.stringify(Object.fromEntries(['propose_law', 'religion', 'media', 'economy', 'counter_terror', 'crime', 'migration'].map(k => [k, ACTIONS[k] || (k === 'crime' ? 'arg: "police:<0-2>" or "border:<0-2>" or "treat:<0-2>" or "drug_law:<prohibition|decrim|legal>" or "guns:<loose|moderate|strict>"' : 'arg: "policy:<open|managed|closed>" or "asylum:<restrictive|standard|generous>" or "program:<none|amnesty|deport>"')])))}. Laws: ${JSON.stringify(Object.fromEntries(Object.entries(SO.LAWS).map(([k, L]) => [k, Object.keys(L.opts)])))}.
+- Only a government that controls its central bank can set the interest rate ("economy" rate:<percent>); with an independent bank, change policy by other means or take control first (cb:captured), which markets punish.
 - "aims": what this cabinet is trying to achieve at home, max 20 words.
 
 COUNTRIES (their situation as their ministries report it):
