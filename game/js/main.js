@@ -4,7 +4,9 @@ import { buildWorld, createGame, packState, unpackState, migrateState, setStart 
 import { makeG, tick, nm, fmtB } from './sim.js';
 import { MapView } from './map.js';
 import { UI, startScreen } from './ui.js';
-import { initClaude, chronicleClaude, chronicleAuto } from './claude.js';
+import { initClaude, chronicleClaude, chronicleAuto, aiAsk, aiIsSite } from './claude.js';
+import { tickStrategist, localStore, setSite } from './strategist.js';
+const aiStore = localStore();
 import { chronicles } from './chronicle.js';
 import { applyFeed, realState } from './realnews.js';
 import { sfx } from './sound.js';
@@ -240,6 +242,7 @@ function frame(now) {
     if (now - lastUi > 500) { lastUi = now; ui.refresh(); }
     if (Date.now() - lastSave > 90000) save();
     if (Date.now() - lastFeed > 15 * 60000) pullFeed();
+    setSite(aiIsSite()); tickStrategist(G, aiAsk(), aiStore, r => { if (r.done?.length) { ui.refresh(); ui.renderBadges?.(); map.ownersChanged?.(); } }); // AI leaders' strategic reviews
   }
   requestAnimationFrame(frame);
 }

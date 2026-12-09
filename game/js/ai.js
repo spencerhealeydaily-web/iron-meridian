@@ -30,7 +30,8 @@ export function neighborsOf(G, i) {
 
 export function aiDaily(G, i) {
   const { S, W } = G; const n = S.nations[i]; if (!n.alive) return;
-  const enemies = enemiesOf(G, i); const war = enemies.length > 0;
+  const plan = S.strat?.plans?.[i] && S.t - S.strat.plans[i].t < 24 * 45 ? S.strat.plans[i] : null; // a strategic review's decisions (strategist.js)
+  const enemies = enemiesOf(G, i); if (plan?.focus != null && enemies.includes(plan.focus)) enemies.sort((a, b) => (b === plan.focus) - (a === plan.focus)); const war = enemies.length > 0;
   const income = dailyIncome(G, i) || 0.001;
   n.budget = war ? { res: 0.08, dev: 0.05, wel: 0.08 } : n.money > income * 40 ? { res: 0.25, dev: 0.3, wel: 0.1 } : { res: 0.12, dev: 0.15, wel: 0.08 }; // a big treasury in peacetime goes into research and development (balance pass)
   const myStr = nationStrength(G, i);
@@ -40,7 +41,8 @@ export function aiDaily(G, i) {
   // --- spending ---
   let upkeepShare = 0; for (const a of S.armies) if (a.o === i) for (const u of a.u) upkeepShare += UNITS[u.t].upkeep; upkeepShare /= income;
   const hostileNb = neighborsOf(G, i).filter(j => op(G, i, j) < -40 || op(G, j, i) < -40);
-  const threat = hostileNb.reduce((m, j) => Math.max(m, nationStrength(G, j) / (myStr + 1)), 0);
+  let threat = hostileNb.reduce((m, j) => Math.max(m, nationStrength(G, j) / (myStr + 1)), 0);
+  if (plan?.posture === 'mobilize') threat = Math.max(threat, 1.2); else if (plan?.posture === 'stand_down' && !war) threat = Math.min(threat, 0.5);
   const peaceBuild = !war && threat <= 0.9 && upkeepShare < 0.04 * trait(G, i, 'mil') && G.rnd() < 0.012; // in peacetime, a standing army that grows slowly with the economy (balance pass)
   const wantArmy = war || threat > 0.9 || peaceBuild;
   const reserve = income * (war ? 2 : 6);
@@ -140,6 +142,7 @@ function aiDiplomacy(G, i, myStr) {
     if (atWar(G, i, j) || !S.nations[j].alive) continue;
     const o = op(G, i, j);
     if (masterOf(G, i) != null) continue; // puppets don't start wars of their own
+    if (S.strat?.plans?.[i] && S.t - S.strat.plans[i].t < 24 * 45) continue; // its leaders decided in a strategic review: no war on a dice roll
     if (guarded(G, i, j) && leaderOf(G, i) !== 'hawk') continue; // UN peacekeepers on the border (only hawks would dare)
     if (o < -65) {
       let jStr = nationStrength(G, j);

@@ -130,6 +130,7 @@ export function spyDaily(G) {
   // weekly AI espionage: rivals and enemies
   for (let a = 0; a < W.N; a++) {
     if (a === S.player || !S.nations[a].alive || S.nations[a].money < 5 || G.rnd() > 0.3) continue;
+    if (S.strat?.plans?.[a] && S.t - S.strat.plans[a].t < 24 * 45 && G.rnd() < 0.7) continue; // mostly its strategic review's choice now
     const rivals = W.codes.map((c, i) => i).filter(b => b !== a && S.nations[b].alive && (G.atWar(a, b) || S.op[a * W.N + b] < -40));
     if (!rivals.length) continue;
     const b = rivals[Math.floor(G.rnd() * rivals.length)];

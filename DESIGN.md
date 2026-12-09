@@ -1084,3 +1084,14 @@ their `im-` prefix, so existing saves still load.
 - **Corruption** is crime.js's `corr`: a genuine drive (−0.012 a week for six months) or a purge (rivals gone, security pleased).
 - **Approval:** `publicApproval` adds `livingApproval` and `g.amod`, a lasting modifier from shocks that fades 10% a week.
 - **Real-world news** gains `overdose`, `surge`, `strike`, `inflation` and `attack` effects.
+
+## AI leaders (strategic reviews)
+
+`game/js/strategist.js`, driven from `main.js`'s frame loop with the model from `claude.js` (`aiAsk`): Gemini through `/api/claude` on the website, Claude inside a Claude artifact (off by default there, since it spends the player's own usage).
+
+- **Cadence:** one request at a time; at least `gapSec` (20 s) of real time and `everyDays` (3) game days apart; only while the clock runs. A daily budget (default 400, counted per Pacific day in localStorage; the server allows `DAILY_LIMIT`, default 1500). A 429 from the provider pauses reviews for 5 minutes, doubling to an hour.
+- **Batch** (`pickBatch`, 8): size of the economy, days since the last review, wars, recent news about the country (real-world news counts triple), queued crises (incidents, war declared), neighbours of the player and nuclear powers. Reviewed less than 4 days ago: skipped.
+- **Briefing** (`briefNation`, `worldBrief`): economy, politics, society and laws, media, military and doctrine, wars and how they go, terror, occupations, open incidents, the ten countries that matter (opinions both ways, relative strength, treaties, sanctions), news about the country, last plan and refused actions; the world's headlines and real-world news. About 7,000 tokens for eight governments.
+- **Answer:** assessment, goal, stance (up to six countries), posture, up to three actions from `ACTIONS`, a message to the player. `execute` validates each with the same checks the player faces; refusals are reported in the next briefing.
+- **Effects:** a plan lasts 45 days. Stances pull opinion by 2 a week. Mobilise or stand down sets the rule AI's threat level; `focus_front` orders its enemies. While a plan stands, the rule AI starts no wars at random, rarely runs spy operations of its own, and leaves incident responses to the review. Armies, battles, peace among losing AIs and nuclear retaliation remain rule-based.
+- **What the player sees:** decisions in the Diplomacy tab (covert ones only with a spy network of 40+ or an alliance); a country's intentions in its panel (aim with a network of 15+, full assessment and stances with 40+ or an alliance).

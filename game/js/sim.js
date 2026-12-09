@@ -13,6 +13,7 @@ import { weeklyIncidents, justified } from './incidents.js';
 import { weeklyIntervene, strangleLoss } from './intervene.js';
 import { initTerror, weeklyTerror } from './terror.js';
 import { initLiving, weeklyLiving, livingMult } from './living.js';
+import { weeklyStrategy } from './strategist.js';
 import { startProtest, coup } from './politics.js';
 import { redeploy } from './ai.js';
 import { unDaily, onWar, unSanctionLoss, closeVotes, propose as unPropose } from './un.js';
@@ -670,7 +671,7 @@ function daily(G) {
   tickDepots(G); dailySupply(G, allied, (S2, p) => getB(S2, p, 'port') > 0);
   updateBlockades(G);
   if (S.t % (24 * 7) === 0) { weeklyDiplomacy(G); weeklyPolitics(G); weeklyHomeFront(G); weeklyAlarms(G, nukeCtx(G)); weeklyNonProlif(G, nukeCtx(G)); weeklyTechTrade(G); weeklyEvents(G, { emit: ev => emit(G, ev), neighbors: i => neighborsOf(G, i), revolution: i => revolution(G, i) }); recordStats(G); warAid(G); } // blocs, demands, cables, elections: world news
-  if (S.t % (24 * 7) === 0) { weeklyGov(G, govCtx(G)); weeklyCrime(G); weeklySociety(G, { ...govCtx(G), media: i => mediaDrift(G, i), protest: (i, riot) => startProtest(G, i, riot) }); weeklyMedia(G); weeklyIncidents(G); weeklyIntervene(G); weeklyTerror(G); weeklyLiving(G, { protest: (i, riot) => startProtest(G, i, riot) }); } // power blocs, agencies and ministers; crime and the drug trade
+  if (S.t % (24 * 7) === 0) { weeklyGov(G, govCtx(G)); weeklyCrime(G); weeklySociety(G, { ...govCtx(G), media: i => mediaDrift(G, i), protest: (i, riot) => startProtest(G, i, riot) }); weeklyMedia(G); weeklyIncidents(G); weeklyIntervene(G); weeklyTerror(G); weeklyLiving(G, { protest: (i, riot) => startProtest(G, i, riot) }); weeklyStrategy(G); } // power blocs, agencies and ministers; crime and the drug trade
   standingOrders(G, { weekly: S.t % (24 * 7) === 0, redeploy: () => { const mine = S.armies.filter(a => a.o === S.player && !a.path.length && armyDomain(a) === 'land' && !G.btl.has(a.loc)); redeploy(G, S.player, mine); return mine.filter(a => a.path.length).length; } });
   dailyBrief(G, govCtx(G));
   unDaily(G); // UN votes, ceasefires, sanctions regimes, peacekeeping

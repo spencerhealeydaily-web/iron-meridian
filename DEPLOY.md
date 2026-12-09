@@ -57,7 +57,7 @@ In the new project, open **Settings**:
 
 | Name | Type | What it does |
 |---|---|---|
-| `DAILY_LIMIT` | Text | AI calls per player per day. Default `300`; above it, the game uses its built-in AI until tomorrow |
+| `DAILY_LIMIT` | Text | AI calls per player per day. Default `1500` (the AI leaders use most of them); above it, the game uses its built-in AI until tomorrow |
 | `GEMINI_MODEL` | Text | Which Gemini model. Default `gemini-3.1-flash-lite` (light and fast); `gemini-3.5-flash` is smarter. Check AI Studio for each model's free daily cap |
 | `CLAUDE_MODEL` | Text | Which Claude model, if you use Claude. Default `claude-sonnet-5-5` |
 | `ADMIN_TOKEN` | Secret | Any long random password. Needed only to send real-world news (step 8) |

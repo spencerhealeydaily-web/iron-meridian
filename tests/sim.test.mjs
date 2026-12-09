@@ -1335,5 +1335,38 @@ if (pn.warheads) {
   }
   usg.regime = reg0;
 }
+// AI leaders: strategic reviews (strategist.js) with a stand-in model
+{
+  const SG = await import('../game/js/strategist.js'); const P = S.player; const RUS = W.cidx.RUS, UKR = W.cidx.UKR, CHN = W.cidx.CHN, BRA = W.cidx.BRA, ARG = W.cidx.ARG; revive(RUS, UKR, CHN, BRA, ARG);
+  const mem = {}; const store = { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } };
+  const picks = SG.pickBatch(G, 8); check(picks.length === 8 && !picks.includes(P), `a batch of governments to review: ${picks.map(i => W.codes[i]).join(' ')}`);
+  const prompt = SG.buildPrompt(G, [RUS, CHN, BRA]); check(prompt.length < 60000 && prompt.includes('"code":"RUS"') && prompt.includes('ACTIONS') && prompt.includes('WORLD'), `the briefing fits in one request (${prompt.length} characters)`);
+  if (G.atWar(RUS, UKR)) G.makePeace(RUS, UKR); if (G.atWar(BRA, ARG)) G.makePeace(BRA, ARG);
+  const out = [
+    { code: 'RUS', assessment: 'Western arms keep flowing to Kyiv.', goal: 'Force Ukraine to negotiate', stance: { UKR: 'hostile', CHN: 'ally', USA: 'hostile' }, posture: 'mobilize', actions: [{ do: 'declare_war', target: 'UKR', why: 'to end the threat on our border' }, { do: 'launch_nukes', target: 'UKR' }, { do: 'cancel_treaty', target: 'CHN', arg: 'alliance' }], message_to_player: '' },
+    { code: 'BRA', goal: 'Grow trade in South America', stance: { ARG: 'friendly' }, actions: [{ do: 'propose_trade', target: 'ARG', why: 'Mercosur' }, { do: 'economy', arg: 'subsidy_food:1' }] },
+    { code: 'XXX', actions: [{ do: 'declare_war', target: 'USA' }] },
+  ];
+  S.op[ARG * W.N + BRA] = Math.max(S.op[ARG * W.N + BRA], 30);
+  const done = SG.applyDecisions(G, [RUS, BRA], out);
+  check(done.length === 2 && G.atWar(RUS, UKR), `decisions are carried out: Russia goes to war with Ukraine (${done.map(i => W.codes[i]).join(', ')})`);
+  check(S.strat.rejected[RUS].some(r => r.startsWith('launch_nukes')) && S.strat.rejected[RUS].some(r => r.startsWith('cancel_treaty')), `actions outside the catalogue or the rules are refused and reported back (${S.strat.rejected[RUS].join('; ')})`);
+  check(S.treaties.some(t => t.type === 'trade' && ((t.a === BRA && t.b === ARG) || (t.a === ARG && t.b === BRA))), 'Brazil and Argentina sign a trade agreement');
+  check(SG.briefNation(G, RUS).rejected_last_time?.length > 0 && SG.briefNation(G, RUS).your_last_plan?.goal === 'Force Ukraine to negotiate', 'the next briefing remembers the plan and what was refused');
+  check(SG.planOf(G, RUS)?.posture === 'mobilize', 'posture recorded: the army builds up');
+  const o0 = op(G, BRA, ARG); S.op[BRA * W.N + ARG] = 0; SG.weeklyStrategy(G); check(op(G, BRA, ARG) > 0, 'a stance pulls opinion over the weeks');
+  // the rule AI no longer starts wars at random for a government with a fresh plan
+  { const ai = await import('../game/js/ai.js'); const rnd0 = G.rnd; const j = BRA; const nb = ai.neighborsOf(G, j).find(k => !G.atWar(j, k) && k !== P); if (nb != null) { S.op[j * W.N + nb] = -100; G.rnd = () => 0; ai.aiDaily(G, j); G.rnd = rnd0; check(!G.atWar(j, nb), `no war on a dice roll for ${nm(G, j)} while its plan stands`); G.makePeace(j, nb); S.op[j * W.N + nb] = 0; } }
+  // the driver: budget, gap and back-off
+  const ok = async () => [{ code: 'CHN', goal: 'Stability and growth', actions: [] }];
+  const over0 = S.over; S.over = false; S.paused = false; S.strat.lastT = -1e9; check(SG.shouldRun(G, ok, store), 'a review is due');
+  const r1 = await SG.runReview(G, ok, store, { picks: [CHN] }); check(r1.used === 'ai' && r1.done[0] === CHN && SG.usage(store).n === 1, 'a review counts against the daily budget');
+  check(!SG.shouldRun(G, ok, store), 'the next waits for the gap and a few game days');
+  const busy = async () => { const e = new Error('The AI is busy or out of free quota'); e.code = 'rate_limited'; throw e; };
+  const r2 = await SG.runReview(G, busy, store, { picks: [CHN] }); check(r2.used === 'error' && SG.status().pauseUntil > Date.now(), 'an exhausted quota pauses the reviews; the rule AI carries on');
+  mem['war.ai.settings'] = JSON.stringify({ budget: 1 }); check(!SG.shouldRun(G, ok, store, Date.now() + 3 * 3600e3), 'a spent daily budget stops the reviews'); S.over = over0;
+  // what the player can see of their thinking
+  { const spy = await import('../game/js/spy.js'); const P2 = S.player; const lv = spy.level(G, P2, RUS); check(lv >= 15 ? SG.readOf(G, RUS) != null : SG.readOf(G, RUS) == null || G.allied(P2, RUS), `their intentions are hidden unless we have agents close to them (network ${Math.round(lv)})`); }
+}
 const json = JSON.stringify(S); console.log('save json size', (json.length / 1024).toFixed(0), 'KB');
 console.log(fails ? `${fails} FAILURES` : 'ALL OK'); process.exit(fails ? 1 : 0);

@@ -157,6 +157,12 @@ export const CHAPTERS = [
       '<b>Campaigns</b> run 60 days: rally for war against a named enemy, calm the country, or blame outsiders.',
       '<b>War support</b> rises when you defend, name an enemy and rally the country, and falls with losses (faster under a free press). In a democracy an unpopular war wears the country down faster.',
       '<b>Abroad:</b> foreign-language broadcasting, covert influence campaigns that sap a rival\'s stability and trust, and election interference. Any of it can be exposed: their opinion of you −30, the democracies −3. A counter-disinformation agency blunts what others do to you and catches more of it.'])}` },
+  { id: 'aileaders', title: 'AI leaders', body: () => `
+    <p>On the website, the other governments are run by an AI model (Gemini). Every few game days a batch of them reviews the world: the headlines, real-world news, their wars, economy, elections and the incidents involving them. Each then decides what to do, in character.</p>
+    ${ul(['<b>What they can do</b> is what you can: war and peace, treaties, sanctions and aid, spying and covert influence, false flags, proxies, strikes, regime change, laws, media, the central bank. Each choice is checked against the same rules you face.',
+      '<b>Their armies</b> still move and fight under the built-in AI, which reacts every hour.',
+      '<b>Their intentions</b> show in a country\'s panel when your spy network there is strong enough, or when they are your ally.',
+      '<b>A daily budget</b> (Diplomacy tab) keeps the game inside the AI\'s free quota. When the quota or the budget runs out, governments follow built-in rules until it resets.'])}` },
   { id: 'incidents', title: 'Incidents and false flags', body: () => `
     <p>Intelligence is never certain (Incidents tab). Reports of a chemical attack, a missile strike, troops massing, a secret bomb programme or an airliner shot down arrive with a confidence level, and some are wrong.</p>
     ${ul(['<b>Why a report may be false:</b> a misreading or a source who lied; a rogue faction of your own agencies faking it to push you to war; another country staging it to set you against the accused.',

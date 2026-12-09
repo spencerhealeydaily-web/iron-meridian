@@ -78,7 +78,8 @@ function generate(G) {
       const [vic, acc] = pairs[Math.floor(G.rnd() * pairs.length)]; const r = G.rnd();
       const truth = r < 0.6 ? 'real' : r < 0.8 ? 'mistake' : r < 0.9 ? 'rogue' : 'foreign'; const kind = ['chem', 'missile', 'mass', 'border', 'shoot', 'sabotage'][Math.floor(G.rnd() * 6)];
       const x = addIncident(G, { kind, acc, vic, truth, by: truth === 'real' ? acc : truth === 'rogue' ? vic : null });
-      const n = S.nations[vic]; if (!G.atWar(vic, acc) && n.lead?.type === 'hawk' && x.conf > 0.55 && G.rnd() < 0.2) { x.acted = 'war'; G.declareWar(vic, acc, `over reports that ${claimOf(G, x)}`); }
+      const sq = S.strat; if (sq) { sq.queue[vic] = Math.max(sq.queue[vic] || 0, 45); sq.queue[acc] = Math.max(sq.queue[acc] || 0, 30); } // both governments rethink at the next strategic review
+      const n = S.nations[vic]; const thinking = sq?.plans?.[vic] && S.t - sq.plans[vic].t < 24 * 45; if (!thinking && !G.atWar(vic, acc) && n.lead?.type === 'hawk' && x.conf > 0.55 && G.rnd() < 0.2) { x.acted = 'war'; G.declareWar(vic, acc, `over reports that ${claimOf(G, x)}`); }
     }
   }
 }

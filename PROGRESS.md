@@ -1914,3 +1914,11 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - **Wiring:** lasting approval modifier (`g.amod`); stability parts for terror and cost of living; income from isolation and living costs; pandemics respond to policy; five new real-world news effects.
 - **Dock:** twenty tabs, compact on shorter screens.
 - **Tests:** a Phases 22-25 sim block (the roadmap checkpoints) and `late_statecraft.py`.
+
+## 2026-12-09: Session 70, v0.71 AI leaders (autonomous strategic reviews)
+
+- `strategist.js`: every few game days, eight governments at a time are briefed on the world and the news and decide with the site's model (Gemini): assessment, goal, stances, posture and up to three actions from a catalogue that covers diplomacy, war and peace, espionage, covert influence, false flags, proxies, strikes, regime change, counter-terrorism, laws, media and the economy. Every action is validated by the game's own checks; refusals are fed back.
+- The rule AI defers to a fresh plan: no random wars, fewer random spy operations, incident responses left to the review. Stances move opinions; postures drive recruitment; a focus orders the war effort.
+- Budget: one request at a time, 20 s apart, every 3 game days, a daily budget (default 400) and a back-off when the provider's quota is used. The server's default `DAILY_LIMIT` rises to 1500 and the output cap to 8,000 tokens.
+- Diplomacy tab: AI leaders panel (on/off, budget, status, run now, recent decisions); country panel: their intentions, gated by spy network or alliance.
+- Tests: strategist sim block with a stand-in model; `ai_leaders.py`.

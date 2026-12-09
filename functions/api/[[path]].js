@@ -10,7 +10,7 @@
 //   ANTHROPIC_API_KEY  secret: Claude answers                                } Gemini wins if both are set
 //   GEMINI_MODEL       optional, default gemini-3.1-flash-lite
 //   CLAUDE_MODEL       optional, default claude-sonnet-5-5
-//   DAILY_LIMIT        optional, Claude calls per player per day, default 300
+//   DAILY_LIMIT        optional, AI calls per player per day, default 1500
 //   EDITION            optional, keeps the classic and Citizens saves apart, default war
 //   ADMIN_TOKEN        optional secret, needed only for /api/feed
 //   ANTHROPIC_URL, GEMINI_URL  optional, for local testing against a mock
@@ -139,10 +139,10 @@ async function claude(req, env, user) {
   const who = provider(env); if (!who) return fail('sampling_disabled', 503, 'No AI key is set up on this server.');
   const { prompt, max_tokens } = await body(req);
   if (typeof prompt !== 'string' || !prompt || prompt.length > 60000) return fail('bad_prompt');
-  const day = new Date().toISOString().slice(0, 10), limit = +env.DAILY_LIMIT || 300;
+  const day = new Date().toISOString().slice(0, 10), limit = +env.DAILY_LIMIT || 1500; // the AI leaders' reviews use most of these (strategist.js); Google's own free quota may stop us sooner
   const used = await env.DB.prepare('INSERT INTO usage (user_id, day, n) VALUES (?, ?, 1) ON CONFLICT(user_id, day) DO UPDATE SET n = n + 1 RETURNING n').bind(user.id, day).first();
   if (used && used.n > limit) return fail('rate_limited', 429, `Daily AI limit of ${limit} reached; the game uses its built-in AI until tomorrow.`);
-  const maxTokens = Math.min(+max_tokens || 2000, 4000);
+  const maxTokens = Math.min(+max_tokens || 2000, 8000); // a strategic review answers for eight governments at once
   const res = who === 'gemini' ? await askGemini(env, prompt, maxTokens) : await askClaude(env, prompt, maxTokens);
   // A full free quota upstream behaves like the daily limit: the game falls back to its built-in AI.
   if (res.status === 429) return fail('rate_limited', 429, 'The AI is busy or out of free quota; the game uses its built-in AI for now.');
