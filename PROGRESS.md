@@ -1936,3 +1936,9 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - Cross-system pass (DESIGN.md "How the systems feed each other").
 - On the website when signed out, the AI leaders panel says to sign in (Gemini needs an account), instead of pointing to the website.
 - Checked the live site from the player's Chrome: it loads; Gemini is available only after signing in.
+
+## 2026-12-09: Session 73, v0.74 Cabinet reviews, the rulebook, computer countries that research
+
+- Gemini now also runs home affairs: cabinet reviews alternate with foreign-policy reviews; one rulebook for competent government in every prompt.
+- Found and fixed: computer countries never spent research points. They now research by priority, paced to one technology every 8–18 days.
+- Tests: cabinet block; two older tests adjusted for countries that now research.
