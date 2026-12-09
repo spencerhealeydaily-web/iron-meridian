@@ -1575,5 +1575,47 @@ if (pn.warheads) {
   check(E.probes.some(p => p.o === C3) || Object.keys(E.surv[C3] || {}).length, 'computer countries send probes');
   E.pact.members = []; E.law.regime = 'ost'; nA.techs = tA; nB.techs = tB; nC.techs = tC; G.makePeace(A, B);
 }
+// F17–F19 and colonies that grow with what is built: war among the stars, maps for new worlds, AI leaders' long plans
+{
+  const EG = await import('../game/js/endgame.js'); const SW = await import('../game/js/starwar.js'); const FM = await import('../game/js/frontmap.js'); const FW = await import('../game/js/frontwar.js'); const CO = await import('../game/js/cosmos.js'); const SG = await import('../game/js/strategist.js');
+  const K = S.cos; const E = EG.initEnd(G); const A = W.cidx.DNK, B = W.cidx.NLD; revive(A, B); const nA = S.nations[A], nB = S.nations[B]; const tA = [...nA.techs], tB = [...nB.techs]; nA.money += 3000; nB.money += 3000;
+  const give = (n, ts) => { for (const t of ts) if (!n.techs.includes(t)) n.techs.push(t); };
+  // colonies grow with buildings; hospitals heal; outposts anywhere crews can walk
+  const s0 = K.sites.find(s => s.b === 'mars' && s.o === -1); Object.assign(s0, { o: A, lvl: 1, pop: 1, def: 5, bl: { hab: 2, mine: 1, pad: 1, med: 1 }, q: null }); K.troops = K.troops.filter(t => !(t.b === 'mars' && t.loc === s0.k));
+  K.troops.push({ id: K.fnext++, o: A, b: 'mars', loc: s0.k, path: [], prog: 0, u: [{ t: 'crew', hp: 40 }] }); const p0 = s0.pop; K.fres[A] = { mat: 0, ice: 100 }; FW.dailyFront(G);
+  check(s0.lvl === 2 && s0.pop > p0 && K.troops.find(t => t.o === A && t.loc === s0.k && t.b === 'mars').u[0].hp >= 50, `a colony grows with its buildings, and a medical center heals crews (level ${s0.lvl})`);
+  const M = FM.surface('mars'); const far = M.regions.find(g => !M.regions[s0.k].adj.includes(g.k) && g.k !== s0.k && FW.regionSite(G, 'mars', g.k).o === -1); K.troops.find(t => t.o === A && t.loc === s0.k && t.b === 'mars').loc = far.k; K.fres[A] = { mat: 500, ice: 100 };
+  check(!FW.outpostProblem(G, A, FW.regionSite(G, 'mars', far.k).id), 'crews can found an outpost away from our other regions, like early settlers');
+  // F18: a star colony gets a surface map of its own
+  give(nA, ['launch1', 'orbit1', 'lunar1', 'fusion', 'agi', 'probes', 'nearlight', 'oneill', 'lunar2', 'sfleet1', 'sland']); give(nB, ['launch1', 'orbit1', 'lunar1', 'fusion', 'agi', 'probes', 'nearlight', 'sfleet1', 'sland']);
+  for (const i of [A, B]) { if (!CO.portOf(G, i)) CO.buildPort(G, i); (E.surv[i] ||= {}).tauceti = S.t; K.stations.push({ id: 900 + i, o: i, k: 'oneill', at: 'l5', pop: 500, done: 0, open: true, ang: 0 }); K.fres[i] = { mat: 9000, ice: 100 }; }
+  E.worlds = E.worlds.filter(x => x.star !== 'tauceti'); const c1 = EG.sendColony(G, A, 'tauceti', 0); S.t = E.ships.find(x => x.o === A).eta; EG.dailyEnd(G); const col = E.worlds.find(x => x.o === A && x.star === 'tauceti');
+  const key = SW.worldKey(col); const Ms = FM.surface(key); check(c1.ok && Ms && Ms.regions.length >= 14 && K.sites.some(s => s.b === key && s.o === A) && SW.isDyn(key) && !CO.canReach(G, A, key), `${col.name} gets a surface map (${Ms.regions.length} regions, ${SW.WTYPES[FM.KIND[key]].name})`);
+  // the map comes back after a save and load
+  { const save = JSON.parse(JSON.stringify(S.eg.dyn)); delete CO.BODIES[key]; delete FM.FEATURES[key]; const G2 = { ...G, S: { ...S, eg: { ...S.eg, dyn: save } } }; SW.syncWorlds(G2); check(!!FM.surface(key) && !!CO.BODIES[key], 'world maps are rebuilt from the save'); }
+  // F17: war at a star
+  if (G.atWar(A, B)) G.makePeace(A, B); G.declareWar(A, B); K.fleets = K.fleets.filter(f => !(f.at === 'leo' && (f.o === A || f.o === B)));
+  K.fleets.push({ id: 9201, o: B, at: 'leo', dest: null, eta: 0, ships: { transport: 0, lander: 4, warship: 4, torch: 0 } });
+  const sf = SW.sendStarFleet(G, B, 'tauceti', 'attack', 4, 4); check(sf.ok && SW.starFleetProblem(G, B, 'tauceti', 'attack', 1, 0), `a fleet leaves for another star with sealed orders (${sf.msg})`);
+  col.pop = 20; col.f = 'grow'; const fl = E.sf.find(f => f.o === B); S.t = fl.eta; const rnd = G.rnd; G.rnd = () => 0.9; SW.dailyStarWar(G); SW.dailyStarWar(G); G.rnd = rnd;
+  check(col.o === B && FW.regionSite(G, key, 0).o === B, `landers seize an enemy star colony (${col.name} now ${nm(G, col.o)})`);
+  const rp = E.rep.find(r => r.o === A && r.star === 'tauceti'); check(rp && rp.seen - rp.t === EG.lightDelay('tauceti') * 24, `news of it reaches the loser only at light speed (${EG.lightDelay('tauceti')} days)`);
+  S.t = rp.seen; SW.dailyStarWar(G); check(SW.lastReport(G, A, 'tauceti')?.age >= EG.lightDelay('tauceti'), 'the Beyond view shows how old the last report is');
+  // a blockade, and a branch that arms and raids
+  const c2 = E.worlds.find(x => x.o === B); E.sf.push({ id: 9301, o: A, star: 'tauceti', ships: { warship: 3, torch: 0, lander: 0 }, order: 'blockade', here: true, t0: S.t, eta: S.t }); E.sf = E.sf.filter(f => !(f.o === B && f.star === 'tauceti')); SW.dailyStarWar(G); check(c2.blockaded, 'warships overhead blockade a colony');
+  E.sf = E.sf.filter(f => f.star !== 'tauceti'); G.makePeace(A, B);
+  Object.assign(c2, { o: -1, was: B, pop: 80, bships: 3, since: S.t - 100 * 24, armed: S.t }); const tgt = { id: E.next++, o: B, star: 'tauceti', w: 1, name: 'Tau Ceti f', r: 'ice', pop: 50, since: S.t, drift: 0, f: 'grow' }; E.worlds.push(tgt);
+  G.rnd = () => 0.001; SW.dailyStarWar(G); G.rnd = rnd; check(tgt.pop < 50, 'an armed breakaway branch raids its old masters');
+  // F19: long plans, briefings and Frontier diplomacy
+  const C = W.cidx.KOR; revive(C); const nC = S.nations[C]; const tC = [...nC.techs]; give(nC, ['launch1', 'probes', 'fusion', 'agi']); nC.money += 500; if (!CO.portOf(G, C)) CO.buildPort(G, C);
+  SW.setPlan(G, C, { text: 'Reach Barnard first', stars: ['barnard'], law: 'claims', pact: 'stay_out' }, 'gemini'); delete (E.surv[C] || {}).barnard; E.probes = E.probes.filter(p => p.o !== C);
+  for (let k = 0; k < 20 && !E.probes.some(p => p.o === C && p.star === 'barnard'); k++) SW.aiStarWar(G, C); check(E.probes.some(p => p.o === C && p.star === 'barnard') && SW.planFor(G, C).by === 'gemini', 'computer countries are held to their long plan (a probe to Barnard\'s Star)');
+  const fx = SW.raceFacts(G, C, () => 50); check(fx.leaders.length && fx.open_stars.length && fx.our_plan, 'reviews see the race beyond Earth and their own plan');
+  const r1 = SG.execute(G, C, { do: 'space', arg: 'probe:wolf' }); check(r1.ok || /Already|on its way/.test(r1.msg), `the AI's reviews can launch probes (${r1.msg})`);
+  { const pr = SG.buildCabinetPrompt(G, SG.pickCabinet(G, 8)); check(pr.includes('long_plan') && pr.includes('starfleet'), 'the cabinet prompt asks for a long plan and offers the new actions'); }
+  const P0 = S.player; S.player = B; const SIM = await import('../game/js/sim.js'); if (!G.allied(A, B)) SIM.addTreaty(G, A, B, 'alliance'); for (const s of K.sites.filter(s => s.b === 'luna' && s.o === -1).slice(0, 3)) Object.assign(s, { o: A, lvl: 1, pop: 1, bl: {} });
+  S.offers = []; G.rnd = () => 0.001; SW.aiStarWar(G, A); G.rnd = rnd; S.player = P0; check((S.offers || []).some(o => o.type === 'jointcol' && o.from === A), 'an ally invites us into a joint colony');
+  nA.techs = tA; nB.techs = tB; nC.techs = tC; S.offers = [];
+}
 const json = JSON.stringify(S); console.log('save json size', (json.length / 1024).toFixed(0), 'KB');
 console.log(fails ? `${fails} FAILURES` : 'ALL OK'); process.exit(fails ? 1 : 0);

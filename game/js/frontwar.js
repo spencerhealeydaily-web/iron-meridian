@@ -16,6 +16,7 @@ import { addLog, addNews } from './state.js';
 import { surface, TERRAIN } from './frontmap.js';
 import { presence } from './starcmd.js';
 import { dispute, elevator, breach, regime } from './endgame.js';
+import { physMove, physBuild } from './starwar.js';
 
 const nm = (G, i) => G.W.countries[G.W.codes[i]]?.name || '?';
 const DAY = 24;
@@ -37,6 +38,7 @@ export const FBLD = {
   fab: { name: 'Fabricator', mat: 40, days: 5, desc: 'Builds units here' },
   pad: { name: 'Landing pad', mat: 30, days: 3, desc: 'Supply runs from Earth land here' },
   relay: { name: 'Comms relay', mat: 30, days: 3, desc: 'Autonomous units within 2 regions fight 20% better' },
+  med: { name: 'Medical center', mat: 35, days: 4, desc: 'Heals crews here (+10 health a day); settlers grow faster' },
   def: { name: 'Defense battery', mat: 45, days: 5, desc: 'The region defends 50% better and shoots down drones' },
 };
 export const ROE = { in: { name: 'Human in the loop', desc: 'Every strike approved by a person: autonomous units −15%, no mistakes.' }, on: { name: 'Human on the loop', desc: 'Machines act, people supervise and can stop them.' }, out: { name: 'Full autonomy', desc: 'Autonomous units +20%; mistakes happen, the world notices and AI risk rises.' } };
@@ -56,10 +58,10 @@ export const crewUsed = (G, i) => C(G).troops.reduce((t, x) => t + (x.o === i ? 
 export const crewRoom = (G, i) => crewCap(G, i) - crewUsed(G, i);
 
 // ---- buildings and outposts ----
-export function buildProblem(G, i, sid, k) { const s = C(G).sites[sid]; const B = FBLD[k]; if (!s || s.o !== i) return 'Not ours'; if (!B) return 'No such building'; if (k === 'he3' && s.r !== 'he3') return 'Only on helium-3 ground'; if ((s.bl[k] || 0) >= 3) return 'Fully built'; if (s.q) return 'Already building'; if (fres(G, i).mat < B.mat) return `Needs ${B.mat} materials`; return null; }
-export function buildHere(G, i, sid, k) { const why = buildProblem(G, i, sid, k); if (why) return { ok: false, msg: why }; const s = C(G).sites[sid]; fres(G, i).mat -= FBLD[k].mat; s.q = { k, done: G.S.t + Math.round(FBLD[k].days * DAY * (1 - presence(G, i, s.b) * 2)) }; return { ok: true, msg: `${FBLD[k].name} under construction at ${s.name}: ${FBLD[k].days} days.` }; }
+export function buildProblem(G, i, sid, k) { const s = C(G).sites[sid]; const B = FBLD[k]; if (!s || s.o !== i) return 'Not ours'; if (!B) return 'No such building'; if (k === 'he3' && s.r !== 'he3') return 'Only on helium-3 ground'; if ((s.bl[k] || 0) >= 3) return 'Fully built'; if (s.q) return 'Already building'; const cost = Math.round(B.mat * physBuild(G, s.b)); if (fres(G, i).mat < cost) return `Needs ${cost} materials`; return null; }
+export function buildHere(G, i, sid, k) { const why = buildProblem(G, i, sid, k); if (why) return { ok: false, msg: why }; const s = C(G).sites[sid]; fres(G, i).mat -= Math.round(FBLD[k].mat * physBuild(G, s.b)); s.q = { k, done: G.S.t + Math.round(FBLD[k].days * DAY * (1 - presence(G, i, s.b) * 2)) }; return { ok: true, msg: `${FBLD[k].name} under construction at ${s.name}: ${FBLD[k].days} days.` }; }
 // expand over land from a neighbouring region of ours where our crew or frames stand
-export function outpostProblem(G, i, sid) { const s = C(G).sites[sid]; if (!s) return 'No such region'; if (s.o !== -1) return 'Already claimed'; const M = surface(s.b); const reg = M.regions[s.k]; if (!reg.adj.some(k => site(G, s.b, k)?.o === i)) return 'Must border a region of ours'; if (!troopsAt(G, s.b, s.k).some(t => t.o === i && t.u.some(u => FUNITS[u.t].hold))) return 'Move crewed troops (or assault frames) in first'; if (fres(G, i).mat < OUTPOST_MAT) return `Needs ${OUTPOST_MAT} materials`; return null; }
+export function outpostProblem(G, i, sid) { const s = C(G).sites[sid]; if (!s) return 'No such region'; if (s.o !== -1) return 'Already claimed'; const M = surface(s.b); const reg = M.regions[s.k]; if (!troopsAt(G, s.b, s.k).some(t => t.o === i && t.u.some(u => FUNITS[u.t].hold))) return 'Move crewed troops (or assault frames) in first'; if (fres(G, i).mat < OUTPOST_MAT) return `Needs ${OUTPOST_MAT} materials`; return null; }
 export function foundOutpost(G, i, sid) { const why = outpostProblem(G, i, sid); if (why) return { ok: false, msg: why }; const s = C(G).sites[sid]; fres(G, i).mat -= OUTPOST_MAT; Object.assign(s, { o: i, lvl: 1, pop: 1, def: 5, since: G.S.t, bl: s.bl || {} }); dispute(G, i, s); return { ok: true, msg: `Outpost founded at ${s.name}.` }; }
 // a supply run from Earth: money becomes materials and ice at a landing pad
 export function supplyProblem(G, i, amt) { if (!C(G).sites.some(s => s.o === i && s.bl.pad)) return 'Build a landing pad first'; if (!(amt > 0)) return 'Choose an amount'; if (G.S.nations[i].money < amt) return `Needs $${amt}B`; return null; }
@@ -94,7 +96,7 @@ function firepower0(G, i, b, k, foeHasPdl) { let f = 0; for (const t of C(G).tro
 // ---- hourly: moving, fighting, taking ground, building ----
 export function hourlyFront(G) {
   const { S } = G; const K = C(G); if (!K?.troops) return;
-  for (const a of K.troops) if (a.path.length) { const M = surface(a.b); a.prog += tspeed(a) * TERRAIN[M.regions[a.path[0]].t].move / DAY; if (a.prog >= 1) { a.prog = 0; a.loc = a.path.shift(); } }
+  for (const a of K.troops) if (a.path.length) { const M = surface(a.b); a.prog += tspeed(a) * TERRAIN[M.regions[a.path[0]].t].move * physMove(G, a.b) / DAY; if (a.prog >= 1) { a.prog = 0; a.loc = a.path.shift(); } }
   // merge idle forces of one owner in one region
   const idle = new Map(); for (const a of [...K.troops]) { if (a.path.length) continue; const key = a.o + ':' + a.b + ':' + a.loc; const x = idle.get(key); if (x && x !== a) { x.u.push(...a.u); K.troops.splice(K.troops.indexOf(a), 1); } else idle.set(key, a); }
   if (S.t % 6) return; // battles and captures every 6 hours
@@ -137,6 +139,10 @@ export function dailyFront(G) {
     r.mat += (bl.mine || 0) * 3 * (s.r === 'metal' || s.r === 'rare' ? 2 : 1) + s.lvl * 0.5; r.ice += (bl.ice || 0) * 3 * (s.r === 'ice' ? 2 : 1) + (s.r === 'ice' ? 1 : 0);
     if (bl.he3) S.nations[s.o].money += bl.he3 * 0.1;
     if (bl.def) s.def = Math.min(s.lvl * 15 + 5 + bl.def * 10, s.def + 0.5);
+    // the colony grows with what is built there: houses and hospitals bring settlers; enough buildings make a colony, then a city
+    s.pop = Math.min([0, 8, 60, 500][s.lvl] || 8, s.pop + ((bl.hab || 0) + (bl.med || 0) * 1.5) * 0.06); const nb = Object.values(bl).reduce((t, v) => t + v, 0);
+    if ((s.lvl === 1 && nb >= 4) || (s.lvl === 2 && nb >= 9 && (bl.med || 0) >= 1)) { s.lvl++; s.def += 10; if (s.o === S.player) addLog(S, 'diplo', `${s.name} has grown into a ${s.lvl === 2 ? 'colony' : 'city'}.`); }
+    if (bl.med) for (const t of K.troops) if (t.o === s.o && t.b === s.b && t.loc === s.k) for (const u of t.u) u.hp = Math.min(FUNITS[u.t].hp, u.hp + 10 * bl.med);
   }
   // life support: every crew member drinks water ice; without it, crews sicken
   for (const i of new Set(K.troops.map(t => t.o))) { const r = fres(G, i); const need = crewUsed(G, i) * 0.5; if (r.ice >= need) r.ice -= need; else { r.ice = 0; for (const t of K.troops) if (t.o === i) for (const u of t.u) if (FUNITS[u.t].crew) u.hp -= 8; if (i === S.player) addLog(S, 'war', 'Our Frontier crews are out of water ice: they are sickening. Build ice mines or send a supply run.'); } }
@@ -147,7 +153,7 @@ export function aiFront(G, i) {
   const { S } = G; const K = C(G); if (i === S.player || !K?.troops) return; const mine = K.sites.filter(s => s.o === i); if (!mine.length) return; const r = fres(G, i); const n = S.nations[i];
   if (r.mat < 60 && n.money > 30 && mine.some(s => s.bl?.pad)) supplyRun(G, i, Math.min(5, Math.floor(n.money * 0.03)));
   // build: a pad, then mines and ice, a habitat, a fabricator, defenses where threatened
-  const want = ['pad', 'ice', 'mine', 'hab', 'fab', 'he3', 'relay', 'def'];
+  const want = ['pad', 'ice', 'mine', 'hab', 'med', 'fab', 'he3', 'relay', 'def'];
   for (const s of mine) { if (s.q) continue; for (const k of want) { if (k === 'pad' && mine.some(x => x.bl.pad)) continue; if (k === 'fab' && mine.filter(x => x.bl.fab).length >= Math.ceil(mine.length / 3)) continue; if (k === 'def' && !(G.enemies?.(i) || []).length) continue; if ((s.bl[k] || 0) >= 1 || buildProblem(G, i, s.id, k)) continue; buildHere(G, i, s.id, k); break; } }
   // forces: a garrison of crew, and machines for mass
   const fab = mine.find(s => s.bl.fab); if (fab) { if (crewRoom(G, i) > 0 && !unitProblem(G, i, fab.id, 'crew')) raise(G, i, fab.id, 'crew'); const mech = ['frame', 'swarm', 'rover', 'rail'].find(t => !unitProblem(G, i, fab.id, t)); if (mech && r.mat > 120) raise(G, i, fab.id, mech); }

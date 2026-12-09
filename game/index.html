@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>War</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Black+Ops+One&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Black+Ops+One&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: a command post at war — weighty, tactile, a little theatrical; the world map is the hero.
    IDEA (v0.58 overhaul, inspired by classic browser war-strategy games): a painted campaign map under gunmetal
@@ -72,6 +72,24 @@ body.frontier #fpanel{display:block;position:fixed;right:12px;top:calc(var(--top
 #fpanel>button{width:100%;margin-top:8px}#fpanel .fnote,#fpanel .fhint{color:var(--mute);font-size:13px;margin:8px 0 0}#fpanel button.mini{padding:0 6px;font-size:11px}
 #fpanel .fsplit{border-top:2px solid var(--rule);margin:12px -14px 8px}#fpanel .btn-go{background:var(--green);color:#111}#frontBtn.on{background:var(--ink);color:var(--paper)}
 @media (max-width:760px){body.frontier #fpanel{left:0;right:0;width:auto;top:auto;bottom:0;max-height:45%;border-radius:12px 12px 0 0}#fbar .froe{display:none}#frontBtn{font-size:0;padding:4px 8px}#frontBtn::first-letter{font-size:16px}}
+</style>
+<style>
+/* the war room: holographic glass panels over the Frontier (Star Citizen-like) */
+body.frontier #fbar>*,body.frontier #fpanel{font-family:Rajdhani,"Barlow Condensed",sans-serif;color:#cdeefc}
+body.frontier #fpanel,body.frontier #fbar .fbodies,body.frontier #fbar .fres,body.frontier #fbar .froe,body.frontier #fbar .fnote,body.frontier #fbar>button,body.frontier #fbar .fsup button{background:rgba(4,16,30,.78);border:1px solid rgba(110,205,255,.42);box-shadow:0 0 18px rgba(60,170,255,.12),inset 0 0 22px rgba(60,170,255,.06);backdrop-filter:blur(6px);color:#cdeefc}
+body.frontier #fpanel{clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px));border-radius:0}
+body.frontier #fpanel h3{font:700 22px Rajdhani,"Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#e8f8ff;text-shadow:0 0 10px rgba(110,205,255,.5)}
+body.frontier #fpanel .sub,body.frontier #fpanel .fnote,body.frontier #fpanel .fhint,body.frontier #fpanel .note{color:#86b9cf}
+body.frontier #fpanel .sec{border-top:1px solid rgba(110,205,255,.22)}body.frontier #fpanel .sec>b{color:#9fe0ff;letter-spacing:.08em;text-transform:uppercase;font-size:13px}
+body.frontier #fpanel button,body.frontier #fbar button{background:rgba(20,60,90,.35);border:1px solid rgba(110,205,255,.45);color:#d8f4ff;border-radius:2px;letter-spacing:.04em}
+body.frontier #fpanel button:hover:not(:disabled),body.frontier #fbar button:hover:not(:disabled){background:rgba(60,150,210,.35);border-color:#9fe0ff}
+body.frontier #fpanel .btn-go{background:rgba(255,190,80,.22);border-color:#ffc46b;color:#ffe3a8}body.frontier #fpanel .btn-red{background:rgba(255,90,70,.2);border-color:#ff7a60;color:#ffd0c4}
+body.frontier #fbar .fbodies button.on,body.frontier #fbar .fbodies select.on{background:rgba(110,205,255,.28);color:#fff;box-shadow:inset 0 -2px 0 #9fe0ff}
+body.frontier #fbar .fbodies select{color:#cdeefc}body.frontier #fbar .fbodies select option{background:#06131f}
+body.frontier #fbar .fflag{background:rgba(40,28,6,.7);border-color:#ffc46b;color:#ffe3a8;box-shadow:0 0 14px rgba(255,196,107,.25)}
+body.frontier #fpanel .fgrid .c{color:#7fb3c8}body.frontier #fpanel .nl:hover{background:rgba(110,205,255,.12)}
+body.frontier #ticker div{background:rgba(4,16,30,.85);border-left-color:#6fcdf7;color:#cdeefc}
+body.frontier #top{background:linear-gradient(#050d18,#071524);border-bottom-color:rgba(110,205,255,.35)}
 </style>
 <canvas id="fmap"></canvas><div id="fbar"></div><aside id="fpanel"></aside>
 

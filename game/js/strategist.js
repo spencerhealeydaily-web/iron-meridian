@@ -38,6 +38,7 @@ import * as CO from './cosmos.js';
 import * as FW from './frontwar.js';
 import * as SC from './starcmd.js';
 import * as EG from './endgame.js';
+import * as SW from './starwar.js';
 import { techCost } from './techtrade.js';
 
 // The governing rulebook every review follows: how a competent government runs and develops a country.
@@ -77,7 +78,7 @@ export const ACTIONS = {
   propose_law: 'arg: "<law>=<option>" (see laws)', religion: 'arg: "state=<state|neutral|secular>" or "fund=<0-2>"',
   media: 'arg: "theme:<theme>" or "campaign:<war|calm|blame>" (target for war) or "license:<free|pressured|controlled>" or "platforms:<open|throttled|banned>"',
   ai_policy: 'arg: "ubi:<0-2>" or "retrain:<0-2>" or "robotax:<0-2>" or "compute:<0-2>" or "safety:<0-2>" or "reg:<open|licensed|restricted>" or, after superintelligence, "aiRights:<0-2>" / "aiGov:<0-2>" (AI in government), "augment:<0-2>" (brain-computer interfaces), "week4:<0|1>" (a four-day week), or "pact:<join|leave>" (the international pause on superintelligence) (artificial intelligence and automation)',
-  space: 'arg: "port" (build a spaceport) or "build:<transport|lander|warship|torch>:<n>" or "colonize:<luna|mars|belt|europa|titan>" or "invade:<body>" (target: the country whose settlement to seize) or "strike" (target: a country at war with you; kinetic bombardment from orbit) or "supply:<$B 1-10>" (a supply run to your surface bases) or "flagship" (commission a command ship) / "flagship:<body>" (send it; forces there fight better and build faster) or "station:<ring|oneill>:<leo|l5|luna|mars|belt|europa|titan>" (orbital habitats that grow, pay and research) or "law:<ost|strict|claims>" (put a space-law regime to a UN vote) or "probe:<acen|barnard|wolf|eri|tauceti|trappist>" (an interstellar probe) or "roe:<in|on|out>" (rules of engagement for autonomous weapons on the Frontier: human in the loop, on the loop, or full autonomy, which is deadlier but makes mistakes)',
+  space: 'arg: "port" (build a spaceport) or "build:<transport|lander|warship|torch>:<n>" or "colonize:<luna|mars|belt|europa|titan>" or "invade:<body>" (target: the country whose settlement to seize) or "strike" (target: a country at war with you; kinetic bombardment from orbit) or "supply:<$B 1-10>" (a supply run to your surface bases) or "flagship" (commission a command ship) / "flagship:<body>" (send it; forces there fight better and build faster) or "station:<ring|oneill>:<leo|l5|luna|mars|belt|europa|titan>" (orbital habitats that grow, pay and research) or "colony:<star>:<world 0-3>" (a colony ship) or "gate:<star>" or "ark" (into another universe) or "starfleet:<star>:<attack|blockade|escort>" (warships to another star, sealed orders) or "focus:<star>:<grow|industry|science|defend>" (standing orders, arriving at light speed) or "share:<ally code>" (a joint colony) or "law:<ost|strict|claims>" (put a space-law regime to a UN vote) or "probe:<acen|barnard|wolf|eri|tauceti|trappist>" (an interstellar probe) or "roe:<in|on|out>" (rules of engagement for autonomous weapons on the Frontier: human in the loop, on the loop, or full autonomy, which is deadlier but makes mistakes)',
   economy: 'arg: "rate:<percent>" (captured central bank only) or "cb:<indep|captured>" or "subsidy_energy:<0-2>" or "subsidy_food:<0-2>" or "health:<0-2>" or "lockdown:<on|off>" or "borders:<open|closed>" or "corruption:<genuine|purge>"',
 };
 
@@ -207,6 +208,12 @@ export function execute(G, i, a) {
       if (k === 'flagship') return r2(SC.flagOf(G, i) ? SC.flagGo(G, i, v) : SC.commission(G, i));
       if (k === 'station') return r2(SC.buildStation(G, i, v, n2 || 'l5'));
       if (k === 'law') return r2(EG.proposeLaw(G, i, v));
+      if (k === 'colony') return r2(EG.sendColony(G, i, v, +n2 || 0));
+      if (k === 'gate') return r2(EG.buildGate(G, i, v));
+      if (k === 'ark') return r2(EG.launchArk(G, i));
+      if (k === 'starfleet') return r2(SW.sendStarFleet(G, i, v, n2 || 'attack', 2, 1));
+      if (k === 'focus') { const x = EG.initEnd(G).worlds.find(y => y.o === i && y.star === v); return x ? r2(EG.setFocus(G, i, x.id, n2)) : res(false, 'no colony there'); }
+      if (k === 'share') { const j = W.cidx[v]; const s2 = (S.cos?.sites || []).find(x => x.o === i && x.co == null && !SW.isDyn(x.b)); return j == null || !s2 ? res(false, 'nothing to share') : r2(EG.shareSite(G, i, s2.id, j)); }
       if (k === 'probe') return r2(EG.launchProbe(G, i, v));
       if (k === 'supply') return r2(FW.supplyRun(G, i, Math.max(1, Math.min(10, +v || 1))));
       if (k === 'build') return r2(CO.buildShips(G, i, v, Math.max(1, Math.min(10, +n2 || 1))));
@@ -284,6 +291,7 @@ For each country decide its home policy for the next few months:
 - "actions": up to 3 domestic actions from: ${JSON.stringify(Object.fromEntries(['propose_law', 'religion', 'media', 'economy', 'ai_policy', 'space', 'counter_terror', 'crime', 'migration'].map(k => [k, ACTIONS[k] || (k === 'crime' ? 'arg: "police:<0-2>" or "border:<0-2>" or "treat:<0-2>" or "drug_law:<prohibition|decrim|legal>" or "guns:<loose|moderate|strict>"' : 'arg: "policy:<open|managed|closed>" or "asylum:<restrictive|standard|generous>" or "program:<none|amnesty|deport>"')])))}. Laws: ${JSON.stringify(Object.fromEntries(Object.entries(SO.LAWS).map(([k, L]) => [k, Object.keys(L.opts)])))}.
 - Only a government that controls its central bank can set the interest rate ("economy" rate:<percent>); with an independent bank, change policy by other means or take control first (cb:captured), which markets punish.
 - "aims": what this cabinet is trying to achieve at home, max 20 words.
+- "long_plan" (only for countries with a space programme; optional): {"text": "max 25 words", "stars": ["acen", "barnard", "wolf", "eri", "tauceti", "trappist"], "law": "ost|strict|claims", "pact": "join|stay_out|leave"}: the country's plan beyond Earth for the next months. Later reviews and its own officials are held to it, so keep it unless the world has changed.
 
 COUNTRIES (their situation as their ministries report it):
 ${JSON.stringify(picks.map(i => cabinetBrief(G, i)))}
@@ -293,11 +301,11 @@ Reply with ONLY a JSON array: [{"code": "<code>", "aims": "...", "budget": {"res
 // where a government stands in the AI and space races (for both kinds of review)
 function frontierFacts(G, i) {
   const { S, W } = G; const x = FR.frOf(G, i); const c = CO.cosmosSummary(G, i); const K = S.cos;
-  const reach = Object.keys(CO.BODIES).filter(b => b !== 'leo' && CO.canReach(G, i, b));
+  const reach = Object.keys(CO.BODIES).filter(b => b !== 'leo' && !CO.BODIES[b].dyn && CO.canReach(G, i, b));
   const rivals = S.nations.map((n, j) => [j, CO.cosmosSummary(G, j)]).filter(([j, s]) => j !== i && s.sites).sort((a, b) => b[1].sites - a[1].sites).slice(0, 4).map(([j, s]) => `${W.codes[j]} ${s.sites} sites`);
   if (!x && !c.sites && !G.hasT(i, 'launch1')) return undefined;
   return { ai_level: FR.level(G, i), automation: x ? Math.round(x.auto) + '%' : undefined, workers_displaced: x ? +FR.displacedPts(G, i).toFixed(1) : undefined, ai_policy: x ? { ubi: x.ubi, retrain: x.retrain, robotax: x.robotax, compute: x.compute, safety: x.safety, reg: x.reg } : undefined, ai_risk: x ? Math.round(x.risk) : undefined,
-    space: G.hasT(i, 'launch1') ? { spaceport: CO.portOf(G, i), can_reach: reach, settlements: c.sites, people_k: c.pop, ships: c.ships, free_sites: Object.fromEntries(reach.map(b => [b, CO.sitesOf(G, b).filter(s => s.o === -1).length])), rivals, ships_can_build: Object.keys(CO.SHIPS).filter(k => G.hasT(i, CO.SHIPS[k].need)), surface: c.sites ? { ...FW.frontSummary(G, i), roe: FW.roeOf(G, i), ...SC.starSummary(G, i) } : undefined, beyond: EG.endSummary(G, i) } : undefined };
+    space: G.hasT(i, 'launch1') ? { spaceport: CO.portOf(G, i), can_reach: reach, settlements: c.sites, people_k: c.pop, ships: c.ships, free_sites: Object.fromEntries(reach.map(b => [b, CO.sitesOf(G, b).filter(s => s.o === -1).length])), rivals, ships_can_build: Object.keys(CO.SHIPS).filter(k => G.hasT(i, CO.SHIPS[k].need)), surface: c.sites ? { ...FW.frontSummary(G, i), roe: FW.roeOf(G, i), ...SC.starSummary(G, i) } : undefined, beyond: EG.endSummary(G, i), race: SW.raceFacts(G, i, spyLevel) } : undefined };
 }
 const num = (x, a, b, d) => { const v = +x; return Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d; };
 export function applyCabinet(G, picks, out) {
@@ -306,6 +314,7 @@ export function applyCabinet(G, picks, out) {
     const i = W.cidx[String(r?.code || '').toUpperCase()]; if (i == null || !picks.includes(i) || !S.nations[i].alive) continue; const n = S.nations[i];
     const b = r.budget || {}; let res = num(b.res, 0, 0.4, 0.12), dev = num(b.dev, 0, 0.4, 0.15), wel = num(b.wel, 0, 0.4, 0.08); const sum = res + dev + wel; if (sum > 0.7) { res *= 0.7 / sum; dev *= 0.7 / sum; wel *= 0.7 / sum; }
     const research = (Array.isArray(r.research) ? r.research : []).filter(x => BRANCHES.includes(x)).slice(0, 5); const build = (Array.isArray(r.build) ? r.build : []).filter(x => BUILDINGS[x]).slice(0, 4);
+    if (r.long_plan && typeof r.long_plan === 'object') SW.setPlan(G, i, r.long_plan, 'gemini');
     n.policy = { t: S.t, aims: String(r.aims || '').slice(0, 160), budget: { res: +res.toFixed(3), dev: +dev.toFixed(3), wel: +wel.toFixed(3) }, army: ['grow', 'hold', 'shrink'].includes(r.army) ? r.army : 'hold', research, build, path: PATHS[r.path] ? r.path : null };
     const acts = [];
     for (const a of (Array.isArray(r.actions) ? r.actions : []).slice(0, 3)) {

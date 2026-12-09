@@ -172,6 +172,9 @@ export const CHAPTERS = [
     <p>The <b>🪐 Frontier</b> button in the top bar switches to a separate game on the Moon, Mars, the asteroid belt, Europa and Titan. Earth keeps running while you are there. If you only want Earth, you never have to open it.</p>
     ${ul(['<b>The solar system</b> is the first view: planets move with game time, and coloured arcs show who holds each world. Commission a <b>flagship</b> there and right-click a world to send it. The voyage takes game days; where it is, your forces fight better and build faster. Research refits it up to a starship.',
       '<b>Stations:</b> habitat rings and, later, O\'Neill cylinders in Earth orbit, at L5 or round worlds where you hold ground. They fill with people, pay and research.',
+      '<b>The war room:</b> you watch the Frontier as holograms on your flagship\'s war-room table. Provinces glow in their owner\'s colour; zoom in on one of yours to see the colony and everything built there.',
+      '<b>Settling:</b> like early Earth, crews can found an outpost in any free province they can reach. Habitats and medical centers bring settlers; with enough buildings an outpost becomes a colony, then a city.',
+      '<b>Among the stars:</b> star colonies have maps of their own (open them from Beyond). Send warships there with sealed orders: attack, blockade or escort. News comes back at light speed.',
       '<b>Getting there:</b> settle your first site from the Space tab. Your first outpost on each world comes with a landing pad and starter supplies.',
       '<b>Materials and water ice</b> pay for everything. Mines, ice mines and supply runs from Earth (at a landing pad) bring them in. Every crew member drinks half a unit of ice a day.',
       '<b>Buildings:</b> habitats (room for 6 crew), mines, ice mines, helium-3 extractors (money for Earth), fabricators (make units), landing pads, comms relays (autonomous units fight better) and defence batteries.',
