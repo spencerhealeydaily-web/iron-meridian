@@ -12,7 +12,7 @@ async def main():
         await pg.goto('http://localhost:8765/'); await pg.wait_for_selector('[data-act=start]', timeout=60000)
         await pg.click('[data-c=HTI]'); await pg.click('[data-act=start]'); await pg.wait_for_timeout(1000)
         await pg.evaluate("() => { const {G} = window.__im; G.S.nations[G.S.player].rp = 5000; }")
-        await pg.click('#dock [data-tab=research]'); await pg.wait_for_timeout(400)
+        await pg.click('[data-tab=research]'); await pg.wait_for_timeout(400)
         tabs = await pg.evaluate("() => [...document.querySelectorAll('.rtab')].map(b => b.dataset.k)")
         total = 0; seen = set(); dup = 0
         for k in tabs:

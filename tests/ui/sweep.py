@@ -19,7 +19,7 @@ async def sweep(p, code, size):
     # a war, a few weeks of it, then everything
     await pg.evaluate("async () => { const {G} = window.__im; const sim = await import('./js/sim.js'); const P = G.S.player; const nb = sim.enemiesOf(G, P).length ? null : G.W.provinces[G.S.nations[P].cap].nb.map(q => G.S.prov.o[q]).find(o => o != null && o !== P); if (nb != null) sim.declareWar(G, P, nb, 'sweep'); sim.advance(G, 24 * 20); }")
     await pg.evaluate("() => { const m = document.querySelector('#modal'); if (m) m.className = 'hidden'; }")
-    tabs = await pg.evaluate("() => [...document.querySelectorAll('#dock [data-tab]')].map(b => b.dataset.tab)")
+    tabs = await pg.evaluate("() => [...document.querySelectorAll('[data-tab]')].map(b => b.dataset.tab)")
     for t in tabs:
         await pg.evaluate(f"() => window.__im.ui.openTab('{t}')"); await pg.wait_for_timeout(120)
         await pg.evaluate("() => { const d = document.querySelector('#drawer'); d.scrollTop = d.scrollHeight; }"); await pg.wait_for_timeout(60)

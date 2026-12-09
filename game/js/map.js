@@ -700,12 +700,15 @@ export class MapView {
     c = { cruise: f('cruise'), ballistic: f('ballistic'), hyper: f('hypersonic'), ad, md }; this._ad.cache.set(p, c); return c;
   }
   isSel(a) { return a === this.selArmy || this.selArmies.has(a); }
+  // troop filter: 'all', 'foes' (ours and those at war with us) or 'mine'
+  showUnit(a) { const P = this.G.S.player; if (a.o === P || this.isSel(a) || !this.troops || this.troops === 'all') return true; return this.troops === 'foes' && atWar(this.G, a.o, P); }
   drawArmies(ctx) {
     const { S, W } = this.G; const k = this.cam.k; this.armyRects = [];
     const groups = new Map();
     for (const a of S.armies) {
       const far = k < 0.55; if (far && a.o !== S.player && !atWar(this.G, a.o, S.player) && !this.isSel(a)) continue;
       if (!seen(this.G, S.player, a)) continue; // fog of war: out of sight
+      if (!this.showUnit(a)) continue; // the troop filter (bottom bar): everyone, ours and enemies, or ours only
       const key = a.path.length && displayProg(this.G, a, this.frac) > 0 ? 'm' + a.id : 'p' + a.loc; let g = groups.get(key); if (!g) groups.set(key, g = []); g.push(a);
     }
     const s = (k < 0.9 ? 8 : k < 2.5 ? 10 : 12) + (this.coarse ? 3 : 0); // symbol half-height in px; bigger close up and for fingers

@@ -167,6 +167,8 @@ function reveal(G, x, how) {
     if (!x.acted && g) g.blocs.military = clamp(g.blocs.military - 3);
     if (mine) addLog(S, 'diplo', `${how}: the report that ${claim} was true.`);
     for (let j = 0; j < W.N; j++) if (j !== x.acc) G.addOp(j, x.acc, -5);
+    // proven atrocities and state sponsorship of terror bring sanctions from the democracies
+    if (['chem', 'terror', 'shoot'].includes(x.kind)) { let k = 0; for (let j = 0; j < W.N && k < 4; j++) if (j !== x.acc && j !== S.player && S.nations[j].alive && S.nations[j].gov?.regime === 'democracy' && G.op(j, x.acc) < 20 && !(S.sanctions || []).some(s => s[0] === j && s[1] === x.acc)) { G.sanction?.(j, x.acc); k++; } }
   }
 }
 

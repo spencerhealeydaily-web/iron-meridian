@@ -63,6 +63,8 @@ export function weeklyMedia(G) {
   for (let i = 0; i < W.N; i++) {
     const n = S.nations[i]; const m = K.nat[i]; if (!n.alive || !m) continue; const g = n.gov; const inc = (G._inc?.[i] || 0) * 7;
     m.trust = clamp(m.trust + mediaDrift(G, i).trust / 52 * 4);
+    // the law book shapes the press: censorship and total surveillance chill it, protected speech frees it; slowly
+    { const L = S.soc?.nat[i]?.laws; if (L) { const want = 50 + (L.speech === 'free' ? 30 : L.speech === 'censored' ? -30 : 0) + (L.surveil === 'total' ? -12 : L.surveil === 'limited' ? 6 : 0) - ['free', 'pressured', 'controlled'].indexOf(m.lic) * 15; m.free = clamp(m.free + (want - m.free) * 0.01); } }
     n.money -= inc * (0.0015 * m.state + 0.001 * m.bcast + 0.001 * m.counter);
     if (g) { g.blocs.media = clamp(g.blocs.media + (m.free - 50) / 400); if (m.plat === 'banned') g.blocs.youth = clamp(g.blocs.youth - 0.2); }
     if (m.plat === 'banned') n.rp = Math.max(0, n.rp - 0.05);

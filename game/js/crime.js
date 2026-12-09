@@ -110,14 +110,18 @@ export function weeklyCrime(G, quiet) {
     c.rev = +(rev[i] * (1 - amlShare * 0.15) * (1 - Math.min(0.3, desig * 0.08))).toFixed(2); // $B a year
     // crime strength heads toward a level set by trafficking money, minus enforcement; slow, 5% a week
     const jointNow = Object.values(c.joint).some(t => t > S.t); const extr = K.nat.some((x, j) => x.extr.includes(i)) || c.extr.length ? 3 : 0;
-    const target = (START[W.codes[i]] ?? 9) * 0.6 + 18 * Math.log10(1 + c.rev * 2) - (c.police - 1) * 6 - (jointNow ? 10 : 0) - extr - (c.law === 'legal' ? 3 : 0);
+    const e = S.econ?.nat?.[i]; const jobless = e ? Math.max(0, e.unemp - 6) * 0.5 + Math.max(0, e.ineq - 40) * 0.15 : 0; // idle young men and inequality are the cartels' recruiting ground
+    const target = (START[W.codes[i]] ?? 9) * 0.6 + 18 * Math.log10(1 + c.rev * 2) - (c.police - 1) * 6 - (jointNow ? 10 : 0) - extr - (c.law === 'legal' ? 3 : 0) + jobless;
     if (!quiet) c.str = +clamp(c.str + (clamp(target) - c.str) * 0.05).toFixed(2);
     c.crack = Math.max(0, (c.crack || 0) - 1); // weeks of crackdown left: fighting the cartels head-on raises violence for a while
     const usa = idx(G, 'USA'); const americas = /America|Caribbean/.test(W.countries[W.codes[i]]?.sub || '');
     const gunsSouth = americas && i !== usa && usa != null ? ({ loose: 1.25, moderate: 1.1, strict: 1 })[K.nat[usa].gun] : 1;
     const gunHome = ({ loose: 1.3, moderate: 1, strict: 0.85 })[c.gun];
     c.hom = +(homBase(G, i) * gunHome + 0.5 * Math.pow(c.str / 10, 2) * gunsSouth * (c.crack ? 1.3 : 1)).toFixed(1); // homicides per 100k a year
-    c.corr = +clamp(c.str / 100 * (1.1 - (n.gov?.cabinet?.justice?.comp ?? 0.6) * 0.5), 0, 0.9).toFixed(3);
+    // corruption: what organised crime buys, plus a lasting part that drives, a free press, sanctions-busting and collapse move (corrAdj)
+    { const free = S.media?.nat?.[i]?.free ?? 50; const sanc = Math.min(4, (S.sanctions || []).filter(x => x[1] === i).length); const failed = S.interv?.failed?.[i] ? 0.004 : 0;
+      c.corrAdj = clamp((c.corrAdj || 0) + (50 - free) * 0.00004 + sanc * 0.0006 + failed - (c.corrAdj || 0) * 0.01, -0.3, 0.5); }
+    c.corr = +clamp(c.str / 100 * (1.1 - (n.gov?.cabinet?.justice?.comp ?? 0.6) * 0.5) + (c.corrAdj || 0) + ({ 1: 0.02, 2: 0.06, 3: 0.1, 4: 0.15 }[n.tier] ?? 0.1), 0, 0.9).toFixed(3);
     // overdoses: synthetics kill; treatment and decriminalisation save lives
     const pop = W.coreProvs[i].reduce((t, p) => t + (S.prov.pop[p] || 0), 0) || 1;
     const treatF = (1 - 0.18 * c.treat) * (c.law === 'decrim' ? 0.8 : c.law === 'legal' ? 0.85 : 1);

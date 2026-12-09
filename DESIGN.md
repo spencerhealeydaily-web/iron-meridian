@@ -1103,3 +1103,17 @@ their `im-` prefix, so existing saves still load.
 - **voice.js** writes when the AI doesn't: replies that answer each topic the player raised (peace, trade, alliance, aid, threats, nuclear, migration, drugs, terrorism, a third country), refusals with reasons, and unprompted letters (warnings to an aggressor from the victim's friends, solidarity when the player is attacked, protests at sanctions, thanks for aid, condolences after an attack, peace feelers, trade proposals, border warnings), at most three a day. Signed by an office, never a named person.
 - **Reviews** see the conversation with the player and recent events between them, and write `message_to_player` in that voice.
 - **Inside Claude** the page cannot reach the website, so the Gemini key cannot be used there. The game no longer asks for Claude access at start; the Diplomacy panel links to the website and offers "Use Claude here instead".
+
+## Layout: home and the world
+
+Two docks: home affairs on the left (daily brief, nation, government, economy, laws, media, security, crime, borders, research, statistics), the world on the right (diplomacy, news, the UN, incidents, interventions, military, nuclear, log, handbook). A home panel opens on the left beside its buttons (the selection panel moves aside); a world panel opens on the right.
+
+## How the systems feed each other (v0.73 pass)
+
+- Unemployment and inequality feed cartel recruitment (crime strength), extremism and emigration; prices out of reach and hyperinflation push people to leave; terror attacks push people to leave and keep tourists and investors away (−1.5% income for four weeks after a major attack, −5% for eight after a mass-casualty one).
+- Joblessness and the cost of living turn labour and the young; high inflation turns business. Corruption erodes trust in institutions.
+- Corruption has a lasting part (`corrAdj`) that anti-corruption drives cut, a free press slowly reduces, and sanctions-busting and state collapse raise, plus a baseline by development level.
+- The law book shapes the press: censorship and total surveillance chill it, protected speech frees it.
+- Markets price inflation, a captured central bank, a bank cutoff and state failure into the credit rating, which sets borrowing costs.
+- Instability feeds inflation (capital flight); food prices hurt 1.7× more in poorer countries.
+- A proven chemical attack, airliner shoot-down or state sponsorship of terror brings sanctions from up to four democracies.

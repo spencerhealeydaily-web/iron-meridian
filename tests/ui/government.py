@@ -15,7 +15,7 @@ async def main():
         ok = True
         def check(label, cond, got=''):
             nonlocal ok; ok = ok and bool(cond); print(('OK  ' if cond else 'FAIL'), label, got)
-        await pg.click('#dock [data-tab=gov]'); await pg.wait_for_timeout(300)
+        await pg.click('[data-tab=gov]'); await pg.wait_for_timeout(300)
         ttl = await pg.evaluate("() => document.querySelector('#drawer .ttl').textContent"); check('regime shown', 'Hybrid' in ttl, ttl)
         blocs = await pg.locator('#drawer .bloc').count(); mins = await pg.locator('#drawer .minister').count(); ags = await pg.locator('#drawer .agency').count()
         check('8 blocs, 7 ministers, 4 agencies', (blocs, mins, ags) == (8, 7, 4), (blocs, mins, ags))
@@ -39,8 +39,8 @@ async def main():
         check('opening up makes a democracy', reg == 'democracy', reg)
         await pg.screenshot(path=os.path.join(OUT, 'government.png'))
         await pg.evaluate("() => { const {G} = window.__im; G.S.brief = null; }")
-        badge = await pg.evaluate("() => document.querySelector('#dock [data-tab=brief] .badge')?.textContent")
-        await pg.click('#dock [data-tab=brief]'); await pg.wait_for_timeout(300)
+        badge = await pg.evaluate("() => document.querySelector('[data-tab=brief] .badge')?.textContent")
+        await pg.click('[data-tab=brief]'); await pg.wait_for_timeout(300)
         items = await pg.locator('#drawer .bitem').count(); conf = await pg.locator('#drawer .bitem .conf').count()
         check('the daily brief lists items with confidence', items >= 2 and conf == items, (items, conf, 'badge', badge))
         await pg.screenshot(path=os.path.join(OUT, 'brief.png'))
