@@ -118,7 +118,31 @@ The design follows the evidence of 2026, not science fiction that writes soldier
 ## F16. Other universes (done, v0.78; science fiction, flagged in game)
 - [x] The Brane Drive: arks built at an O'Neill cylinder cross into generated universes, each with its own physics (stronger gravity, long-lived stars, bright dark matter, thin matter, faster light) that changes what its worlds pay and discover. They settle themselves once the ark arrives.
 
-## Next
-- [ ] Wars between star colonies and with breakaway branches; fleets that cross to other stars.
-- [ ] Surface maps for star-colony worlds and for other universes.
-- [ ] Gemini reviews that plan the long road (they can already vote on space law, launch probes and join the pause).
+## Next: the plan
+
+### F17. War among the stars
+- **Interstellar fleets:** warships can be sent to other stars like colony ships, at near-light speed or through jump gates. A fleet in flight can't be recalled; it carries sealed orders (attack, blockade, escort).
+- **Colony defences:** star colonies get garrisons and orbital defences that grow with population; the "defend" standing order joins grow, industry and science.
+- **Battles at a star:** the same rules as in the solar system (ships lost in proportion to enemy firepower), then landers seize a colony whose defences are broken.
+- **Breakaway branches fight back:** independent colonies raise their own small fleets, may raid nearby colonies, and can be retaken by force (not only by persuasion through a gate). Some sign treaties with other countries.
+- **Light-lag in war:** news of a battle reaches home only at light speed; the Beyond view shows "last reports" with their age, like Earth's fog of war.
+- **Tests:** a fleet arrives and fights, a landing seizes a colony, a branch raids, reports arrive late.
+
+### F18. Maps for new worlds
+- **Star-colony surfaces:** each world gets a hex surface map like the Moon and Mars, generated from its type (ocean world, tidally locked eyeball planet, super-Earth, ice world) with its own terrain and resources.
+- **The same game there:** buildings, units, outposts, supply (from the colony's own industry, not Earth) and visible colonies drawn on the map.
+- **Other universes:** each universe gets a generated system view with its worlds and a surface map per world; its physics changes the rules (stronger gravity slows movement, thin matter makes buildings cheaper but mines poorer, and so on).
+- **Navigation:** the Beyond view opens a star's system map; a world opens its surface map; a breadcrumb leads back (Universe › Star › World).
+- **Performance:** maps are generated when first opened and cached; saves store only who owns what.
+
+### F19. AI leaders who plan the long road
+- **Long-term plans:** every few months each Gemini-run space power writes a plan (which worlds and stars it wants, whether to join the pause, its stance on space law) and is held to it in later reviews.
+- **More actions in their catalogue:** colony ships, jump gates, arks, interstellar fleets, standing orders for colonies, joint colonies, settlement trades, flagship moves and stations.
+- **Briefings:** reviews see the Frontier race (who leads where, open stars, the drift of their colonies) and rivals' plans as far as their spies know.
+- **Diplomacy beyond Earth:** leaders bring Frontier items into their messages and deals (trading a lunar base for peace, inviting you into a joint colony).
+- **Pacing check:** a long simulation to make sure the AI reaches the stars at a believable pace and doesn't crowd out the player.
+
+### Order of work
+1. F19's catalogue and briefings (small, and it makes everything after it come alive).
+2. F17 (war among the stars).
+3. F18 (maps for new worlds), the biggest piece.
