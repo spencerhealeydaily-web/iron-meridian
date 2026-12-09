@@ -48,6 +48,8 @@ import { MISSIONS, setMission, clearMission, missionProblem, airRange, isAir } f
 import { opProblem, opEstimate, startOp, cancelOp, opProgress, STAGES, opThreats, threatLevel, pushThrough } from './ops.js';
 import { PLAYER_COLOR } from './map.js';
 import { govCtx } from './sim.js';
+import { AXES, LAWS, LAW_CATS, RELIGIONS, MOVES, socOf, lawFit, propose as proposeLaw, proposeProblem, odds as lawOdds, packCourts, answerMove, setReligion } from './society.js';
+import { LICENSE, PLATFORMS, THEMES, CAMPAIGNS, mediaOf, reach, warSupport, setMedia, campaign, covertOp, opProblem as mediaOpProblem } from './media.js';
 import { CITIZEN, POLICY, ASYLUM, PROGRAMS, ROUTES, push as migPush, setPolicy as setMigPolicy, holdDeal, dealProblem as holdProblem, dealCost, openBorder, openProblem, takeRefugees } from './migration.js';
 import { MARKETS, CORRIDORS, DRUGLAW, GUN, setPolicy, jointOps, jointProblem, extradition, extraditionProblem, designate, strike as strikeLabs, strikeProblem as strikeLabsProblem, od100k, hotspots } from './crime.js';
 import { dailyBrief, REGIMES, BLOCS, INFLUENCE, ROLES, OUTLOOKS, AGENCIES, PLACATE, CONF, gov as govOf, coupRisk, candidates, appoint, dismiss, setFunding, purge, oversight, placate, reform, reformProblem, agencyCost, legitimacy } from './government.js';
@@ -72,9 +74,11 @@ const ICONS = {
   brief: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 11h7M9 14h7M9 17h4"/><circle cx="9" cy="7.5" r="1"/>',
   crime: '<path d="M7 17l10-10M9.5 4.5l10 10a2.5 2.5 0 0 1-3.5 3.5l-10-10A2.5 2.5 0 0 1 9.5 4.5zM12 12l-4.5-4.5"/>',
   borders: '<path d="M3 12h18M3 12l4-4M3 12l4 4M21 12l-4-4M21 12l-4 4M12 4v4M12 16v4"/>',
+  laws: '<path d="M12 3v18M5 7h14M5 7l-3 7h6zM19 7l-3 7h6zM8 21h8"/>',
+  media: '<path d="M3 6h14v10H3zM17 9l4-2v8l-4-2M7 20h6M10 16v4"/>',
   gov: '<path d="M3 21h18M5 21V10m14 11V10M9 21V10m6 11V10M3 10l9-6 9 6z"/>',
 };
-const TABS = [['brief', 'Daily brief'], ['nation', 'Nation'], ['gov', 'Government'], ['crime', 'Crime and drugs'], ['borders', 'Borders and migration'], ['research', 'Research'], ['diplo', 'Diplomacy'], ['news', 'World news'], ['un', 'United Nations'], ['military', 'Military'], ['nuclear', 'Nuclear'], ['stats', 'Statistics'], ['log', 'Log'], ['help', 'Handbook']];
+const TABS = [['brief', 'Daily brief'], ['nation', 'Nation'], ['gov', 'Government'], ['crime', 'Crime and drugs'], ['borders', 'Borders and migration'], ['laws', 'Laws and society'], ['media', 'Media and propaganda'], ['research', 'Research'], ['diplo', 'Diplomacy'], ['news', 'World news'], ['un', 'United Nations'], ['military', 'Military'], ['nuclear', 'Nuclear'], ['stats', 'Statistics'], ['log', 'Log'], ['help', 'Handbook']];
 
 // research tree layout: one band per branch, column = depth in the prerequisite chain (computed once)
 let _tl = null;
@@ -668,7 +672,7 @@ export class UI {
   openTab(t) { this.tab = t; $('#drawer').classList.toggle('hidden', !t); if (t) { $('#drawer').scrollTop = 0; this.renderDrawer(); } this.renderBadges(); }
   openDiplo(i) { this.dip = i; const k = this.G.W.codes[i]; if (this.G.S.unread) delete this.G.S.unread[k]; this.openTab('diplo'); }
   renderDrawer() {
-    const el = $('#drawer'); const st = el.scrollTop; const f = { brief: this.briefHTML, gov: this.govHTML, crime: this.crimeHTML, borders: this.bordersHTML, nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, news: this.newsHTML, un: this.unHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, stats: this.statsHTML, log: this.logHTML, help: this.helpHTML }[this.tab];
+    const el = $('#drawer'); const st = el.scrollTop; const f = { brief: this.briefHTML, gov: this.govHTML, crime: this.crimeHTML, borders: this.bordersHTML, laws: this.lawsHTML, media: this.mediaHTML, nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, news: this.newsHTML, un: this.unHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, stats: this.statsHTML, log: this.logHTML, help: this.helpHTML }[this.tab];
     if (!f) return; const html = `<button class="x" data-act="closeTab" aria-label="Close">×</button>` + f.call(this);
     el.classList.toggle('wide', this.tab === 'research' && (this._rv || 'cat') === 'cat');
     if (html !== this._dh) { el.innerHTML = html; this._dh = html; el.scrollTop = st; const th = el.querySelector('.thread'); if (th && this._scrollThread) { th.scrollTop = th.scrollHeight; this._scrollThread = false; } }
@@ -761,6 +765,51 @@ export class UI {
       h += `</div>`;
     }
     return h;
+  }
+  // Laws and society: the law book, the courts, the society's values, religion and social movements
+  lawsHTML() {
+    const G = this.G, S = G.S, P = this.P; const x = socOf(G, P); if (!x) return '<p class="note">No data.</p>'; const reg = S.nations[P].gov?.regime;
+    const cat = this._lcat || 'social';
+    let h = `<div class="kick">Laws and society</div><h2 class="ttl">The law book</h2><p class="note">${reg === 'democracy' ? 'Parliament votes on every change (about three weeks) and may refuse; the courts can strike down laws that curb rights' + (x.packed ? ' (they are packed: rarely now)' : '') + '.' : reg === 'hybrid' ? 'Parliament votes within a week and rarely refuses.' : 'You rule by decree: changes take effect at once.'} A law far from what your society believes costs you with the blocs that disagree; abroad, like-minded countries warm to you and opposed ones cool.</p>`;
+    h += `<div class="rtabs" style="grid-template-columns:repeat(4,1fr)">${Object.entries(LAW_CATS).map(([k, l]) => `<button class="rtab${k === cat ? ' on' : ''}" data-act="lcat" data-k="${k}"><b>${esc(l)}</b></button>`).join('')}</div>`;
+    for (const [k, L] of Object.entries(LAWS).filter(([, L]) => L.cat === cat)) {
+      const cur = x.laws[k]; const pend = x.pending.find(p => p.k === k); const fit = lawFit(G, P, k);
+      h += `<div class="agency"><div class="row"><span><b>${esc(L.name)}</b>${L.con && reg === 'democracy' ? ' <small class="note">(constitutional rights)</small>' : ''}</span><span>${fit.gap > 0.05 ? `<small style="color:var(--amber)">${fit.dir > 0 ? 'ahead of' : 'behind'} your society</small>` : '<small class="note">fits your society</small>'}</span></div><div class="wrapbtns" style="justify-content:flex-start">`;
+      for (const [v, o] of Object.entries(L.opts)) { const why = v === cur ? null : proposeProblem(G, P, k, v); h += `<button class="mini${v === cur ? ' btn-blue' : pend?.v === v ? ' btn-red' : ''}" data-act="lprop" data-k="${k}" data-v="${v}" ${v === cur || why ? 'disabled' : ''} title="${v === cur ? 'In force' : why ? esc(why) : reg === 'democracy' || reg === 'hybrid' ? `Propose: about ${Math.round(lawOdds(G, P, k, v) * 100)}% likely to pass` : 'Decree it'}">${esc(o.name)}</button>`; }
+      h += `</div>${pend ? `<p class="note">Vote in ${Math.max(1, Math.round((pend.t - S.t) / 24))} days on: ${esc(L.opts[pend.v].name)} (about ${Math.round(lawOdds(G, P, k, pend.v) * 100)}% to pass).</p>` : ''}</div>`;
+    }
+    if (reg === 'democracy') h += `<div class="actions"><button class="mini${x.packed ? '' : ' btn-red'}" data-act="lpack" ${x.packed ? 'disabled' : ''}>${x.packed ? 'Courts packed' : 'Pack the courts'}</button></div>`;
+    // society
+    h += `<div class="sec"><h3>Your society</h3><p class="note">Values move about half a point a year on their own: prosperity, education, the law, the media and migration push them. They decide which laws your people accept.</p>`;
+    for (const [k, l] of Object.entries(AXES)) { const v = x.val[k]; h += `<div class="row"><span>${esc(l)}</span><span>${Math.round(v)}</span></div><div class="hp"><i style="width:${Math.round(v)}%;background:var(--brass)"></i></div>`; }
+    h += `</div><div class="sec"><h3>Religion</h3><div class="row"><span>Main faith</span><span>${esc(RELIGIONS[x.religion])}</span></div>`;
+    h += `<div class="row"><span>The state</span><span class="wrapbtns">${[['state', 'State religion'], ['neutral', 'Neutral'], ['secular', 'Officially secular']].map(([k, l]) => `<button class="mini${x.state === k ? ' btn-blue' : ''}" data-act="lrel" data-k="state" data-v="${k}">${l}</button>`).join('')}</span></div>`;
+    h += `<div class="row"><span>Funding for religious institutions</span><span class="wrapbtns">${['None', 'Some', 'Generous'].map((l, k) => `<button class="mini${x.fund === k ? ' btn-blue' : ''}" data-act="lrel" data-k="fund" data-v="${k}">${l}</button>`).join('')}</span></div>`;
+    h += `<p class="note">A state religion and funding please the clergy and raise religiosity over time; secularism pleases the young. Governments with the same state religion warm to each other.</p></div>`;
+    h += `<div class="sec"><h3>Social movements</h3>`;
+    if (!x.moves.length) h += '<p class="note">No movement threatens you now. They grow from grievances: angry unions, believers who feel left behind, frustrated young people, nationalists, restless regions.</p>';
+    for (const m of x.moves) h += `<div class="agency"><div class="row"><span><b>${esc(MOVES[m.k].name)}</b><br><small class="note">${esc(MOVES[m.k].why)}</small></span><span>strength ${Math.round(m.str)}</span></div><div class="hp"><i style="width:${Math.round(m.str)}%;background:var(--red)"></i></div><div class="actions"><button class="mini" data-act="lmove" data-id="${m.id}" data-how="grant">Give them what they want</button><button class="mini" data-act="lmove" data-id="${m.id}" data-how="coopt">Co-opt the leaders</button><button class="mini btn-red" data-act="lmove" data-id="${m.id}" data-how="suppress">Suppress</button></div></div>`;
+    return h + '</div>';
+  }
+  // Media and propaganda: the landscape, messaging, campaigns, operations abroad, war support
+  mediaHTML() {
+    const G = this.G, S = G.S, W = G.W, P = this.P; const m = mediaOf(G, P); if (!m) return '<p class="note">No data.</p>';
+    const step = (k, labels) => `<span class="step"><button data-act="dset" data-k="${k}" data-d="-1" ${m[k] > 0 ? '' : 'disabled'} aria-label="Less">−</button><b>${labels[m[k]]}</b><button data-act="dset" data-k="${k}" data-d="1" ${m[k] < 2 ? '' : 'disabled'} aria-label="More">+</button></span>`;
+    let h = `<div class="kick">Media and propaganda</div><h2 class="ttl">Press freedom ${Math.round(m.free)}<small class="note"> / 100</small></h2>`;
+    h += `<div class="sec"><div class="row"><span>Trust in the media</span><b>${Math.round(m.trust)}%</b></div><div class="row"><span>How far your messaging reaches</span><span>${Math.round(reach(G, P) / 1.2 * 100)}%</span></div>`;
+    h += `<div class="row"><span>Outlets</span><span class="wrapbtns">${Object.entries(LICENSE).map(([k, l]) => `<button class="mini${m.lic === k ? ' btn-blue' : ''}" data-act="dset" data-k="lic" data-v="${k}">${l}</button>`).join('')}</span></div>`;
+    h += `<div class="row"><span>Social platforms</span><span class="wrapbtns">${Object.entries(PLATFORMS).map(([k, l]) => `<button class="mini${m.plat === k ? ' btn-blue' : ''}" data-act="dset" data-k="plat" data-v="${k}">${l}</button>`).join('')}</span></div>`;
+    h += `<div class="row"><span>State media</span>${step('state', ['None', 'Funded', 'Dominant'])}</div><p class="note">Controlling outlets and platforms extends your reach but costs press freedom, the media and the young, and the democracies notice. Heavy-handed messaging erodes trust, and messages then land less well.</p></div>`;
+    h += `<div class="sec"><h3>Themes in news and entertainment</h3><p class="note">Up to two at a time. TV series, films and influencers carrying them slowly shift your society's values (Laws and society tab), faster the further your reach.</p><div class="wrapbtns" style="justify-content:flex-start">${Object.entries(THEMES).map(([k, t]) => `<button class="mini${m.themes.includes(k) ? ' btn-blue' : ''}" data-act="dset" data-k="theme" data-v="${k}">${esc(t.name)}</button>`).join('')}</div>`;
+    const foes = S.nations.map((n, j) => j).filter(j => j !== P && S.nations[j].alive).sort((a, b) => op(G, P, a) - op(G, P, b)).slice(0, 25);
+    h += `<div class="row" style="margin-top:6px"><span>The enemy</span><select data-in="denemy">${foes.map(j => `<option value="${j}" ${m.enemy === j ? 'selected' : ''}>${esc(nm(G, j))}</option>`).join('')}</select></div></div>`;
+    h += `<div class="sec"><h3>Campaigns</h3><p class="note">Sixty days of saturation coverage; costs about a day and a half of income ($${Math.max(0.2, (G._inc?.[P] || 1) * 1.5).toFixed(1)}B).</p>${m.camp && m.camp.until > S.t ? `<p class="note">Running: ${esc(CAMPAIGNS[m.camp.k])}${m.camp.target != null ? ` (${esc(nm(G, m.camp.target))})` : ''}, ${Math.round((m.camp.until - S.t) / 24)} days left.</p>` : ''}<div class="actions">${Object.entries(CAMPAIGNS).map(([k, l]) => `<button class="mini" data-act="dcamp" data-k="${k}" ${m.camp && m.camp.until > S.t ? 'disabled' : ''} title="${k === 'war' ? 'Against the enemy chosen above' : ''}">${esc(l)}</button>`).join('')}</div></div>`;
+    const wars = S.wars.filter(w => w[0] === P || w[1] === P);
+    if (wars.length) { h += `<div class="sec"><h3>Support for your wars</h3>`; for (const w of wars) { const e = w[0] === P ? w[1] : w[0]; const sp = warSupport(G, P, e); h += `<div class="row"><span>${esc(nm(G, e))}</span><b style="color:${sp < 40 ? 'var(--red)' : sp < 55 ? 'var(--amber)' : 'var(--green)'}">${sp}%</b></div>`; } h += `<p class="note">Defending, a named enemy and a rally campaign raise support; losses and a free press showing them lower it. In a democracy, a war without support wears the country down faster.</p></div>`; }
+    h += `<div class="sec"><h3>Information war abroad</h3><div class="row"><span>Foreign-language broadcasting</span>${step('bcast', ['None', 'Some', 'Global'])}</div><div class="row"><span>Counter-disinformation agency</span>${step('counter', ['None', 'Active', 'Strong'])}</div>`;
+    for (const j of foes.slice(0, 6)) { const pi = mediaOpProblem(G, P, j, 'influence'), pe = mediaOpProblem(G, P, j, 'election'); const running = m.ops.filter(o => o.t === j).map(o => o.k);
+      h += `<div class="agency"><div class="row"><b>${esc(nm(G, j))}</b><small class="note">opinion of you ${op(G, j, P)}${running.length ? ` · running: ${running.join(', ')}` : ''}</small></div><span class="wrapbtns" style="justify-content:flex-start"><button class="mini" data-act="dop" data-n="${j}" data-k="influence" ${pi ? `disabled title="${esc(pi)}"` : ''}>Influence campaign ($1.5B)</button><button class="mini" data-act="dop" data-n="${j}" data-k="election" data-w="oust" ${pe ? `disabled title="${esc(pe)}"` : ''}>Sway their election ($3B)</button></span></div>`; }
+    return h + `<p class="note">Covert campaigns can be exposed (their opinion of you −30, the democracies' −3). Your own counter-disinformation agency blunts what others do to you and catches more of it.</p></div>`;
   }
   // Borders and migration: who arrives and who leaves, policy, and the diplomacy of migration
   bordersHTML() {
@@ -1118,6 +1167,7 @@ export class UI {
     const t = e.target;
     if (t.dataset.bud) { const n = this.me; const k = t.dataset.bud; let v = +t.value / 100; if (k === 'wel' && underIMF(this.G, this.P)) v = Math.min(v, 0.05); /* IMF conditions */ const others = ['res', 'dev', 'wel'].filter(x => x !== k).reduce((s, x) => s + n.budget[x], 0); v = Math.min(v, 0.9 - others); n.budget[k] = Math.max(0, v); const lab = t.previousElementSibling?.lastElementChild; if (lab) lab.textContent = Math.round(n.budget[k] * 100) + '%'; }
     if (t.dataset.in === 'unk' || t.dataset.in === 'una' || t.dataset.in === 'unb') { const f = this._unf ||= { k: 'condemn', a: null, b: null }; const v = t.value; if (t.dataset.in === 'unk') f.k = v; else f[t.dataset.in.slice(2)] = v === '' ? null : +v; this._dh = null; this.renderDrawer(); return; }
+    if (t.dataset.in === 'denemy') { setMedia(this.G, this.P, 'enemy', +t.value); this._dh = null; this.renderDrawer(); return; }
     if (t.dataset.in === 'dq') { this._dq = t.value; const pos = t.selectionStart; this._dh = null; this.renderDrawer(); const inp = $('#drawer input[data-in=dq]'); if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); } }
     if (t.id === 'msgBox') this._draft = t.value;
   }
@@ -1140,6 +1190,14 @@ export class UI {
       case 'gplac': r = placate(G, P, b.dataset.k); if (r.ok) { sfx('build'); this.toast(r.msg); } break;
       case 'greform': r = reform(G, P, b.dataset.d); if (r.ok) { sfx('alert'); this.toast(r.msg); } break;
       case 'cpol': { const k = b.dataset.k; const c = S.crime.nat[P]; const v = b.dataset.v != null ? b.dataset.v : (k === 'aml' ? !c.aml : c[k] + +b.dataset.d); setPolicy(G, P, k, ['police', 'border', 'treat'].includes(k) ? +v : v); break; }
+      case 'lprop': r = proposeLaw(G, P, b.dataset.k, b.dataset.v); if (r.ok) { sfx('order'); this.toast(r.msg); } break;
+      case 'lpack': r = packCourts(G, P); if (r.ok) { sfx('alert'); this.toast(r.msg); } break;
+      case 'lmove': r = answerMove(G, P, +b.dataset.id, b.dataset.how); if (r.ok) { sfx('order'); this.toast(r.msg); } break;
+      case 'lrel': r = setReligion(G, P, b.dataset.k, b.dataset.v); if (r.ok && r.msg) this.toast(r.msg); break;
+      case 'lcat': this._lcat = b.dataset.k; break;
+      case 'dset': { const m = mediaOf(G, P); const k = b.dataset.k; const v = b.dataset.v != null ? b.dataset.v : m[k] + +b.dataset.d; r = setMedia(G, P, k, k === 'theme' || k === 'lic' || k === 'plat' ? v : +v); if (r.ok && r.msg) this.toast(r.msg); break; }
+      case 'dcamp': { const tgt = b.dataset.k === 'war' ? (mediaOf(G, P).enemy ?? +($('#drawer select[data-in=denemy]')?.value ?? -1)) : null; r = campaign(G, P, b.dataset.k, tgt); if (r.ok) { sfx('order'); this.toast(r.msg); } break; }
+      case 'dop': r = covertOp(G, P, +b.dataset.n, b.dataset.k, b.dataset.w); if (r.ok) { sfx('order'); this.toast(r.msg); } break;
       case 'mpol': r = setMigPolicy(G, P, b.dataset.k, b.dataset.v); if (r?.ok && r.msg) { sfx(['residents', 'firstgen'].includes(b.dataset.v) ? 'alert' : 'click'); this.toast(r.msg); } break;
       case 'mquota': setMigPolicy(G, P, 'quota', S.migr.nat[P].quota + +b.dataset.d); break;
       case 'mborder': { const c = S.crime.nat[P]; setPolicy(G, P, 'border', c.border + +b.dataset.d); break; }

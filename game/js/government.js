@@ -14,6 +14,8 @@
 import { addLog, addNews } from './state.js';
 import { crimeBrief } from './crime.js';
 import { migrationBrief } from './migration.js';
+import { societyBrief } from './society.js';
+import { mediaBrief } from './media.js';
 
 export const REGIMES = {
   democracy: { name: 'Democracy', desc: 'Free elections every four years. Parliament must back wars; the press is free.', elect: true },
@@ -285,6 +287,8 @@ export function dailyBrief(G, ctx) {
   if (holdsElections(G, P) && n.lead?.elect != null) { const d = Math.round((n.lead.elect - S.t) / 24); if (d < 120) items.push({ cat: 'home', conf: 'moderate', src: 'Party pollsters', text: `Election in ${d} days. Public approval ${g.approval}%.` }); }
   for (const x of crimeBrief(G)) items.push(x);
   for (const x of migrationBrief(G)) items.push(x);
+  for (const x of societyBrief(G)) items.push(x);
+  for (const x of mediaBrief(G)) items.push(x);
   // 3. the economy
   { const f = S.flow?.[P]; items.push({ cat: 'econ', conf: 'high', src: 'Finance ministry', text: n.money < 0 ? 'The treasury is in deficit: we are running on debt.' : `Treasury $${n.money.toFixed(1)}B${f ? `, ${f.money >= 0 ? '+' : ''}$${f.money.toFixed(2)}B a day` : ''}${n.money < 5 ? '. Running low.' : '.'}` }); }
   // 4. the world: the latest big stories

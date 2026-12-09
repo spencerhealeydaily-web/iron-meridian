@@ -1,0 +1,45 @@
+# Phase 21: the Media and propaganda tab (licensing, themes, enemy, campaigns, covert ops, war support).
+import asyncio, subprocess, time, sys, os
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT = os.path.join(ROOT, 'tests', 'ui', 'out'); os.makedirs(OUT, exist_ok=True)
+from playwright.async_api import async_playwright
+srv = subprocess.Popen([sys.executable, '-m', 'http.server', '8765'], cwd=os.path.join(ROOT, 'game'), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(1)
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(); pg = await b.new_page(viewport={'width': 1400, 'height': 900})
+        errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto('http://localhost:8765/'); await pg.wait_for_selector('[data-act=start]', timeout=60000)
+        await pg.click('[data-c=USA]'); await pg.click('[data-act=start]'); await pg.wait_for_timeout(1000)
+        await pg.evaluate("() => { const {G} = window.__im; G.S.nations[G.S.player].money += 50; G.S.speed = 120; G.S.paused = false; }"); await pg.wait_for_timeout(2500)
+        await pg.evaluate("() => { const {G} = window.__im; G.S.paused = true; const mx = G.W.cidx.MEX, us = G.S.player; }")
+        ok = True
+        def check(label, cond, got=''):
+            nonlocal ok; ok = ok and bool(cond); print(('OK  ' if cond else 'FAIL'), label, got)
+        await pg.click('#dock [data-tab=media]'); await pg.wait_for_timeout(300)
+        txt = await pg.evaluate("() => document.querySelector('#drawer').textContent")
+        check('press freedom, themes, campaigns and the information war shown', 'Press freedom' in txt and 'Themes' in txt and 'Campaigns' in txt and 'Information war abroad' in txt, len(txt))
+        await pg.click('#drawer [data-act=dset][data-k=lic][data-v=pressured]'); await pg.wait_for_timeout(120)
+        await pg.click('#drawer [data-act=dset][data-k=state][data-d="1"]'); await pg.wait_for_timeout(120)
+        m = await pg.evaluate("() => { const m = window.__im.G.S.media.nat[window.__im.G.S.player]; return [m.lic, m.state, Math.round(m.free)]; }")
+        check('outlets pressured and state media funded', m[0] == 'pressured' and m[1] >= 1, m)
+        await pg.evaluate("() => { window.__im.G.S.media.nat[window.__im.G.S.player].themes = []; }")
+        await pg.click('#drawer [data-act=dset][data-k=theme][data-v=patriotism]'); await pg.wait_for_timeout(120)
+        await pg.click('#drawer [data-act=dset][data-k=theme][data-v=enemy]'); await pg.wait_for_timeout(120)
+        th = await pg.evaluate("() => window.__im.G.S.media.nat[window.__im.G.S.player].themes")
+        check('two themes chosen', sorted(th) == ['enemy', 'patriotism'], th)
+        opt = await pg.evaluate("() => document.querySelectorAll('#drawer select[data-in=denemy] option')[1].value")
+        await pg.select_option('#drawer select[data-in=denemy]', opt); await pg.wait_for_timeout(150)
+        en = await pg.evaluate("() => window.__im.G.S.media.nat[window.__im.G.S.player].enemy")
+        check('an enemy is named', str(en) == opt, en)
+        await pg.click('#drawer [data-act=dcamp][data-k=war]'); await pg.wait_for_timeout(150)
+        cp = await pg.evaluate("() => { const c = window.__im.G.S.media.nat[window.__im.G.S.player].camp; return c && [c.k, c.target]; }")
+        check('a war campaign runs against the enemy', cp and cp[0] == 'war' and str(cp[1]) == opt, cp)
+        btn = pg.locator('#drawer [data-act=dop][data-k=influence]:not([disabled])').first
+        await btn.click(); await pg.wait_for_timeout(150)
+        ops = await pg.evaluate("() => window.__im.G.S.media.nat[window.__im.G.S.player].ops.length")
+        check('an influence campaign launched abroad', ops >= 1, ops)
+        await pg.evaluate("() => { const d = document.querySelector('#drawer'); d.scrollTop = d.scrollHeight; }"); await pg.wait_for_timeout(100); await pg.screenshot(path=os.path.join(OUT, 'media_tab.png'))
+        check('no page errors', not errs, errs)
+        await b.close(); print('ALL OK' if ok else 'FAILURES')
+asyncio.run(main()); srv.terminate()
