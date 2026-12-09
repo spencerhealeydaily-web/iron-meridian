@@ -902,7 +902,7 @@ export class UI {
     const xs = { leo: 40, luna: 110, venus: 180, mars: 255, belt: 335, europa: 420, ganymede: 480, callisto: 540, titan: 640, enceladus: 720 }; const R = { leo: 22, luna: 11, venus: 15, mars: 14, belt: 18, europa: 9, ganymede: 11, callisto: 10, titan: 12, enceladus: 8 };
     let svg = `<svg viewBox="0 0 800 170" width="100%" role="img" aria-label="Map of the solar system"><line x1="20" y1="85" x2="780" y2="85" stroke="rgba(200,180,120,.25)" stroke-dasharray="4 6"/>`;
     for (const [k, B] of Object.entries(CO.BODIES)) { if (B.dyn) continue; const x = xs[k]; const on = k === b; const open = k === 'leo' ? G.hasT(P, 'orbit1') : CO.canReach(G, P, k);
-      svg += `<g data-act="sbody" data-k="${k}" style="cursor:pointer"><circle cx="${x}" cy="85" r="${R[k] + 10}" fill="transparent"/>${k === 'belt' ? Array.from({ length: 14 }, (_, n) => `<circle cx="${x + Math.cos(n) * 22}" cy="${85 + Math.sin(n * 1.7) * 20}" r="2.5" fill="#8b8173"/>`).join('') : `<circle cx="${x}" cy="85" r="${R[k]}" fill="${({ leo: '#2f6fb0', luna: '#b8b5ad', mars: '#c0532f', europa: '#d9c9a8', titan: '#c99a3e' })[k]}" stroke="${on ? '#ffd24a' : 'none'}" stroke-width="3"/>`}
+      svg += `<g data-act="sbody" data-k="${k}" style="cursor:pointer"><circle cx="${x}" cy="85" r="${R[k] + 10}" fill="transparent"/>${k === 'belt' ? Array.from({ length: 14 }, (_, n) => `<circle cx="${x + Math.cos(n) * 22}" cy="${85 + Math.sin(n * 1.7) * 20}" r="2.5" fill="#8b8173"/>`).join('') : `<circle cx="${x}" cy="85" r="${R[k]}" fill="${({ leo: '#2f6fb0', luna: '#b8b5ad', mars: '#c0532f', europa: '#d9c9a8', titan: '#c99a3e', venus: '#e8cf8e', ganymede: '#a9a39a', callisto: '#6f665e', enceladus: '#e9f2f6' })[k] || '#999'}" stroke="${on ? '#ffd24a' : 'none'}" stroke-width="3"/>`}
       <text x="${x}" y="${85 + R[k] + 24}" text-anchor="middle" font-size="13" fill="${open ? 'currentColor' : 'rgba(180,180,180,.5)'}">${B.name}</text>`;
       if (k !== 'leo') { const st = CO.sitesOf(G, k); st.forEach((s, n) => { svg += `<circle cx="${x - (st.length - 1) * 4 + n * 8}" cy="${85 - R[k] - 14}" r="3" fill="${col(s.o)}"/>`; }); }
       const fl = K.fleets.filter(f => !f.dest && f.at === k && (f.o === P || allied(G, P, f.o) || atWar(G, P, f.o))); if (fl.length) svg += `<text x="${x}" y="${85 - R[k] - 26}" text-anchor="middle" font-size="12" fill="${fl.some(f => atWar(G, P, f.o)) ? '#e2574c' : '#ffd24a'}">▲ ${fl.length}</text>`;
@@ -922,13 +922,14 @@ export class UI {
     // sites on the chosen body
     if (b !== 'leo') { const st = CO.sitesOf(G, b); const here = K.fleets.find(f => f.o === P && f.at === b && !f.dest); const reach = CO.canReach(G, P, b);
       h += `<div class="sec"><h3>${esc(CO.BODIES[b].name)}</h3>${reach ? '' : `<p class="note">Needs ${esc(TECH_BY_ID[CO.BODIES[b].need].name)} research.</p>`}<div class="sites">`;
-      for (const s of st) { const cw = CO.colonizeProblem(G, P, s.id); const iw = CO.invadeProblem(G, P, s.id); const leo = K.fleets.find(f => f.o === P && f.at === 'leo' && !f.dest);
+      const shown = [...st.filter(s => s.o >= 0), ...st.filter(s => s.o < 0).sort((a, c) => (c.r ? 1 : 0) - (a.r ? 1 : 0)).slice(0, 8)]; const hidden = st.length - shown.length;
+      for (const s of shown) { const cw = CO.colonizeProblem(G, P, s.id); const iw = CO.invadeProblem(G, P, s.id); const leo = K.fleets.find(f => f.o === P && f.at === 'leo' && !f.dest);
         let act = '';
         if (s.o < 0 && reach) act = !cw ? `<button class="mini btn-blue" data-act="scol" data-site="${s.id}">Found an outpost</button>` : leo?.ships.transport ? `<button class="mini" data-act="ssend" data-f="${leo.id}" data-k="${b}" data-w="transport" data-o="colonize" data-site="${s.id}" title="${CO.travel(G, P, 'leo', b)} days">Send a transport to settle</button>` : `<small class="note">${esc(cw)}</small>`;
         else if (s.o === P) act = `<button class="mini" data-act="sfort" data-site="${s.id}" ${s.odef >= 3 ? 'disabled' : ''}>Orbital defenses ($${CO.ODEF_COST}B)</button>`;
         else if (s.o >= 0) act = !iw || (!atWar(G, P, s.o) && here?.ships.lander) ? `<button class="mini btn-red" data-act="sinv" data-site="${s.id}">Land troops</button>` : leo?.ships.lander && reach ? `<button class="mini" data-act="ssend" data-f="${leo.id}" data-k="${b}" data-w="war" data-o="invade" data-site="${s.id}">Send the war fleet</button>` : `<small class="note">${esc(iw || '')}</small>`;
         h += `<div class="site" style="border-left:4px solid ${col(s.o)}"><b>${esc(s.name)}</b><small class="note">${esc(CO.RES[s.r])} · ${s.o < 0 ? 'unclaimed' : `${esc(nm(G, s.o))} · ${CO.LEVELS[s.lvl].toLowerCase()} · ${Math.round(s.pop)}k · defense ${Math.round(s.def + s.odef * 20 + s.lvl * 8)}`}</small>${act}</div>`; }
-      h += '</div></div>'; }
+      h += `</div>${hidden > 0 ? `<p class="note">${hidden} more unclaimed regions: see the ${esc(CO.BODIES[b].name)} map in the Frontier (planet button, top right).</p>` : ''}</div>`; }
     // strikes on Earth from orbit
     if (G.hasT(P, 'kinetic')) { const foes = enemiesOf(G, P); const targets = []; for (const e of foes) { const ps = W.coreProvs[e].filter(p => S.prov.o[p] === e).map(p => [p, S.armies.filter(a => a.loc === p && a.o === e).reduce((t, a) => t + a.u.length, 0) + (p === S.nations[e].cap ? 3 : 0)]).sort((a, c) => c[1] - a[1]).slice(0, 3); targets.push(...ps.map(([p]) => p)); }
       const why = targets.length ? CO.orbitalProblem(G, P, targets[0]) : 'Only against a country you are at war with';
@@ -1403,7 +1404,7 @@ export class UI {
   sizeLabel(units) { const cls = units.map(u => UNITS[u.t].cls); if (cls.length && cls.every(c => c === 'air')) return `${fmtK(aircraftOf(units))} aircraft`; if (cls.length && cls.every(c => c === 'naval')) return `${shipsOf(units)} ships, ${fmtK(personnel(units))} crew`; return `${fmtK(personnel(units))} troops`; }
   helpHTML() { return handbookHTML(this._hbq || '', this._hbOpen || null); }
   natName() { return this.G.W.countries[this.G.W.codes[this.P]].name; }
-  tour() { this.close(); this.openTab(null); (this._tour ||= new Tour(this)).start(); }
+  tour() { if (this.front?.on) this.front.toggle(false); this.close(); this.openTab(null); (this._tour ||= new Tour(this)).start(); }
   tourCapital() { this.close(); this.openTab(null); const c = this.G.S.nations[this.P].cap; this.map.focus(c, 3); this.map.sel = c; this.map.dirty = true; }
   tourArmy() { this.openTab(null); const a = this.G.S.armies.filter(a => a.o === this.P && a.loc < this.G.W.P).sort((x, y) => y.u.length - x.u.length)[0]; this.close(); if (a) this.map.focus(a.loc, 3); }
   offerTour() {
