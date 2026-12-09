@@ -10,6 +10,8 @@ import { techFx } from './data.js';
 import { LEADERS } from './personality.js';
 import { crimeStab } from './crime.js';
 import { migrationStab } from './migration.js';
+import { societyStab, protestDamp } from './society.js';
+import { wearSupport, meddleShift } from './media.js';
 import { stabBonus, protestMult, wearMult, holdsElections, regimeOf, coupRisk, gov, publicApproval } from './government.js';
 import { winterStab } from './nuclear.js';
 import { devEffects } from './devpath.js';
@@ -38,7 +40,7 @@ export function stabParts(G, i, ctx = {}) {
     ['Refugees', refugeeStrain(G, i).stab], ['World events', eventStab(G, i)],
     ['Default', n.defaulted > S.t ? -10 : 0], ['IMF austerity', n.imf?.until > S.t ? -4 : 0],
     ['Resource economy', devEffects(G, i, { wars: 0, trades: 0, coastal: 0 }).stab],
-    ['Government', stabBonus(G, i)], ['Crime and drugs', crimeStab(G, i)], ['Migration', migrationStab(G, i)], // legitimacy, and how well the Interior ministry runs things
+    ['Government', stabBonus(G, i)], ['Crime and drugs', crimeStab(G, i)], ['Migration', migrationStab(G, i)], ['Laws and society', societyStab(G, i)], // legitimacy, and how well the Interior ministry runs things
   ].filter(([, v]) => v);
   return { parts, target: Math.max(5, Math.min(100, parts.reduce((t, [, v]) => t + v, 0))) };
 }
@@ -49,10 +51,10 @@ export function homeFront(G, i, wars) {
   const core = W.coreProvs[i]; const occ = core.length ? core.filter(p => S.prov.o[p] !== i).length / core.length : 0;
   const lost = n._lostToday || 0; n._lostToday = 0;
   n._lostWeek = (n._lostWeek || 0) + lost;
-  if (wars) n.ww = Math.min(100, (n.ww || 0) + (0.12 + lost * 0.08 + occ * 0.6) * wearMult(G, i));
+  if (wars) n.ww = Math.min(100, (n.ww || 0) + (0.12 + lost * 0.08 + occ * 0.6) * wearMult(G, i) * wearSupport(G, i)); // a war the public doesn't back wears faster
   else n.ww = Math.max(0, (n.ww || 0) - 0.6);
   // protests in the biggest cities when stability is low
-  if (n.stab < 35 && G.rnd() < (35 - n.stab) / 60 * protestMult(G, i)) {
+  if (n.stab < 35 && G.rnd() < (35 - n.stab) / 60 * protestMult(G, i) * protestDamp(G, i)) {
     const cand = core.filter(p => S.prov.o[p] === i && !protestIn(S, p)).sort((a, b) => S.prov.pop[b] - S.prov.pop[a]).slice(0, 6);
     if (cand.length) {
       const p = cand[Math.floor(G.rnd() * cand.length)]; const riot = n.stab < 20;
@@ -63,6 +65,12 @@ export function homeFront(G, i, wars) {
     }
   }
   for (const p of core) { const x = protestIn(S, p); if (x?.riot) S.prov.gdp[p] *= 0.995; }
+}
+// a movement or crisis brings people onto the streets in one of the nation's biggest cities
+export function startProtest(G, i, riot) {
+  const { S, W } = G; const cand = W.coreProvs[i].filter(p => S.prov.o[p] === i && !protestIn(S, p)).sort((a, b) => S.prov.pop[b] - S.prov.pop[a]).slice(0, 5); if (!cand.length) return;
+  const p = cand[Math.floor(G.rnd() * cand.length)]; prot(S)[p] = { until: S.t + 24 * (riot ? 10 : 6), riot: !!riot };
+  if (i === S.player) { addLog(S, 'war', `${riot ? 'Riots' : 'Protests'} in ${W.provinces[p].n}.`, { p }); emitFn?.(G, { type: 'protest', p, riot }); }
 }
 // output factor for a province with protests
 export const protestFactor = (S, p) => { const x = protestIn(S, p); return x ? (x.riot ? 0.5 : 0.7) : 1; };
@@ -79,7 +87,7 @@ export function approval(G, i) {
 export function weeklyHomeFront(G) {
   const { S, W } = G; const P = S.player; const n = S.nations[P];
   if (n.alive && holdsElections(G, P) && n.lead?.elect != null && S.t >= n.lead.elect) {
-    n.lead.elect = S.t + 24 * 1461; const a = approval(G, P); const won = G.rnd() < a;
+    n.lead.elect = S.t + 24 * 1461; const a = Math.max(0.03, Math.min(0.97, approval(G, P) + meddleShift(G, P))); const won = G.rnd() < a;
     if (won) { n.mandate = S.t + 24 * 180; addLog(S, 'diplo', `Election: your government wins re-election (${Math.round(a * 100)}% approval going in). A fresh mandate steadies the country.`); }
     else { n.stab = Math.max(0, n.stab - 15); n.lameDuck = S.t + 24 * 180; addLog(S, 'war', `Election: your government lost its majority (${Math.round(a * 100)}% approval). A hostile parliament cuts research and the country is restless for six months.`); }
     addNews(S, { kind: 'politics', a: P, head: won ? `${nm(G, P)} re-elects its government` : `${nm(G, P)}'s government loses its majority`, text: `Approval before the vote: ${Math.round(a * 100)}%.` });

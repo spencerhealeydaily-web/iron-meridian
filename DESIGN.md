@@ -1020,3 +1020,24 @@ their `im-` prefix, so existing saves still load.
   - `residents` removes 1.2% of `res` a week, plus the undocumented;
   - `firstgen` also removes 0.8% of `nat` a week, and in a democracy the courts block it 70% of the time.
 - **Costs of removal:** $15k a removal, capital GDP × (1 − k/pop × 0.6), and research loss. Removed people go to the route origins. Home countries' opinion −15 (−30 for `firstgen`), democracies −4 (−8), stability −4 (−8), and a bloc reshuffle.
+
+## Laws and society (Statecraft Phases 19 and 20)
+
+`game/js/society.js`. `S.soc.nat[i] = { val, religion, state, fund, laws, pending, moves, packed, emergT }`.
+
+- **Values** (`val`, 0–100): religiosity, progressive vs traditional, individualism, trust in institutions, nationalism, tolerance of outsiders. Seeded by region with per-country overrides; they drift about half a point a year from prosperity, education, laws, the media (`mediaDrift`) and migration.
+- **Laws** (`LAWS`, four categories): economy, rights, social and family, security. Each option carries stances (`p` progressive, `l` liberty, `r` religious, `s` state) that `lawFit` scores against the society's values, bloc reactions, and economic effects.
+- **Passage:** democracies vote after 21 days, hybrids after 7 (`odds`: approval, legitimacy, fit, blocs; hybrids get +0.45); autocracies decree. In a democracy the courts strike down rights-curbing laws (`con`) 65% of the time, 15% once packed (`packCourts`: legitimacy −6, media and youth angry).
+- **Effects:** misfit laws cost stability (`societyStab`) and the blocs that disagree; protest and emergency laws damp protests (`protestDamp`); abroad, like-minded nations warm and opposed ones cool; curbing liberty cools the democracies. Emergency powers drain legitimacy faster the longer they last; democratic courts end them after about 90 days.
+- **Religion:** main faith, state religion / neutral / secular, funding (0–2). Shared state religions warm governments to each other.
+- **Movements** (`MOVES`: labour, faith, youth, nation, separatist) grow from bloc grievances; `answerMove` grants (a law change), co-opts (money, halves strength) or suppresses (legitimacy and democracies' opinion, may radicalise).
+
+## Media (Statecraft Phase 21)
+
+`game/js/media.js`. `S.media.nat[i] = { free, state, lic, plat, themes, enemy, camp, bcast, ops, counter, trust, exposed }`.
+
+- **Landscape:** press freedom, outlet licensing (free / pressured / controlled), platforms (open / throttled / banned), state media 0–2. `reach` (0.2–1.2) scales how much messaging lands.
+- **Themes** (two at a time) feed value drift; heavy control erodes trust.
+- **Campaigns** (60 days, ~1.5 days' income): rally for war against the named enemy, calm the country, blame outsiders.
+- **War support** (`warSupport`): 50 base, +22 defending, +12 enemy image, +20 rally campaign, nationalism, minus war weariness (more with a free press). `wearSupport` multiplies war-weariness growth in democracies and hybrids (1.5 − support/100).
+- **Abroad:** broadcasting warms open-platform publics; covert influence ops (−stability, −trust, −youth) and election meddling (`meddleShift` ±0.12 to the incumbent, less with the target's counter-disinformation agency). Exposure 2–10% a week: target opinion −30, democracies −3.

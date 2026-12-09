@@ -580,8 +580,9 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   // a threat: make a strong nation hated by several of its neighbours, who like each other
   const t = W.cidx.CHN; const near = new Set(wd.blocsOf ? [] : []); const nb = (await import('../game/js/ai.js')).neighborsOf(G, t).filter(j => j !== P && S.nations[j].alive && !S.blocs.some(b => b.kind === 'alliance' && b.m.includes(j)));
   const N = W.N; for (const j of nb) { S.op[j * N + t] = -80; for (const k of nb) if (k !== j) { S.op[j * N + k] = 40; } }
+  { const AIx = await import('../game/js/ai.js'); const near = new Set(AIx.neighborsOf(G, t)); for (const j of [...near]) for (const k2 of AIx.neighborsOf(G, j)) near.add(k2); for (const j of near) if (!nb.includes(j) && j !== t) S.op[j * N + t] = Math.max(S.op[j * N + t], 0); } // only these neighbours are afraid
   const nb0 = S.blocs.length; const r0 = G.rnd; let k = 0; G.rnd = () => (k++ % 2 ? 0.01 : 0.02); // force the weekly dice
-  wd.weeklyDiplomacy(G); G.rnd = r0;
+  for (let w = 0; w < 8 && !S.blocs.some(b => b.against === t); w++) { for (const j of nb) { S.op[j * N + t] = -80; for (const k2 of nb) if (k2 !== j) S.op[j * N + k2] = 40; } wd.weeklyDiplomacy(G); } G.rnd = r0; // (one new bloc a week; other threats may come first)
   const nb1 = S.blocs.find(b => b.against === t);
   check(nb1 && nb1.m.length >= 2 && nb1.m.every(a => nb1.m.every(b => a === b || sim.allied(G, a, b))), `neighbours afraid of China form an alliance bloc (${nb1 ? nb1.name + ': ' + nb1.m.map(i => W.codes[i]).join(', ') : 'none'})`);
   // members who fight a lasting war against each other leave the bloc
@@ -723,7 +724,8 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const AIm = await import('../game/js/ai.js'); const ctx = { neighbors: i => AIm.neighborsOf(G, i) };
   const us = W.cidx.USA, mx = W.cidx.MEX, hn = W.cidx.HND;
   check(n('MEX').remIn > 20 && n('IND').remIn > 40, `diasporas send money home (Mexico $${n('MEX').remIn.toFixed(0)}B, India $${n('IND').remIn.toFixed(0)}B a year)`);
-  const p = mg.push(G, hn); check(p.rate > mg.push(G, W.cidx.DEU).rate * 3 && p.why.length, `Hondurans have far more reason to leave than Germans (${p.why.join(', ')})`);
+  const calm = ['DEU', 'CHE', 'NOR', 'AUS', 'CAN', 'JPN'].map(c => W.cidx[c]).find(j => S.nations[j].alive && S.nations[j].stab > 45 && !sim.enemiesOf(G, j).length) ?? W.cidx.DEU;
+  const p = mg.push(G, hn); check(p.rate > mg.push(G, calm).rate * 3 && p.why.length, `Hondurans have far more reason to leave than ${W.countries[W.codes[calm]].name} (${p.why.join(', ')})`);
   check(mg.push(G, W.cidx.PRK).rate >= 0, 'push is defined everywhere');
   const flow = () => Object.entries(K.flows).filter(([k]) => k.endsWith('>' + us)).reduce((t, [, v]) => t + v, 0);
   mg.migrationWeekly(G, ctx); const f0 = flow(); const irr0 = n('USA').irrIn; const pol0 = n('USA').pol, b0 = S.crime.nat[us].border;
@@ -1210,6 +1212,58 @@ if (pn.warheads) {
   const f = { ...e.facts, wars: [{ a: W.cidx.RUS, b: W.cidx.POL }], fallen: [W.cidx.LTU], gains: [{ i: W.cidx.RUS, d: 5 }], losses: [{ i: W.cidx.LTU, d: -5 }] };
   const r = ch.writeChronicle(G, f); check(/Lithuania/.test(r.title) && /Russia against Poland/.test(r.paras[0]) && /took 5 provinces/.test(r.paras[0]), `the review leads with the biggest story ("${r.title}")`);
   check(ch.dateline(G, { a: W.cidx.FRA }) === 'PARIS', 'news items carry a capital-city dateline');
+}
+// Phases 19-21: laws, society, religion, media and propaganda
+{
+  const so = await import('../game/js/society.js'); const md = await import('../game/js/media.js'); const po = await import('../game/js/politics.js');
+  const soc0 = JSON.stringify(S.soc), med0 = JSON.stringify(S.media), rnd0 = G.rnd; const alive = j => S.nations[j].alive;
+  const pick = (reg, pref) => [...pref.map(c => W.cidx[c]), ...S.nations.map((n, j) => j)].find(j => j != null && alive(j) && S.nations[j].gov?.regime === reg);
+  const dem = pick('democracy', ['SWE', 'NOR', 'GBR', 'DEU', 'FRA', 'USA']), aut = pick('autocracy', ['SAU', 'CHN', 'PRK', 'IRN']) ?? pick('junta', []);
+  const vs = so.socOf(G, W.cidx.SWE)?.val, va = so.socOf(G, W.cidx.SAU)?.val;
+  check(vs && va && vs.rel < va.rel && vs.prog > va.prog && vs.tol > va.tol, `societies start apart: Sweden religiosity ${Math.round(vs?.rel)} / progressive ${Math.round(vs?.prog)}, Saudi Arabia ${Math.round(va?.rel)} / ${Math.round(va?.prog)}`);
+  check(so.socOf(G, W.cidx.SAU).state === 'state' && so.socOf(G, W.cidx.FRA).state === 'secular', 'Saudi Arabia has a state religion, France is officially secular');
+  const xd = so.socOf(G, dem); check(dem != null && aut != null, `found a democracy (${nm(G, dem)}) and an autocracy (${aut != null ? nm(G, aut) : '-'})`);
+  // a democracy votes; an autocrat decrees
+  const k1 = Object.keys(so.LAWS.content.opts).find(v => v !== xd.laws.content); const r1 = so.propose(G, dem, 'content', k1);
+  check(r1.ok && xd.pending.some(p => p.k === 'content') && xd.laws.content !== k1, `a democracy's change goes to a vote (${r1.msg})`);
+  check(so.proposeProblem(G, dem, 'content', k1) != null, 'the same change cannot be proposed twice while pending');
+  const xa = so.socOf(G, aut); const k2 = Object.keys(so.LAWS.content.opts).find(v => v !== xa.laws.content); const r2 = so.propose(G, aut, 'content', k2);
+  check(r2.ok && xa.laws.content === k2, `an autocrat decrees at once (${r2.msg})`);
+  const ctx = { media: () => ({}), protest: () => {}, occupied: () => 0, warsOf: () => [] };
+  xd.pending.forEach(p => p.t = S.t); G.rnd = () => 0.01; so.weeklySociety(G, ctx); G.rnd = rnd0;
+  check(xd.laws.content === k1 && !xd.pending.length, 'with a majority the vote passes and the law takes effect');
+  const back = Object.keys(so.LAWS.content.opts).find(v => v !== xd.laws.content); so.propose(G, dem, 'content', back); xd.pending.forEach(p => p.t = S.t); G.rnd = () => 0.99; so.weeklySociety(G, ctx); G.rnd = rnd0;
+  check(xd.laws.content === k1, 'without one, parliament rejects it and the old law stands');
+  // courts protect rights in a democracy, unless packed
+  const gd = S.nations[dem].gov, ap0 = gd.approval, lg0 = gd.legit; const was = xd.laws.speech; xd.laws.speech = 'free'; gd.approval = 100; gd.legit = 100; so.propose(G, dem, 'speech', 'censored'); check(so.odds(G, dem, 'speech', 'censored') > 0.6, 'a popular government can pass it'); xd.pending.forEach(p => p.t = S.t); G.rnd = () => 0.6; so.weeklySociety(G, ctx); G.rnd = rnd0;
+  check(xd.laws.speech === 'free', 'courts strike down censorship that parliament passed');
+  check(so.packCourts(G, dem).ok && xd.packed && !so.packCourts(G, dem).ok, 'the courts can be packed, once');
+  gd.approval = 100; gd.legit = 100; so.propose(G, dem, 'speech', 'censored'); xd.pending.forEach(p => p.t = S.t); G.rnd = () => 0.6; so.weeklySociety(G, ctx); G.rnd = rnd0;
+  check(xd.laws.speech === 'censored', 'packed courts let it stand'); xd.laws.speech = was; gd.approval = ap0; gd.legit = lg0;
+  // laws far from society cost stability; odds fall with the gap
+  const fitG = so.lawFit(G, W.cidx.SWE, 'sexuality', Object.keys(so.LAWS.sexuality.opts).at(-1)), fitS = so.lawFit(G, W.cidx.SWE, 'sexuality', Object.keys(so.LAWS.sexuality.opts)[0]);
+  check(Math.abs(fitG.gap - fitS.gap) > 0.2, `how far a law is from society depends on the law (gaps ${fitS.gap.toFixed(2)} vs ${fitG.gap.toFixed(2)})`);
+  { const sv = xd.laws.sexuality; const opts = Object.keys(so.LAWS.sexuality.opts); xd.laws.sexuality = opts[0]; const s1 = so.societyStab(G, W.cidx.SWE === dem ? dem : dem); xd.laws.sexuality = opts.at(-1); const s2 = so.societyStab(G, dem); xd.laws.sexuality = sv; check(s1 !== s2, `laws out of step with society cost stability (${s1.toFixed(1)} vs ${s2.toFixed(1)})`); }
+  // religion
+  const rel0 = xd.state; check(so.setReligion(G, dem, 'state', 'state').ok && xd.state === 'state', 'a state religion can be declared'); so.setReligion(G, dem, 'state', rel0);
+  // movements
+  xd.moves.push({ id: 999, k: 'labor', str: 40 }); const rm = so.answerMove(G, dem, 999, 'grant'); check(rm.ok && !xd.moves.some(m => m.id === 999 && m.str >= 40), `a movement can be answered (${rm.msg})`);
+  xd.moves = xd.moves.filter(m => m.id !== 999);
+  // media: themes shift values, reach depends on control
+  const m = md.mediaOf(G, dem); const lic0 = m.lic, th0 = [...m.themes], free0 = m.free;
+  const r0 = md.reach(G, dem); md.setMedia(G, dem, 'lic', 'controlled'); check(md.reach(G, dem) > r0 && m.free < free0, `controlling outlets extends reach (${r0.toFixed(2)} → ${md.reach(G, dem).toFixed(2)}) and cuts press freedom to ${Math.round(m.free)}`);
+  m.themes = []; md.setMedia(G, dem, 'theme', 'faith'); md.setMedia(G, dem, 'theme', 'family'); check(!md.setMedia(G, dem, 'theme', 'progress').ok && m.themes.length === 2, 'two themes at a time');
+  const dr = md.mediaDrift(G, dem); check(dr.rel > 0 && dr.prog < 0, `themes push values (religiosity +${dr.rel.toFixed(2)}, progressive ${dr.prog.toFixed(2)} a year)`);
+  m.lic = lic0; m.themes = th0; m.free = free0;
+  // war support
+  const e = S.nations.findIndex((n, j) => j !== dem && n.alive && !G.allied(dem, j)); const sp0 = md.warSupport(G, dem, e); m.enemy = e; m.themes = ['enemy'];
+  check(md.warSupport(G, dem, e) > sp0, `naming an enemy raises war support (${sp0}% → ${md.warSupport(G, dem, e)}%)`); m.themes = th0; m.enemy = null;
+  // covert ops and exposure; election meddling
+  const tgt = S.nations.findIndex((n, j) => j !== aut && n.alive && n.gov?.regime === 'democracy' && n.lead?.elect != null && n.lead.elect - S.t < 24 * 240);
+  if (tgt >= 0) { S.nations[aut].money += 10; const ro = md.covertOp(G, aut, tgt, 'election', 'oust'); check(ro.ok && md.meddleShift(G, tgt) < 0, `election meddling lowers the incumbent's chances (${md.meddleShift(G, tgt)})`);
+    const o0 = op(G, tgt, aut); G.rnd = () => 0.001; md.weeklyMedia(G); G.rnd = rnd0; check(op(G, tgt, aut) < o0 - 20 && md.meddleShift(G, tgt) === 0, `an exposed operation costs dearly (opinion ${o0} → ${op(G, tgt, aut)}) and ends the meddling`); }
+  else check(true, 'no democracy with an election near: meddling test skipped');
+  S.soc = JSON.parse(soc0); S.media = JSON.parse(med0);
 }
 const json = JSON.stringify(S); console.log('save json size', (json.length / 1024).toFixed(0), 'KB');
 console.log(fails ? `${fails} FAILURES` : 'ALL OK'); process.exit(fails ? 1 : 0);

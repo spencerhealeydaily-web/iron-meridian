@@ -63,7 +63,8 @@ export function weeklyPolitics(G) {
       n.lead.elect = S.t + 24 * 1461;
       const atWar = wars.length > 0; const growth = (S.lastDaily?.[i]?.gdp || 0) > 0;
       const mood = n.stab / 100 + (atWar && lost > 0.1 ? -0.35 : atWar ? 0.1 : 0) + (growth ? 0.05 : 0); // incumbents survive on stability and a good war
-      if (G.rnd() < mood) { addNews(S, { kind: 'politics', a: i, head: `${nm(G, i)} re-elects its government`, text: `Voters in ${nm(G, i)} returned the ${LEADERS[n.lead.type].name.toLowerCase()} government for another term.` }); continue; }
+      const meddled = n.meddle && n.meddle.until > S.t ? (n.meddle.want === 'keep' ? 0.12 : -0.12) * (1 - 0.3 * (S.media?.nat[i]?.counter || 0)) : 0; // foreign interference (media.js)
+      if (G.rnd() < mood + meddled) { addNews(S, { kind: 'politics', a: i, head: `${nm(G, i)} re-elects its government`, text: `Voters in ${nm(G, i)} returned the ${LEADERS[n.lead.type].name.toLowerCase()} government for another term.` }); continue; }
       const opp = atWar && lost > 0.1 ? 'dove' : n.lead.type === 'dove' ? (G.rnd() < 0.5 ? 'opportunist' : 'hawk') : n.lead.type === 'hawk' ? 'dove' : ['dove', 'opportunist', 'isolationist', 'hawk'][Math.floor(G.rnd() * 4)];
       if (!change(G, i, opp, `${nm(G, i)} voted out its government in national elections.`)) addNews(S, { kind: 'politics', a: i, head: `New government in ${nm(G, i)}`, text: `Elections in ${nm(G, i)} brought a new government with the same outlook.` });
     }

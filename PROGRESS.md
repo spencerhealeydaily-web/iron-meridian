@@ -1891,3 +1891,16 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - **Tokens:** a white plate and a black emblem for everyone; the rim colour says whose it is
   (blue yours, green allies, red enemies, grey others).
 - **Handbook** updated.
+
+## 2026-12-08: Session 68, v0.69 Statecraft Phases 19-21 (laws, society and religion, media)
+
+- **Laws and society tab** (`society.js`):
+  - a law book in four categories (economy, rights, social and family, security), each law scored against the society's values;
+  - democracies vote (21 days), hybrids vote (7 days), autocrats decree; courts strike down rights-curbing laws unless packed;
+  - six value axes per country seeded from real differences, drifting yearly;
+  - religion: state, neutral or secular, and funding;
+  - social movements answered by granting, co-opting or suppressing;
+  - emergency powers with a growing legitimacy cost.
+- **Media tab** (`media.js`): press licensing, platforms, state media, two themes at a time, a named enemy, 60-day campaigns, war support per war (feeds war weariness in democracies), foreign broadcasting, covert influence and election meddling with exposure, a counter-disinformation agency.
+- **Wiring:** stability gains a "Laws and society" part; protests damped by protest law and emergency powers; foreign meddling shifts elections (player and AI); the daily brief reports votes, rulings and exposures.
+- **Tests:** a society/media sim block (votes pass and fail, courts and packing, themes, war support, meddling and exposure); UI tests `laws.py` and `media.py`.

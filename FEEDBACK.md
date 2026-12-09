@@ -72,3 +72,9 @@ A Germany run through a large refugee wave (start a war next door, or let Turkey
 - Does the mood shift feel earned?
 - Do the transit deal and resettlement choices matter?
 - Are a Mexican or Indian diaspora's remittances noticeable?
+
+## Playtest suggested: Statecraft Phases 19-21 (laws, society, media)
+- As the US, propose a speech or surveillance law: do the vote odds and the court ruling feel fair? Try again after packing the courts.
+- As Saudi Arabia, liberalise dress codes by decree: does the clergy backlash and the warming abroad feel right?
+- The roadmap checkpoint: as the US, raise support for a war with Iran from about 30% to 60% with media alone (enemy image, rally campaign, controlled outlets). What did it cost in press freedom and trust?
+- Run a covert influence campaign against a rival for a few months: is the exposure risk about right?

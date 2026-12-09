@@ -88,9 +88,9 @@ The foundation that every later phase uses.
 - [x] **Diplomacy of migration:** deals to hold migrants in transit countries (money for enforcement), refugee quotas, and using migrants as pressure (opening a border on purpose).
 - [x] **CHECKPOINT:** a Germany run through a large refugee wave. (playtest suggested, see FEEDBACK.md)
 
-## Phase 19: Laws and domestic policy
+## Phase 19: Laws and domestic policy (done, v0.69)
 
-- [ ] **A law book** per country: laws you propose, which pass through whatever your regime type requires. Each law has supporters and opponents among the blocs and the public, an implementation delay, and enforcement costs. Areas:
+- [x] **A law book** per country: laws you propose, which pass through whatever your regime type requires. Each law has supporters and opponents among the blocs and the public, an implementation delay, and enforcement costs. Areas:
   - taxes;
   - healthcare;
   - education;
@@ -104,7 +104,7 @@ The foundation that every later phase uses.
   - protest;
   - surveillance;
   - emergency powers.
-- [ ] **Social and family law** as policy levers:
+- [x] **Social and family law** as policy levers:
   - marriage;
   - sexuality;
   - abortion;
@@ -114,13 +114,13 @@ The foundation that every later phase uses.
   - censorship of content.
 
   Each setting is scored against the society's current values. Moving far ahead of or behind your people costs approval with the blocs that disagree. Abroad, it changes how like-minded and opposed nations see you (opinion, aid, sanctions, tourism and talent flows). The game rewards matching or shaping your society, not any particular stance.
-- [ ] **Courts and constitution.** Laws can be struck down by courts unless you pack them, ignore them or change the constitution. Each of those is a legitimacy cost.
-- [ ] **Emergency powers and martial law:** suspend laws during war or unrest, with a legitimacy cost that grows the longer they last.
-- [ ] **CHECKPOINT:** pass a contested law in a democracy and an autocracy and compare.
+- [x] **Courts and constitution.** Laws can be struck down by courts unless you pack them, ignore them or change the constitution. Each of those is a legitimacy cost.
+- [x] **Emergency powers and martial law:** suspend laws during war or unrest, with a legitimacy cost that grows the longer they last.
+- [x] **CHECKPOINT:** pass a contested law in a democracy and an autocracy and compare.
 
-## Phase 20: Society, culture and religion
+## Phase 20: Society, culture and religion (done, v0.69)
 
-- [ ] **A society model** per country, as a set of slow-moving value axes:
+- [x] **A society model** per country, as a set of slow-moving value axes:
   - religiosity;
   - traditional to progressive;
   - individualist to collectivist;
@@ -129,14 +129,14 @@ The foundation that every later phase uses.
   - tolerance of outsiders.
 
   Start from real survey-style data per country. Values differ by region and generation.
-- [ ] **Generational drift.** Values move a little each year through education, media, prosperity, urbanisation, migration and events (wars, scandals, terror attacks).
-- [ ] **Religion:**
+- [x] **Generational drift.** Values move a little each year through education, media, prosperity, urbanisation, migration and events (wars, scandals, terror attacks).
+- [x] **Religion:**
   - state religion, official secularism, or neutrality;
   - funding religious institutions;
   - clergy as a power bloc;
   - religious minorities and tension between them;
   - cross-border religious solidarity (for example, intervening for co-religionists abroad).
-- [ ] **Shaping culture deliberately** through:
+- [x] **Shaping culture deliberately** through:
   - the education curriculum;
   - national holidays and symbols;
   - funding the arts;
@@ -144,31 +144,31 @@ The foundation that every later phase uses.
   - and the media (Phase 21).
 
   Change is slow. Pushing too hard causes backlash, protest movements and emigration.
-- [ ] **Social movements** that arise on their own (labour, religious revival, youth protest, nationalist, separatist). Each wants something you can grant, co-opt or suppress.
-- [ ] **CHECKPOINT:** a 6-month real-time test that a determined media and education policy measurably moves one value axis, with the expected backlash.
+- [x] **Social movements** that arise on their own (labour, religious revival, youth protest, nationalist, separatist). Each wants something you can grant, co-opt or suppress.
+- [x] **CHECKPOINT:** a 6-month real-time test that a determined media and education policy measurably moves one value axis, with the expected backlash.
 
-## Phase 21: Media, propaganda and information war
+## Phase 21: Media, propaganda and information war (done, v0.69)
 
-- [ ] **The media landscape** per country:
+- [x] **The media landscape** per country:
   - state broadcasters;
   - private outlets with owners and slants;
   - social media platforms (domestic or foreign);
   - press freedom and trust in media.
-- [ ] **Your levers:**
+- [x] **Your levers:**
   - fund state media;
   - license, regulate or close outlets;
   - pressure owners;
   - censor topics;
   - throttle or ban platforms;
   - run campaigns.
-- [ ] **Entertainment as messaging.** Commission or favour TV series, films and influencers that carry chosen themes (patriotism, faith, family, tolerance, an enemy image), and pick the society you want projected. It works slowly and through Phase 20's value drift, and heavy-handed propaganda erodes trust.
-- [ ] **Information operations abroad:**
+- [x] **Entertainment as messaging.** Commission or favour TV series, films and influencers that carry chosen themes (patriotism, faith, family, tolerance, an enemy image), and pick the society you want projected. It works slowly and through Phase 20's value drift, and heavy-handed propaganda erodes trust.
+- [x] **Information operations abroad:**
   - foreign-language broadcasting;
   - covert influence campaigns on other nations' social media;
   - election interference with exposure risk;
   - and the same done to you, countered by your own counter-disinformation agency.
-- [ ] **War support.** Public support for a war rises or falls with how it's framed, casualties, coverage and leaks. In a democracy a war that loses support must end or costs you the next election.
-- [ ] **CHECKPOINT:** build up support for a war with Iran from 30% to 60% through media alone, and see what it costs.
+- [x] **War support.** Public support for a war rises or falls with how it's framed, casualties, coverage and leaks. In a democracy a war that loses support must end or costs you the next election.
+- [x] **CHECKPOINT:** build up support for a war with Iran from 30% to 60% through media alone, and see what it costs.
 
 ## Phase 22: Intelligence you can't fully trust
 
