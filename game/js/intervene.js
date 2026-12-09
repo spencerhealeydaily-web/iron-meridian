@@ -209,7 +209,7 @@ function weeklyFailed(G) {
     if (!K.failed[i] && n._lowStab >= 8) { K.failed[i] = { since: S.t, by: K.broke[i] ?? null }; addNews(S, { kind: 'politics', a: i, head: `${nm(G, i)} is a failed state`, text: `The government no longer controls most of the country. Warlords, smugglers and armed groups fill the gap.${K.broke[i] != null ? ` Many blame ${nm(G, K.broke[i])}.` : ''}` }); }
     const f = K.failed[i]; if (!f) continue;
     if (n.stab > 30) { delete K.failed[i]; addNews(S, { kind: 'politics', a: i, head: `${nm(G, i)} recovers`, text: 'The state is back in control of most of its territory.' }); continue; }
-    const c = S.crime?.nat?.[i]; if (c) c.corr = Math.min(0.9, (c.corr || 0) + 0.003); // warlords and smugglers
+    // warlords and smugglers: crime.js raises corruption in failed states (corrAdj)
     if (f.by != null && S.nations[f.by].alive && G.rnd() < 0.25) for (const j of G.neighbors?.(i) || []) if (j !== f.by) G.addOp(j, f.by, -1); // the region remembers
   }
 }

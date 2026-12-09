@@ -29,7 +29,7 @@ async def main():
         st = await J("() => [window.__calls, (window.__im.G.S.strat?.log || []).length, Math.max(...window.__prompts)]")
         check('a review runs on its own once the clock moves', st[0] >= 1 and st[1] >= 1 and st[2] < 60000, st)
         await J("() => { window.__im.G.S.paused = true; }")
-        await pg.click('#dock [data-tab=diplo]'); await pg.wait_for_timeout(300)
+        await pg.click('[data-tab=diplo]'); await pg.wait_for_timeout(300)
         txt = await J("() => document.querySelector('#drawer').textContent")
         check('the AI leaders panel: status, budget and recent decisions', 'AI leaders' in txt and 'Reviews today' in txt and 'Recent decisions' in txt and 'Gemini' in txt, len(txt))
         await pg.click('#drawer [data-act=aion]'); await pg.wait_for_timeout(150)

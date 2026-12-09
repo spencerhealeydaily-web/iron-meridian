@@ -16,7 +16,7 @@ async def main():
         ok = True
         def check(label, cond, got=''):
             nonlocal ok; ok = ok and bool(cond); print(('OK  ' if cond else 'FAIL'), label, got)
-        await pg.click('#dock [data-tab=borders]'); await pg.wait_for_timeout(300)
+        await pg.click('[data-tab=borders]'); await pg.wait_for_timeout(300)
         txt = await pg.evaluate("() => document.querySelector('#drawer').textContent")
         check('arrivals, integration and diaspora shown', 'Arriving' in txt and 'Integration' in txt and 'Diaspora' in txt, len(txt))
         await pg.click('#drawer [data-act=mpol][data-k=asy][data-v=restrictive]'); await pg.wait_for_timeout(120)

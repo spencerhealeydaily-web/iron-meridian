@@ -28,7 +28,9 @@ export const claudeState = () => state;
 // for the AI leaders' strategic reviews (strategist.js); null when no model is available
 export function aiAsk() { return sample ? (prompt, opts = {}) => sample.json(prompt, { cache: false, ...opts }) : null; }
 // on the website the model is the site's (Gemini by default); inside Claude it would spend the player's own Claude usage
-export const aiIsSite = () => !!(typeof window !== 'undefined' && window.claude?.site);
+export const aiIsSite = () => !!(typeof window !== 'undefined' && (window.claude?.site || window.__warWeb?.on));
+// on the website but signed out (or the server has no AI key): say so instead of pointing to the website
+export const siteAiState = () => { const w = typeof window !== 'undefined' ? window.__warWeb : null; return !w?.on ? null : !w.signedIn ? 'signed-out' : !w.ai ? 'no-key' : 'ready'; };
 
 const ACTIONS = ['none', 'declare_war', 'cancel_treaties', 'sanction', 'offer_trade', 'offer_nap', 'offer_alliance', 'offer_access', 'offer_peace', 'gift_money', 'demand_money'];
 

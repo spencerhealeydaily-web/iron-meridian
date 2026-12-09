@@ -25,7 +25,7 @@ async def main():
         J = lambda js: pg.evaluate(js)
         uses = await J("() => window.__uses")
         check('no request for Claude access at start', 'sample' not in uses, uses)
-        await pg.click('#dock [data-tab=diplo]'); await pg.wait_for_timeout(300)
+        await pg.click('[data-tab=diplo]'); await pg.wait_for_timeout(300)
         txt = await J("() => document.querySelector('#drawer').textContent")
         href = await J("() => document.querySelector('#drawer a[href*=\"pages.dev\"]')?.href || ''")
         check('the panel points to the website for the Gemini-powered leaders', 'Gemini' in txt and 'pages.dev' in href, href)

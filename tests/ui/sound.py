@@ -11,7 +11,7 @@ async def main():
         await pg.add_init_script("window.__acCount = 0; const _AC = window.AudioContext; window.AudioContext = class extends _AC { constructor(...a) { super(...a); window.__acCount++; } };")
         await pg.goto('http://localhost:8765/'); await pg.wait_for_selector('[data-act=start]', timeout=60000)
         await pg.click('[data-c=USA]'); await pg.click('[data-act=start]'); await pg.wait_for_timeout(800)
-        await pg.click('#dock [data-tab=nation]') if await pg.locator('#dock [data-tab=nation]').count() else None
+        await pg.click('[data-tab=nation]') if await pg.locator('[data-tab=nation]').count() else None
         before = await pg.evaluate("() => window.__acCount")
         await pg.click('text=Menu'); await pg.wait_for_timeout(200)
         await pg.click('[data-m=snd]'); await pg.wait_for_timeout(200)

@@ -13,7 +13,7 @@ async def main():
         await pg.click('[data-c=USA]'); await pg.click('[data-act=start]'); await pg.wait_for_timeout(1000)
         await pg.evaluate("async () => { const {G} = window.__im; const sim = await import('./js/sim.js'); sim.advance(G, 24 * 35); }")
         await pg.evaluate("() => { const m = document.querySelector('#modal'); if (m) m.className = 'hidden'; }")
-        await pg.click('#dock [data-tab=stats]'); await pg.wait_for_timeout(300)
+        await pg.click('[data-tab=stats]'); await pg.wait_for_timeout(300)
         tiles = await pg.evaluate("() => [...document.querySelectorAll('#drawer .tile')].map(t => t.innerText.replace(/\\n/g, ' '))")
         lines = await pg.evaluate("() => document.querySelectorAll('#sgraph .sln').length")
         box = await pg.locator('#sgraph').bounding_box()

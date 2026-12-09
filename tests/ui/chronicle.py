@@ -13,7 +13,7 @@ async def main():
         await pg.click('[data-c=USA]'); await pg.click('[data-act=start]'); await pg.wait_for_timeout(1000)
         await pg.evaluate("async () => { const {G} = window.__im; const sim = await import('./js/sim.js'); sim.advance(G, 24 * 62); }")
         await pg.evaluate("() => { const m = document.querySelector('#modal'); if (m) m.className = 'hidden'; }")
-        await pg.click('#dock [data-tab=news]'); await pg.wait_for_timeout(300)
+        await pg.click('[data-tab=news]'); await pg.wait_for_timeout(300)
         head = await pg.evaluate("() => document.querySelector('#drawer .chron .chh')?.textContent")
         month = await pg.evaluate("() => document.querySelector('#drawer .chm span')?.textContent")
         paras = await pg.evaluate("() => document.querySelectorAll('#drawer .chron .chp').length")

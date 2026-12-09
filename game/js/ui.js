@@ -7,7 +7,7 @@ import {
   nukeDelivery, mdLevel, dailyIncome, hasT, nm, pn, fmtB, fmtPop, maxHP, TREATY_NAME, missing, findPath,
 } from './sim.js';
 import { neighborsOf } from './ai.js';
-import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing, escalationPlans, chronicleClaude, chronicleAuto, headlineToItem , aiAsk, aiIsSite, enableClaude, disableClaude } from './claude.js';
+import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing, escalationPlans, chronicleClaude, chronicleAuto, headlineToItem , aiAsk, aiIsSite, siteAiState, enableClaude, disableClaude } from './claude.js';
 import { chronicles, dateline } from './chronicle.js';
 import { SCENARIO_DEFAULT, TENSION, AGGR, scenarioLabel } from './scenario.js';
 import { METRICS, nationStats, ranking, history, growth } from './stats.js';
@@ -87,7 +87,9 @@ const ICONS = {
   media: '<path d="M3 6h14v10H3zM17 9l4-2v8l-4-2M7 20h6M10 16v4"/>',
   gov: '<path d="M3 21h18M5 21V10m14 11V10M9 21V10m6 11V10M3 10l9-6 9 6z"/>',
 };
-const TABS = [['brief', 'Daily brief'], ['nation', 'Nation'], ['gov', 'Government'], ['crime', 'Crime and drugs'], ['borders', 'Borders and migration'], ['laws', 'Laws and society'], ['media', 'Media and propaganda'], ['incidents', 'Incidents and intelligence'], ['interv', 'Interventions abroad'], ['security', 'Terrorism and security'], ['econ', 'Economy and daily life'], ['research', 'Research'], ['diplo', 'Diplomacy'], ['news', 'World news'], ['un', 'United Nations'], ['military', 'Military'], ['nuclear', 'Nuclear'], ['stats', 'Statistics'], ['log', 'Log'], ['help', 'Handbook']];
+const TABS = [['brief', 'Daily brief'], ['nation', 'Nation'], ['gov', 'Government'], ['econ', 'Economy and daily life'], ['laws', 'Laws and society'], ['media', 'Media and propaganda'], ['security', 'Terrorism and security'], ['crime', 'Crime and drugs'], ['borders', 'Borders and migration'], ['research', 'Research'], ['stats', 'Statistics'],
+  ['diplo', 'Diplomacy'], ['news', 'World news'], ['un', 'United Nations'], ['incidents', 'Incidents and intelligence'], ['interv', 'Interventions abroad'], ['military', 'Military'], ['nuclear', 'Nuclear'], ['log', 'Log'], ['help', 'Handbook']];
+const HOME_TABS = new Set(['brief', 'nation', 'gov', 'econ', 'laws', 'media', 'security', 'crime', 'borders', 'research', 'stats']);
 
 // research tree layout: one band per branch, column = depth in the prerequisite chain (computed once)
 let _tl = null;
@@ -141,9 +143,15 @@ const _depth = {}; function techDepth(id) { if (_depth[id] != null) return _dept
 export class UI {
   constructor(G, map, hooks) {
     this.G = G; this.map = map; this.hooks = hooks; this.tab = null; this.view = null; this.dip = null; this.moveMode = false; this.logFilter = 'all'; this.deltas = null; this.busy = false;
-    $('#dock').innerHTML = TABS.map(([k, l]) => `<button data-tab="${k}" title="${l}" aria-label="${l}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span class="badge hidden"></span></button>`).join('');
-    $('#dock').onclick = e => { const b = e.target.closest('button[data-tab]'); if (b) this.openTab(this.tab === b.dataset.tab ? null : b.dataset.tab); };
+    // home affairs on the left, the world on the right; each panel opens beside its buttons
+    const btn = ([k, l]) => `<button data-tab="${k}" title="${l}" aria-label="${l}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span class="badge hidden"></span></button>`;
+    $('#dockL').innerHTML = '<div class="dockh">Home</div>' + TABS.filter(([k]) => HOME_TABS.has(k)).map(btn).join('');
+    $('#dock').innerHTML = '<div class="dockh">World</div>' + TABS.filter(([k]) => !HOME_TABS.has(k)).map(btn).join('');
+    for (const d of ['#dock', '#dockL']) $(d).onclick = e => { const b = e.target.closest('button[data-tab]'); if (b) this.openTab(this.tab === b.dataset.tab ? null : b.dataset.tab); };
     $('#boxBtn').onclick = () => this.setBoxMode(!map.boxMode);
+    { const L = { all: 'Troops: all', foes: 'Troops: ours + enemies', mine: 'Troops: ours' }; const order = ['all', 'foes', 'mine']; try { map.troops = localStorage.getItem('war.troops') || 'all'; } catch { map.troops = 'all'; } if (!L[map.troops]) map.troops = 'all';
+      const show = () => { const b = $('#troopBtn'); b.textContent = L[map.troops]; b.classList.toggle('on', map.troops !== 'all'); b.setAttribute('aria-pressed', map.troops !== 'all'); }; show();
+      $('#troopBtn').onclick = () => { map.troops = order[(order.indexOf(map.troops) + 1) % 3]; try { localStorage.setItem('war.troops', map.troops); } catch { } show(); map.invalidate?.(); this.toast({ all: 'Showing every force we can see.', foes: 'Showing our forces and our enemies\' only.', mine: 'Showing only our forces.' }[map.troops]); }; }
     $('#modes').onclick = e => { const b = e.target.closest('button[data-m]'); if (!b) return; map.mode = b.dataset.m; map.invalidate(); for (const x of $('#modes').children) x.classList.toggle('on', x === b); this.legend(); };
     $('#speed').onclick = e => { const b = e.target.closest('button[data-s]'); if (b) hooks.setSpeed(+b.dataset.s); this.renderTop(); };
     $('#menuBtn').onclick = () => this.menu();
@@ -238,11 +246,11 @@ export class UI {
   }
   renderBadges() {
     const S = this.G.S; const unread = Object.values(S.unread || {}).reduce((a, b) => a + b, 0) + (S.offers || []).length + (S.demands || []).length;
-    { const bb = $('#dock [data-tab=brief] .badge'); const br = S.brief; if (this.tab === 'brief' && br) br.read = true; const un = br && !br.read ? br.items.length : 0; if (bb) { bb.textContent = un; bb.classList.toggle('hidden', !un); } }
-    const b = $('#dock [data-tab=diplo] .badge'); b.textContent = unread; b.classList.toggle('hidden', !unread);
-    const uv = (S.un?.res || []).filter(r => r.status === 'voting' && r.pv == null && (UNK[r.kind].body === 'GA' || (S.un.sc || []).includes(this.P))).length; const ub = $('#dock [data-tab=un] .badge'); if (ub) { ub.textContent = uv; ub.classList.toggle('hidden', !uv); }
-    if (this.tab === 'news') S.newsSeenN = S.newsN || 0; const nn = Math.min(99, (S.news || []).filter(n => n.id > (S.newsSeenN || 0)).length); /* bug bash: counting by length stuck at 0 once the 300-item feed was full */ const nb = $('#dock [data-tab=news] .badge'); if (nb) { nb.textContent = nn; nb.classList.toggle('hidden', nn <= 0); }
-    for (const x of $('#dock').children) x.classList.toggle('on', x.dataset.tab === this.tab);
+    { const bb = $('.dock [data-tab=brief] .badge'); const br = S.brief; if (this.tab === 'brief' && br) br.read = true; const un = br && !br.read ? br.items.length : 0; if (bb) { bb.textContent = un; bb.classList.toggle('hidden', !un); } }
+    const b = $('.dock [data-tab=diplo] .badge'); b.textContent = unread; b.classList.toggle('hidden', !unread);
+    const uv = (S.un?.res || []).filter(r => r.status === 'voting' && r.pv == null && (UNK[r.kind].body === 'GA' || (S.un.sc || []).includes(this.P))).length; const ub = $('.dock [data-tab=un] .badge'); if (ub) { ub.textContent = uv; ub.classList.toggle('hidden', !uv); }
+    if (this.tab === 'news') S.newsSeenN = S.newsN || 0; const nn = Math.min(99, (S.news || []).filter(n => n.id > (S.newsSeenN || 0)).length); /* bug bash: counting by length stuck at 0 once the 300-item feed was full */ const nb = $('.dock [data-tab=news] .badge'); if (nb) { nb.textContent = nn; nb.classList.toggle('hidden', nn <= 0); }
+    for (const x of document.querySelectorAll('.dock [data-tab]')) x.classList.toggle('on', x.dataset.tab === this.tab);
   }
 
   // ---------- map interaction ----------
@@ -678,7 +686,7 @@ export class UI {
   }
 
   // ---------- drawer ----------
-  openTab(t) { this.tab = t; $('#drawer').classList.toggle('hidden', !t); if (t) { $('#drawer').scrollTop = 0; this.renderDrawer(); } this.renderBadges(); }
+  openTab(t) { this.tab = t; $('#drawer').classList.toggle('hidden', !t); const home = !!t && HOME_TABS.has(t); $('#drawer').classList.toggle('home', home); document.body.classList.toggle('homeopen', home); if (t) { $('#drawer').scrollTop = 0; this.renderDrawer(); } this.renderBadges(); }
   openDiplo(i) { this.dip = i; const k = this.G.W.codes[i]; if (this.G.S.unread) delete this.G.S.unread[k]; this.openTab('diplo'); }
   renderDrawer() {
     const el = $('#drawer'); const st = el.scrollTop; const f = { brief: this.briefHTML, gov: this.govHTML, crime: this.crimeHTML, borders: this.bordersHTML, laws: this.lawsHTML, media: this.mediaHTML, incidents: this.incidentsHTML, interv: this.intervHTML, security: this.securityHTML, econ: this.econHTML, nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, news: this.newsHTML, un: this.unHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, stats: this.statsHTML, log: this.logHTML, help: this.helpHTML }[this.tab];
@@ -804,6 +812,7 @@ export class UI {
   aiLeadersHTML() {
     const G = this.G, S = G.S; const st = SG.localStore(); const site = aiIsSite(); const set = SG.settings(st, site); const u = SG.usage(st); const live = !!aiAsk(); const x = SG.status();
     const COVERT = new Set(['spy_network', 'spy_op', 'influence_campaign', 'meddle_election', 'stage_false_flag', 'back_proxy']);
+    const ss = siteAiState(); if (ss === 'signed-out' || ss === 'no-key') return `<div class="sec"><h3>AI leaders</h3><p class="note">${ss === 'signed-out' ? '<b>Sign in</b> (button at the bottom left) to switch on the AI leaders: every government then reviews the news, decides and writes back with Gemini. Until then they follow built-in rules and still write back.' : 'The site has no AI key configured, so leaders follow built-in rules. See DEPLOY.md: add GEMINI_API_KEY in Cloudflare.'}</p></div>`;
     if (!site && claudeState() !== 'ready') return `<div class="sec"><h3>AI leaders</h3><p class="note">Your Gemini key works on the website version of the game, where every government thinks, decides and writes with it: <a href="https://iron-meridian-2jw.pages.dev" target="_blank" rel="noopener">iron-meridian-2jw.pages.dev</a> (sign in to keep your saves there). Pages inside Claude can't reach other websites, so here leaders use the built-in AI and still write back.</p>${claudeState() === 'optional' ? '<div class="actions"><button class="mini" data-act="claudeon">Use Claude here instead (asks for access)</button></div>' : ''}</div>`;
     let h = `<div class="sec"><h3>AI leaders</h3><p class="note">${!live ? 'No AI model is available here, so governments follow built-in rules.' : set.on ? `Every few game days ${set.batch} governments review the world and the news with ${site ? 'the site\'s AI (Gemini)' : 'Claude (your own Claude usage)'} and decide what to do; their choices are checked against the same rules you face. Armies and battles stay with the built-in AI.` : `Off. Governments follow built-in rules.${site ? '' : ' Turning this on here uses your own Claude usage.'}`}</p>`;
     h += `<div class="row"><span>Strategic reviews</span><button class="mini${set.on ? ' btn-blue' : ''}" data-act="aion" ${live ? '' : 'disabled'}>${set.on ? 'On' : 'Off'}</button></div>`;

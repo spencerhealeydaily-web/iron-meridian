@@ -66,7 +66,7 @@ function attack(G, i, g, size, label) {
   n.stab = Math.max(0, n.stab - sev * 1.6); const v = S.soc?.nat[i]?.val; if (v) { v.natl = clamp(v.natl + sev * 0.8); v.tol = clamp(v.tol - sev * 0.8); v.trust = clamp(v.trust + (ct > 0.35 ? 0.5 : -1) * sev); }
   if (gv) { if (ct > 0.3 || gv.regime !== 'democracy') { bumpApproval(gv, ((size === 'small' ? 0 : sev * 1.5))); gv.blocs.security = clamp(gv.blocs.security + sev); } else { bumpApproval(gv, -(sev * 2)); gv.blocs.security = clamp(gv.blocs.security - sev); } }
   if (size !== 'small') { x.push = S.t + DAY * 60; x.pushLaw = { surveil: S.soc?.nat[i]?.laws.surveil, emergency: S.soc?.nat[i]?.laws.emergency }; x.pushSev = sev; }
-  x.last = { t: S.t, by, size, deaths }; K.attacks.push({ t: S.t, i, by, size, deaths, g: g?.id ?? null }); if (K.attacks.length > 60) K.attacks.shift();
+  x.last = { t: S.t, by, size, deaths }; if (size !== 'small') x.shock = { until: S.t + DAY * (size === 'mass' ? 56 : 28), m: size === 'mass' ? 0.05 : 0.015 }; K.attacks.push({ t: S.t, i, by, size, deaths, g: g?.id ?? null }); if (K.attacks.length > 60) K.attacks.shift();
   addNews(S, { kind: 'war', a: i, head: `${size === 'mass' ? 'Massacre' : size === 'major' ? 'Bombing' : 'Attack'} in ${city}: ${deaths} dead`, text: `${g ? `${by}, a ${MOTIVES[g.motive].toLowerCase()} group based in ${nm(G, g.home)}, claimed it.` : label ? 'As reported in the real world.' : 'Police blame domestic extremists.'}` });
   if (mine) addLog(S, 'war', `${SIZES[size]} in ${city}: ${deaths} dead (${by}). ${size === 'small' ? '' : ct > 0.3 ? 'The country rallies behind the government. People will accept tougher laws for a while (Laws and society, Security tabs).' : 'People ask why the security services failed. They want tougher laws.'}`);
   // a turning point: and a moment for real and false accusations
@@ -107,7 +107,7 @@ export function weeklyTerror(G, ctx = {}) {
     const n = S.nations[i]; const x = K.nat[i]; if (!n.alive) continue;
     // domestic extremism
     const v = S.soc?.nat[i]?.val; const mood = S.migr?.nat?.[i]?.mood || 0; const gr = S.econ?.nat?.[i]?.growth ?? 0;
-    const tgt = v ? Math.min(60, Math.max(0, (v.natl - 60) * 0.3 + (45 - v.tol) * 0.3 + mood * 5 + (gr < -0.01 ? 6 : 0) + (45 - v.trust) * 0.15 + (S.econ?.nat?.[i]?.unemp > 10 ? 5 : 0))) : 5;
+    const ec = S.econ?.nat?.[i]; const tgt = v ? Math.min(60, Math.max(0, (v.natl - 60) * 0.3 + (45 - v.tol) * 0.3 + mood * 5 + (gr < -0.01 ? 6 : 0) + (45 - v.trust) * 0.15 + (ec?.unemp > 10 ? 5 : 0) + Math.max(0, (ec?.ineq || 0) - 42) * 0.15 + (ec?.col > 25 ? 3 : 0))) : 5;
     x.ext = clamp(x.ext + (tgt - x.ext) * 0.05);
     if (G.rnd() < x.ext / 2600 * (1 - ctEff(G, i))) attack(G, i, null, G.rnd() < 0.85 ? 'small' : 'major');
     // the cost of watch lists and screening, and abuses that may surface later

@@ -13,6 +13,8 @@ export function creditScore(G, i) {
   const { S } = G; const n = S.nations[i]; const wars = S.wars.filter(w => w[0] === i || w[1] === i).length;
   let s = 95 - (n.debt || 0) / annualGDP(G, i) * 60 - (n.stab < 40 ? 15 : 0) - wars * 8 - (n.tier >= 3 ? 10 : 0) + (n.tier <= 1 ? 5 : 0);
   if (n.defaulted > S.t) s -= 50; if (n.money < 0) s -= 15; if (G.unRegime?.(i)) s -= 20;
+  const e = S.econ?.nat?.[i]; if (e) { s -= Math.max(0, e.infl - 5) * 0.4 + (e.cb === 'captured' ? 6 : 0); } // markets distrust inflation and a central bank that takes orders
+  if ((S.interv?.swift || []).some(x => x[1] === i)) s -= 25; if (S.interv?.failed?.[i]) s -= 30;
   return Math.max(0, Math.min(100, s));
 }
 export const rating = (G, i) => RATINGS.find(([m]) => creditScore(G, i) >= m)[1];

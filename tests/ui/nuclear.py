@@ -11,7 +11,7 @@ async def main():
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto('http://localhost:8765/'); await pg.wait_for_selector('[data-act=start]', timeout=60000)
         await pg.click('[data-c=USA]'); await pg.click('[data-act=start]'); await pg.wait_for_timeout(1000)
-        await pg.click('#dock [data-tab=nuclear]'); await pg.wait_for_timeout(300)
+        await pg.click('[data-tab=nuclear]'); await pg.wait_for_timeout(300)
         cards = await pg.evaluate("() => [...document.querySelectorAll('#drawer .opcard b')].map(b => b.textContent)")
         ew = await pg.evaluate("() => [...document.querySelectorAll('#drawer .row')].find(r => r.innerText.startsWith('Early warning'))?.innerText.replace(/\\n/g, ' ')")
         await pg.click('#drawer [data-act=doctrine][data-k=nfu]'); await pg.wait_for_timeout(200)

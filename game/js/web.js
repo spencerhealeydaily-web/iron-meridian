@@ -24,6 +24,8 @@ if (!window.claude && (forced || !local)) {
   } catch { /* no server here: stay offline */ }
 }
 
+// what the game shows about the site's AI: signed out, the leaders run on built-in rules
+window.__warWeb = { on: web.on, signedIn: !!web.me, ai: web.claude };
 if (web.on && web.me) {
   const db = {
     doc(path) {

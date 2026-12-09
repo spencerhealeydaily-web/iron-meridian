@@ -24,7 +24,7 @@ async def main():
         left = await pg.evaluate("() => window.__im.G.S.nations[window.__im.G.S.player].msl.cruise")
         await pg.evaluate("async () => { const sim = await import('./js/sim.js'); sim.advance(window.__im.G, 3); }")
         log = await pg.evaluate("() => window.__im.G.S.log.filter(l => /cruise/.test(l.msg)).map(l => l.msg).slice(-1)")
-        await pg.click('#dock [data-tab]:last-child') if False else None
+        await pg.click('[data-tab]:last-child') if False else None
         print('legend', legend); print('panel', sec); print('fired', toasts, 'left', left); print('log', log)
         print('OK' if left == 2 and log else 'MISMATCH'); print('ERRORS', errs); await b.close()
 asyncio.run(main()); srv.terminate()

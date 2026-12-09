@@ -12,7 +12,7 @@ async def main():
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto('http://localhost:8765/'); await pg.wait_for_selector('[data-act=start]', timeout=60000)
         await pg.click('[data-c=USA]'); await pg.click('[data-act=start]'); await pg.wait_for_timeout(1500)
-        await pg.click('#dock [data-tab=help]'); await pg.wait_for_timeout(300)
+        await pg.click('[data-tab=help]'); await pg.wait_for_timeout(300)
         chapters = await pg.evaluate("() => [...document.querySelectorAll('#drawer details.hbc summary')].map(s => s.textContent)")
         await pg.fill('#hbq', 'pontoon'); await pg.wait_for_timeout(300)
         found = await pg.evaluate("() => [...document.querySelectorAll('#drawer details.hbc')].map(d => d.querySelector('summary').textContent + (d.open ? ' (open)' : ''))")
@@ -38,6 +38,6 @@ async def main():
         await pg.wait_for_timeout(800); date = await pg.evaluate("() => document.querySelector('#date').textContent")
         print('chapters', len(chapters), chapters[:4]); print('search pontoon ->', found); print('unit table rows', units)
         print('tour steps', len(steps), steps[:5], '... | closed', gone); print('speed', sp, '| calendar synced', cal, date)
-        ok = len(chapters) >= 14 and found and units > 15 and len(steps) == 15 and gone and abs(sp - 1/24) < 1e-12 and cal
+        ok = len(chapters) >= 14 and found and units > 15 and len(steps) == 16 and gone and abs(sp - 1/24) < 1e-12 and cal
         print('OK' if ok else 'MISMATCH'); print('ERRORS', errs); await b.close()
 asyncio.run(main()); srv.terminate()

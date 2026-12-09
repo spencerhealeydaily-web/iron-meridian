@@ -41,9 +41,9 @@ export function initLiving(G) {
 export const econOf = (G, i) => E(G)?.nat[i];
 const neutral = e => e.base + 1.5;
 // pain from prices people pay (0..60)
-export function costOfLiving(e) { return clamp(Math.max(0, e.infl - 3) * 1.1 + Math.max(0, e.energy - 100) * 0.25 + Math.max(0, e.food - 100) * 0.35 + Math.max(0, e.house - 100) * 0.15, 0, 60); }
+export function costOfLiving(e) { return clamp(Math.max(0, e.infl - 3) * 1.1 + Math.max(0, e.energy - 100) * 0.25 + Math.max(0, e.food - 100) * 0.35 * (e.poor ? 1.7 : 1) + Math.max(0, e.house - 100) * 0.15, 0, 60); } // where food is half the household budget, bread prices topple governments
 // income multiplier: tight money, high inflation, strikes, lockdowns
-export function livingMult(G, i) { const e = econOf(G, i); if (!e) return 1; return Math.max(0.5, 1 - Math.max(0, e.rate - neutral(e)) * 0.004 - Math.max(0, e.infl - 10) * 0.002 - (e.strike > G.S.t ? 0.06 : 0) - (e.lock === 'lockdown' ? 0.07 : 0)); }
+export function livingMult(G, i) { const e = econOf(G, i); if (!e) return 1; const tx = G.S.terror?.nat?.[i]?.shock; const terror = tx && tx.until > G.S.t ? tx.m : 0; return Math.max(0.5, 1 - Math.max(0, e.rate - neutral(e)) * 0.004 - Math.max(0, e.infl - 10) * 0.002 - (e.strike > G.S.t ? 0.06 : 0) - (e.lock === 'lockdown' ? 0.07 : 0) - terror); } // terror: tourists and investors stay away for a while
 export function livingStab(G, i) { const e = econOf(G, i); if (!e) return 0; return -Math.round(e.col / 6) - Math.round(Math.max(0, e.unemp - e.nat) * 0.6) - (e.strike > G.S.t ? 3 : 0); }
 export function livingApproval(G, i) { const e = econOf(G, i); if (!e) return 0; return -e.col * 0.25 - Math.max(0, e.unemp - e.nat) * 0.8 + (e.drive?.k === 'genuine' && e.drive.until > G.S.t ? 3 : 0); }
 // pandemic damage multiplier for events.js: lockdowns, health funding and vaccination drives soften it
@@ -58,7 +58,8 @@ export function weeklyLiving(G, ctx = {}) {
     const gdp = n._gdpNow || 0; e.growth = e.gdpPrev ? clamp(gdp / e.gdpPrev - 1, -0.05, 0.05) : 0; e.gdpPrev = gdp; const yrGrowth = e.growth * 52 * 100;
     const wars = S.wars.filter(w => w[0] === i || w[1] === i).length; const sanc = (S.sanctions || []).filter(s => s[1] === i).length; const strangled = (S.interv?.swift || []).some(s => s[1] === i);
     // inflation
-    const tgt = e.base + 4 * (oilIdx - 1) + 1.5 * Math.min(wars, 3) + 1.5 * Math.min(sanc, 4) + (strangled ? 6 : 0) + (n.money < 0 ? 4 : 0) + (n.defaulted > S.t ? 10 : 0) - clamp(0.6 * (e.rate - neutral(e)), -10, 10) + (e.strike > S.t ? 0.5 : 0);
+    e.poor = n.tier >= 3;
+    const tgt = e.base + Math.max(0, 35 - n.stab) * 0.08 + 4 * (oilIdx - 1) + 1.5 * Math.min(wars, 3) + 1.5 * Math.min(sanc, 4) + (strangled ? 6 : 0) + (n.money < 0 ? 4 : 0) + (n.defaulted > S.t ? 10 : 0) - clamp(0.6 * (e.rate - neutral(e)), -10, 10) + (e.strike > S.t ? 0.5 : 0);
     e.infl = clamp(e.infl + (tgt - e.infl) * 0.08, -2, 500);
     // the central bank
     if (e.cb === 'indep') e.rate = clamp(e.rate + (e.infl + 1.5 - e.rate) * 0.25, 0, 80);
@@ -88,9 +89,12 @@ export function weeklyLiving(G, ctx = {}) {
       if (i === S.player) addLog(S, 'war', `General strike: income −6% for two or three weeks. Labour wants relief on prices or wages (Economy tab, or the minimum wage in Laws and society).`);
     }
     if (e.col > 22 && G.rnd() < 0.03 * e.col / 25) ctx.protest?.(i, false);
+    // the economy moves politics: joblessness and prices turn labour and the young; corruption eats trust
+    if (g) { const jobless = Math.max(0, e.unemp - e.nat - 1); if (jobless || e.col > 15) { g.blocs.labor = clamp(g.blocs.labor - jobless * 0.15 - Math.max(0, e.col - 15) * 0.02); g.blocs.youth = clamp(g.blocs.youth - jobless * 0.1); } else { g.blocs.labor = clamp(g.blocs.labor + 0.1); } if (e.infl > 15) g.blocs.business = clamp(g.blocs.business - 0.2); }
+    { const v = S.soc?.nat[i]?.val; const cr = S.crime?.nat?.[i]?.corr || 0; if (v && cr > 0.25) v.trust = clamp(v.trust - (cr - 0.25) * 0.08); }
     // corruption drives
     const c = S.crime?.nat?.[i];
-    if (e.drive && e.drive.until > S.t && c) c.corr = Math.max(0, c.corr - (e.drive.k === 'genuine' ? 0.012 : 0.003));
+    if (e.drive && e.drive.until > S.t && c) { const d = e.drive.k === 'genuine' ? 0.012 : 0.003; c.corrAdj = Math.max(-0.3, (c.corrAdj || 0) - d); c.corr = Math.max(0, c.corr - d); }
     if (c && c.corr > 0.3 && g) g.blocs.business = clamp(g.blocs.business + 0.15); // contracts to cronies keep some of business happy
     // AI: a bad cost-of-living crisis gets subsidies; lockdowns in a pandemic
     if (i !== S.player) { if (e.col > 25 && e.subs.food < 1 && n.money > inc * 30) e.subs.food = 1; const pan = S.ev?.pan; e.lock = pan && pan.hit.includes(i) && n.tier <= 3 && G.rnd() < 0.5 ? 'lockdown' : pan && pan.hit.includes(i) ? e.lock : 'none'; }

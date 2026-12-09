@@ -18,9 +18,9 @@ async def main():
             nonlocal ok; ok = ok and bool(cond); print(('OK  ' if cond else 'FAIL'), label, got)
         J = lambda js: pg.evaluate(js)
         async def tab(t):
-            await pg.click(f'#dock [data-tab={t}]'); await pg.wait_for_timeout(250); return await J("() => document.querySelector('#drawer').textContent")
+            await pg.click(f'[data-tab={t}]'); await pg.wait_for_timeout(250); return await J("() => document.querySelector('#drawer').textContent")
         # dock: all twenty tabs reachable
-        n = await J("() => document.querySelectorAll('#dock [data-tab]').length"); vis = await J("() => { const d = document.querySelector('#dock'); return d.scrollHeight <= d.clientHeight + 2 || getComputedStyle(d).overflowY === 'auto'; }")
+        n = await J("() => document.querySelectorAll('.dock [data-tab]').length"); vis = await J("() => [...document.querySelectorAll('.dock')].every(d => d.scrollHeight <= d.clientHeight + 2)")
         check('twenty tabs in the dock, all reachable', n >= 20 and vis, n)
         # Phase 22: a report arrives; investigate one, act on another; stage a false flag
         await J("() => { const { G } = window.__im; const I = window.__im.mods?.INC; }")

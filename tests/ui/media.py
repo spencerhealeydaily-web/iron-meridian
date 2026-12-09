@@ -16,7 +16,7 @@ async def main():
         ok = True
         def check(label, cond, got=''):
             nonlocal ok; ok = ok and bool(cond); print(('OK  ' if cond else 'FAIL'), label, got)
-        await pg.click('#dock [data-tab=media]'); await pg.wait_for_timeout(300)
+        await pg.click('[data-tab=media]'); await pg.wait_for_timeout(300)
         txt = await pg.evaluate("() => document.querySelector('#drawer').textContent")
         check('press freedom, themes, campaigns and the information war shown', 'Press freedom' in txt and 'Themes' in txt and 'Campaigns' in txt and 'Information war abroad' in txt, len(txt))
         await pg.click('#drawer [data-act=dset][data-k=lic][data-v=pressured]'); await pg.wait_for_timeout(120)

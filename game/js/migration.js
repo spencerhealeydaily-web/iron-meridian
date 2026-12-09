@@ -81,10 +81,12 @@ export function push(G, i) {
   const violence = crime ? Math.max(0, crime.hom - 10) / 10 : 0;
   const repress = REPRESSIVE[n.gov?.regime] ?? 0.3;
   const collapse = n.money < 0 || n.defaulted > S.t ? 1 : 0;
+  const e = S.econ?.nat?.[i]; const hardship = e ? Math.max(0, e.unemp - 8) / 8 + Math.max(0, e.col - 15) / 25 + (e.infl > 40 ? 1 : 0) : 0; // no jobs, prices out of reach, money worthless
+  const fear = S.terror ? Math.max(0, (S.terror.nat[i]?.ext || 0) - 30) / 40 + ((S.terror.attacks || []).filter(a => a.i === i && S.t - a.t < 24 * 120 && a.size !== 'small').length) * 0.3 : 0;
   const pop = popOf(G, i); const size = Math.min(1, Math.pow(30e6 / pop, 0.75)); // giant countries send a smaller share of their people
-  const rate = 0.00004 * size * (pov + war + unstable + violence + repress * 0.6 + collapse);
+  const rate = 0.00004 * size * (pov + war + unstable + violence + repress * 0.6 + collapse + hardship + fear);
   const skilled = Math.min(0.6, 0.1 + repress * 0.12 + (n.tier >= 2 ? 0.05 : 0) + (n.budget?.res < 0.05 ? 0.05 : 0));
-  return { rate, skilled, why: Object.entries({ poverty: pov, war, instability: unstable, 'cartel violence': violence, repression: repress * 0.6, 'economic collapse': collapse }).filter(([, v]) => v > 0.2).sort((a, b) => b[1] - a[1]).map(([k]) => k) };
+  return { rate, skilled, why: Object.entries({ poverty: pov, war, instability: unstable, 'cartel violence': violence, repression: repress * 0.6, 'economic collapse': collapse, 'no jobs and high prices': hardship, 'terror': fear }).filter(([, v]) => v > 0.2).sort((a, b) => b[1] - a[1]).map(([k]) => k) };
 }
 function routeOf(G, c) { return ROUTES.find(r => r.from.includes(c)); }
 // how attractive j is to migrants this week

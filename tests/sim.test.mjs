@@ -1324,7 +1324,7 @@ if (pn.warheads) {
     const snap = JSON.stringify(e); e.cb = 'indep'; const r1 = []; for (let k = 0; k < 20; k++) { lv.weeklyLiving(G); r1.push(e.infl); } const indep = e.infl; Object.assign(e, JSON.parse(snap)); e.cb = 'captured'; e.rate = 0;
     const s1 = S.nations[i].money; for (let k = 0; k < 20; k++) { e.rate = 0; lv.weeklyLiving(G); } check(e.infl > indep + 3, `cheap money keeps inflation high (${e.infl.toFixed(1)}% vs ${indep.toFixed(1)}% with an independent bank)`);
     Object.assign(e, JSON.parse(snap));
-    const col0 = lv.livingApproval(G, i); e.food = 140; e.col = lv.costOfLiving(e); check(lv.livingApproval(G, i) < col0, `food prices hurt approval (${col0.toFixed(1)} → ${lv.livingApproval(G, i).toFixed(1)})`); Object.assign(e, JSON.parse(snap));
+    { const d = W.cidx.DEU; const fe = lv.econOf(G, d); const sn = JSON.stringify(fe); const col0 = lv.livingApproval(G, d); fe.food = 140; fe.col = lv.costOfLiving(fe); check(lv.livingApproval(G, d) < col0, `food prices hurt approval (Germany ${col0.toFixed(1)} → ${lv.livingApproval(G, d).toFixed(1)})`); fe.poor = true; check(lv.costOfLiving(fe) > fe.col, 'and hurt more where food is most of the budget'); Object.assign(fe, JSON.parse(sn)); }
     const pf = lv.pandemicFactor(G, i); e.lock = 'lockdown'; check(lv.pandemicFactor(G, i) < pf * 0.6 && lv.livingMult(G, i) < 1, 'a lockdown cuts pandemic damage and costs output'); e.lock = 'none';
     const c = S.crime.nat[i]; c.corr = 0.4; const d = lv.corruptionDrive(G, i, 'genuine'); for (let k = 0; k < 10; k++) lv.weeklyLiving(G); check(d.ok && c.corr < 0.32, `a genuine drive cuts corruption (40% → ${Math.round(c.corr * 100)}%)`);
     const j = W.cidx.FRA; const ej = lv.econOf(G, j); const m0 = lv.livingMult(G, j);

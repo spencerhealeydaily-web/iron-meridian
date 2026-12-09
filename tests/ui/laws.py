@@ -16,7 +16,7 @@ async def main():
         ok = True
         def check(label, cond, got=''):
             nonlocal ok; ok = ok and bool(cond); print(('OK  ' if cond else 'FAIL'), label, got)
-        await pg.click('#dock [data-tab=laws]'); await pg.wait_for_timeout(300)
+        await pg.click('[data-tab=laws]'); await pg.wait_for_timeout(300)
         txt = await pg.evaluate("() => document.querySelector('#drawer').textContent")
         check('law book, society and religion shown', 'The law book' in txt and 'Your society' in txt and 'Religion' in txt and 'Social movements' in txt, len(txt))
         await pg.click('#drawer [data-act=lcat][data-k=rights]'); await pg.wait_for_timeout(150)

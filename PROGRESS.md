@@ -1929,3 +1929,10 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - The rule AI hands random wars to the next AI review when the AI is live; reviews see the player conversation and write messages.
 - No Claude permission prompt in the Claude-hosted versions; the panel points to the website (Gemini) and offers Claude on request. "Claude" wording replaced by "the AI" on the website.
 - Tests: writer, correspondence, hand-off; `ai_artifact.py`.
+
+## 2026-12-09: Session 72, v0.73 Two docks, systems that feed each other, sign-in clarity
+
+- Home affairs dock on the left, the world on the right; home panels open on the left. Mobile top bar no longer overlaps the date.
+- Cross-system pass (DESIGN.md "How the systems feed each other").
+- On the website when signed out, the AI leaders panel says to sign in (Gemini needs an account), instead of pointing to the website.
+- Checked the live site from the player's Chrome: it loads; Gemini is available only after signing in.
