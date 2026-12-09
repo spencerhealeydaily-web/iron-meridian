@@ -1502,5 +1502,25 @@ if (pn.warheads) {
   { const SG = await import('../game/js/strategist.js'); const r = SG.execute(G, A, { do: 'space', arg: 'roe:in' }); check(r.ok && FW.roeOf(G, A) === 'in', `the AI's reviews can set the rules of engagement (${r.msg})`); }
   G.makePeace(A, B); K.roe[A] = 'on'; nA.techs = tA; nB.techs = tB; nC.techs = tC;
 }
+// F9: command from a flagship; orbital stations and O'Neill cylinders; the near-light drive
+{
+  const SC = await import('../game/js/starcmd.js'); const CO = await import('../game/js/cosmos.js'); const FW = await import('../game/js/frontwar.js'); const K = S.cos;
+  const A = W.cidx.NOR; revive(A); const n = S.nations[A]; const t0 = [...n.techs]; for (const t of ['launch1', 'orbit1', 'lunar1', 'isru', 'lunar2', 'ntr', 'mars1', 'belt1', 'compute1', 'fusion', 'oneill']) if (!n.techs.includes(t)) n.techs.push(t); n.money += 500;
+  check(SC.commissionProblem(G, A) === 'Build a spaceport first (Space tab)', 'a flagship needs a spaceport'); if (!CO.portOf(G, A)) CO.buildPort(G, A);
+  const c = SC.commission(G, A); const f = SC.flagOf(G, A); check(c.ok && f.at === 'leo' && ['corvette', 'cruiser'].includes(SC.flagClass(G, A).k) && !SC.commission(G, A).ok, `commission a flagship (${SC.flagClass(G, A).name})`);
+  const site = K.sites.find(s => s.b === 'luna' && s.o === -1); Object.assign(site, { o: A, lvl: 1, pop: 1, def: 5, bl: { fab: 1 }, q: null }); K.fres[A] = { mat: 3000, ice: 100 };
+  const go = SC.flagGo(G, A, 'luna'); const busy = SC.flagGoProblem(G, A, 'mars'); for (let h = 0; h < 24 * 4; h++) { S.t++; SC.hourlyStar(G); }
+  check(go.ok && /Under way/.test(busy) && f.at === 'luna' && !f.dest, `the flagship crosses to the Moon in game time (${go.msg})`);
+  const b1 = FW.buildHere(G, A, site.id, 'mine'); const d1 = site.q.done - S.t; site.q = null; f.at = 'leo'; const b2 = FW.buildHere(G, A, site.id, 'mine'); const d2 = site.q.done - S.t; site.q = null; f.at = 'luna';
+  check(b1.ok && b2.ok && d1 < d2 && SC.presence(G, A, 'luna') > 0 && SC.presence(G, A, 'mars') === 0, `command presence: building is faster where the flagship is (${d1}h vs ${d2}h)`);
+  const r1 = SC.buildStation(G, A, 'oneill', 'l5'); const r2 = SC.stationProblem(G, A, 'oneill', 'mars'); const st = K.stations.find(x => x.o === A);
+  check(r1.ok && /Needs a region of ours on Mars|Out of reach/.test(r2), `an O'Neill cylinder at L5; none where we hold no ground (${r2})`);
+  const m0 = n.money; st.done = S.t; for (let d = 0; d < 30; d++) SC.dailyStar(G); check(st.open && st.pop > 50 && n.money > m0, `the cylinder opens, fills and pays (${Math.round(st.pop)}k people)`);
+  const slow = CO.travel(G, A, 'leo', 'titan'); for (const t of ['sfleet1', 'sfleet2', 'agi', 'asi', 'nearlight']) if (!n.techs.includes(t)) n.techs.push(t); const fast = CO.travel(G, A, 'leo', 'titan');
+  check(fast < slow && SC.flagClass(G, A).k === 'star', `the near-light drive: Titan in ${fast} days instead of ${slow}; the flagship becomes a starship`);
+  const B = W.cidx.ESP; revive(B); const nb = S.nations[B]; const tb = [...nb.techs]; for (const t of ['launch1', 'orbit1', 'lunar1']) if (!nb.techs.includes(t)) nb.techs.push(t); nb.money += 400; if (!CO.portOf(G, B)) CO.buildPort(G, B);
+  const sb = K.sites.find(s => s.b === 'luna' && s.o === -1); if (sb) Object.assign(sb, { o: B, lvl: 1, pop: 1, def: 5, bl: {} }); delete K.flag[B]; SC.aiStar(G, B);
+  check(!!SC.flagOf(G, B), 'computer countries commission flagships'); n.techs = t0; nb.techs = tb;
+}
 const json = JSON.stringify(S); console.log('save json size', (json.length / 1024).toFixed(0), 'KB');
 console.log(fails ? `${fails} FAILURES` : 'ALL OK'); process.exit(fails ? 1 : 0);

@@ -7,7 +7,7 @@ time.sleep(1)
 # Missiles: the Air defense map mode, an enemy province's missile panel, firing from the arsenal.
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(); pg = await b.new_page(viewport={'width': 1400, 'height': 900})
+        b = await p.chromium.launch(); pg = await b.new_page(viewport={'width': 1400, 'height': 900}); await pg.add_init_script("try { localStorage.setItem('im-modes', 'open') } catch (e) {}")
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto('http://localhost:8765/'); await pg.wait_for_selector('[data-act=start]', timeout=60000)
         await pg.click('[data-c=USA]'); await pg.click('[data-act=start]'); await pg.wait_for_timeout(1000)

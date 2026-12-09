@@ -235,6 +235,8 @@ export const TECHS = [
   { id: 'belt1', br: 'Space', name: 'Asteroid Mining', cost: 900, req: ['mars1'], eff: 'Claim the asteroid belt: metal beyond anything on Earth' },
   { id: 'fusion', br: 'Space', name: 'Fusion Drive', cost: 1400, req: ['belt1', 'compute1'], eff: 'Transit times cut by two thirds; reach Europa and Titan' },
   { id: 'terra', br: 'Space', name: 'Terraforming Engines', cost: 2000, req: ['fusion', 'asi'], eff: 'Colonies grow twice as fast and hold far more people' },
+  { id: 'oneill', br: 'Space', name: "O'Neill Cylinders", cost: 1800, req: ['lunar2', 'fusion'], eff: 'Rotating space habitats for up to a million people: build them in orbit from the Frontier' },
+  { id: 'nearlight', br: 'Space', name: 'Near-Light Drive', cost: 3200, req: ['sfleet2', 'asi'], eff: 'Ships and the flagship cross the solar system in days; the first step to other stars' },
   { id: 'sfleet1', br: 'Space', name: 'Orbital Warships', cost: 450, req: ['orbit1'], eff: 'Armed spacecraft: fight in space and escort colony ships' },
   { id: 'sland', br: 'Space', name: 'Orbital Drop Troops', cost: 400, req: ['sfleet1'], eff: 'Landers that carry troops to seize colonies' },
   { id: 'kinetic', br: 'Space', name: 'Kinetic Bombardment', cost: 600, req: ['sfleet1'], eff: 'Warships in Earth orbit can strike provinces of nations you are at war with' },

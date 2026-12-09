@@ -62,6 +62,7 @@ body.frontier #fbar{display:flex;position:fixed;left:12px;right:12px;top:calc(va
 #fbar .fbodies b{color:var(--brass)}#fbar .fbodies button.on b{color:var(--paper)}
 #fbar .fres{display:flex;gap:12px;background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:5px 11px;font-size:14px}
 #fbar .fsup{display:flex;gap:4px}#fbar .froe{background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:3px 8px;font-size:13px}#fbar .froe select{background:var(--paper2);color:var(--ink);border:1px solid var(--rule);border-radius:4px}
+#fbar .fflag{background:var(--paper);border:1px solid var(--brass);color:var(--brass);border-radius:8px;padding:5px 10px;font:600 14px "Barlow Condensed",sans-serif}
 #fbar .fnote{background:var(--paper);padding:4px 9px;border-radius:6px}
 body.frontier #fpanel{display:block;position:fixed;right:12px;top:calc(var(--top,54px) + 62px);width:340px;max-height:calc(100% - var(--top,54px) - 130px);overflow:auto;background:var(--paper);border:1px solid var(--rule);border-radius:10px;padding:12px 14px;z-index:15;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 #fpanel h3{margin:0;font:700 20px "Barlow Condensed",sans-serif}#fpanel .sub{color:var(--mute);font-size:13px;margin-bottom:6px}
@@ -166,6 +167,7 @@ input[type=search],input[type=number]{width:100%;border:1px solid var(--rule);bo
 #ticker{position:fixed;left:12px;bottom:12px;max-width:min(560px,calc(100% - 240px));z-index:14;display:flex;flex-direction:column;gap:4px;pointer-events:none}
 #ticker div{background:rgba(12,22,30,.82);color:#f1efe8;padding:5px 10px;border-radius:6px;font-size:13px;border-left:3px solid #8aa;pointer-events:auto;cursor:pointer}
 #ticker div.war,#ticker div.nuke,#ticker div.loss{border-left-color:var(--red)}#ticker div.capture,#ticker div.peace{border-left-color:#5bc27f}#ticker div.msg{border-left-color:#7fb0ff}
+#modes.shut>button:not(.on):not(.mtog){display:none}#modes .mtog{font-weight:700;color:var(--brass)}
 #modes{position:fixed;right:12px;bottom:12px;z-index:14;display:flex;background:var(--paper);border:1px solid var(--rule);border-radius:8px;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 #modes #boxBtn,#modes #troopBtn{border-left:1px solid var(--rule)}#modes #boxBtn.on{background:#ffd23f;color:#1b1d20}
 #modes button{border:0;border-radius:0;font-family:"Barlow Condensed";font-weight:600;background:transparent;min-height:36px}#modes button.on{background:var(--ink);color:var(--paper)}
@@ -179,7 +181,7 @@ input[type=search],input[type=number]{width:100%;border:1px solid var(--rule);bo
 #movehint{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:30;background:#ffd23f;color:#1b1d20;padding:8px 14px;border-radius:8px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 </style>
 <div id="ticker"></div>
-<div id="modes"><button data-m="geo" class="on" title="Land coloured by geography, nations by their borders">Geographic</button><button data-m="political">Political</button><button data-m="diplomatic">Diplomatic</button><button data-m="economic">Economic</button><button data-m="terrain">Terrain</button><button data-m="supply">Supply</button><button data-m="migration" title="Where people arrive and leave, and the biggest flows">Migration</button><button data-m="crime" title="Organised crime and the drug routes">Crime</button><button data-m="airdef" title="Missile and air defense coverage: chance to shoot down an incoming missile">Air defense</button><button id="troopBtn" title="Which troops the map shows: everyone, ours and our enemies, or only ours">Troops: all</button><button id="boxBtn" title="Lasso: draw round several of your armies to select them (on a mouse, hold the right button and draw)" aria-pressed="false">Lasso</button></div>
+<div id="modes"><button data-m="geo" class="on" title="Land coloured by geography, nations by their borders">Geographic</button><button data-m="political">Political</button><button data-m="diplomatic">Diplomatic</button><button data-m="economic">Economic</button><button data-m="terrain">Terrain</button><button data-m="supply">Supply</button><button data-m="migration" title="Where people arrive and leave, and the biggest flows">Migration</button><button data-m="crime" title="Organised crime and the drug routes">Crime</button><button data-m="airdef" title="Missile and air defense coverage: chance to shoot down an incoming missile">Air defense</button><button id="troopBtn" title="Which troops the map shows: everyone, ours and our enemies, or only ours">Troops: all</button><button id="boxBtn" title="Lasso: draw round several of your armies to select them (on a mouse, hold the right button and draw)" aria-pressed="false">Lasso</button><button id="modesBtn" class="mtog" title="Show or hide the other map views">Hide</button></div>
 <div id="toast"></div>
 <div id="ctx" class="hidden" role="menu"></div>
 <div id="legend" class="hidden" aria-live="polite"></div>

@@ -170,7 +170,9 @@ export const CHAPTERS = [
       '<b>From orbit:</b> with Kinetic Bombardment, warships in Earth orbit strike enemy provinces; orbital lasers add a level of missile defense.'])}` },
   { id: 'frontierbase', title: 'The Frontier: your second base', body: () => `
     <p>The <b>🪐 Frontier</b> button in the top bar switches to a separate game on the Moon, Mars, the asteroid belt, Europa and Titan. Earth keeps running while you are there. If you only want Earth, you never have to open it.</p>
-    ${ul(['<b>Getting there:</b> settle your first site from the Space tab. Your first outpost on each world comes with a landing pad and starter supplies.',
+    ${ul(['<b>The solar system</b> is the first view: planets move with game time, and coloured arcs show who holds each world. Commission a <b>flagship</b> there and right-click a world to send it. The voyage takes game days; where it is, your forces fight better and build faster. Research refits it up to a starship.',
+      '<b>Stations:</b> habitat rings and, later, O\'Neill cylinders in Earth orbit, at L5 or round worlds where you hold ground. They fill with people, pay and research.',
+      '<b>Getting there:</b> settle your first site from the Space tab. Your first outpost on each world comes with a landing pad and starter supplies.',
       '<b>Materials and water ice</b> pay for everything. Mines, ice mines and supply runs from Earth (at a landing pad) bring them in. Every crew member drinks half a unit of ice a day.',
       '<b>Buildings:</b> habitats (room for 6 crew), mines, ice mines, helium-3 extractors (money for Earth), fabricators (make units), landing pads, comms relays (autonomous units fight better) and defence batteries.',
       '<b>Forces:</b> crewed troops, robot rovers, drone swarms, railgun batteries (they hit the next region too), point-defense lasers (they cut drone swarms down), AI command nodes and, after superintelligence, autonomous assault frames.',

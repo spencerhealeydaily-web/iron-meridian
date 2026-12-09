@@ -1957,3 +1957,10 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - **Research-based design:** robots and drones for mass and the kill zone; people to hold ground; AI as orchestrator; humans keeping judgement over force (ROADMAP_FRONTIER.md, "Research").
 - **Fixed:** garrisons of enemy regions now count as foes, so captures happen once the defenders fall.
 - **Tests:** a surface-war block in `sim.test.mjs`; `tests/ui/frontier_mode.py`.
+
+## 2026-12-09: Session 75 (cont.), v0.77 Command from the stars
+- The Frontier opens on a living solar system; you command it from a flagship that travels between worlds in game time.
+- Habitat rings and O'Neill cylinders; Near-Light Drive; visible colonies on the surface maps.
+- Computer countries and Gemini reviews use flagships and stations.
+- Earth's map views fold behind Show/Hide.
+- Roadmap: other stars, faster than light, other universes (F14–F16).

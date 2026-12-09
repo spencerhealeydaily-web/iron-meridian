@@ -10,7 +10,7 @@ time.sleep(1)
 NATIONS = [('USA', 'desktop'), ('HTI', 'phone'), ('CHE', 'desktop'), ('UKR', 'desktop'), ('PRK', 'phone')]
 async def sweep(p, code, size):
     vp = {'width': 1400, 'height': 900} if size == 'desktop' else {'width': 390, 'height': 844}
-    b = await p.chromium.launch(); pg = await b.new_page(viewport=vp, is_mobile=size == 'phone', has_touch=size == 'phone')
+    b = await p.chromium.launch(); pg = await b.new_page(viewport=vp, is_mobile=size == 'phone', has_touch=size == 'phone'); await pg.add_init_script("try { localStorage.setItem('im-modes', 'open') } catch (e) {}")
     errs = []
     pg.on('pageerror', lambda e: errs.append('pageerror: ' + str(e)))
     pg.on('console', lambda m: errs.append('console: ' + m.text) if m.type == 'error' and 'ERR_TUNNEL' not in m.text and 'fonts.g' not in m.text and 'Failed to load resource' not in m.text else None)
