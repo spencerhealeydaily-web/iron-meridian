@@ -48,9 +48,31 @@ h1,h2,h3,h4{font-family:"Barlow Condensed",sans-serif;margin:0;line-height:1.05;
 <header id="top">
   <div class="nat"><i id="natChip"></i><span id="natName">War: Citizens</span></div>
   <div id="res"></div>
-  <div id="clock"><span id="date"></span><div class="speed" id="speed"><button data-s="0" title="Pause">II</button><button data-s="0.041666666666666664" title="Real time: 1 game hour per real hour, so a game day lasts a real day">Real</button><button data-s="0.25" title="Quarter speed: 1 game day every 4 real hours">¼x</button><button data-s="1" title="1 game day per real hour">1x</button><button data-s="6" title="6 game days per real hour">6x</button><button data-s="24" title="1 game day every 2½ real minutes">24x</button><button data-s="120" title="1 game day every 30 real seconds">120x</button></div><button id="menuBtn" aria-label="Menu">Menu</button></div>
+  <div id="clock"><span id="date"></span><div class="speed" id="speed"><button data-s="0" title="Pause">II</button><button data-s="0.041666666666666664" title="Real time: 1 game hour per real hour, so a game day lasts a real day">Real</button><button data-s="0.25" title="Quarter speed: 1 game day every 4 real hours">¼x</button><button data-s="1" title="1 game day per real hour">1x</button><button data-s="6" title="6 game days per real hour">6x</button><button data-s="24" title="1 game day every 2½ real minutes">24x</button><button data-s="120" title="1 game day every 30 real seconds">120x</button></div><button id="frontBtn" title="The Frontier: Moon, Mars, the belt, Europa and Titan. A separate base you can ignore; Earth keeps running." aria-label="Frontier">🪐 Frontier</button><button id="menuBtn" aria-label="Menu">Menu</button></div>
 </header>
 <canvas id="map"></canvas>
+<style>
+/* the Frontier mode (frontview.js): a second base beside Earth */
+#fmap,#fbar,#fpanel{display:none}
+body.frontier #fmap{display:block;position:fixed;inset:var(--top,54px) 0 0 0;width:100%;height:calc(100% - var(--top,54px));touch-action:none;cursor:grab;z-index:2}
+body.frontier #map,body.frontier .dock,body.frontier #modes,body.frontier #side,body.frontier #drawer{display:none!important}
+body.frontier #fbar{display:flex;position:fixed;left:12px;right:12px;top:calc(var(--top,54px) + 10px);z-index:16;gap:10px;align-items:center;flex-wrap:wrap;pointer-events:none}
+#fbar>*{pointer-events:auto}#fbar .fbodies{display:flex;background:var(--paper);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+#fbar .fbodies button{border:0;border-radius:0;padding:6px 11px;font:600 14px "Barlow Condensed",sans-serif;background:transparent}#fbar .fbodies button.on{background:var(--ink);color:var(--paper)}
+#fbar .fbodies b{color:var(--brass)}#fbar .fbodies button.on b{color:var(--paper)}
+#fbar .fres{display:flex;gap:12px;background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:5px 11px;font-size:14px}
+#fbar .fsup{display:flex;gap:4px}#fbar .froe{background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:3px 8px;font-size:13px}#fbar .froe select{background:var(--paper2);color:var(--ink);border:1px solid var(--rule);border-radius:4px}
+#fbar .fnote{background:var(--paper);padding:4px 9px;border-radius:6px}
+body.frontier #fpanel{display:block;position:fixed;right:12px;top:calc(var(--top,54px) + 62px);width:340px;max-height:calc(100% - var(--top,54px) - 130px);overflow:auto;background:var(--paper);border:1px solid var(--rule);border-radius:10px;padding:12px 14px;z-index:15;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+#fpanel h3{margin:0;font:700 20px "Barlow Condensed",sans-serif}#fpanel .sub{color:var(--mute);font-size:13px;margin-bottom:6px}
+#fpanel .sec{border-top:1px solid var(--rule);margin-top:8px;padding-top:6px}#fpanel .row{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:2px 0}
+#fpanel .nl{display:flex;gap:8px;align-items:center;padding:4px 2px;cursor:pointer;font-size:14px;border-radius:4px}#fpanel .nl:hover{background:var(--paper2)}#fpanel .nl i,#fpanel i.sw{width:10px;height:10px;border-radius:2px;display:inline-block;margin-right:4px}#fpanel .nl .note{margin-left:auto;color:var(--mute);font-size:12px}
+#fpanel .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:5px}#fpanel .fgrid button{font-size:12.5px;padding:5px 6px;text-align:left;line-height:1.2}#fpanel .fgrid .c{display:block;color:var(--mute);font-size:11px}
+#fpanel>button{width:100%;margin-top:8px}#fpanel .fnote,#fpanel .fhint{color:var(--mute);font-size:13px;margin:8px 0 0}#fpanel button.mini{padding:0 6px;font-size:11px}
+#fpanel .fsplit{border-top:2px solid var(--rule);margin:12px -14px 8px}#fpanel .btn-go{background:var(--green);color:#111}#frontBtn.on{background:var(--ink);color:var(--paper)}
+@media (max-width:760px){body.frontier #fpanel{left:0;right:0;width:auto;top:auto;bottom:0;max-height:45%;border-radius:12px 12px 0 0}#fbar .froe{display:none}#frontBtn{font-size:0;padding:4px 8px}#frontBtn::first-letter{font-size:16px}}
+</style>
+<canvas id="fmap"></canvas><div id="fbar"></div><aside id="fpanel"></aside>
 
 <style>
 .panel{position:fixed;background:var(--paper);border:1px solid var(--rule);box-shadow:0 10px 30px rgba(0,0,0,.35);z-index:15;overflow:auto;overscroll-behavior:contain}

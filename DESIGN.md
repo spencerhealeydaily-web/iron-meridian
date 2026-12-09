@@ -1136,3 +1136,8 @@ Two docks: home affairs on the left (daily brief, nation, government, economy, l
   - Battles: each ship is lost each day with probability 0.35 × enemy firepower ÷ total (half that for torch ships).
   - Landings: landers × 10 attack against garrison + 20 per orbital defense level + 8 per settlement level.
 - **AI reviews:** `frontierFacts` (AI level, automation, policy, risk, space reach, free sites, rivals, ships it can build) is in both briefings; the `ai_policy` and `space` actions are in the catalogue; the rulebook's fourth rule covers the races.
+
+### The Frontier surfaces (v0.76, F8)
+- **Separate mode:** `frontview.js` draws `#fmap` and the `#fbar`/`#fpanel` HUD; `body.frontier` hides Earth's map, docks, modes and panels. `main.js` draws whichever map is active; `ui.refresh` refreshes the Frontier panel. The simulation runs both worlds every tick either way.
+- **frontmap.js:** `surface(b)` is a cached hex grid (offset pointy rows, wrapping east–west) split into regions by nearest real feature. Region `k` on body `b` is the cosmos site with `s.b === b && s.k === k`; older saves gain the new sites on load.
+- **frontwar.js:** `S.cos.troops` (forces), `fres` (materials, ice), `roe`. Hourly: movement (terrain-scaled) and merging; every 6 hours: battles. Fire falls on enemy units, and on the garrison (`s.def`) of an enemy region when no units defend it. A region changes hands only when one side's holders (crews, assault frames) stand alone there and the garrison is at 1 or less. Daily: construction, production, life support.

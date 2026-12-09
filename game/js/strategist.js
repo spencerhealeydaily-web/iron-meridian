@@ -35,6 +35,7 @@ import * as MG from './migration.js';
 import { TECHS, BUILDINGS } from './data.js';
 import * as FR from './frontier.js';
 import * as CO from './cosmos.js';
+import * as FW from './frontwar.js';
 import { techCost } from './techtrade.js';
 
 // The governing rulebook every review follows: how a competent government runs and develops a country.
@@ -74,7 +75,7 @@ export const ACTIONS = {
   propose_law: 'arg: "<law>=<option>" (see laws)', religion: 'arg: "state=<state|neutral|secular>" or "fund=<0-2>"',
   media: 'arg: "theme:<theme>" or "campaign:<war|calm|blame>" (target for war) or "license:<free|pressured|controlled>" or "platforms:<open|throttled|banned>"',
   ai_policy: 'arg: "ubi:<0-2>" or "retrain:<0-2>" or "robotax:<0-2>" or "compute:<0-2>" or "safety:<0-2>" or "reg:<open|licensed|restricted>" (artificial intelligence and automation)',
-  space: 'arg: "port" (build a spaceport) or "build:<transport|lander|warship|torch>:<n>" or "colonize:<luna|mars|belt|europa|titan>" or "invade:<body>" (target: the country whose settlement to seize) or "strike" (target: a country at war with you; kinetic bombardment from orbit)',
+  space: 'arg: "port" (build a spaceport) or "build:<transport|lander|warship|torch>:<n>" or "colonize:<luna|mars|belt|europa|titan>" or "invade:<body>" (target: the country whose settlement to seize) or "strike" (target: a country at war with you; kinetic bombardment from orbit) or "supply:<$B 1-10>" (a supply run to your surface bases) or "roe:<in|on|out>" (rules of engagement for autonomous weapons on the Frontier: human in the loop, on the loop, or full autonomy, which is deadlier but makes mistakes)',
   economy: 'arg: "rate:<percent>" (captured central bank only) or "cb:<indep|captured>" or "subsidy_energy:<0-2>" or "subsidy_food:<0-2>" or "health:<0-2>" or "lockdown:<on|off>" or "borders:<open|closed>" or "corruption:<genuine|purge>"',
 };
 
@@ -200,6 +201,8 @@ export function execute(G, i, a) {
     case 'ai_policy': { const [k, v] = arg.split(':'); return r2(FR.setFrontier(G, i, k, k === 'reg' ? v : +v)); }
     case 'space': { const [k, v, n2] = arg.split(':'); const K = S.cos; const leo = K.fleets.find(f => f.o === i && f.at === 'leo' && !f.dest);
       if (k === 'port') return r2(CO.buildPort(G, i));
+      if (k === 'roe') { const r = FW.setROE(G, i, v); return res(r.ok, r.ok ? `rules of engagement on the Frontier: ${FW.ROE[v].name}` : r.msg); }
+      if (k === 'supply') return r2(FW.supplyRun(G, i, Math.max(1, Math.min(10, +v || 1))));
       if (k === 'build') return r2(CO.buildShips(G, i, v, Math.max(1, Math.min(10, +n2 || 1))));
       if (k === 'colonize') { const site = CO.sitesOf(G, v).find(s => s.o === -1); if (!site) return res(false, 'no free site there'); const here = K.fleets.find(f => f.o === i && f.at === v && !f.dest && f.ships.transport); if (here) return r2(CO.colonize(G, i, site.id)); if (!leo?.ships.transport) return res(false, 'no transport in Earth orbit: build one first'); return r2(CO.sendFleet(G, i, leo.id, v, 'transport', { k: 'colonize', site: site.id })); }
       if (k === 'invade') { const w = need(); if (w) return res(false, w); const site = CO.sitesOf(G, v).filter(s => s.o === t).sort((a, b) => b.lvl - a.lvl)[0]; if (!site) return res(false, 'they have no settlement there'); const here = K.fleets.find(f => f.o === i && f.at === v && !f.dest && f.ships.lander); if (here) return r2(CO.invade(G, i, site.id)); if (!leo?.ships.lander) return res(false, 'no landers in Earth orbit'); return r2(CO.sendFleet(G, i, leo.id, v, 'war', { k: 'invade', site: site.id })); }
@@ -288,7 +291,7 @@ function frontierFacts(G, i) {
   const rivals = S.nations.map((n, j) => [j, CO.cosmosSummary(G, j)]).filter(([j, s]) => j !== i && s.sites).sort((a, b) => b[1].sites - a[1].sites).slice(0, 4).map(([j, s]) => `${W.codes[j]} ${s.sites} sites`);
   if (!x && !c.sites && !G.hasT(i, 'launch1')) return undefined;
   return { ai_level: FR.level(G, i), automation: x ? Math.round(x.auto) + '%' : undefined, workers_displaced: x ? +FR.displacedPts(G, i).toFixed(1) : undefined, ai_policy: x ? { ubi: x.ubi, retrain: x.retrain, robotax: x.robotax, compute: x.compute, safety: x.safety, reg: x.reg } : undefined, ai_risk: x ? Math.round(x.risk) : undefined,
-    space: G.hasT(i, 'launch1') ? { spaceport: CO.portOf(G, i), can_reach: reach, settlements: c.sites, people_k: c.pop, ships: c.ships, free_sites: Object.fromEntries(reach.map(b => [b, CO.sitesOf(G, b).filter(s => s.o === -1).length])), rivals, ships_can_build: Object.keys(CO.SHIPS).filter(k => G.hasT(i, CO.SHIPS[k].need)) } : undefined };
+    space: G.hasT(i, 'launch1') ? { spaceport: CO.portOf(G, i), can_reach: reach, settlements: c.sites, people_k: c.pop, ships: c.ships, free_sites: Object.fromEntries(reach.map(b => [b, CO.sitesOf(G, b).filter(s => s.o === -1).length])), rivals, ships_can_build: Object.keys(CO.SHIPS).filter(k => G.hasT(i, CO.SHIPS[k].need)), surface: c.sites ? { ...FW.frontSummary(G, i), roe: FW.roeOf(G, i) } : undefined } : undefined };
 }
 const num = (x, a, b, d) => { const v = +x; return Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d; };
 export function applyCabinet(G, picks, out) {

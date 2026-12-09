@@ -9,6 +9,8 @@
 //   warships in Earth orbit with Kinetic Bombardment strike provinces on Earth.
 import { addLog, addNews, getB, setB } from './state.js';
 import { BLD_ORDER } from './data.js';
+import { FEATURES } from './frontmap.js';
+import { initFront } from './frontwar.js';
 
 const nm = (G, i) => G.W.countries[G.W.codes[i]]?.name || '?';
 const DAY = 24;
@@ -28,7 +30,7 @@ const SITES = {
   europa: [['Conamara Chaos', 'ice'], ['Thera Macula', 'ice'], ['Pwyll Crater', 'rare'], ['Tyre', 'ice'], ['Agenor Linea', 'rare']],
   titan: [['Kraken Mare', 'ice'], ['Ligeia Mare', 'ice'], ['Shangri-La', 'rare'], ['Xanadu', 'metal'], ['Selk Crater', 'rare']],
 };
-export const RES = { ice: 'Water ice', he3: 'Helium-3', metal: 'Metals', rare: 'Rare elements' };
+export const RES = { ice: 'Water ice', he3: 'Helium-3', metal: 'Metals', rare: 'Rare elements', null: 'Regolith' };
 export const SHIPS = {
   transport: { name: 'Transport', cost: 3, steel: 200, need: 'orbit1', desc: 'Carries colonists: founds an outpost on a free site' },
   lander: { name: 'Troop lander', cost: 4, steel: 150, need: 'sland', atk: 10, desc: 'Lands troops to seize an enemy site' },
@@ -42,10 +44,11 @@ export const SPACE_POWERS = new Set(['USA', 'CHN', 'RUS', 'IND', 'JPN', 'FRA', '
 export const spacePower = (G, i) => SPACE_POWERS.has(G.W.codes[i]) || (G.S.nations[i].tier <= 2 && (G._inc?.[i] || 0) > 3);
 
 export function initCosmos(G) {
-  const { S } = G; if (S.cos) return false; const sites = []; let id = 0;
-  for (const [b, list] of Object.entries(SITES)) list.forEach(([name, r], k) => sites.push({ id: id++, b, k, name, r, o: -1, lvl: 0, pop: 0, def: 0, odef: 0, since: 0 }));
-  S.cos = { sites, fleets: [], ports: {}, next: 1, strikeCd: {}, built: {} };
-  return true;
+  const { S } = G; let fresh = false;
+  if (!S.cos) { const sites = []; let id = 0; for (const [b, list] of Object.entries(SITES)) list.forEach(([name, r], k) => sites.push({ id: id++, b, k, name, r, o: -1, lvl: 0, pop: 0, def: 0, odef: 0, since: 0 })); S.cos = { sites, fleets: [], ports: {}, next: 1, strikeCd: {}, built: {} }; fresh = true; }
+  // every surface region is a site (the named landing sites keep their ids; the rest follow)
+  const K = S.cos; for (const [b, F] of Object.entries(FEATURES)) F.forEach(([name, , , r], k) => { if (!K.sites.some(s => s.b === b && s.k === k)) K.sites.push({ id: K.sites.length, b, k, name, r: r || null, o: -1, lvl: 0, pop: 0, def: 0, odef: 0, since: 0 }); });
+  initFront(G); return fresh;
 }
 export const sitesOf = (G, b) => C(G).sites.filter(s => s.b === b);
 export const siteById = (G, id) => C(G).sites[id];
@@ -87,7 +90,7 @@ export function sendFleet(G, i, fid, b, what = 'all', order = null) {
 export function colonizeProblem(G, i, sid) { const s = siteById(G, sid); if (!s) return 'No such site'; if (s.o !== -1) return 'Already claimed'; if (!canReach(G, i, s.b)) return 'Not reachable yet'; const f = fleetAt(G, i, s.b); if (!f || !f.ships.transport) return `Bring a transport to ${BODIES[s.b].name}`; return null; }
 export function colonize(G, i, sid) {
   const why = colonizeProblem(G, i, sid); if (why) return { ok: false, msg: why }; const s = siteById(G, sid); const f = fleetAt(G, i, s.b); f.ships.transport--; if (!count(f)) C(G).fleets.splice(C(G).fleets.indexOf(f), 1);
-  Object.assign(s, { o: i, lvl: 1, pop: 1, def: 5, since: G.S.t });
+  Object.assign(s, { o: i, lvl: 1, pop: 1, def: 5, since: G.S.t }); s.bl ||= {}; if (!G.S.cos.sites.some(x => x !== s && x.o === i && x.b === s.b)) { s.bl.pad = Math.max(1, s.bl.pad || 0); const r = (G.S.cos.fres[i] ||= { mat: 0, ice: 0 }); r.mat += 60; r.ice += 30; } // the first settlers land on their own pad with a starter kit
   const firstHere = !sitesOf(G, s.b).some(x => x.o !== -1 && x !== s); addNews(G.S, { kind: 'econ', a: i, head: `${nm(G, i)} ${firstHere ? 'lands the first settlers on' : 'founds an outpost on'} ${BODIES[s.b].name}`, text: `${s.name}: ${RES[s.r].toLowerCase()}.` });
   if (firstHere && s.b !== 'luna') for (let j = 0; j < G.W.N; j++) if (j !== i && G.S.nations[j].alive) G.addOp(j, i, G.allied(i, j) ? 2 : -1);
   return { ok: true, msg: `Outpost founded at ${s.name}.` };
@@ -144,7 +147,7 @@ export function dailyCosmos(G) {
     if (s.lvl === 2 && s.pop >= 55 && (s.b === 'luna' ? G.hasT(s.o, 'lunar2') : G.hasT(s.o, 'terra'))) { s.lvl = 3; s.def += 20; addNews(S, { kind: 'econ', a: s.o, head: `${s.name} on ${BODIES[s.b].name} becomes a city`, text: `${nm(G, s.o)}'s largest settlement beyond Earth.` }); }
     s.def = Math.min(s.lvl * 15 + 5, s.def + 0.2);
     const mult = (s.b === 'luna' && G.hasT(s.o, 'lunar2') ? 1.5 : 1) * [0, 1, 2.5, 6][s.lvl];
-    n.money += { he3: 0.05, rare: 0.06, metal: 0.03, ice: 0.02 }[s.r] * mult; n.rp += { rare: 0.6, ice: 0.3, he3: 0.2, metal: 0.2 }[s.r] * mult; if (s.r === 'metal') n.steel = (n.steel || 0) + 8 * mult;
+    n.money += ({ he3: 0.05, rare: 0.06, metal: 0.03, ice: 0.02 }[s.r] ?? 0.01) * mult; n.rp += ({ rare: 0.6, ice: 0.3, he3: 0.2, metal: 0.2 }[s.r] ?? 0.1) * mult; if (s.r === 'metal') n.steel = (n.steel || 0) + 8 * mult;
   }
 }
 export function cosmosSummary(G, i) { const K = C(G); if (!K) return { sites: 0, pop: 0, ships: 0 }; const mine = K.sites.filter(s => s.o === i); return { sites: mine.length, pop: Math.round(mine.reduce((t, s) => t + s.pop, 0)), ships: K.fleets.filter(f => f.o === i).reduce((t, f) => t + count(f), 0), bodies: [...new Set(mine.map(s => s.b))] }; }
@@ -160,7 +163,7 @@ export function aiCosmos(G, i) {
   if (!portOf(G, i)) { if (n.money > PORT_COST * 3) buildPort(G, i); return; }
   // colonise: nearest reachable body with free sites, ice and helium-3 first
   const order = ['luna', 'mars', 'belt', 'europa', 'titan'].filter(b => canReach(G, i, b));
-  const target = order.map(b => sitesOf(G, b).filter(s => s.o === -1).sort((a, c) => ({ ice: 0, he3: 1, rare: 2, metal: 3 })[a.r] - ({ ice: 0, he3: 1, rare: 2, metal: 3 })[c.r])[0]).find(Boolean);
+  const target = order.map(b => sitesOf(G, b).filter(s => s.o === -1).sort((a, c) => ({ ice: 0, he3: 1, rare: 2, metal: 3 }[a.r] ?? 5) - ({ ice: 0, he3: 1, rare: 2, metal: 3 }[c.r] ?? 5))[0]).find(Boolean);
   for (const f of K.fleets) if (f.o === i && !f.dest && f.at !== 'leo' && f.ships.transport) { const free = sitesOf(G, f.at).find(x => x.o === -1); if (free) colonize(G, i, free.id); else if (f.at !== 'leo' && canReach(G, i, order.find(bb => sitesOf(G, bb).some(x => x.o === -1)) || 'x')) sendFleet(G, i, f.id, order.find(bb => sitesOf(G, bb).some(x => x.o === -1)), 'transport'); } // idle settlers go to work
   const mine = K.sites.filter(s => s.o === i).length; const inFlight = K.fleets.some(f => f.o === i && f.dest && f.order?.k === 'colonize');
   const most = Math.max(1, Math.min(10, Math.round(1 + (G._inc?.[i] || 0) / 2.5))); // the size of a programme follows the size of the economy

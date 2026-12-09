@@ -1949,3 +1949,11 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - AI and Space research branches (28 technologies); `frontier.js` (automation, displacement, basic income and other policies, AGI/ASI and their risks); `cosmos.js` (six destinations, 46 sites, ships, colonies, space battles, landings, kinetic bombardment); AI and automation tab; Space tab with a system map.
 - Computer countries research in rotation, race for space by real programme and economy size, and set AI policy; Gemini reviews can do both.
 - ROADMAP_FRONTIER.md: F1–F7 done; F8–F13 next.
+
+## 2026-12-09: Session 75, v0.76 The Frontier becomes a second base
+- **A separate game beside Earth.** The planet button switches to the Frontier; Earth keeps running and can be played alone.
+- **Surface maps** of the Moon, Mars, the asteroid belt, Europa and Titan, built around real features: 117 regions.
+- **Surface economy and war:** materials, water ice, eight buildings, seven unit types, supply runs, life support, rules of engagement. Only crews (or assault frames after superintelligence) take ground.
+- **Research-based design:** robots and drones for mass and the kill zone; people to hold ground; AI as orchestrator; humans keeping judgement over force (ROADMAP_FRONTIER.md, "Research").
+- **Fixed:** garrisons of enemy regions now count as foes, so captures happen once the defenders fall.
+- **Tests:** a surface-war block in `sim.test.mjs`; `tests/ui/frontier_mode.py`.
