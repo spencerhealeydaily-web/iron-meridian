@@ -11,6 +11,7 @@ import { addLog, addNews, getB, setB } from './state.js';
 import { BLD_ORDER } from './data.js';
 import { FEATURES } from './frontmap.js';
 import { initFront } from './frontwar.js';
+import { yieldMult, breach } from './endgame.js';
 
 const nm = (G, i) => G.W.countries[G.W.codes[i]]?.name || '?';
 const DAY = 24;
@@ -21,8 +22,12 @@ export const BODIES = {
   belt: { name: 'Asteroid belt', need: 'belt1', x: 3 },
   europa: { name: 'Europa', need: 'fusion', x: 4 },
   titan: { name: 'Titan', need: 'fusion', x: 5 },
+  venus: { name: 'Venus', need: 'aerostat', x: 6 },
+  ganymede: { name: 'Ganymede', need: 'outer', x: 7 },
+  callisto: { name: 'Callisto', need: 'outer', x: 8 },
+  enceladus: { name: 'Enceladus', need: 'outer', x: 9 },
 };
-const LINKS = { 'leo|luna': 3, 'leo|mars': 30, 'luna|mars': 28, 'mars|belt': 25, 'leo|belt': 55, 'belt|europa': 40, 'europa|titan': 45, 'belt|titan': 70 };
+const LINKS = { 'leo|luna': 3, 'leo|mars': 30, 'luna|mars': 28, 'mars|belt': 25, 'leo|belt': 55, 'belt|europa': 40, 'europa|titan': 45, 'belt|titan': 70, 'leo|venus': 28, 'mars|venus': 40, 'europa|ganymede': 4, 'ganymede|callisto': 5, 'titan|enceladus': 5 };
 const SITES = {
   luna: [['Shackleton Crater', 'ice'], ['Peary Crater', 'ice'], ['Malapert Massif', 'ice'], ['Mare Tranquillitatis', 'he3'], ['Mare Imbrium', 'he3'], ['Oceanus Procellarum', 'he3'], ['Mare Serenitatis', 'metal'], ['Mare Crisium', 'metal'], ['Aitken Basin', 'rare'], ['Tycho', 'metal'], ['Copernicus', 'rare'], ['Aristarchus Plateau', 'rare']],
   mars: [['Jezero Crater', 'ice'], ['Gale Crater', 'rare'], ['Olympus Mons', 'metal'], ['Valles Marineris', 'rare'], ['Hellas Basin', 'ice'], ['Elysium Planitia', 'metal'], ['Utopia Planitia', 'ice'], ['Arcadia Planitia', 'ice'], ['Tharsis', 'metal'], ['Argyre Basin', 'ice'], ['Syrtis Major', 'metal'], ['Isidis Planitia', 'rare'], ['Acidalia Planitia', 'ice'], ['Meridiani Planum', 'metal'], ['Noachis Terra', 'rare'], ['Promethei Terra', 'ice']],
@@ -111,7 +116,7 @@ export function fortify(G, i, sid) { const s = siteById(G, sid); if (!s || s.o !
 // ---- striking Earth from orbit ----
 export function orbitalProblem(G, i, p) { const { S, W } = G; if (!G.hasT(i, 'kinetic')) return 'Needs Kinetic Bombardment research'; const f = fleetAt(G, i, 'leo'); if (!f || !(f.ships.warship + f.ships.torch)) return 'Needs warships in Earth orbit'; const o = S.prov.o[p]; if (p == null || p >= W.P || o == null) return 'Choose a province'; if (!G.atWar(i, o)) return 'Only against a country you are at war with'; if ((C(G).strikeCd[i] || 0) > S.t) return 'Reloading: one strike every 3 days'; return null; }
 export function orbitalStrike(G, i, p) {
-  const why = orbitalProblem(G, i, p); if (why) return { ok: false, msg: why }; const { S, W } = G; const o = S.prov.o[p]; C(G).strikeCd[i] = S.t + 3 * DAY;
+  const why = orbitalProblem(G, i, p); if (why) return { ok: false, msg: why }; const { S, W } = G; const o = S.prov.o[p]; C(G).strikeCd[i] = S.t + 3 * DAY; breach(G, i, `It struck ${W.provinces[p].n} from orbit.`);
   let hit = 0; for (const a of S.armies) if (a.loc === p && a.o !== i && G.atWar(i, a.o)) for (const u of a.u) if (G.rnd() < 0.45) { u.hp -= 60; hit++; }
   for (const a of S.armies) a.u = a.u.filter(u => u.hp > 0); S.armies = S.armies.filter(a => a.u.length);
   for (const k of BLD_ORDER) { const v = getB(S, p, k); if (v > 0 && G.rnd() < 0.5) setB(S, p, k, v - 1); }
@@ -146,7 +151,8 @@ export function dailyCosmos(G) {
     if (s.lvl === 1 && s.pop >= 7 && G.hasT(s.o, 'isru')) { s.lvl = 2; s.def += 10; if (s.o === S.player) addLog(S, 'diplo', `${s.name} (${BODIES[s.b].name}) has grown into a colony.`); }
     if (s.lvl === 2 && s.pop >= 55 && (s.b === 'luna' ? G.hasT(s.o, 'lunar2') : G.hasT(s.o, 'terra'))) { s.lvl = 3; s.def += 20; addNews(S, { kind: 'econ', a: s.o, head: `${s.name} on ${BODIES[s.b].name} becomes a city`, text: `${nm(G, s.o)}'s largest settlement beyond Earth.` }); }
     s.def = Math.min(s.lvl * 15 + 5, s.def + 0.2);
-    const mult = (s.b === 'luna' && G.hasT(s.o, 'lunar2') ? 1.5 : 1) * [0, 1, 2.5, 6][s.lvl];
+    const mult = (s.b === 'luna' && G.hasT(s.o, 'lunar2') ? 1.5 : 1) * [0, 1, 2.5, 6][s.lvl] * yieldMult(G);
+    const co = s.co != null && S.nations[s.co]?.alive && G.allied(s.o, s.co) ? S.nations[s.co] : null; if (co) { co.money += 0.02 * mult; co.rp += 0.15 * mult; } // a joint colony: the partner shares in it
     n.money += ({ he3: 0.05, rare: 0.06, metal: 0.03, ice: 0.02 }[s.r] ?? 0.01) * mult; n.rp += ({ rare: 0.6, ice: 0.3, he3: 0.2, metal: 0.2 }[s.r] ?? 0.1) * mult; if (s.r === 'metal') n.steel = (n.steel || 0) + 8 * mult;
   }
 }

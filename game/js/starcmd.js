@@ -22,11 +22,13 @@ export const FLAGS = [
 ];
 export const FLAG_COST = 10;
 // where stations can be built: Earth orbit, the Earth-Moon L5 point, and orbit around each world
-export const ORBITS = { leo: 'Earth orbit', l5: 'Earth–Moon L5', luna: 'Lunar orbit', mars: 'Mars orbit', belt: 'Ceres orbit', europa: 'Jupiter orbit', titan: 'Saturn orbit' };
+export const ORBITS = { leo: 'Earth orbit', l5: 'Earth–Moon L5', luna: 'Lunar orbit', venus: 'Venus orbit', mars: 'Mars orbit', belt: 'Ceres orbit', europa: 'Jupiter orbit', titan: 'Saturn orbit' };
 export const STATIONS = {
   ring: { name: 'Habitat ring', need: 'orbit1', money: 15, mat: 150, days: 30, cap: 20, desc: 'A rotating ring for 20,000 people: research and trade.' },
   oneill: { name: "O'Neill cylinder", need: 'oneill', money: 120, mat: 1200, days: 120, cap: 1000, desc: 'A rotating cylinder kilometres long, with land, air and sky inside: up to a million people.' },
 };
+// the space elevator makes everything lifted to orbit cheaper
+export const stationCost = (G, i, k) => { const m = G.hasT(i, 'elevator') ? 0.7 : 1; return { money: Math.round(STATIONS[k].money * m), mat: Math.round(STATIONS[k].mat * m) }; };
 const reachOrbit = (G, i, o) => o === 'leo' || o === 'l5' ? G.hasT(i, o === 'l5' ? 'lunar1' : 'orbit1') : G.hasT(i, BODIES[o].need);
 const bodyOf = o => o === 'l5' ? 'luna' : o;
 
@@ -56,10 +58,10 @@ export function stationProblem(G, i, k, o) {
   const S0 = STATIONS[k]; if (!S0) return 'No such station'; if (!ORBITS[o]) return 'No such orbit'; if (!G.hasT(i, S0.need)) return 'Needs research'; if (!reachOrbit(G, i, o)) return 'Out of reach: needs research';
   if (o !== 'leo' && !C(G).sites.some(s => s.o === i && s.b === bodyOf(o))) return `Needs a region of ours on ${BODIES[bodyOf(o)].name}`;
   if (!portOf(G, i)) return 'Needs a spaceport'; if ((C(G).stations || []).filter(s => s.o === i && s.at === o).length >= 3) return 'Three stations here already';
-  if (G.S.nations[i].money < S0.money) return `Needs $${S0.money}B`; if (fres(G, i).mat < S0.mat) return `Needs ${S0.mat} materials`; return null;
+  const c = stationCost(G, i, k); if (G.S.nations[i].money < c.money) return `Needs $${c.money}B`; if (fres(G, i).mat < c.mat) return `Needs ${c.mat} materials`; return null;
 }
 export function buildStation(G, i, k, o) {
-  initStar(G); const why = stationProblem(G, i, k, o); if (why) return { ok: false, msg: why }; const S0 = STATIONS[k]; G.S.nations[i].money -= S0.money; fres(G, i).mat -= S0.mat;
+  initStar(G); const why = stationProblem(G, i, k, o); if (why) return { ok: false, msg: why }; const S0 = STATIONS[k]; const c = stationCost(G, i, k); G.S.nations[i].money -= c.money; fres(G, i).mat -= c.mat;
   const st = { id: (C(G).snext = (C(G).snext || 0) + 1), o: i, k, at: o, pop: 0, done: G.S.t + Math.round(S0.days * DAY * (1 - presence(G, i, bodyOf(o)))), ang: G.rnd() * 6.28 };
   C(G).stations.push(st); return { ok: true, msg: `${S0.name} under construction in ${ORBITS[o]}: ${Math.ceil((st.done - G.S.t) / DAY)} days.` };
 }

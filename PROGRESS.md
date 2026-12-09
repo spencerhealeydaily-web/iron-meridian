@@ -1964,3 +1964,7 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - Computer countries and Gemini reviews use flagships and stations.
 - Earth's map views fold behind Show/Hide.
 - Roadmap: other stars, faster than light, other universes (F14–F16).
+
+## 2026-12-09: Session 75 (cont.), v0.78 The long road
+- All the remaining Frontier phases: Earth and orbit (orbital drops, space solar power, the space elevator, orbital recon, anti-satellite fire on fleets), law in space (UN votes on three regimes, disputes, joint colonies, settlements in deals), life after superintelligence (AI rights, AI in government, augmentation, a four-day week, anti-machine protests), the outer system (Venus cloud cities, Ganymede, Callisto, Enceladus), AI arms control (a pause with inspections, sabotage, AI diplomats), other stars (probes, colony ships, light-speed orders), faster than light (jump gates, colonies that drift and break away) and other universes (brane arks).
+- 14 new research topics; a Beyond view in the Frontier; new sections in the AI and Space tabs.

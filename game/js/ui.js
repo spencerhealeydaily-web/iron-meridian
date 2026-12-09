@@ -52,6 +52,7 @@ import { govCtx } from './sim.js';
 import * as SG from './strategist.js';
 import * as FR from './frontier.js';
 import * as CO from './cosmos.js';
+import * as EG from './endgame.js';
 import * as INC from './incidents.js';
 const justified = (G, a, b) => INC.justified(G, a, b);
 import * as IV from './intervene.js';
@@ -853,7 +854,43 @@ export class UI {
     h += `<div class="sec"><h3>The race and its risks</h3><div class="row"><span>Compute investment</span>${step('compute', ['Market only', 'Subsidised', 'National priority'], 'ai1')}</div><div class="row"><span>Regulation</span><span class="wrapbtns">${Object.entries(FR.REG).map(([k, l]) => `<button class="mini${x.reg === k ? ' btn-blue' : ''}" data-act="fset" data-k="reg" data-v="${k}" title="${esc(l)}">${esc(l.split(':')[0])}</button>`).join('')}</span></div>`;
     h += `<div class="row"><span>AI safety spending</span>${step('safety', ['None', 'Serious', 'Major'], 'ai1')}</div><div class="row"><span>Risk of AI going wrong</span><b style="color:${x.risk > 40 ? 'var(--red)' : x.risk > 15 ? 'var(--amber)' : 'var(--green)'}">${Math.round(x.risk)}/100</b></div>`;
     const firsts = Object.entries(S.fr.first || {}).map(([t, i]) => `${t === 'agi' ? 'General' : 'Super'}intelligence first: ${esc(nm(G, +i))}`); h += `<p class="note">${firsts.length ? firsts.join(' · ') + '. ' : 'No one has built general intelligence yet. '}General intelligence and superintelligence multiply research. Without alignment research, safety spending or rules, they can go wrong, from sabotage to a loss of control.</p></div>`;
+    h += this.frontierLateHTML();
     return h;
+  }
+
+  // After superintelligence (F11) and AI arms control (F13)
+  frontierLateHTML() {
+    const G = this.G, S = G.S, P = this.P; const x = FR.frOf(G, P); for (const k of ['aiRights', 'aiGov', 'augment', 'week4']) x[k] ||= 0;
+    const step = (k, labels, need, max = 2) => `<span class="step"><button data-act="fset" data-k="${k}" data-d="-1" ${x[k] > 0 ? '' : 'disabled'} aria-label="Less">−</button><b>${labels[x[k]]}</b><button data-act="fset" data-k="${k}" data-d="1" ${x[k] < max && G.hasT(P, need) ? '' : `disabled title="${G.hasT(P, need) ? 'At the top' : 'Needs research'}"`} aria-label="More">+</button></span>`;
+    let h = `<div class="sec"><h3>Life after superintelligence</h3>`;
+    h += `<div class="row"><span>Rights for AI minds</span>${step('aiRights', ['None', 'Protections', 'Personhood'], 'asi')}</div><div class="row"><span>AI in government</span>${step('aiGov', ['Advisers only', 'Runs ministries', 'Runs the state'], 'asi')}</div>`;
+    h += `<div class="row"><span>Human augmentation</span>${step('augment', ['Banned', 'Licensed', 'Subsidised'], 'bci')}</div><div class="row"><span>Working week</span>${step('week4', ['Five days', 'Four days'], 'agi', 1)}</div>`;
+    h += `<div class="row"><span>Share of income going to the owners of AI</span><b>${EG.ownersShare(G, P)}%</b></div>`;
+    h += `<p class="note">AI rights calm the machines (risk falls) but cost a little and anger the devout. AI in government is efficient (+3% income a level) but takes power from people and raises risk. Augmentation adds 10% research a level and widens inequality. A four-day week shares the remaining work (25% less joblessness) for 3% of income. With high joblessness and no basic income, people turn on the machines.</p></div>`;
+    const E = EG.initEnd(G); const mem = E.pact.members; const why = EG.pactProblem(G, P);
+    h += `<div class="sec"><h3>AI arms control</h3><p class="note">A pause on superintelligence: members stop research on self-improving AI and superintelligence, cap compute at "subsidised" and accept inspections. Leaving angers them.</p>`;
+    h += `<div class="row"><span>The pause</span><span>${mem.length ? `${mem.length} member${mem.length > 1 ? 's' : ''}: ${mem.slice(0, 8).map(i => esc(nm(G, i))).join(', ')}${mem.length > 8 ? '…' : ''}` : 'no pact yet'}</span></div>`;
+    h += `<div class="actions">${EG.inPact(G, P) ? `<button data-act="eg" data-op="leave">Leave the pact</button>` : `<button class="btn-blue" data-act="eg" data-op="pact" ${why ? `disabled title="${esc(why)}"` : ''}>${mem.length ? 'Join the pause' : 'Propose a pause on superintelligence'}</button>`}</div>`;
+    const rivals = S.nations.map((n, i) => i).filter(i => i !== P && S.nations[i].alive && G.hasT(i, 'ai1')).sort((a, b) => (FR.frOf(G, b)?.auto || 0) - (FR.frOf(G, a)?.auto || 0)).slice(0, 6);
+    if (rivals.length) h += `<div class="row"><span>Sabotage a rival's data centres ($4B)</span><span class="wrapbtns">${rivals.map(i => { const w = EG.sabotageProblem(G, P, i); return `<button class="mini" data-act="eg" data-op="sab" data-t="${i}" ${w ? `disabled title="${esc(w)}"` : ''}>${esc(nm(G, i))}</button>`; }).join('')}</span></div><p class="note">Success wrecks their training runs (automation −3, research −30%) but may be traced back to us.</p>`;
+    return h + '</div>';
+  }
+  // Law in space (F10) and Earth from orbit (F9b)
+  spaceLateHTML() {
+    const G = this.G, S = G.S, W = G.W, P = this.P; const E = EG.initEnd(G); const reg = EG.regime(G);
+    let h = `<div class="sec"><h3>Law in space</h3><div class="row"><span>In force</span><b>${esc(EG.REGIMES[reg].name)}</b></div><p class="note">${esc(EG.REGIMES[reg].desc)}</p><div class="wrapbtns" style="justify-content:flex-start">`;
+    for (const [k, R] of Object.entries(EG.REGIMES)) if (k !== reg) { const w = EG.lawProblem(G, P, k); h += `<button class="mini" data-act="eg" data-op="law" data-v="${k}" ${w ? `disabled title="${esc(w)}"` : `title="${esc(R.desc)}"`}>Put "${esc(R.name)}" to a UN vote</button>`; }
+    const last = E.law.hist.at(-1); h += `</div>${last ? `<p class="note">Last vote: ${esc(nm(G, last.by))} proposed "${esc(EG.REGIMES[last.v].name)}": ${last.pass ? 'adopted' : 'rejected'} ${last.yes}–${last.no}.</p>` : ''}`;
+    const allies = S.nations.map((n, i) => i).filter(i => i !== P && S.nations[i].alive && G.allied(P, i)); const mine = (S.cos?.sites || []).filter(x => x.o === P);
+    if (mine.length && allies.length) h += `<div class="row"><span>Joint colony</span><span class="wrapbtns"><select id="egShareS">${mine.map(x => `<option value="${x.id}">${esc(x.name)}${x.co != null ? ' (shared)' : ''}</option>`).join('')}</select><select id="egShareA">${allies.map(i => `<option value="${i}">${esc(nm(G, i))}</option>`).join('')}</select><button class="mini" data-act="eg" data-op="share">Share</button></span></div><p class="note">A joint colony pays the ally a share of its output on top of ours; settlements can also be traded in deals (Diplomacy).</p>`;
+    h += '</div>';
+    const foes = enemiesOf(G, P); h += `<div class="sec"><h3>Earth from orbit</h3>`;
+    h += `<div class="row"><span>Space solar power</span><span>${G.hasT(P, 'sbsp') ? '+3% income' : 'needs research'}</span></div><div class="row"><span>Space elevator</span><span>${G.hasT(P, 'elevator') ? 'supply runs ×2, stations −30%' : 'needs research'}</span></div><div class="row"><span>Orbital recon</span><span>${EG.orbitEyes(G, P) ? 'every enemy province in sight' : G.hasT(P, 'orecon') ? 'needs a fleet or station in Earth orbit' : 'needs research'}</span></div>`;
+    for (const e of foes.slice(0, 4)) { const ps = W.coreProvs[e].filter(p => S.prov.o[p] === e && p !== S.nations[e].cap).sort((a, b) => S.prov.gdp[b] - S.prov.gdp[a]).slice(0, 3); const w = ps.length ? EG.dropProblem(G, P, ps[0]) : 'No target';
+      h += `<div class="row"><span>Drop troops on ${esc(nm(G, e))}</span><span class="wrapbtns">${ps.map(p => `<button class="mini" data-act="eg" data-op="drop" data-p="${p}" ${w ? `disabled title="${esc(w)}"` : ''}>${esc(W.provinces[p].n)}</button>`).join('')}</span></div>`;
+      const aw = EG.asatProblem(G, P, e); if (G.hasT(P, 'asat')) h += `<div class="row"><span>Shoot at ${esc(nm(G, e))}'s ships in orbit ($3B)</span><button class="mini" data-act="eg" data-op="asat" data-t="${e}" ${aw ? `disabled title="${esc(aw)}"` : ''}>Fire</button></div>`; }
+    if (!foes.length) h += `<p class="note">Orbital drops and anti-satellite fire need a war.</p>`;
+    return h + '</div>';
   }
   // Space: the system map, our spaceport and fleets, the sites on each body, strikes on Earth from orbit
   spaceHTML() {
@@ -861,7 +898,7 @@ export class UI {
     const b = this._sb || 'luna'; const col = o => o === P ? 'var(--brass)' : o < 0 ? 'rgba(150,160,170,.35)' : atWar(G, P, o) ? 'var(--red)' : allied(G, P, o) ? '#4f8fdc' : '#9aa3ad';
     let h = `<div class="kick">Space</div><h2 class="ttl">${sum.sites ? `${sum.sites} settlement${sum.sites > 1 ? 's' : ''} beyond Earth · ${sum.pop}k people` : 'The race into space'}</h2>`;
     // system map
-    const xs = { leo: 50, luna: 150, mars: 290, belt: 430, europa: 590, titan: 740 }; const R = { leo: 26, luna: 14, mars: 18, belt: 22, europa: 13, titan: 15 };
+    const xs = { leo: 40, luna: 110, venus: 180, mars: 255, belt: 335, europa: 420, ganymede: 480, callisto: 540, titan: 640, enceladus: 720 }; const R = { leo: 22, luna: 11, venus: 15, mars: 14, belt: 18, europa: 9, ganymede: 11, callisto: 10, titan: 12, enceladus: 8 };
     let svg = `<svg viewBox="0 0 800 170" width="100%" role="img" aria-label="Map of the solar system"><line x1="20" y1="85" x2="780" y2="85" stroke="rgba(200,180,120,.25)" stroke-dasharray="4 6"/>`;
     for (const [k, B] of Object.entries(CO.BODIES)) { const x = xs[k]; const on = k === b; const open = k === 'leo' ? G.hasT(P, 'orbit1') : CO.canReach(G, P, k);
       svg += `<g data-act="sbody" data-k="${k}" style="cursor:pointer"><circle cx="${x}" cy="85" r="${R[k] + 10}" fill="transparent"/>${k === 'belt' ? Array.from({ length: 14 }, (_, n) => `<circle cx="${x + Math.cos(n) * 22}" cy="${85 + Math.sin(n * 1.7) * 20}" r="2.5" fill="#8b8173"/>`).join('') : `<circle cx="${x}" cy="85" r="${R[k]}" fill="${({ leo: '#2f6fb0', luna: '#b8b5ad', mars: '#c0532f', europa: '#d9c9a8', titan: '#c99a3e' })[k]}" stroke="${on ? '#ffd24a' : 'none'}" stroke-width="3"/>`}
@@ -895,6 +932,7 @@ export class UI {
     if (G.hasT(P, 'kinetic')) { const foes = enemiesOf(G, P); const targets = []; for (const e of foes) { const ps = W.coreProvs[e].filter(p => S.prov.o[p] === e).map(p => [p, S.armies.filter(a => a.loc === p && a.o === e).reduce((t, a) => t + a.u.length, 0) + (p === S.nations[e].cap ? 3 : 0)]).sort((a, c) => c[1] - a[1]).slice(0, 3); targets.push(...ps.map(([p]) => p)); }
       const why = targets.length ? CO.orbitalProblem(G, P, targets[0]) : 'Only against a country you are at war with';
       h += `<div class="sec"><h3>Kinetic bombardment</h3><p class="note">Warships in Earth orbit drop tungsten rods on enemy provinces: units and buildings, not cities. Every strike costs you a little opinion everywhere.</p><div class="wrapbtns" style="justify-content:flex-start">${targets.slice(0, 9).map(p => `<button class="mini btn-red" data-act="sorb" data-p="${p}" ${why ? `disabled title="${esc(why)}"` : ''}>${esc(W.provinces[p].n)} (${esc(nm(G, S.prov.o[p]))})</button>`).join('') || `<small class="note">${esc(why)}</small>`}</div></div>`; }
+    h += this.spaceLateHTML();
     // the race
     const ranks = S.nations.map((n, i) => [i, CO.cosmosSummary(G, i)]).filter(([, c]) => c.sites).sort((a, c) => c[1].sites - a[1].sites || c[1].pop - a[1].pop).slice(0, 8);
     if (ranks.length) { h += `<div class="sec"><h3>The race</h3>`; for (const [i, c] of ranks) h += `<div class="row"><span>${esc(nm(G, i))}</span><span>${c.sites} site${c.sites > 1 ? 's' : ''} on ${c.bodies.map(k => esc(CO.BODIES[k].name)).join(', ')} · ${c.pop}k</span></div>`; h += '</div>'; }
@@ -1428,6 +1466,9 @@ export class UI {
       case 'tset': { const x = TR.ctOf(G, P); r = TR.setCT(G, P, b.dataset.k, x[b.dataset.k] + +b.dataset.d); break; }
       case 'traid': r = TR.raid(G, P, +b.dataset.id, +b.dataset.n); if (r.ok) { sfx('alert'); this.toast(r.msg); } break;
       case 'tdrone': r = TR.droneStrike(G, P, +b.dataset.id); if (r.ok) { sfx('alert'); this.toast(r.msg); } break;
+      case 'eg': { const d2 = b.dataset; const op = d2.op;
+        r = op === 'pact' ? EG.joinPact(G, P) : op === 'leave' ? EG.leavePact(G, P) : op === 'sab' ? EG.sabotage(G, P, +d2.t, cyDefense(G, +d2.t)) : op === 'law' ? EG.proposeLaw(G, P, d2.v) : op === 'drop' ? EG.orbitalDrop(G, P, +d2.p) : op === 'asat' ? EG.asatFleet(G, P, +d2.t) : op === 'share' ? EG.shareSite(G, P, +$('#egShareS').value, +$('#egShareA').value) : null;
+        if (r) { this.toast(r.msg, !r.ok); sfx(r.ok ? 'click' : 'error'); if (op === 'drop' && r.ok) this.map.ownersChanged?.(); } r = null; this._dh = null; break; }
       case 'fset': r = FR.setFrontier(G, P, b.dataset.k, b.dataset.v != null && isNaN(+b.dataset.v) ? b.dataset.v : (FR.frOf(G, P)[b.dataset.k] || 0) + +(b.dataset.d || 0)); if (r.ok) sfx('click'); break;
       case 'sbody': this._sb = b.dataset.k; break;
       case 'sport': r = CO.buildPort(G, P); if (r.ok) { sfx('order'); this.toast(r.msg); } break;
@@ -1544,6 +1585,7 @@ export class UI {
       h += d[side].length ? d[side].map((it, k) => `<div class="row"><span>${esc(itemLabel(G, it))}</span><button class="mini" data-m="rm" data-side="${side}" data-k="${k}" aria-label="Remove">×</button></div>`).join('') : '<p class="note">Nothing yet</p>';
       const n = S.nations[from];
       h += `<div class="dadd"><select id="${side}Res">${RES.map(r => `<option value="${r}">${r === 'money' ? `Money ($B, has ${fmtB(n.money)})` : `${r[0].toUpperCase() + r.slice(1)} (has ${Math.round(n[r]).toLocaleString()})`}</option>`).join('')}</select><input id="${side}Amt" type="number" min="0" step="any" placeholder="amount"><button class="mini" data-m="addres" data-side="${side}">Add</button></div>`;
+      { const so = (S.cos?.sites || []).filter(x => x.o === from && !d.give.concat(d.get).some(it => it.k === 'site' && it.sid === x.id)); if (so.length) h += `<div class="dadd"><select id="${side}Site">${so.map(x => `<option value="${x.id}">${esc(x.name)} (${esc(CO.BODIES[x.b]?.name || '')})</option>`).join('')}</select><button class="mini" data-m="addsite" data-side="${side}">Add settlement</button></div>`; }
       const po = provOpts(from, to); if (po.length) h += `<div class="dadd"><select id="${side}Prov">${po.map(([id, far, n2]) => `<option value="${id}">${esc(n2)}${far ? '' : ' (border)'}</option>`).join('')}</select><button class="mini" data-m="addprov" data-side="${side}">Add province</button></div>`;
       if (war) { const has = k => d[side].some(it => it.k === k); const bord = W.provinces.filter(q => q.id < W.P && S.prov.o[q.id] === from && W.edges[q.id].some(e => S.prov.o[e.to] === to) && !d[side].some(it => it.k === 'dmz' && it.p === q.id)).slice(0, 80);
         h += `<div class="dadd"><b style="font-size:12px;align-self:center">Peace terms:</b>${has('puppet') ? '' : `<button class="mini" data-m="addpup" data-side="${side}" title="Becomes a puppet: tribute, alliance, follows its master to war">Puppet state</button>`}</div>`;
@@ -1572,6 +1614,7 @@ export class UI {
       if (k === 'rm') d[side].splice(+b.dataset.k, 1);
       if (k === 'addres') { const r = $(`#${side}Res`).value, a = +$(`#${side}Amt`).value; if (a > 0) { const ex = d[side].find(x => x.k === r); if (ex) ex.v += a; else d[side].push({ k: r, v: a }); } }
       if (k === 'addprov') d[side].push({ k: 'prov', p: +$(`#${side}Prov`).value });
+      if (k === 'addsite') d[side].push({ k: 'site', sid: +$(`#${side}Site`).value });
       if (k === 'addtech') d[side].push({ k: 'tech', id: $(`#${side}Tech`).value });
       if (k === 'addpup') d[side].push({ k: 'puppet' });
       if (k === 'addrep') d[side].push({ k: 'repar', v: +$(`#${side}Rep`).value });

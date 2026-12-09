@@ -15,6 +15,7 @@
 import { addLog, addNews } from './state.js';
 import { surface, TERRAIN } from './frontmap.js';
 import { presence } from './starcmd.js';
+import { dispute, elevator, breach, regime } from './endgame.js';
 
 const nm = (G, i) => G.W.countries[G.W.codes[i]]?.name || '?';
 const DAY = 24;
@@ -59,16 +60,17 @@ export function buildProblem(G, i, sid, k) { const s = C(G).sites[sid]; const B 
 export function buildHere(G, i, sid, k) { const why = buildProblem(G, i, sid, k); if (why) return { ok: false, msg: why }; const s = C(G).sites[sid]; fres(G, i).mat -= FBLD[k].mat; s.q = { k, done: G.S.t + Math.round(FBLD[k].days * DAY * (1 - presence(G, i, s.b) * 2)) }; return { ok: true, msg: `${FBLD[k].name} under construction at ${s.name}: ${FBLD[k].days} days.` }; }
 // expand over land from a neighbouring region of ours where our crew or frames stand
 export function outpostProblem(G, i, sid) { const s = C(G).sites[sid]; if (!s) return 'No such region'; if (s.o !== -1) return 'Already claimed'; const M = surface(s.b); const reg = M.regions[s.k]; if (!reg.adj.some(k => site(G, s.b, k)?.o === i)) return 'Must border a region of ours'; if (!troopsAt(G, s.b, s.k).some(t => t.o === i && t.u.some(u => FUNITS[u.t].hold))) return 'Move crewed troops (or assault frames) in first'; if (fres(G, i).mat < OUTPOST_MAT) return `Needs ${OUTPOST_MAT} materials`; return null; }
-export function foundOutpost(G, i, sid) { const why = outpostProblem(G, i, sid); if (why) return { ok: false, msg: why }; const s = C(G).sites[sid]; fres(G, i).mat -= OUTPOST_MAT; Object.assign(s, { o: i, lvl: 1, pop: 1, def: 5, since: G.S.t, bl: s.bl || {} }); return { ok: true, msg: `Outpost founded at ${s.name}.` }; }
+export function foundOutpost(G, i, sid) { const why = outpostProblem(G, i, sid); if (why) return { ok: false, msg: why }; const s = C(G).sites[sid]; fres(G, i).mat -= OUTPOST_MAT; Object.assign(s, { o: i, lvl: 1, pop: 1, def: 5, since: G.S.t, bl: s.bl || {} }); dispute(G, i, s); return { ok: true, msg: `Outpost founded at ${s.name}.` }; }
 // a supply run from Earth: money becomes materials and ice at a landing pad
 export function supplyProblem(G, i, amt) { if (!C(G).sites.some(s => s.o === i && s.bl.pad)) return 'Build a landing pad first'; if (!(amt > 0)) return 'Choose an amount'; if (G.S.nations[i].money < amt) return `Needs $${amt}B`; return null; }
-export function supplyRun(G, i, amt) { const why = supplyProblem(G, i, amt); if (why) return { ok: false, msg: why }; G.S.nations[i].money -= amt; const r = fres(G, i); r.mat += amt * 12; r.ice += amt * 6; return { ok: true, msg: `Supply run: ${amt * 12} materials and ${amt * 6} ice on the way down.` }; }
+export function supplyRun(G, i, amt) { const why = supplyProblem(G, i, amt); if (why) return { ok: false, msg: why }; G.S.nations[i].money -= amt; const r = fres(G, i); const m = elevator(G, i) ? 2 : 1; r.mat += amt * 12 * m; r.ice += amt * 6 * m; return { ok: true, msg: `Supply run: ${amt * 12 * m} materials and ${amt * 6 * m} ice on the way down${m > 1 ? ' (by space elevator)' : ''}.` }; }
 
 // ---- raising forces ----
 export function unitProblem(G, i, sid, t, n = 1) { const s = C(G).sites[sid]; const U = FUNITS[t]; if (!s || s.o !== i) return 'Not ours'; if (!U) return 'No such unit'; if (!G.hasT(i, U.need)) return `Needs research`; if (!(s.bl.fab > 0)) return 'Needs a fabricator here'; if (fres(G, i).mat < U.mat * n) return `Needs ${U.mat * n} materials`; if (G.S.nations[i].money < U.money * n) return `Needs $${U.money * n}B`; if (U.crew && crewRoom(G, i) < n) return 'No room for more crew: build habitats'; return null; }
 export function raise(G, i, sid, t, n = 1) {
   const why = unitProblem(G, i, sid, t, n); if (why) return { ok: false, msg: why }; const s = C(G).sites[sid]; const U = FUNITS[t]; fres(G, i).mat -= U.mat * n; G.S.nations[i].money -= U.money * n;
   let a = C(G).troops.find(x => x.o === i && x.b === s.b && x.loc === s.k && !x.path.length); if (!a) C(G).troops.push(a = { id: C(G).fnext++, o: i, b: s.b, loc: s.k, path: [], prog: 0, u: [] });
+  if (U.atk > 0) breach(G, i, `It raised ${U.name.toLowerCase()} on ${s.name}.`);
   for (let k = 0; k < n; k++) a.u.push({ t, hp: U.hp }); return { ok: true, msg: `${n} × ${U.name} ready at ${s.name}.` };
 }
 // ---- moving ----

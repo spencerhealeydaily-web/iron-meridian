@@ -5,6 +5,8 @@
 // The other side values the deal in days of its own income (rule model). With Claude, its leaders read the
 // deal and the rule valuation and answer: accept, reject, or counter with a changed deal. Counter-offers
 // are checked against what each side actually has before they can be accepted.
+import { negotiatorEdge } from './endgame.js';
+import { BODIES } from './cosmos.js';
 import { TECH_BY_ID } from './data.js';
 import { addLog } from './state.js';
 import { op, addOp, atWar, allied, hasTreaty, addTreaty, makePeace, nationStrength, dailyIncome, nm, fmtB, hasT, TREATY_NAME } from './sim.js';
@@ -23,6 +25,7 @@ export function itemLabel(G, it) {
   if (RES.includes(it.k)) return it.k === 'money' ? `$${fmtB(it.v)}` : `${Math.round(it.v).toLocaleString()} ${it.k}`;
   if (it.k === 'prov') return `the province of ${pn(G, it.p)}`;
   if (it.k === 'tech') return `${TECH_BY_ID[it.id]?.name || it.id} technology`;
+  if (it.k === 'site') { const s = G.S.cos?.sites[it.sid]; return s ? `the settlement of ${s.name} (${BODIES[s.b]?.name})` : 'a settlement'; }
   if (PEACE_KINDS.includes(it.k)) return peaceLabel(G, it);
   return '?';
 }
@@ -48,6 +51,7 @@ export function dealProblem(G, ai, d) {
     for (const it of side) {
       if (it.k === 'prov') { if (S.prov.o[it.p] !== from) return `${nm(G, from)} does not hold ${pn(G, it.p)}`; if (S.nations[from].cap === it.p) return `A capital (${pn(G, it.p)}) cannot be traded`; }
       if (PEACE_KINDS.includes(it.k)) { const w = peaceProblem(G, from, to, it, d.terms); if (w) return w; }
+      if (it.k === 'site') { const s = S.cos?.sites[it.sid]; if (!s || s.o !== from) return `${nm(G, from)} does not hold that settlement`; }
       if (it.k === 'tech') { if (!hasT(S.nations[from], it.id)) return `${nm(G, from)} does not have ${TECH_BY_ID[it.id]?.name}`; if (hasT(S.nations[to], it.id)) return `${nm(G, to)} already has ${TECH_BY_ID[it.id]?.name}`; }
     }
   }
@@ -62,6 +66,7 @@ function itemValue(G, ai, it, receiving) {
     const core = W.cidx[W.provinces[it.p].c]; const base = S.prov.gdp[it.p] / 1000 * 1.5 + 2 + S.prov.pop[it.p] / 2e6;
     return receiving ? base * (core === ai ? 1.6 : 1) : base * (core === ai ? 3 : 1.2); // their own homeland is dear
   }
+  if (it.k === 'site') { const s = S.cos?.sites[it.sid]; const v = s ? 4 + s.lvl * 6 + Object.values(s.bl || {}).reduce((a, b) => a + b, 0) * 1.5 + (s.r === 'he3' || s.r === 'rare' ? 4 : 0) : 0; return receiving ? v : v * 1.4; }
   if (it.k === 'tech') { const v = (TECH_BY_ID[it.id]?.cost || 50) * 0.08; return receiving ? v : v * (op(G, ai, P) < 0 ? 1.5 : 0.35); } // sharing costs little, unless with a rival
   return 0;
 }
@@ -81,6 +86,7 @@ export function valueDeal(G, ai, d) {
   for (const it of d.get) if (PEACE_KINDS.includes(it.k)) { days += peaceDays(G, ai, it, true); notes.push(`would have to accept ${peaceLabel(G, it)}`); }
   if (d.terms.includes('peace') && atWar(G, ai, P)) { const des = desperation(G, ai, P, i => nationStrength(G, i)); if (des > 0) { days += des; notes.push(`is losing the war (worth about ${Math.round(des)} days of income to end it)`); } }
   days += op(G, ai, P) * 0.3; // goodwill or grudges
+  { const e = negotiatorEdge(G, ai, P); if (e) { days -= e; notes.push(e > 0 ? 'their AI diplomats drive a hard bargain' : 'our AI diplomats out-negotiate theirs'); } }
   const ceded = d.get.filter(it => it.k === 'prov' && W.cidx[W.provinces[it.p].c] === ai).length; if (ceded) { days -= 60 * ceded; notes.push(`would have to give up its own homeland (${ceded} province${ceded > 1 ? 's' : ''})`); }
   return { days, inc, B, notes, ok: days >= 0 };
 }
@@ -105,6 +111,7 @@ export function executeDeal(G, ai, d) {
     if (RES.includes(it.k)) { S.nations[from][it.k] -= it.v; S.nations[to][it.k] += it.v; }
     if (it.k === 'prov') { S.prov.o[it.p] = to; S.prov.occ[it.p] = 0; S.prov.occBy[it.p] = -1; S.prov.q[it.p] = []; for (const a of S.armies) if (a.loc === it.p && a.o === from) a.path = []; }
     if (it.k === 'tech') { const t = S.nations[to].techs; if (!t.includes(it.id)) t.push(it.id); }
+    if (it.k === 'site') { const s = S.cos?.sites[it.sid]; if (s) { s.o = to; s.q = null; s.co = null; } }
   }
   for (const t of d.terms) { if (t === 'peace') makePeace(G, ai, P); else if (ARMS[t]) signArms(G, P, ai, t); else addTreaty(G, ai, P, t); }
   for (const [side, from, to] of [[d.give, P, ai], [d.get, ai, P]]) for (const it of side) if (PEACE_KINDS.includes(it.k)) applyPeaceItem(G, from, to, it);
