@@ -121,7 +121,7 @@ export function weeklyCrime(G, quiet) {
     // overdoses: synthetics kill; treatment and decriminalisation save lives
     const pop = W.coreProvs[i].reduce((t, p) => t + (S.prov.pop[p] || 0), 0) || 1;
     const treatF = (1 - 0.18 * c.treat) * (c.law === 'decrim' ? 0.8 : c.law === 'legal' ? 0.85 : 1);
-    c.odPrev = c.od; c.od = Math.round(synth[i] * 1000 * treatF / 0.82 + deliv[i] * 60);
+    c.odPrev = c.od; c.od = Math.round((synth[i] * 1000 * treatF / 0.82 + deliv[i] * 60) * (c.odBoost?.until > S.t ? c.odBoost.m : 1)); // a real-world overdose report (realnews.js)
     c.deliv = +deliv[i].toFixed(1);
     c.prison = Math.round((PRISON0[W.codes[i]] || 120) * (0.8 + 0.2 * c.police) * ({ prohibition: 1, decrim: 0.85, legal: 0.8 })[c.law]);
     // the bill: police, border, treatment, prisons ($40k per prisoner a year)

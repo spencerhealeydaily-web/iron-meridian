@@ -1904,3 +1904,13 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - **Media tab** (`media.js`): press licensing, platforms, state media, two themes at a time, a named enemy, 60-day campaigns, war support per war (feeds war weariness in democracies), foreign broadcasting, covert influence and election meddling with exposure, a counter-disinformation agency.
 - **Wiring:** stability gains a "Laws and society" part; protests damped by protest law and emergency powers; foreign meddling shifts elections (player and AI); the daily brief reports votes, rulings and exposures.
 - **Tests:** a society/media sim block (votes pass and fail, courts and packing, themes, war support, meddling and exposure); UI tests `laws.py` and `media.py`.
+
+## 2026-12-08: Session 69, v0.70 Statecraft Phases 22-25 (the roadmap is complete)
+
+- **Incidents tab** (`incidents.js`): reports with confidence and a hidden truth (real, mistake, rogue faction, foreign false flag), inquiries that factions obstruct, leaks, history; acting on a lie hurts when it comes out; deliberate false flags with exposure risk; a justified war costs less abroad.
+- **Interventions tab** (`intervene.js`): regime change into a client state under an occupation authority, purges, insurgency, reconstruction, elections, withdrawal; precision strikes and no-fly zones; bank cutoff and reserve seizure; proxies that can turn; failed states.
+- **Security tab** (`terror.js`): invented armed groups with cells, sponsors and blowback; domestic extremism; watch lists, screening, raids, drone strikes; abuses and scandals; attacks as turning points that feed incidents.
+- **Economy tab** (`living.js`): inflation, rates and central bank independence; unemployment, inequality, strikes; energy, food and housing prices and a cost-of-living index; health funding, lockdowns, closed borders, vaccination; corruption drives.
+- **Wiring:** lasting approval modifier (`g.amod`); stability parts for terror and cost of living; income from isolation and living costs; pandemics respond to policy; five new real-world news effects.
+- **Dock:** twenty tabs, compact on shorter screens.
+- **Tests:** a Phases 22-25 sim block (the roadmap checkpoints) and `late_statecraft.py`.

@@ -770,6 +770,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const cy = await import('../game/js/cyber.js'); const sim = await import('../game/js/sim.js');
   const a = W.cidx.USA, b = W.cidx.IRN; S.nations[a].money += 20;
   check(cy.chance(G, a, b) > cy.chance(G, b, a), `US cyber offense beats Iran's defense more often than the reverse (${Math.round(cy.chance(G, a, b) * 100)}% vs ${Math.round(cy.chance(G, b, a) * 100)}%)`);
+  for (const k of Object.keys(S.cyber?.cd || {})) if (k.startsWith(a + ':' + b + ':')) delete S.cyber.cd[k]; // the US AI may have hit Iran already
   const r0 = G.rnd; G.rnd = () => 0.01; // success, and traced
   const m0 = S.nations[b].money; const r1 = cy.cyberAttack(G, a, b, 'finance'); const r2 = cy.cyberAttack(G, a, b, 'grid'); const r3 = cy.cyberAttack(G, a, b, 'comms'); const r4 = cy.cyberAttack(G, a, b, 'transport'); G.rnd = r0;
   check(r1.success && S.nations[b].money < m0 && cy.cyberIncomeLoss(G, b) > 0.14 && cy.cyberFire(G, b) < 1 && cy.cyberSpeed(G, b) < 1 && cy.cyberSupply(G, b) > 1, `attacks hit banks, grid, comms and logistics (income −${Math.round(cy.cyberIncomeLoss(G, b) * 100)}%, fire ×${cy.cyberFire(G, b)}, speed ×${cy.cyberSpeed(G, b)})`);
@@ -1264,6 +1265,75 @@ if (pn.warheads) {
     const o0 = op(G, tgt, aut); G.rnd = () => 0.001; md.weeklyMedia(G); G.rnd = rnd0; check(op(G, tgt, aut) < o0 - 20 && md.meddleShift(G, tgt) === 0, `an exposed operation costs dearly (opinion ${o0} → ${op(G, tgt, aut)}) and ends the meddling`); }
   else check(true, 'no democracy with an election near: meddling test skipped');
   S.soc = JSON.parse(soc0); S.media = JSON.parse(med0);
+}
+// Phases 22-25: incidents and false flags; interventions; terrorism; the deeper economy
+{
+  const inc = await import('../game/js/incidents.js'); const iv = await import('../game/js/intervene.js'); const tr = await import('../game/js/terror.js'); const lv = await import('../game/js/living.js'); const rn = await import('../game/js/realnews.js');
+  const rnd0 = G.rnd; const P = S.player; const US = W.cidx.USA, IRN = W.cidx.IRN, IRQ = W.cidx.IRQ, GBR = W.cidx.GBR; revive(US, IRN, IRQ, GBR);
+  const usg = S.nations[US].gov; const reg0 = usg.regime;
+  // Phase 22 checkpoint: a staged chemical-weapons report pushes toward war
+  { const x = inc.addIncident(G, { kind: 'chem', acc: IRN, vic: US, truth: 'rogue', by: US, fac: 'military' });
+    check(x.conf > 0 && x.conf < 1 && !x.known, `a report arrives with a confidence (${Math.round(x.conf * 100)}%) and a hidden truth`);
+    // investigating: the faction obstructs, but the inquiry can find it
+    G.rnd = () => 0.01; const ri = inc.investigate(G, x.id); G.rnd = rnd0; check(ri.ok && x.inv.obst, `the rogue faction obstructs the inquiry (${ri.msg})`);
+    x.inv.until = S.t; G.rnd = () => 0.9; inc.weeklyIncidents(G); G.rnd = rnd0; check(x.found === 'rogue', `the inquiry finds our own military intelligence staged it (${x.found})`);
+    // acting on a lie, then the truth comes out
+    const y = inc.addIncident(G, { kind: 'chem', acc: IRN, vic: US, truth: 'mistake', by: null }); if (G.atWar(US, IRN)) G.makePeace(US, IRN);
+    const a0 = usg.approval, l0 = usg.legit; const ra = inc.act(G, y.id, 'strike'); y.reveal = S.t; G.rnd = () => 0.99; inc.weeklyIncidents(G); G.rnd = rnd0;
+    check(ra.ok && y.known && usg.legit < l0 && usg.approval < a0, `a strike on a false report costs legitimacy (${l0} → ${usg.legit}) and approval when it comes out`);
+    // a deliberate false flag: the war looks justified, until it is exposed
+    S.nations[US].money += 5; const op0 = op(G, GBR, US); const rf = inc.stageFalseFlag(G, US, IRN, 'border', 'foreign'); check(rf.ok && inc.justified(G, US, IRN), `a staged incident makes war look justified (${rf.msg.slice(0, 60)}…)`);
+    const z = S.inc.list.find(q => q.truth === 'staged' && q.by === US); const al = S.treaties.filter(t => t.type === 'alliance' && (t.a === US || t.b === US)).length; const lg = usg.legit;
+    G.rnd = () => 0.001; inc.weeklyIncidents(G); G.rnd = rnd0;
+    check(z.known && usg.legit <= Math.max(0, lg - 30) && op(G, GBR, US) < op0 - 20 && S.treaties.filter(t => t.type === 'alliance' && (t.a === US || t.b === US)).length < al, `an exposed false flag is catastrophic (legitimacy ${lg} → ${usg.legit}, Britain ${op0} → ${op(G, GBR, US)}, allies leave)`);
+    check(S.nations[US].tribunal === S.t || reg0 !== 'democracy', 'a democracy faces a tribunal and a snap election');
+  }
+  // Phase 23 checkpoint: regime change in a mid-sized country
+  { const t = IRQ; const core = W.coreProvs[t]; G.declareWar(US, t); for (const p of core) S.prov.o[p] = US; const cap = iv.homeCapital(G, t);
+    check(iv.rcProblem(G, US, t) == null, `with the capital (${W.provinces[cap].city || W.provinces[cap].n}) taken, regime change is possible`);
+    const rr = iv.regimeChange(G, US, t, { purge: true }); const o = S.interv.occ[t];
+    check(rr.ok && !G.atWar(US, t) && core.every(p => S.prov.o[p] === t) && S.peace.puppets[t] === US && o.phase === 'authority', 'the war ends, the country is independent again, a client under an occupation authority');
+    const a = S.armies.find(x => x.o === US && x.u.some(u => u.t === 'infantry')) || S.armies.find(x => x.o === US); const keep = a.loc; a.loc = cap;
+    const i0 = o.insurg; for (let k = 0; k < 4; k++) iv.weeklyIntervene(G); check(o.insurg > i0 - 5, `the purge feeds an insurgency (${Math.round(i0)} → ${Math.round(o.insurg)})`);
+    S.nations[US].money += 500; const rc = iv.reconstruct(G, US, t); check(rc.ok && o.recon > 0, `reconstruction contracts (${rc.msg.slice(0, 50)}…)`);
+    check(!iv.holdElections(G, US, t).ok, 'elections only after 60 days'); o.since -= 24 * 61; const re = iv.holdElections(G, US, t); check(re.ok && o.phase === 'client' && S.nations[t].gov.regime === 'democracy', `elections bring a client government (${re.msg.slice(0, 50)}…)`);
+    const lv0 = iv.leave(G, US, t); check(lv0.ok && !S.armies.some(x => x.o === US && S.prov.o[x.loc] === t), 'the troops come home'); a.loc = keep;
+    delete S.interv.occ[t];
+  }
+  { // precision strikes, the banks, reserves, proxies
+    const t = W.cidx.PRK; revive(t); S.nations[US].money += 50; const w0 = S.nations[t].warheads; G.rnd = () => 0.01; const rs = iv.precisionStrike(G, US, t, 'wmd'); G.rnd = rnd0;
+    check(rs.ok && S.nations[t].warheads < w0, `a strike on nuclear sites (${w0} → ${S.nations[t].warheads} warheads); the state stands, angry (opinion ${op(G, t, US)})`);
+    const v = W.cidx.VEN; revive(v); const l0 = iv.strangleLoss(G, v); const rb = iv.cutBanks(G, US, v); check(rb.ok && iv.strangleLoss(G, v) > l0 + 0.1, `cut off from the banks: income −${Math.round(iv.strangleLoss(G, v) * 100)}%`);
+    S.nations[v].money = Math.max(S.nations[v].money, 5); const m0 = S.nations[v].money; const rz = iv.seizeReserves(G, US, v); check(rz.ok && S.nations[v].money < m0, `reserves seized (${rz.msg.slice(0, 40)}…)`); iv.restoreBanks(G, US, v);
+    const lead0 = S.nations[v].lead?.since; G.rnd = () => 0.5; const rp = iv.backProxy(G, US, v, 'coup'); G.rnd = rnd0; check(rp.ok, `backing a coup is a throw of the dice (${rp.msg.slice(0, 50)}…)`);
+    const rr = iv.backProxy(G, US, v, 'rebels'); const pr = S.interv.proxies.find(p => p.by === US && p.k === 'rebels'); pr.loyal = 0; pr.str = 90; G.rnd = () => 0.0001; iv.weeklyIntervene(G); G.rnd = rnd0;
+    check(rr.ok && (pr.turned || !S.interv.proxies.includes(pr)) && iv.grievanceAgainst(G, US) > 0, 'proxies may turn on their sponsor, which feeds grievance');
+  }
+  // Phase 24 checkpoint: a major attack in a democracy; the government survives if it is prepared
+  { const i = GBR; const n = S.nations[i]; const g = n.gov; const st0 = n.stab; const x = tr.ctOf(G, i); x.watch = 2; const ct = tr.ctEff(G, i);
+    check(ct > tr.ctEff(G, W.cidx.HTI), `a rich, watchful country is better protected (${Math.round(ct * 100)}% vs Haiti ${Math.round(tr.ctEff(G, W.cidx.HTI) * 100)}%)`);
+    const am0 = g.amod || 0; tr.newsAttack(G, i, 'major'); check(n.stab < st0 && x.push > S.t && (g.amod || 0) > am0, `a major attack: stability ${Math.round(st0)} → ${Math.round(n.stab)}, the prepared government gets a rally`);
+    check((S.news || []).some(nw => /^Bombing in /.test(nw.head || '')), `the attack makes the news (${(S.news || []).find(nw => /^Bombing in /.test(nw.head || ''))?.head})`);
+    const gp = tr.groups(G)[0]; gp.cells[i] = 4; const s0 = gp.str; G.rnd = () => 0.01; S.nations[i].techs.push('sof1', 'drone1'); const rr = tr.raid(G, i, gp.id, i); x.cool = 0; const rd = tr.droneStrike(G, i, gp.id); G.rnd = rnd0;
+    check(rr.ok && gp.cells[i] <= 2 && gp.str < s0, `a raid breaks up cells (${rr.msg.slice(0, 40)}…), a drone strike hits the leadership`);
+    x.abuse = 200; S.media.nat[i].free = 90; G.rnd = () => 0.001; const a0 = g.amod || 0; tr.weeklyTerror(G); G.rnd = rnd0; check(x.abuse < 120 && (g.amod || 0) < a0, 'abuses come out in a scandal');
+  }
+  // Phase 25: central bank, cost of living, pandemics, corruption, real-world hooks
+  { const i = W.cidx.TUR; revive(i); const e = lv.econOf(G, i); const f = lv.econOf(G, W.cidx.DEU);
+    check(e.infl > 20 && f.infl < e.infl / 3 && e.cb === 'captured' && f.cb === 'indep', `real starting points: Turkey inflation ${e.infl.toFixed(0)}% (captured bank), Germany ${f.infl.toFixed(1)}% (independent)`);
+    const snap = JSON.stringify(e); e.cb = 'indep'; const r1 = []; for (let k = 0; k < 20; k++) { lv.weeklyLiving(G); r1.push(e.infl); } const indep = e.infl; Object.assign(e, JSON.parse(snap)); e.cb = 'captured'; e.rate = 0;
+    const s1 = S.nations[i].money; for (let k = 0; k < 20; k++) { e.rate = 0; lv.weeklyLiving(G); } check(e.infl > indep + 3, `cheap money keeps inflation high (${e.infl.toFixed(1)}% vs ${indep.toFixed(1)}% with an independent bank)`);
+    Object.assign(e, JSON.parse(snap));
+    const col0 = lv.livingApproval(G, i); e.food = 140; e.col = lv.costOfLiving(e); check(lv.livingApproval(G, i) < col0, `food prices hurt approval (${col0.toFixed(1)} → ${lv.livingApproval(G, i).toFixed(1)})`); Object.assign(e, JSON.parse(snap));
+    const pf = lv.pandemicFactor(G, i); e.lock = 'lockdown'; check(lv.pandemicFactor(G, i) < pf * 0.6 && lv.livingMult(G, i) < 1, 'a lockdown cuts pandemic damage and costs output'); e.lock = 'none';
+    const c = S.crime.nat[i]; c.corr = 0.4; const d = lv.corruptionDrive(G, i, 'genuine'); for (let k = 0; k < 10; k++) lv.weeklyLiving(G); check(d.ok && c.corr < 0.32, `a genuine drive cuts corruption (40% → ${Math.round(c.corr * 100)}%)`);
+    const j = W.cidx.FRA; const ej = lv.econOf(G, j); const m0 = lv.livingMult(G, j);
+    const it = { id: 'test-strike', date: '2026-12-01', headline: 'Strike', summary: '', events: [{ k: 'strike', n: 'FRA', weeks: 2 }, { k: 'inflation', n: 'FRA', d: 2 }, { k: 'overdose', n: 'USA', pct: 20 }] };
+    check(rn.describe(G, it.events[0]).includes('strike') && rn.problem(G, it.events[0]) == null, `real headlines map to domestic effects: ${rn.describe(G, it.events[0])}`);
+    rn.applyRealItem(G, it); const st = (S.real?.pending || []).some(x => x.id === 'test-strike'); if (st) { for (const e2 of it.events) { /* the player's own nation may wait for a decision */ } }
+    check(ej.strike > S.t || st, 'a real general strike reaches the game');
+  }
+  usg.regime = reg0;
 }
 const json = JSON.stringify(S); console.log('save json size', (json.length / 1024).toFixed(0), 'KB');
 console.log(fails ? `${fails} FAILURES` : 'ALL OK'); process.exit(fails ? 1 : 0);

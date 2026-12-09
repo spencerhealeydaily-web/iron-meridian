@@ -78,3 +78,9 @@ A Germany run through a large refugee wave (start a war next door, or let Turkey
 - As Saudi Arabia, liberalise dress codes by decree: does the clergy backlash and the warming abroad feel right?
 - The roadmap checkpoint: as the US, raise support for a war with Iran from about 30% to 60% with media alone (enemy image, rally campaign, controlled outlets). What did it cost in press freedom and trust?
 - Run a covert influence campaign against a rival for a few months: is the exposure risk about right?
+
+## Playtest suggested: Statecraft Phases 22-25
+- **Phase 22:** wait for a chemical-weapons report against a rival, and play it twice: act at once, then investigate first. Are both outcomes believable? Is the false-flag exposure risk too low or too high?
+- **Phase 23:** as the US, invade a mid-sized country, topple its government with and without the purge, and play three months of occupation. Does the insurgency feel like it responds to troops and reconstruction?
+- **Phase 24:** as a democracy, survive a major attack without losing the next election. Is the rally or blame clear enough?
+- **Phase 25:** one month as Mexico, balancing cartels, the US and elections. Do the cost of living and a captured central bank matter enough?

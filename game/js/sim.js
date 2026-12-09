@@ -9,7 +9,11 @@ import { initCrime, weeklyCrime, crimeIncome } from './crime.js';
 import { initMigration, migrationWeekly } from './migration.js';
 import { initSociety, weeklySociety } from './society.js';
 import { initMedia, weeklyMedia, mediaDrift } from './media.js';
-import { startProtest } from './politics.js';
+import { weeklyIncidents, justified } from './incidents.js';
+import { weeklyIntervene, strangleLoss } from './intervene.js';
+import { initTerror, weeklyTerror } from './terror.js';
+import { initLiving, weeklyLiving, livingMult } from './living.js';
+import { startProtest, coup } from './politics.js';
 import { redeploy } from './ai.js';
 import { unDaily, onWar, unSanctionLoss, closeVotes, propose as unPropose } from './un.js';
 import { spyDaily, setSpyEmitter } from './spy.js';
@@ -50,7 +54,7 @@ export function makeG(W, S) {
   const G = { W, S, rnd: rng(S), warSet: new Set(), listeners: [], btl: new Set(), btlT: new Map() };
   if (!S.op0) S.op0 = S.op.slice();
   { const K = BLD_ORDER.length, P = W.P, k0 = S.prov.b.length / P; if (k0 !== K && Number.isInteger(k0)) { const b = new Array(P * K).fill(0); for (let p = 0; p < P; p++) for (let j = 0; j < Math.min(k0, K); j++) b[p * K + j] = S.prov.b[p * k0 + j]; S.prov.b = b; } } // saves from before new building kinds
-  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.atWar = (x, y) => atWar(G, x, y); G.unRegime = i => unSanctionLoss(G, i) > 0; G.hasT = (o, t) => hasT(S.nations[o], t); setNavalEmitter(emit); setAirEmitter(emit); setMissileEmitter(emit); initBlocs(G); initLeaders(G); initGov(G, isDemocracy); G.op = (a, b) => op(G, a, b); G.addOp = (a, b, d) => addOp(G, a, b, d); G.declareWar = (a, b, r) => declareWar(G, a, b, r); initCrime(G); if (initMigration(G) || !S.migr.flows || !Object.keys(S.migr.flows).length) migrationWeekly(G, { neighbors: i => neighborsOf(G, i) }, true); initSociety(G); initMedia(G); initDoctrine(G); initNPT(G); setSpyEmitter(emit); setCyberEmitter(emit); setPoliticsEmitter(emit); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
+  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.atWar = (x, y) => atWar(G, x, y); G.unRegime = i => unSanctionLoss(G, i) > 0; G.hasT = (o, t) => hasT(S.nations[o], t); setNavalEmitter(emit); setAirEmitter(emit); setMissileEmitter(emit); initBlocs(G); initLeaders(G); initGov(G, isDemocracy); G.op = (a, b) => op(G, a, b); G.addOp = (a, b, d) => addOp(G, a, b, d); G.declareWar = (a, b, r) => declareWar(G, a, b, r); G.makePeace = (a, b) => makePeace(G, a, b); G.sanction = (a, b) => sanction(G, a, b); G.cancelTreaty = (a, b, t) => cancelTreaty(G, a, b, t); G.coup = i => coup(G, i); G.revolution = i => revolution(G, i); G.neighbors = i => neighborsOf(G, i); G.protest = (i, riot) => startProtest(G, i, riot); initCrime(G); if (initMigration(G) || !S.migr.flows || !Object.keys(S.migr.flows).length) migrationWeekly(G, { neighbors: i => neighborsOf(G, i) }, true); initSociety(G); initMedia(G); initTerror(G); initLiving(G); initDoctrine(G); initNPT(G); setSpyEmitter(emit); setCyberEmitter(emit); setPoliticsEmitter(emit); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
   return G;
 }
 export function emit(G, ev) { for (const f of G.listeners) try { f(ev); } catch (e) { console.error(e); } }
@@ -309,7 +313,8 @@ export function declareWar(G, a, b, reason) {
   S.treaties = S.treaties.filter(t => !((t.a === a && t.b === b) || (t.a === b && t.b === a)));
   S.wars.push([a, b, S.t]); refreshWars(G);
   addOp(G, b, a, -60);
-  for (let j = 0; j < W.N; j++) if (j !== a && j !== b) addOp(G, j, a, brokeNap ? -20 : -8);
+  const just = justified(G, a, b); // a recent incident blamed on b makes the war look justified
+  for (let j = 0; j < W.N; j++) if (j !== a && j !== b) addOp(G, j, a, brokeNap ? -20 : just ? -2 : -8);
   addLog(S, 'war', `${nm(G, a)} declared war on ${nm(G, b)}${reason ? ` — ${reason}` : ''}.`, { a, b });
   addNews(S, { kind: 'war', a, b, head: `${nm(G, a)} declares war on ${nm(G, b)}`, text: reason ? `${nm(G, a)} went to war ${reason}.` : '' });
   { const nb = S.nations[b]; if (!(nb.mobT > S.t - 24 * 365)) { const pop = W.coreProvs[b].reduce((t, p) => t + (S.prov.o[p] === b ? S.prov.pop[p] : 0), 0); nb.manpower += pop * 0.004 / 1000; nb.mobT = S.t; addLog(S, b === S.player ? 'war' : 'diplo', `${nm(G, b)} orders a general mobilization: ${Math.round(pop * 0.004 / 1000)}k reservists called up.`, { a: b }); } } // balance pass: invaded nations call up their reserves
@@ -665,7 +670,7 @@ function daily(G) {
   tickDepots(G); dailySupply(G, allied, (S2, p) => getB(S2, p, 'port') > 0);
   updateBlockades(G);
   if (S.t % (24 * 7) === 0) { weeklyDiplomacy(G); weeklyPolitics(G); weeklyHomeFront(G); weeklyAlarms(G, nukeCtx(G)); weeklyNonProlif(G, nukeCtx(G)); weeklyTechTrade(G); weeklyEvents(G, { emit: ev => emit(G, ev), neighbors: i => neighborsOf(G, i), revolution: i => revolution(G, i) }); recordStats(G); warAid(G); } // blocs, demands, cables, elections: world news
-  if (S.t % (24 * 7) === 0) { weeklyGov(G, govCtx(G)); weeklyCrime(G); weeklySociety(G, { ...govCtx(G), media: i => mediaDrift(G, i), protest: (i, riot) => startProtest(G, i, riot) }); weeklyMedia(G); } // power blocs, agencies and ministers; crime and the drug trade
+  if (S.t % (24 * 7) === 0) { weeklyGov(G, govCtx(G)); weeklyCrime(G); weeklySociety(G, { ...govCtx(G), media: i => mediaDrift(G, i), protest: (i, riot) => startProtest(G, i, riot) }); weeklyMedia(G); weeklyIncidents(G); weeklyIntervene(G); weeklyTerror(G); weeklyLiving(G, { protest: (i, riot) => startProtest(G, i, riot) }); } // power blocs, agencies and ministers; crime and the drug trade
   standingOrders(G, { weekly: S.t % (24 * 7) === 0, redeploy: () => { const mine = S.armies.filter(a => a.o === S.player && !a.path.length && armyDomain(a) === 'land' && !G.btl.has(a.loc)); redeploy(G, S.player, mine); return mine.filter(a => a.path.length).length; } });
   dailyBrief(G, govCtx(G));
   unDaily(G); // UN votes, ceasefires, sanctions regimes, peacekeeping
@@ -686,9 +691,9 @@ function daily(G) {
     const trades = G.S.treaties.filter(t => t.type === 'trade' && (t.a === i || t.b === i)).length;
     mult += Math.min(0.3, trades * 0.03) * (hasT(n, 'dip2') ? 1.5 : 1) * (1 - (S.blk?.[i] || 0)); // blockaded ports carry less trade
     mult -= blockadeLoss(G, i) + unSanctionLoss(G, i) + cyberIncomeLoss(G, i); mult += DV.income + techFx(n, 'inc'); mult -= eventLoss(G, i); // pandemics, financial crises mult -= shortageLoss(G, i); // energy shortage
-    const sanc = (S.sanctions || []).filter(s => s[1] === i).length; mult -= Math.min(0.4, sanc * 0.04);
+    const sanc = (S.sanctions || []).filter(s => s[1] === i).length; mult -= Math.min(0.4, sanc * 0.04); mult -= strangleLoss(G, i); // cut off from the banks
     for (const e of enemiesOf(G, i)) if (hasT(S.nations[e], 'cyber2')) mult -= 0.1;
-    mult *= incomeMult(G, i) * crimeIncome(G, i); // a capable finance minister; corruption
+    mult *= incomeMult(G, i) * crimeIncome(G, i) * livingMult(G, i); // inflation, rates, strikes, lockdowns: // a capable finance minister; corruption
     const wf = winterFactor(G); const gross = Math.max(0, A.money * mult * wf); G._inc[i] = gross; // nuclear winter shrinks every economy
     const b = n.budget; const free = Math.max(0, 1 - b.res - b.dev - b.wel);
     n.money += gross * free - upk[i];

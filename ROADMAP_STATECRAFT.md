@@ -170,19 +170,19 @@ The foundation that every later phase uses.
 - [x] **War support.** Public support for a war rises or falls with how it's framed, casualties, coverage and leaks. In a democracy a war that loses support must end or costs you the next election.
 - [x] **CHECKPOINT:** build up support for a war with Iran from 30% to 60% through media alone, and see what it costs.
 
-## Phase 22: Intelligence you can't fully trust
+## Phase 22: Intelligence you can't fully trust (done, v0.70)
 
-- [ ] **Uncertain intelligence.** Reports about other nations' actions (a chemical attack, a missile test, troop massing, a nuclear programme) arrive with a confidence level and sometimes they are wrong. The truth is stored and comes out later through investigations, leaks, inspections or history.
-- [ ] **False flags, deliberate.** You can order a false-flag attack to create a reason for war, through your agencies. Its chance of exposure depends on agency competence, loyalty and how many people know. Exposure is catastrophic: legitimacy collapses, allies leave, and there may be a tribunal or regime change.
-- [ ] **False flags, rogue.** Disloyal factions inside your own agencies, or inside foreign ones, can stage or fake incidents without orders to push you toward a war they want. This includes fabricated evidence of a chemical attack, staged border clashes, and doctored intercepts. You decide whether to act on it, investigate, or purge.
-- [ ] **False flags by mistake.** Misidentification and errors: a shoot-down blamed on the wrong country, a missile misattributed, a source that lied. These come with a real chance that you start the wrong war.
-- [ ] **Investigations and inquiries.** You can order an investigation into any incident, before or after acting. It takes real days, costs political capital, and can be obstructed by the very faction that staged it.
-- [ ] **Leaks and whistleblowers.** Officers who disagree can leak to the press. That can save you from a bad war or sink you for a hidden one.
-- [ ] **CHECKPOINT:** a staged chemical-weapons report pushes the player toward war, and both acting and investigating lead to believable outcomes.
+- [x] **Uncertain intelligence.** Reports about other nations' actions (a chemical attack, a missile test, troop massing, a nuclear programme) arrive with a confidence level and sometimes they are wrong. The truth is stored and comes out later through investigations, leaks, inspections or history.
+- [x] **False flags, deliberate.** You can order a false-flag attack to create a reason for war, through your agencies. Its chance of exposure depends on agency competence, loyalty and how many people know. Exposure is catastrophic: legitimacy collapses, allies leave, and there may be a tribunal or regime change.
+- [x] **False flags, rogue.** Disloyal factions inside your own agencies, or inside foreign ones, can stage or fake incidents without orders to push you toward a war they want. This includes fabricated evidence of a chemical attack, staged border clashes, and doctored intercepts. You decide whether to act on it, investigate, or purge.
+- [x] **False flags by mistake.** Misidentification and errors: a shoot-down blamed on the wrong country, a missile misattributed, a source that lied. These come with a real chance that you start the wrong war.
+- [x] **Investigations and inquiries.** You can order an investigation into any incident, before or after acting. It takes real days, costs political capital, and can be obstructed by the very faction that staged it.
+- [x] **Leaks and whistleblowers.** Officers who disagree can leak to the press. That can save you from a bad war or sink you for a hidden one.
+- [x] **CHECKPOINT:** a staged chemical-weapons report pushes the player toward war, and both acting and investigating lead to believable outcomes.
 
-## Phase 23: Ways to break a country without annexing it
+## Phase 23: Ways to break a country without annexing it (done, v0.70)
 
-- [ ] **Regime change by invasion,** as the US did in Iraq in 2003:
+- [x] **Regime change by invasion,** as the US did in Iraq in 2003:
   - defeat the army;
   - take the capital;
   - dissolve the government;
@@ -191,27 +191,27 @@ The foundation that every later phase uses.
   - then leave, or stay.
 
   The country stays independent on the map but becomes a client state.
-- [ ] **Occupation and its aftermath:**
+- [x] **Occupation and its aftermath:**
   - de-baathification-style purges that throw officials and soldiers out of work;
   - insurgency that grows from them and from foreign fighters;
   - sectarian conflict;
   - reconstruction contracts;
   - casualties at home;
   - a war that can drag on for years at real pace.
-- [ ] **Decapitation and disarmament without occupation:**
+- [x] **Decapitation and disarmament without occupation:**
   - strike leadership, nuclear or chemical sites, the air force or the navy;
   - impose no-fly zones and blockades;
   - destroy capability while leaving the state standing (and angry).
-- [ ] **Strangling a state:** sanctions, blockades, cutting it off from banks and markets (SWIFT-style), and seizing its central bank reserves, until the regime collapses or digs in.
-- [ ] **Proxy and covert war:** arm and train rebels, fund opposition parties, support a coup, back a separatist movement. Proxies have their own goals and may turn on you.
-- [ ] **Failed states and blowback.** Collapsed states breed refugees (Phase 18), terrorism (Phase 24), drug production (Phase 17) and warlords, and the world remembers who broke them.
-- [ ] **CHECKPOINT:** a US-led regime change in a mid-sized country, played for 3 real months.
+- [x] **Strangling a state:** sanctions, blockades, cutting it off from banks and markets (SWIFT-style), and seizing its central bank reserves, until the regime collapses or digs in.
+- [x] **Proxy and covert war:** arm and train rebels, fund opposition parties, support a coup, back a separatist movement. Proxies have their own goals and may turn on you.
+- [x] **Failed states and blowback.** Collapsed states breed refugees (Phase 18), terrorism (Phase 24), drug production (Phase 17) and warlords, and the world remembers who broke them.
+- [x] **CHECKPOINT:** a US-led regime change in a mid-sized country, played for 3 real months.
 
-## Phase 24: Internal security and terrorism
+## Phase 24: Internal security and terrorism (done, v0.70)
 
-- [ ] **Terror groups** with cells across borders, motives (religious, nationalist, ideological) and state sponsors. Blowback from wars and occupations feeds them.
-- [ ] **Domestic extremism** from polarisation, economic pain and cultural backlash (Phase 20).
-- [ ] **Counter-terrorism:**
+- [x] **Terror groups** with cells across borders, motives (religious, nationalist, ideological) and state sponsors. Blowback from wars and occupations feeds them.
+- [x] **Domestic extremism** from polarisation, economic pain and cultural backlash (Phase 20).
+- [x] **Counter-terrorism:**
   - surveillance powers;
   - watch lists;
   - border screening;
@@ -219,17 +219,17 @@ The foundation that every later phase uses.
   - drone strikes abroad.
 
   It trades civil liberties against security, and abuses can surface later.
-- [ ] **Attacks as turning points.** A major attack reshapes public mood, values and the law book overnight. It is a prime moment for real and false flags (Phase 22).
-- [ ] **CHECKPOINT:** survive a major attack in a democracy without losing the next election.
+- [x] **Attacks as turning points.** A major attack reshapes public mood, values and the law book overnight. It is a prime moment for real and false flags (Phase 22).
+- [x] **CHECKPOINT:** survive a major attack in a democracy without losing the next election.
 
-## Phase 25: Deeper economy and daily life
+## Phase 25: Deeper economy and daily life (done, v0.70)
 
-- [ ] **Inflation, interest rates and a central bank** that can be independent or captured. Unemployment, inequality, strikes, and cost-of-living protests.
-- [ ] **Public health:** pandemics with real policy choices (lockdowns, vaccines, borders), overdose crises (Phase 17), and healthcare capacity.
-- [ ] **Housing, energy prices and food prices** feeding approval directly.
-- [ ] **Corruption:** officials skim, and contracts go to cronies. Anti-corruption drives can be genuine or a cover for purges.
-- [ ] **Real-world news hooks.** Real headlines also map to domestic effects (a real overdose report, a real border surge, a real strike).
-- [ ] **CHECKPOINT:** full statecraft playtest: one real month as Mexico, balancing cartels, the US and elections.
+- [x] **Inflation, interest rates and a central bank** that can be independent or captured. Unemployment, inequality, strikes, and cost-of-living protests.
+- [x] **Public health:** pandemics with real policy choices (lockdowns, vaccines, borders), overdose crises (Phase 17), and healthcare capacity.
+- [x] **Housing, energy prices and food prices** feeding approval directly.
+- [x] **Corruption:** officials skim, and contracts go to cronies. Anti-corruption drives can be genuine or a cover for purges.
+- [x] **Real-world news hooks.** Real headlines also map to domestic effects (a real overdose report, a real border surge, a real strike).
+- [x] **CHECKPOINT:** full statecraft playtest: one real month as Mexico, balancing cartels, the US and elections.
 
 ---
 

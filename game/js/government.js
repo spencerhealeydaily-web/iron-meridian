@@ -16,6 +16,10 @@ import { crimeBrief } from './crime.js';
 import { migrationBrief } from './migration.js';
 import { societyBrief } from './society.js';
 import { mediaBrief } from './media.js';
+import { incidentBrief } from './incidents.js';
+import { interveneBrief } from './intervene.js';
+import { terrorBrief } from './terror.js';
+import { livingBrief, livingApproval } from './living.js';
 
 export const REGIMES = {
   democracy: { name: 'Democracy', desc: 'Free elections every four years. Parliament must back wars; the press is free.', elect: true },
@@ -162,14 +166,14 @@ export function weeklyGov(G, ctx) {
       if (!m) continue; m.loy = Math.round(clamp(m.loy + ((g.legit - 50) / 10)));
       if (m.loy < 25 && G.rnd() < 0.06) leak(G, i, r);
     }
-    g.approval = Math.round(publicApproval(G, i)); g.legit = legitimacy(G, i);
+    g.approval = Math.round(publicApproval(G, i)); g.legit = legitimacy(G, i); g.amod = (g.amod || 0) * 0.9;
   });
 }
 const avgFund = g => Object.values(g.agencies).reduce((t, a) => t + a.fund, 0) / 4;
 // public approval 0..100: stability, the economy, war weariness, wars
 export function publicApproval(G, i) {
   const n = G.S.nations[i]; const g = gov(G, i); const wars = G.S.wars.filter(w => w[0] === i || w[1] === i).length;
-  return clamp(15 + n.stab * 0.7 - (n.ww || 0) * 0.4 + (wars ? 3 : 0) + (n.money > 0 ? 4 : -10) + ((g?.blocs.media ?? 50) - 50) / 5);
+  return clamp(15 + n.stab * 0.7 - (n.ww || 0) * 0.4 + (wars ? 3 : 0) + (n.money > 0 ? 4 : -10) + ((g?.blocs.media ?? 50) - 50) / 5 + livingApproval(G, i) + (g?.amod || 0)); // prices and jobs; lasting shocks (attacks, scandals, exposures)
 }
 function leak(G, i, role) {
   const { S } = G; const g = gov(G, i); const m = g.cabinet[role]; g.blocs.media = clamp(g.blocs.media - 4); g.approval = clamp(g.approval - 3);
@@ -289,6 +293,10 @@ export function dailyBrief(G, ctx) {
   for (const x of migrationBrief(G)) items.push(x);
   for (const x of societyBrief(G)) items.push(x);
   for (const x of mediaBrief(G)) items.push(x);
+  for (const x of incidentBrief(G)) items.push(x);
+  for (const x of interveneBrief(G)) items.push(x);
+  for (const x of terrorBrief(G)) items.push(x);
+  for (const x of livingBrief(G)) items.push(x);
   // 3. the economy
   { const f = S.flow?.[P]; items.push({ cat: 'econ', conf: 'high', src: 'Finance ministry', text: n.money < 0 ? 'The treasury is in deficit: we are running on debt.' : `Treasury $${n.money.toFixed(1)}B${f ? `, ${f.money >= 0 ? '+' : ''}$${f.money.toFixed(2)}B a day` : ''}${n.money < 5 ? '. Running low.' : '.'}` }); }
   // 4. the world: the latest big stories
