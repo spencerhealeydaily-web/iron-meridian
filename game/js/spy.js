@@ -6,6 +6,7 @@
 //  - operations: sabotage industry, fuel depots or morale, or steal technology. Each one can fail, and a
 //    failed operation can be uncovered: the plot becomes public, opinion collapses, and the network is rolled up
 // Counterintelligence (Cyber Defense research and funding) slows hostile networks and uncovers their plots.
+import { orbitEyes } from './endgame.js';
 import { TECH_BY_ID, techFx } from './data.js';
 import { spaceUp } from './space.js';
 import { addLog, addNews, getB, setB } from './state.js';
@@ -41,6 +42,7 @@ export function sightSet(G, viewer) {
   const friend = o => o === viewer || G.allied(o, viewer);
   for (let p = 0; p < W.P; p++) { const o = S.prov.o[p]; if (o != null && friend(o)) ring(p, 1); }
   for (const x of S.armies) if (friend(x.o)) { ring(x.loc, x.u.some(u => EYES.includes(u.t)) ? 2 : 1); if (x.path?.length) set.add(x.path[0]); if (x.mis) ring(x.mis.p, 1); }
+  if (orbitEyes(G, viewer)) for (let p = 0; p < W.P; p++) { const o = S.prov.o[p]; if (o != null && o >= 0 && G.atWar(viewer, o)) set.add(p); } // orbital recon
   vis = { t: S.t, v: viewer, n: S.armies.length, set }; return set;
 }
 export const inSight = (G, viewer, p) => sightSet(G, viewer).has(p);

@@ -34,14 +34,31 @@ export const FEATURES = {
     ['Kraken Mare', 68, -50, 'ice'], ['Ligeia Mare', 79, -110, 'ice'], ['Shangri-La', -10, 165, 'rare'], ['Xanadu', -10, 100, 'metal'], ['Selk Crater', 7, -160, 'rare'],
     ['Punga Mare', 85, 20], ['Ontario Lacus', -72, 175], ['Belet', -7, 105 + 140 - 360], ['Fensal', 15, 30], ['Aztlan', -10, 20], ['Adiri', -10, -150], ['Dilmun', 15, -175], ['Tui Regio', -20, 125], ['Menrva', 20, 87], ['Sotra Patera', -14, 40], ['Hotei Regio', -26, 78],
   ],
+  venus: [
+    ['Ishtar Terra', 70, 27.5, 'rare'], ['Maxwell Montes', 65.2, 3.3, 'metal'], ['Aphrodite Terra', -5.8, 104.8, 'rare'], ['Beta Regio', 25.3, -77, 'metal'], ['Lada Terra', -60, 20],
+    ['Alpha Regio', -22, 5, 'rare'], ['Atla Regio', 9.2, -160], ['Themis Regio', -37, -76], ['Phoebe Regio', -6, -77.7, 'metal'], ['Lakshmi Planum', 68.6, -20.1],
+    ['Guinevere Planitia', 22, -35], ['Sedna Planitia', 42.7, -19.1], ['Niobe Planitia', 21, 112], ['Aino Planitia', -40.4, 94.5], ['Lavinia Planitia', -47.3, -9.1], ['Imdr Regio', -43, -148],
+  ],
+  ganymede: [
+    ['Galileo Regio', 35, -145, 'ice'], ['Uruk Sulcus', 0, -160, 'ice'], ['Osiris', -38, -166, 'rare'], ['Tros', 11, -27, 'rare'], ['Marius Regio', 0, -200 + 360, 'metal'], ['Nicholson Regio', -20, 0],
+    ['Perrine Regio', 40, 30, 'metal'], ['Barnard Regio', 10, 10], ['Gilgamesh', -62, 125, 'ice'], ['Enki Catena', 38, 13], ['Memphis Facula', 15, 132], ['Harpagia Sulcus', -15, 50, 'ice'], ['Arbela Sulcus', -20, 10], ['Philus Sulcus', 50, -150],
+  ],
+  callisto: [
+    ['Valhalla', 14.7, -56, 'ice'], ['Asgard', 32.2, 140, 'ice'], ['Adlinda', -57, 31, 'metal'], ['Heimdall', -64, 57], ['Lofn', -56, 23], ['Bran', -26, 152, 'rare'],
+    ['Burr', 42, 135], ['Tindr', -2, 33, 'metal'], ['Gomul Catena', 35, 162], ['Har', -3.5, 2], ['Anarr', 42, 0], ['Hoenir', -60, 100],
+  ],
+  enceladus: [
+    ['Damascus Sulcus', -80, 75, 'ice'], ['Baghdad Sulcus', -80, -30, 'ice'], ['Cairo Sulcus', -80, 160, 'ice'], ['Alexandria Sulcus', -75, -110, 'rare'], ['Sarandib Planitia', 5, -60],
+    ['Diyar Planitia', 0, 120], ['Samarkand Sulci', 20, -40], ['Ali Baba', 55, 15], ['Aladdin', 60, 40], ['Sindbad', 67, -150, 'metal'], ['Hamah Sulci', 10, 170], ['Labtayt Sulci', 50, -100],
+  ],
 };
-export const SIZE = { luna: [40, 22], mars: [48, 26], belt: [42, 18], europa: [32, 18], titan: [34, 18] };
+export const SIZE = { luna: [40, 22], mars: [48, 26], belt: [42, 18], europa: [32, 18], titan: [34, 18], venus: [40, 20], ganymede: [36, 18], callisto: [32, 18], enceladus: [28, 16] };
 export const TERRAIN = {
   plains: { name: 'Plains', def: 1, move: 1 }, highlands: { name: 'Highlands', def: 1.3, move: 0.75 }, crater: { name: 'Crater', def: 1.15, move: 0.85 },
-  canyon: { name: 'Canyon', def: 1.25, move: 0.7 }, ice: { name: 'Polar ice', def: 1.1, move: 0.8 }, sea: { name: 'Hydrocarbon sea', def: 1, move: 0.5 }, rock: { name: 'Asteroid', def: 1.2, move: 1 },
+  canyon: { name: 'Canyon', def: 1.25, move: 0.7 }, ice: { name: 'Polar ice', def: 1.1, move: 0.8 }, sea: { name: 'Hydrocarbon sea', def: 1, move: 0.5 }, rock: { name: 'Asteroid', def: 1.2, move: 1 }, clouds: { name: 'Cloud layer', def: 0.9, move: 1.3 },
 };
 function terrainOf(b, name, lat) {
-  if (b === 'belt') return 'rock'; if (/Mare\b|Lacus/.test(name) && b === 'titan') return 'sea';
+  if (b === 'belt') return 'rock'; if (b === 'venus') return 'clouds'; if (/Mare\b|Lacus/.test(name) && b === 'titan') return 'sea';
   if (Math.abs(lat) > 75 || /Planum (Boreum|Australe)/.test(name)) return 'ice';
   if (/Vall|Rupes|Fossae|Linea|Chaos/.test(name)) return 'canyon'; if (/Mons|Mountains|Massif|Terra\b|Terra |Plateau|Regio|Mensae/.test(name)) return 'highlands';
   if (/Crater|Basin|Tycho|Copernicus|Plato|Clavius|Grimaldi|Korolev|Hertzsprung|Mendeleev|Schr|Humboldt|Gagarin|Pwyll|Selk|Patera/.test(name)) return 'crater';

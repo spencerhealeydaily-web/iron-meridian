@@ -84,14 +84,41 @@ The design follows the evidence of 2026, not science fiction that writes soldier
 - [x] **Computer countries and Gemini reviews** commission flagships, move them to where the fighting or their colonies are, and build stations.
 - [x] Earth's map views fold away behind a Show/Hide button.
 
-## The long road (design, not built yet)
-- **F14. Other stars:** with the starship, interstellar voyages of years at a fraction of light speed (Alpha Centauri, Barnard's Star, TRAPPIST-1), generation ships and probes ahead of them; new systems as further maps on the same system view; light-speed delay on orders, so distant colonies govern themselves under your standing orders.
-- **F15. Faster than light:** speculative physics, flagged as such in the game: warp-field research, then jump gates between systems; contact and conflict between human branches that have drifted apart.
-- **F16. Other universes:** the far end-game and openly science fiction: a "brane" drive that crosses to new universes with different constants, each a fresh map to settle. Earth and the home system stay where they were and keep running.
+## F9b. Earth and orbit together (done, v0.78)
+- [x] Troop landers in Earth orbit drop infantry onto enemy provinces (Space tab, "Earth from orbit").
+- [x] Space-Based Solar Power (+3% income); Space Elevator (supply runs ×2, stations −30%).
+- [x] Orbital Recon Network: with a fleet or station in Earth orbit, every enemy province is in sight (fog of war, spy.js).
+- [x] Anti-satellite fire on enemy ships in Earth orbit.
+
+## F10. Law in space (done, v0.78)
+- [x] Three regimes put to UN votes: the Outer Space Treaty (default), peaceful use only (arming the Frontier or striking from orbit is a breach that costs opinion everywhere), property rights (settlements pay 25% more; countries without a space programme resent it).
+- [x] Disputed borders: claiming a region next to a non-ally's costs their opinion.
+- [x] Joint colonies with allies; settlements traded in deals (negotiate.js "Add settlement").
+
+## F11. Life after superintelligence (done, v0.78)
+- [x] Policies in the AI tab: rights for AI minds, AI in government, human augmentation (Brain-Computer Interfaces), a four-day week.
+- [x] The owners of AI pull away (their share of income is shown; augmentation widens inequality).
+- [x] Anti-machine protests where joblessness is high and there is no basic income.
+
+## F12. The outer system (done, v0.78)
+- [x] Venus cloud cities (Venus Cloud Cities research) and Ganymede, Callisto and Enceladus (Outer Moons Expeditions), with surface maps of real features, on the system map and in the Space tab.
+
+## F13. AI arms control (done, v0.78)
+- [x] A pause on superintelligence: members cannot research self-improving AI or superintelligence, compute is capped, inspections catch cheats; leaving angers members. The AI leader joins only if worried.
+- [x] Sabotage of rivals' data centres (traced back sometimes). AI Diplomats research: smarter negotiators get better deals.
+
+## F14. Other stars (done, v0.78)
+- [x] The Beyond view: the Sun and six real nearby stars (Alpha Centauri, Barnard's Star, Wolf 359, Epsilon Eridani, Tau Ceti, TRAPPIST-1) with their known or likely worlds.
+- [x] Interstellar probes survey a star; colony ships built at an O'Neill cylinder settle its worlds. Orders travel at light speed, so colonies run on standing orders (grow, industry, science). Voyage times are compressed for play.
+
+## F15. Faster than light (done, v0.78; speculative physics, flagged in game)
+- [x] Warp Field Theory, then Jump Gates: two days between gated systems, orders arrive at once.
+- [x] Ungated colonies drift apart and may declare independence; a gate lets you try to win them back.
+
+## F16. Other universes (done, v0.78; science fiction, flagged in game)
+- [x] The Brane Drive: arks built at an O'Neill cylinder cross into generated universes, each with its own physics (stronger gravity, long-lived stars, bright dark matter, thin matter, faster light) that changes what its worlds pay and discover. They settle themselves once the ark arrives.
 
 ## Next
-- [ ] **F9. Earth and orbit together:** drop troops from orbit onto Earth provinces; space-based solar power; space elevators; orbital recon that lifts the fog of war; anti-satellite war on fleets.
-- [ ] **F10. Law in space:** Outer Space Treaty votes at the UN, claims and disputes over sites, joint colonies with allies, trading settlements in peace deals.
-- [ ] **F11. Life after superintelligence:** AI rights and AI in government; human augmentation and brain-computer interfaces; a four-day week; inequality between AI owners and everyone else; protest movements against machines.
-- [ ] **F12. The outer system and beyond:** Ganymede, Callisto and Enceladus; Venus cloud cities; interstellar probes as a very long-term goal.
-- [ ] **F13. AI arms control:** treaties to pause or share superintelligence, inspections of compute, sabotage of rivals' data centres, a superintelligence that negotiates for its country.
+- [ ] Wars between star colonies and with breakaway branches; fleets that cross to other stars.
+- [ ] Surface maps for star-colony worlds and for other universes.
+- [ ] Gemini reviews that plan the long road (they can already vote on space law, launch probes and join the pause).

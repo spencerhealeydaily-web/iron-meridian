@@ -9,18 +9,20 @@ import { PLAYER_COLOR } from './map.js';
 import { sfx } from './sound.js';
 import * as SC from './starcmd.js';
 import { BODIES } from './cosmos.js';
+import * as EG from './endgame.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-export const BODY_NAME = { sys: 'Solar system', luna: 'Moon', mars: 'Mars', belt: 'Asteroid belt', europa: 'Europa', titan: 'Titan' };
+export const BODY_NAME = { sys: 'Solar system', deep: 'Beyond', luna: 'Moon', mars: 'Mars', belt: 'Asteroid belt', europa: 'Europa', titan: 'Titan', venus: 'Venus', ganymede: 'Ganymede', callisto: 'Callisto', enceladus: 'Enceladus' };
 const RES_NAME = { ice: 'Water ice', metal: 'Metals', rare: 'Rare elements', he3: 'Helium-3', null: 'Regolith' };
 // ground palettes: [low, high] RGB per body, and a tint per terrain
 const PAL = {
   luna: [[78, 78, 82], [168, 166, 160]], mars: [[120, 58, 34], [206, 128, 82]], belt: [[58, 50, 44], [140, 118, 96]],
   europa: [[150, 170, 184], [232, 238, 240]], titan: [[120, 78, 30], [204, 150, 76]],
+  venus: [[214, 176, 110], [252, 232, 178]], ganymede: [[96, 90, 84], [190, 184, 172]], callisto: [[58, 52, 48], [140, 128, 112]], enceladus: [[190, 210, 225], [248, 252, 255]],
 };
-const TINT = { plains: 0, highlands: 0.22, crater: -0.18, canyon: -0.3, ice: 0.45, sea: -0.6, rock: 0.05 };
-const SPACE = { luna: '#07090d', mars: '#0b0706', belt: '#05060a', europa: '#060a10', titan: '#0d0904' };
+const TINT = { plains: 0, highlands: 0.22, crater: -0.18, canyon: -0.3, ice: 0.45, sea: -0.6, rock: 0.05, clouds: 0.1 };
+const SPACE = { luna: '#07090d', mars: '#0b0706', belt: '#05060a', europa: '#060a10', titan: '#0d0904', venus: '#120c05', ganymede: '#07080b', callisto: '#060607', enceladus: '#050a12' };
 const PX = 34; // cache pixels per hex unit
 const R = 1 / Math.sqrt(3); // pointy hex radius in hex units (hex width 1)
 
@@ -46,6 +48,7 @@ export class FrontView {
   }
   resize() { const r = this.cv.getBoundingClientRect(); const d = window.devicePixelRatio || 1; this.cv.width = Math.max(1, r.width * d); this.cv.height = Math.max(1, r.height * d); this.dpr = d; }
   fit() {
+    if (this.body === 'deep') { const w = this.cv.width / this.dpr, h = this.cv.height / this.dpr; const wide = w > 760; const aw = wide ? w - 380 : w, top = wide ? 60 : 130, ah = (wide ? h : h * 0.55) - top; this.views.deep ||= { k: Math.min(aw, ah) / 900, x: aw / 2, y: top + ah / 2 }; this.view = this.views.deep; return; }
     if (this.body === 'sys') { const w = this.cv.width / this.dpr, h = this.cv.height / this.dpr; const wide = w > 760; const aw = wide ? w - 380 : w, top = wide ? 60 : 130, ah = (wide ? h : h * 0.55) - top; this.views.sys ||= { k: Math.min(aw, ah) / 640, x: aw / 2, y: top + ah / 2 }; this.view = this.views.sys; return; }
     const M = surface(this.body); const w = this.cv.width / this.dpr, h = this.cv.height / this.dpr; const wide = w > 760; const aw = wide ? w - 380 : w, top = wide ? 60 : 130, ah = (wide ? h : h * 0.55) - top;
     const mw = M.W + 0.5, mh = M.H * 0.866 + 0.3; const k = Math.max(6, Math.min(ah / mh, 2.2 * aw / mw));
@@ -70,12 +73,13 @@ export class FrontView {
     window.addEventListener('resize', () => { if (this.on) this.resize(); });
     this.bar.addEventListener('click', e => this.act(e));
     this.panel.addEventListener('click', e => this.act(e));
-    this.bar.addEventListener('change', e => { if (e.target.id === 'froe') { FW.setROE(this.G, this.P, e.target.value); this.ui.toast(FW.ROE[e.target.value].name + ': ' + FW.ROE[e.target.value].desc); this.refresh(true); } });
+    this.bar.addEventListener('change', e => { if (e.target.id === 'fother' && e.target.value) { this.setBody(e.target.value); return; } if (e.target.id === 'froe') { FW.setROE(this.G, this.P, e.target.value); this.ui.toast(FW.ROE[e.target.value].name + ': ' + FW.ROE[e.target.value].desc); this.refresh(true); } });
     window.addEventListener('keydown', e => { if (!this.on || e.target.closest?.('input,textarea,select')) return; if (e.key === 'Escape') { this.sel = null; this.refresh(true); } });
   }
   zoomAt(x, y, f) { const v = this.view; const k = Math.max(6, Math.min(160, v.k * f)); f = k / v.k; v.x = x - (x - v.x) * f; v.y = y - (y - v.y) * f; v.k = k; }
   // screen → hex region (wrapping east–west), or a force plate
   hit(sx, sy) {
+    if (this.body === 'deep') { let best = null, bd = 26; for (const q of this.deepPts || []) { const d = Math.hypot(q.x - sx, q.y - sy); if (d < bd) { bd = d; best = q.st; } } return best ? { star: best } : null; }
     if (this.body === 'sys') { let best = null, bd = 22; for (const q of this.sysPts || []) { const d = Math.hypot(q.x - sx, q.y - sy); if (d < bd) { bd = d; best = q.o; } } return best ? { orb: best } : null; }
     const M = surface(this.body); const v = this.view; let x = (sx - v.x) / v.k, y = (sy - v.y) / v.k;
     for (const f of this.plates || []) if (Math.abs(sx - f.x) < f.w / 2 + 2 && Math.abs(sy - f.y) < f.h / 2 + 2) return { force: f.id, region: f.k };
@@ -84,13 +88,14 @@ export class FrontView {
   }
   click(x, y) {
     const h = this.hit(x, y); const sel = this.sel;
+    if (this.body === 'deep') { this.sel = h ? { star: h.star } : null; if (h) sfx('select'); this.refresh(true); return; }
     if (this.body === 'sys') { this.sel = h ? { orb: h.orb } : null; if (h) sfx('select'); this.refresh(true); return; }
     if (h?.force != null) { const a = this.K().troops.find(t => t.id === h.force); this.sel = { force: h.force, region: a?.loc }; sfx('select'); }
     else if (h) this.sel = { region: h.region, force: sel?.force != null && this.myForce(sel.force) ? sel.force : null }; else this.sel = null;
     this.refresh(true);
   }
   myForce(id) { return this.K().troops.find(t => t.id === id && t.o === this.P); }
-  order(x, y) { if (this.body === 'sys') { const h = this.hit(x, y); if (h && h.orb !== 'l5') this.flagTo(h.orb === 'leo' ? 'leo' : h.orb); return; } const h = this.hit(x, y); if (!h || this.sel?.force == null) return; this.moveTo(this.sel.force, h.region); }
+  order(x, y) { if (this.body === 'deep') return; if (this.body === 'sys') { const h = this.hit(x, y); if (h && h.orb !== 'l5') this.flagTo(h.orb === 'leo' ? 'leo' : h.orb); return; } const h = this.hit(x, y); if (!h || this.sel?.force == null) return; this.moveTo(this.sel.force, h.region); }
   flagTo(b) { const r = SC.flagGo(this.G, this.P, b); this.ui.toast(r.msg, !r.ok); sfx(r.ok ? 'order' : 'error'); this.refresh(true); }
   moveTo(id, k) {
     const G = this.G; const why = FW.moveProblem(G, this.P, id, k);
@@ -108,6 +113,12 @@ export class FrontView {
       case 'flaggo': this.flagTo(d.b); return;
       case 'station': r = SC.buildStation(G, P, d.k, d.o); break;
       case 'surface': this.setBody(d.b); return;
+      case 'probe': r = EG.launchProbe(G, P, d.s); break;
+      case 'colony': r = EG.sendColony(G, P, d.s, +d.w); break;
+      case 'focus': r = EG.setFocus(G, P, +d.id, d.v); break;
+      case 'gate': r = EG.buildGate(G, P, d.s); break;
+      case 'reunite': r = EG.reunite(G, P, +d.id); break;
+      case 'ark': r = EG.launchArk(G, P); break;
       case 'space': this.toggle(false); this.ui.openTab('space'); return;
       case 'supply': r = FW.supplyRun(G, P, +d.n); break;
       case 'build': r = FW.buildHere(G, P, +d.s, d.k); break;
@@ -189,8 +200,8 @@ export class FrontView {
   }
   // ---- per frame ----
   draw(now) {
-    if (!this.on || !this.view) return; const G = this.G; const K = this.K(); const ctx = this.ctx; const d = this.dpr; const W = this.cv.width / d, H = this.cv.height / d; const v = this.view; const b = this.body; const M = b === 'sys' ? null : surface(b);
-    ctx.setTransform(d, 0, 0, d, 0, 0); if (b === 'sys') return this.drawSys(now, W, H); ctx.fillStyle = SPACE[b]; ctx.fillRect(0, 0, W, H);
+    if (!this.on || !this.view) return; const G = this.G; const K = this.K(); const ctx = this.ctx; const d = this.dpr; const W = this.cv.width / d, H = this.cv.height / d; const v = this.view; const b = this.body; const M = b === 'sys' || b === 'deep' ? null : surface(b);
+    ctx.setTransform(d, 0, 0, d, 0, 0); if (b === 'sys') return this.drawSys(now, W, H); if (b === 'deep') return this.drawDeep(now, W, H); ctx.fillStyle = SPACE[b]; ctx.fillRect(0, 0, W, H);
     for (let i = 0; i < 70; i++) { ctx.fillStyle = `rgba(255,255,255,${0.15 + hash(i, 9) * 0.5})`; ctx.fillRect(hash(i, 1) * W, hash(i, 2) * H, 1.2, 1.2); }
     if (!K?.troops) return;
     const L = this.layer(); const mw = (M.W) * v.k; const s = v.k / PX;
@@ -235,8 +246,10 @@ export class FrontView {
     if (!this.on) return; const now = performance.now(); if (!force && now - (this._rt || 0) < 900) return; this._rt = now;
     const G = this.G, P = this.P; const K = this.K(); if (!K?.troops) { this.bar.innerHTML = `<button data-f="earth" class="fback">← Earth</button><span class="fnote">The Frontier opens when your space programme begins.</span>`; this.panel.innerHTML = ''; return; }
     const r = FW.fres(G, P); const room = FW.crewRoom(G, P), used = FW.crewUsed(G, P); const roe = FW.roeOf(G, P); const pad = K.sites.some(s => s.o === P && s.bl?.pad);
-    const tabs = ['sys', ...BODY_KEYS].map(b => { if (b === 'sys') return `<button data-f="body" data-b="sys" class="${this.body === 'sys' ? 'on' : ''}" title="The solar system: your flagship, fleets and stations">☉ System</button>`; const mine = K.sites.filter(s => s.b === b && s.o === P).length; const tot = K.sites.filter(s => s.b === b).length; const held = K.sites.filter(s => s.b === b && s.o >= 0).length; return `<button data-f="body" data-b="${b}" class="${b === this.body ? 'on' : ''}" title="${held} of ${tot} regions claimed by someone">${BODY_NAME[b]}${mine ? ` <b>${mine}</b>` : ''}</button>`; }).join('');
-    if (document.activeElement?.id !== 'froe') this.bar.innerHTML = `<button data-f="earth" class="fback" title="Back to Earth (the Frontier keeps running)">← Earth</button><div class="fbodies">${tabs}</div>
+    const MAIN = ['luna', 'mars', 'belt']; const OTHER = BODY_KEYS.filter(b => !MAIN.includes(b));
+    const tab = b => { const mine = K.sites.filter(s => s.b === b && s.o === P).length; const tot = K.sites.filter(s => s.b === b).length; const held = K.sites.filter(s => s.b === b && s.o >= 0).length; return `<button data-f="body" data-b="${b}" class="${b === this.body ? 'on' : ''}" title="${held} of ${tot} regions claimed by someone">${b === 'belt' ? 'Belt' : BODY_NAME[b]}${mine ? ` <b>${mine}</b>` : ''}</button>`; };
+    const tabs = `<button data-f="body" data-b="sys" class="${this.body === 'sys' ? 'on' : ''}" title="The solar system: your flagship, fleets and stations">☉ System</button>` + MAIN.map(tab).join('') + `<select id="fother" class="${OTHER.includes(this.body) ? 'on' : ''}" title="The outer worlds and Venus"><option value="">More worlds…</option>${OTHER.map(b => { const mine = K.sites.filter(s => s.b === b && s.o === P).length; return `<option value="${b}" ${b === this.body ? 'selected' : ''}>${BODY_NAME[b]}${mine ? ` (${mine})` : ''}</option>`; }).join('')}</select>` + `<button data-f="body" data-b="deep" class="${this.body === 'deep' ? 'on' : ''}" title="Other stars and other universes">✧ Beyond</button>`;
+    if (!['froe', 'fother'].includes(document.activeElement?.id)) this.bar.innerHTML = `<button data-f="earth" class="fback" title="Back to Earth (the Frontier keeps running)">← Earth</button><div class="fbodies">${tabs}</div>
       <div class="fres"><span title="Materials: build, found outposts, make units">⛏ <b>${Math.round(r.mat)}</b></span><span title="Water ice: life support for crews (½ a day each)">💧 <b>${Math.round(r.ice)}</b></span><span title="Crew in service / room in habitats">👤 <b>${used}</b>/${used + Math.max(0, room)}</span></div>
       <span class="fsup">${pad ? `<button data-f="supply" data-n="1" title="$1B from Earth: 12 materials, 6 ice">Supply $1B</button><button data-f="supply" data-n="5" title="$5B: 60 materials, 30 ice">$5B</button>` : `<span class="fnote" title="Build a landing pad in one of your regions">No landing pad</span>`}</span>
       ${this.flagChip()}<label class="froe" title="Who decides when machines fire">ROE <select id="froe">${Object.entries(FW.ROE).map(([k, x]) => `<option value="${k}" ${k === roe ? 'selected' : ''}>${x.name}</option>`).join('')}</select></label>`;
@@ -244,6 +257,7 @@ export class FrontView {
   }
   panelHTML() {
     if (this.body === 'sys') return this.sysHTML();
+    if (this.body === 'deep') return this.deepHTML();
     const G = this.G, P = this.P, K = this.K(), b = this.body, M = surface(b); const sel = this.sel;
     const myAll = K.troops.filter(t => t.o === P);
     const forceRow = a => `<div class="nl" data-f="force" data-id="${a.id}"><i style="background:${this.color(a.o)}"></i><span>${a.o === P ? '' : esc(this.ui.nmOf?.(a.o) || G.W.countries[G.W.codes[a.o]].name) + ' · '}${a.u.length} unit${a.u.length > 1 ? 's' : ''} · ${esc(FW.FUNITS[this.mainType(a)].name)}</span><span class="note">${this.fighting(a) ? 'fighting' : a.path.length ? '→ ' + esc(M.regions[a.path.at(-1)]?.name || '') : 'holding'}</span></div>`;
@@ -291,6 +305,7 @@ export class FrontView {
     const day = t / 24; const P = (r, per, off) => { const a = off + 2 * Math.PI * day / per; return [Math.cos(a) * r, Math.sin(a) * r * 0.62]; };
     const E = P(110, 365, 0.4), J = P(340, 4333, 2.2), Sa = P(425, 10759, 4.1); const moon = (c, r, per, off) => { const [x, y] = P(r, per, off); return [c[0] + x, c[1] + y]; };
     switch (o) { case 'earth': case 'leo': return E; case 'luna': return moon(E, 38, 27.3, 1); case 'l5': { const a = 1 + 2 * Math.PI * day / 27.3 - Math.PI / 3; return [E[0] + Math.cos(a) * 38, E[1] + Math.sin(a) * 38 * 0.62]; }
+      case 'venus': return P(72, 225, 2.6); case 'ganymede': return moon(J, 27, 7.15, 1); case 'callisto': return moon(J, 36, 16.7, 3); case 'enceladus': return moon(Sa, 12, 1.37, 0.5);
       case 'mars': return P(165, 687, 1.3); case 'belt': return P(245, 1680, 5.2); case 'jupiter': return J; case 'europa': return moon(J, 18, 3.55, 0); case 'saturn': return Sa; case 'titan': return moon(Sa, 20, 15.9, 2); case 'sun': return [0, 0]; }
     return [0, 0];
   }
@@ -301,7 +316,7 @@ export class FrontView {
     const drift = f?.dest ? now * 0.004 : 0; for (let i = 0; i < 220; i++) { const z = 0.3 + hash(i, 4) * 0.7; const x = ((hash(i, 1) * W - drift * z * 6) % W + W) % W; ctx.fillStyle = `rgba(${200 + hash(i, 5) * 55 | 0},${210 + hash(i, 6) * 45 | 0},255,${0.15 + z * 0.55})`; ctx.fillRect(x, hash(i, 2) * H, z * 1.6, z * 1.6); }
     const sp = o => { const [x, y] = this.sysPos(o, t); return [v.x + x * v.k, v.y + y * v.k]; };
     // orbits
-    ctx.lineWidth = 1; for (const [r, a] of [[110, 0.18], [165, 0.16], [340, 0.12], [425, 0.1]]) { ctx.strokeStyle = `rgba(160,190,230,${a})`; ctx.beginPath(); ctx.ellipse(v.x, v.y, r * v.k, r * 0.62 * v.k, 0, 0, 7); ctx.stroke(); }
+    ctx.lineWidth = 1; for (const [r, a] of [[72, 0.14], [110, 0.18], [165, 0.16], [340, 0.12], [425, 0.1]]) { ctx.strokeStyle = `rgba(160,190,230,${a})`; ctx.beginPath(); ctx.ellipse(v.x, v.y, r * v.k, r * 0.62 * v.k, 0, 0, 7); ctx.stroke(); }
     for (let i = 0; i < 260; i++) { const a = hash(i, 11) * 6.283 + t / 24 / 1680 * 6.283, r = 230 + hash(i, 12) * 32; ctx.fillStyle = 'rgba(190,170,140,.45)'; ctx.fillRect(v.x + Math.cos(a) * r * v.k, v.y + Math.sin(a) * r * 0.62 * v.k, 1.3, 1.3); }
     // the sun
     const g = ctx.createRadialGradient(v.x, v.y, 0, v.x, v.y, 46 * v.k); g.addColorStop(0, '#fff6d0'); g.addColorStop(0.25, '#ffcf5a'); g.addColorStop(1, 'rgba(255,140,40,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(v.x, v.y, 46 * v.k, 0, 7); ctx.fill();
@@ -309,6 +324,7 @@ export class FrontView {
     this.sysPts = [];
     const pts = { leo: planet('earth', 7, '#9fd0ff', '#1d4f8f', 'Earth'), luna: planet('luna', 3, '#eee', '#777', 'Moon', false, true), mars: planet('mars', 5, '#f0a070', '#8a3a1c', 'Mars'), belt: planet('belt', 3, '#d8c8a8', '#6a5a48', 'Ceres · the belt') };
     planet('jupiter', 16, '#f0dcc0', '#9a6a40', 'Jupiter'); pts.europa = planet('europa', 2.5, '#fff', '#a9b8c4', 'Europa', false, true); planet('saturn', 13, '#f4e2b0', '#a4884c', 'Saturn', true); pts.titan = planet('titan', 3, '#f0c070', '#8a5a20', 'Titan', false, true);
+    pts.venus = planet('venus', 5, '#fff2c8', '#c8a050', 'Venus'); pts.ganymede = planet('ganymede', 2.6, '#ddd', '#777', 'Ganymede', false, true); pts.callisto = planet('callisto', 2.4, '#aaa', '#444', 'Callisto', false, true); pts.enceladus = planet('enceladus', 2, '#fff', '#bcd', 'Enceladus', false, true);
     { const [x, y] = sp('l5'); ctx.strokeStyle = 'rgba(150,220,255,.5)'; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.font = '600 10px "Barlow Condensed",sans-serif'; ctx.fillStyle = 'rgba(150,220,255,.7)'; ctx.textAlign = 'center'; ctx.fillText('L5', x, y - 8); pts.l5 = [x, y, 5]; }
     for (const [o, [x, y, r]] of Object.entries(pts)) { this.sysPts.push({ o, x, y }); // who holds ground there: arcs in each owner's colour
       const b = o === 'leo' || o === 'l5' ? null : o; if (b) { const own = {}; let n = 0; for (const q of K.sites) if (q.b === b) { n++; if (q.o >= 0) own[q.o] = (own[q.o] || 0) + 1; } let a0 = -Math.PI / 2; for (const [oo, c] of Object.entries(own).sort((a, c2) => (+c2[0] === P) - (+a[0] === P))) { const a1 = a0 + Math.PI * 2 * c / n; ctx.strokeStyle = this.color(+oo); ctx.lineWidth = +oo === P ? 3 : 2; ctx.beginPath(); ctx.arc(x, y, r + 5, a0, a1); ctx.stroke(); a0 = a1; } }
@@ -343,5 +359,50 @@ export class FrontView {
     const fl = (K.fleets || []).filter(x => x.o === P && x.dest); if (fl.length) h += `<div class="sec"><b>Fleets under way</b>${fl.map(x => `<div class="row"><span>→ ${esc(BODIES[x.dest].name)}</span><span>${Math.max(0, Math.ceil((x.eta - G.S.t) / 24))}d</span></div>`).join('')}</div>`;
     h += `<p class="fhint">Click a world or the L5 point for its stations and surface. Right-click a world to send the flagship. Build fleets and settle new worlds from the Space tab.</p><button data-f="space">Open the Space tab</button>`;
     return h;
+  }
+
+  // ---- beyond the solar system: nearby stars (distance on a square-root scale) and other universes ----
+  starXY(st) { const S0 = EG.STARS[st]; const a = Math.atan2(S0.y, S0.x); const r = Math.sqrt(S0.ly) * 62; return [Math.cos(a) * r, Math.sin(a) * r]; }
+  drawDeep(now, W, H) {
+    const G = this.G, P = this.P, ctx = this.ctx, v = this.view; const E = EG.initEnd(G); const t = G.S.t;
+    ctx.fillStyle = '#020309'; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 420; i++) { const z = hash(i, 8); ctx.fillStyle = `rgba(210,220,255,${0.08 + z * 0.45})`; ctx.fillRect(hash(i, 1) * W, hash(i, 2) * H, z * 1.5 + 0.3, z * 1.5 + 0.3); }
+    // a faint band of the galaxy
+    const gb = ctx.createLinearGradient(0, H * 0.2, W, H * 0.8); gb.addColorStop(0, 'rgba(90,80,140,0)'); gb.addColorStop(0.5, 'rgba(120,110,170,.12)'); gb.addColorStop(1, 'rgba(90,80,140,0)'); ctx.fillStyle = gb; ctx.fillRect(0, 0, W, H);
+    const sp = st => { const [x, y] = st === 'sun' ? [0, 0] : this.starXY(st); return [v.x + x * v.k, v.y + y * v.k]; };
+    ctx.strokeStyle = 'rgba(150,170,220,.12)'; ctx.lineWidth = 1; ctx.textAlign = 'left'; ctx.font = '10px "Barlow Condensed",sans-serif';
+    for (const ly of [5, 10, 20, 40]) { const r = Math.sqrt(ly) * 62 * v.k; ctx.beginPath(); ctx.arc(v.x, v.y, r, 0, 7); ctx.stroke(); ctx.fillStyle = 'rgba(150,170,220,.35)'; ctx.textAlign = 'center'; ctx.fillText(`${ly} light-years`, v.x, v.y + r + 11); }
+    const glow = (x, y, r, c) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, '#fff'); g.addColorStop(0.3, c); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
+    { const [x, y] = sp('sun'); glow(x, y, 16, '#ffd36b'); ctx.fillStyle = '#ffe9a8'; ctx.font = '700 12px "Barlow Condensed",sans-serif'; ctx.textAlign = 'center'; ctx.fillText('The Sun', x, y + 24); }
+    this.deepPts = []; const COL = { acen: '#ffe8b0', barnard: '#ff9a70', wolf: '#ff8060', eri: '#ffc890', tauceti: '#fff0c0', trappist: '#ff7050' };
+    for (const st of Object.keys(EG.STARS)) { const [x, y] = sp(st); const S0 = EG.STARS[st]; glow(x, y, 12, COL[st]); this.deepPts.push({ st, x, y });
+      if (EG.surveyed(G, P, st)) { ctx.strokeStyle = 'rgba(120,220,255,.6)'; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+      if (E.gates.some(g => g.star === st && g.done <= t)) { ctx.strokeStyle = 'rgba(190,140,255,.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y, 22, 8, now / 2000, 0, 7); ctx.stroke(); ctx.lineWidth = 1; }
+      S0.worlds.forEach((w, k) => { const x2 = x - (S0.worlds.length - 1) * 5 + k * 10, y2 = y - 22; const col = E.worlds.find(q => q.star === st && q.w === k); ctx.fillStyle = col ? (col.o === -1 ? '#b8b8b8' : this.color(col.o)) : 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.arc(x2, y2, 3.5, 0, 7); ctx.fill(); });
+      ctx.fillStyle = 'rgba(235,240,255,.9)'; ctx.font = '600 12px "Barlow Condensed",sans-serif'; ctx.textAlign = 'center'; ctx.fillText(S0.name, x, y + 26); ctx.fillStyle = 'rgba(180,190,210,.7)'; ctx.font = '10px "Barlow Condensed",sans-serif'; ctx.fillText(`${S0.ly} ly`, x, y + 38);
+      if (this.sel?.star === st) { ctx.strokeStyle = '#fff6c8'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 30, 0, 7); ctx.stroke(); ctx.lineWidth = 1; } }
+    // voyages: probes (small, slow) and colony ships (bright)
+    const voyage = (o, st, t0, eta, big) => { const [ax, ay] = sp('sun'), [bx, by] = sp(st); const q = Math.max(0, Math.min(1, (t - t0) / Math.max(1, eta - t0))); const x = ax + (bx - ax) * q, y = ay + (by - ay) * q; ctx.strokeStyle = o === P ? 'rgba(255,230,150,.35)' : 'rgba(255,255,255,.08)'; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = o === P ? (big ? '#ffe9a8' : '#9fe0ff') : this.color(o); ctx.beginPath(); ctx.arc(x, y, big ? 3.5 : 2, 0, 7); ctx.fill(); };
+    for (const p of E.probes) voyage(p.o, p.star, p.t0, p.eta, false); for (const sh of E.ships) voyage(sh.o, sh.star, sh.t0, sh.eta, true);
+    // other universes: portals along the edge, swirling
+    const mine = E.unis.filter(u => u.o === P); mine.forEach((u, k) => { const x = 40 + k * 70, y = H - 60; for (let r = 18; r > 2; r -= 3) { ctx.strokeStyle = `hsla(${(u.seed % 360 + r * 8 + now / 20) % 360},80%,65%,${0.25 + (18 - r) / 30})`; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.6, now / 1500 + r, 0, 7); ctx.stroke(); } ctx.fillStyle = 'rgba(230,220,255,.85)'; ctx.font = '600 10px "Barlow Condensed",sans-serif'; ctx.textAlign = 'center'; ctx.fillText(u.eta > t ? 'crossing…' : u.name.replace(' universe', ''), x, y + 28); });
+  }
+  deepHTML() {
+    const G = this.G, P = this.P; const E = EG.initEnd(G); const st = this.sel?.star; const tl = (id, name) => `<div class="row"><span>${name}</span><span>${G.hasT(P, id) ? '<b style="color:var(--green)">ready</b>' : 'needs research'}</span></div>`;
+    if (st) { const S0 = EG.STARS[st]; let h = `<h3>${esc(S0.name)}</h3><div class="sub">${S0.ly} light-years · orders take ${EG.lightDelay(st)} days at light speed${E.gates.some(g => g.o === P && g.star === st && g.done <= G.S.t) ? ' · <b>gated</b>' : ''}</div>`;
+      if (!EG.surveyed(G, P, st)) { const w = EG.probeProblem(G, P, st); h += `<p class="fnote">Not surveyed by us yet. A probe takes ${EG.voyageDays(G, P, st, 'probe')} days.</p><button class="btn-go" data-f="probe" data-s="${st}" ${w ? `disabled title="${esc(w)}"` : ''}>Launch a probe ($20B)</button>${w ? `<div class="fnote">${esc(w)}</div>` : ''}`; }
+      h += `<div class="sec"><b>Worlds</b>`; S0.worlds.forEach(([name, r], k) => { const x = E.worlds.find(q => q.star === st && q.w === k); const own = x ? (x.o === P ? 'ours' : x.o === -1 ? 'independent' : esc(G.W.countries[G.W.codes[x.o]].name)) : 'unsettled';
+        h += `<div class="row"><span>${esc(x?.name || name)} <span class="fnote">(${esc(RES_NAME[r] || r)})</span></span><span>${own}${x ? ` · ${Math.round(x.pop)}k` : ''}</span></div>`;
+        if (!x) { const w = EG.colonyProblem(G, P, st, k); h += `<button data-f="colony" data-s="${st}" data-w="${k}" ${w ? `disabled title="${esc(w)}"` : ''}>Send a colony ship ($${EG.SHIP_COST.money}B, ${EG.SHIP_COST.mat}⛏, ${EG.voyageDays(G, P, st, 'ship')} days)</button>`; }
+        else if (x.o === P) h += `<div class="wrapbtns">${Object.entries(EG.FOCUS).map(([f, l]) => `<button class="mini ${x.f === f ? 'on' : ''}" data-f="focus" data-id="${x.id}" data-v="${f}">${l}</button>`).join('')}</div><div class="fnote">Standing orders: ${EG.FOCUS[x.f]}${x.next ? ` → ${EG.FOCUS[x.next.f]} in ${Math.ceil((x.next.at - G.S.t) / 24)} days` : ''}. Drift from home: ${Math.round(x.drift)}%.</div>`;
+        else if (x.o === -1 && x.was === P) { const w = EG.reuniteProblem(G, P, x.id); h += `<button data-f="reunite" data-id="${x.id}" ${w ? `disabled title="${esc(w)}"` : ''}>Try to reunite ($50B)</button>`; } });
+      h += `</div>`; const gw = EG.gateProblem(G, P, st); if (G.hasT(P, 'gate') || E.worlds.some(q => q.o === P && q.star === st)) h += `<button data-f="gate" data-s="${st}" ${gw ? `disabled title="${esc(gw)}"` : ''}>Build a jump gate ($200B, 60 days)</button>`;
+      return h; }
+    let h = `<h3>Beyond the solar system</h3><p class="fnote">Probes survey nearby stars; colony ships built at an O'Neill cylinder settle them. Far colonies hear from home only at light speed, so they run on standing orders and slowly drift apart. Voyage times are compressed for play.</p><div class="sec">${tl('probes', 'Interstellar probes')}${tl('nearlight', 'Near-light colony ships')}${tl('warp', 'Warp field theory (speculative)')}${tl('gate', 'Jump gates (speculative)')}${tl('brane', 'Brane drive (science fiction)')}</div>`;
+    const mine = E.worlds.filter(x => x.o === P); if (mine.length) h += `<div class="sec"><b>Our star colonies</b>${mine.map(x => `<div class="row"><span>${esc(x.name)} · ${esc(EG.STARS[x.star].name)}</span><span>${Math.round(x.pop)}k · drift ${Math.round(x.drift)}%</span></div>`).join('')}</div>`;
+    const fly = [...E.probes, ...E.ships].filter(x => x.o === P); if (fly.length) h += `<div class="sec"><b>Under way</b>${fly.map(x => `<div class="row"><span>${x.w != null ? 'Colony ship' : 'Probe'} → ${esc(EG.STARS[x.star].name)}</span><span>${Math.max(0, Math.ceil((x.eta - G.S.t) / 24))}d</span></div>`).join('')}</div>`;
+    const U = E.unis.filter(u => u.o === P); h += `<div class="sec"><b>Other universes</b>`; for (const u of U) { const ph = EG.physicsOf(u); h += `<div class="row"><span>${esc(u.name)}</span><span>${u.eta > G.S.t ? `crossing, ${Math.ceil((u.eta - G.S.t) / 24)}d` : `${u.worlds.filter(w => w.settled).length}/${u.worlds.length} worlds`}</span></div><div class="fnote">${esc(ph.name)}: ${esc(ph.desc)}</div>`; }
+    const aw = EG.arkProblem(G, P); h += `<button class="btn-go" data-f="ark" ${aw ? `disabled title="${esc(aw)}"` : ''}>Launch a brane ark ($${EG.ARK.money}B, ${EG.ARK.mat}⛏)</button>${aw ? `<div class="fnote">${esc(aw)}</div>` : ''}<div class="fnote">Science fiction, flagged as such: each universe has its own physics and settles itself once the ark arrives.</div></div>`;
+    return h + `<p class="fhint">Click a star for its worlds.</p>`;
   }
 }

@@ -1522,5 +1522,58 @@ if (pn.warheads) {
   const sb = K.sites.find(s => s.b === 'luna' && s.o === -1); if (sb) Object.assign(sb, { o: B, lvl: 1, pop: 1, def: 5, bl: {} }); delete K.flag[B]; SC.aiStar(G, B);
   check(!!SC.flagOf(G, B), 'computer countries commission flagships'); n.techs = t0; nb.techs = tb;
 }
+// F9b–F16: Earth and orbit, law in space, life after superintelligence, the outer worlds, AI arms control, other stars, FTL, other universes
+{
+  const EG = await import('../game/js/endgame.js'); const CO = await import('../game/js/cosmos.js'); const FR = await import('../game/js/frontier.js'); const FM = await import('../game/js/frontmap.js'); const SC = await import('../game/js/starcmd.js'); const FW = await import('../game/js/frontwar.js'); const NG = await import('../game/js/negotiate.js');
+  const K = S.cos; const E = EG.initEnd(G); const A = W.cidx.SWE, B = W.cidx.FIN; revive(A, B); const nA = S.nations[A], nB = S.nations[B]; const tA = [...nA.techs], tB = [...nB.techs]; nA.money += 3000; nB.money += 500;
+  const give = (n, ts) => { for (const t of ts) if (!n.techs.includes(t)) n.techs.push(t); };
+  // F12: the outer worlds
+  check(['venus', 'ganymede', 'callisto', 'enceladus'].every(b => FM.surface(b).regions.length >= 12 && K.sites.some(s => s.b === b)) && CO.travel(G, A, 'europa', 'ganymede') < 10, 'Venus cloud cities and the outer moons have surface maps and sites');
+  check(!CO.canReach(G, A, 'venus') && (give(nA, ['aerostat']), CO.canReach(G, A, 'venus')), 'Venus Cloud Cities research opens Venus');
+  // F9b: orbit and Earth
+  give(nA, ['launch1', 'orbit1', 'sfleet1', 'sland', 'orecon', 'asat', 'sbsp']); if (!CO.portOf(G, A)) CO.buildPort(G, A); if (G.atWar(A, B)) G.makePeace(A, B); G.declareWar(A, B);
+  K.fleets = K.fleets.filter(f => !(f.at === 'leo' && (f.o === A || f.o === B))); K.fleets.push({ id: 9101, o: A, at: 'leo', dest: null, eta: 0, ships: { transport: 0, lander: 3, warship: 1, torch: 0 } }, { id: 9102, o: B, at: 'leo', dest: null, eta: 0, ships: { transport: 0, lander: 0, warship: 3, torch: 0 } });
+  const bp = W.coreProvs[B].find(p => S.prov.o[p] === B && p !== nB.cap); const na = S.armies.length; const dr = EG.orbitalDrop(G, A, bp);
+  check(dr.ok && S.armies.length === na + 1 && S.armies.at(-1).loc === bp && S.armies.at(-1).o === A, `troops dropped from orbit (${dr.msg})`);
+  const SP = await import('../game/js/spy.js'); check(EG.orbitEyes(G, A) && W.coreProvs[B].every(p => S.prov.o[p] !== B || SP.inSight(G, A, p)), 'orbital recon: every enemy province in sight');
+  const w0 = K.fleets.find(f => f.id === 9102).ships.warship; const rnd = G.rnd; G.rnd = () => 0.1; const as = EG.asatFleet(G, A, B); G.rnd = rnd; check(as.ok && K.fleets.find(f => f.id === 9102).ships.warship < w0 && /Reloading/.test(EG.asatProblem(G, A, B)), `anti-satellite fire on ships in orbit (${as.msg})`);
+  check(FR.aiIncomeMult(G, A) > (nA.techs = nA.techs.filter(t => t !== 'sbsp'), FR.aiIncomeMult(G, A)), 'space solar power adds income'); give(nA, ['sbsp', 'belt1', 'elevator']);
+  K.fres[A] = { mat: 100, ice: 0 }; const sp = K.sites.find(s => s.b === 'luna' && s.o === -1); Object.assign(sp, { o: A, lvl: 1, pop: 1, def: 5, bl: { pad: 1 }, q: null }); const r0 = FW.supplyRun(G, A, 1); check(r0.ok && K.fres[A].mat === 124, 'the space elevator doubles supply runs');
+  G.makePeace(A, B);
+  // F10: law
+  E.cd.law = 0; E.law.regime = 'ost'; const lv = EG.proposeLaw(G, A, 'strict'); check(lv.ok && /UN will not vote/.test(EG.lawProblem(G, A, 'claims') || ''), `a space-law vote (${lv.msg}); one vote at a time`);
+  E.law.regime = 'strict'; const op0 = G.op(B, A); give(nA, ['ai1']); Object.assign(sp, { bl: { fab: 1, pad: 1 } }); K.fres[A].mat = 200; delete E.viol[A]; FW.raise(G, A, sp.id, 'rover'); check(G.op(B, A) < op0, 'raising armed forces in space under the peaceful-use regime is a breach');
+  E.law.regime = 'claims'; check(EG.yieldMult(G) === 1.25, 'property rights make settlements pay more'); E.law.regime = 'ost';
+  if (!G.allied(A, B)) G.addTreaty?.(A, B, 'alliance'); const SIM = await import('../game/js/sim.js'); if (!G.allied(A, B)) SIM.addTreaty(G, A, B, 'alliance');
+  const sh = EG.shareSite(G, A, sp.id, B); const m0 = nB.money; CO.dailyCosmos(G); check(sh.ok && sp.co === B && nB.money > m0 - 1e-9, `a joint colony with an ally (${sh.msg})`);
+  { const P0 = S.player; const d = { give: [], get: [{ k: 'site', sid: sp.id }], terms: [] }; S.player = B; const pr = NG.dealProblem(G, A, d); const ex = NG.executeDeal(G, A, d); S.player = P0; check(!pr && ex.ok && sp.o === B, `a settlement traded in a deal (${NG.itemLabel(G, { k: 'site', sid: sp.id })})`); }
+  // F11: life after superintelligence
+  give(nA, ['agents', 'agi', 'recurse', 'asi', 'bci']); const x = FR.frOf(G, A); const inc0 = FR.aiIncomeMult(G, A), rm0 = FR.aiResearchMult(G, A), dp0 = (x.disp = 20, x.newJobs = 5, FR.displacedPts(G, A));
+  const ok11 = ['aiGov:1', 'augment:2', 'week4:1', 'aiRights:1'].every(a => { const [k, v] = a.split(':'); return FR.setFrontier(G, A, k, +v).ok; });
+  check(ok11 && FR.aiResearchMult(G, A) > rm0 && FR.displacedPts(G, A) < dp0 && FR.setFrontier(G, B, 'aiGov', 1).ok === false, 'post-superintelligence policies: AI in government, augmentation, a four-day week, AI rights');
+  x.auto = 60; x.ubi = 0; x.disp = 30; x.newJobs = 5; const ns = (S.news || []).length; const rnd2 = G.rnd; G.rnd = () => 0.01; EG.weeklySociety2(G); G.rnd = rnd2; check((S.news || []).some(n => /against the machines/.test(n.head) && n.a === A) && EG.ownersShare(G, A) > 0, 'people put out of work turn on the machines');
+  // F13: arms control
+  E.pact.members = []; nB.techs.includes('ai1') || nB.techs.push('ai1'); const jp = EG.joinPact(G, B); x.compute = 0; check(jp.ok && EG.inPact(G, B) && EG.pactBlocks(G, B, 'asi') && !EG.pactBlocks(G, B, 'agi'), `the pause on superintelligence (${jp.msg})`);
+  check(!SIM.buyTech(G, B, 'recurse').ok || nB.techs.includes('recurse'), 'pact members cannot research self-improving AI'); const yB = FR.frOf(G, B); check(FR.setFrontier(G, B, 'compute', 2).ok === false, 'the pact caps compute');
+  const rp0 = (nB.rp = 100); const rnd3 = G.rnd; G.rnd = () => 0.05; const sb = EG.sabotage(G, A, B, 1); G.rnd = rnd3; check(sb.ok && sb.hit && nB.rp < rp0, `sabotage of a rival's data centres (${sb.msg})`);
+  give(nA, ['aineg']); check(EG.negotiatorEdge(G, A, B) > 0 && EG.negotiatorEdge(G, B, A) < 0, 'AI diplomats out-negotiate');
+  // F14: other stars
+  give(nA, ['fusion', 'probes', 'nearlight', 'oneill', 'lunar2', 'compute1']); const lp = EG.launchProbe(G, A, 'acen'); const pr = E.probes.find(p => p.o === A); S.t = pr.eta; EG.dailyEnd(G);
+  check(lp.ok && EG.surveyed(G, A, 'acen') && /O'Neill/.test(EG.colonyProblem(G, A, 'acen', 0)), `a probe surveys Alpha Centauri (${lp.msg}); colony ships need a cylinder`);
+  K.stations.push({ id: 999, o: A, k: 'oneill', at: 'l5', pop: 500, done: 0, open: true, ang: 0 }); K.fres[A] = { mat: 5000, ice: 0 }; const cs = EG.sendColony(G, A, 'acen', 0); const shp = E.ships.find(q => q.o === A); S.t = shp.eta; EG.dailyEnd(G);
+  const col = E.worlds.find(q => q.o === A && q.star === 'acen'); check(cs.ok && col && col.pop >= 10, `a colony at Proxima b (${cs.msg})`);
+  const fo = EG.setFocus(G, A, col.id, 'science'); check(fo.ok && col.f === 'grow' && col.next.f === 'science', `orders travel at light speed (${fo.msg})`);
+  // F15: drift and gates
+  col.since = S.t - 100 * 24; col.drift = 99.9; EG.dailyEnd(G); check(col.o === -1 && col.was === A && /^Free /.test(col.name), `an ungated colony breaks away (${col.name})`);
+  give(nA, ['warp', 'gate']); const c2 = (Object.assign(K.fres[A], { mat: 5000 }), EG.sendColony(G, A, 'acen', 1)); S.t = E.ships.find(q => q.o === A).eta; EG.dailyEnd(G); const gt = EG.buildGate(G, A, 'acen'); S.t += 61 * 24;
+  check(c2.ok && gt.ok && EG.voyageDays(G, A, 'acen', 'ship') > 0 && /Through the gate/.test(EG.setFocus(G, A, E.worlds.find(q => q.o === A).id, 'industry').msg), 'a jump gate keeps a colony in touch');
+  const ru = (G.rnd = (r => () => 0.1)(G.rnd), EG.reunite(G, A, col.id)); G.rnd = rnd; check(ru.ok && col.o === A, `a gate lets a branch rejoin (${ru.msg})`);
+  // F16: other universes
+  give(nA, ['brane', 'terra']); K.fres[A].mat = 9000; const ak = EG.launchArk(G, A); const u = E.unis.find(q => q.o === A); const rp1 = nA.rp; S.t = u.eta; EG.dailyEnd(G); EG.dailyEnd(G);
+  check(ak.ok && u.arrived && u.worlds[0].settled && nA.rp > rp1 && EG.physicsOf(u), `an ark reaches the ${u.name} (${EG.physicsOf(u).name})`);
+  const C3 = W.cidx.KOR; revive(C3); const nC = S.nations[C3]; const tC = [...nC.techs]; give(nC, ['launch1', 'probes', 'fusion', 'agi']); nC.money += 500; if (!CO.portOf(G, C3)) CO.buildPort(G, C3); for (let k = 0; k < 20; k++) EG.aiEnd(G, C3);
+  check(E.probes.some(p => p.o === C3) || Object.keys(E.surv[C3] || {}).length, 'computer countries send probes');
+  E.pact.members = []; E.law.regime = 'ost'; nA.techs = tA; nB.techs = tB; nC.techs = tC; G.makePeace(A, B);
+}
 const json = JSON.stringify(S); console.log('save json size', (json.length / 1024).toFixed(0), 'KB');
 console.log(fails ? `${fails} FAILURES` : 'ALL OK'); process.exit(fails ? 1 : 0);

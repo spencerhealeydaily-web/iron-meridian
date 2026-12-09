@@ -69,7 +69,7 @@ export function weeklyLiving(G, ctx = {}) {
     e.gT = e.gT == null ? yrGrowth : e.gT + (yrGrowth - e.gT) * 0.03; // growth against its own trend
     const uT = e.nat + clamp(0.3 * (e.rate - neutral(e)), -2, 4) - clamp(yrGrowth - e.gT, -10, 10) * 0.35 + (e.strike > S.t ? 0.5 : 0) + (e.lock === 'lockdown' ? 3 : 0) - (wars ? 0.5 : 0) + (strangled ? 2 : 0) + displacedPts(G, i) * 0.6; // automation: displaced workers, net of new kinds of work
     e.unemp = clamp(e.unemp + (uT - e.unemp) * 0.1, 0.5, 45);
-    const iT = e.ineq0 + (laws.tax === 'low' ? 2 : laws.tax === 'high' ? -2 : 0) + (laws.wage === 'high' ? -1.5 : laws.wage === 'none' ? 1.5 : 0) - ((n.budget?.wel ?? 0.08) - 0.08) * 40 + (S.crime?.nat?.[i]?.corr || 0) * 6 + (frOf(G, i)?.auto || 0) * 0.12 - (frOf(G, i)?.ubi || 0) * 4 - (frOf(G, i)?.robotax || 0) * 2; // automation rewards the owners of capital
+    const iT = e.ineq0 + (laws.tax === 'low' ? 2 : laws.tax === 'high' ? -2 : 0) + (laws.wage === 'high' ? -1.5 : laws.wage === 'none' ? 1.5 : 0) - ((n.budget?.wel ?? 0.08) - 0.08) * 40 + (S.crime?.nat?.[i]?.corr || 0) * 6 + (frOf(G, i)?.auto || 0) * 0.12 + (frOf(G, i)?.augment || 0) * 1.5 - (frOf(G, i)?.ubi || 0) * 4 - (frOf(G, i)?.robotax || 0) * 2; // automation rewards the owners of capital
     e.ineq = clamp(e.ineq + (iT - e.ineq) * 0.01, 20, 70);
     // prices
     const eT = 100 * (0.6 + 0.4 * oilIdx) * (1 + (n.short || 0) * 0.5) * (laws.energy === 'green' ? 1.05 : 1) - e.subs.energy * 12;

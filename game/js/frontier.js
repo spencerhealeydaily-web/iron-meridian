@@ -5,6 +5,7 @@
 //   unless new work, retraining, a robot tax and a universal basic income catch them. Labour and the young turn first.
 // - AGI and superintelligence multiply research; whoever gets there first alarms everyone else. Without alignment
 //   work, advanced AI goes wrong: sabotage, runaway systems, and at worst a loss of control.
+import { inPact } from './endgame.js';
 import { addLog, addNews } from './state.js';
 
 const nm = (G, i) => G.W.countries[G.W.codes[i]]?.name || '?';
@@ -24,10 +25,10 @@ export const frOf = (G, i) => F(G)?.nat[i];
 export const ceiling = (G, i) => { for (const [t, c] of CEIL) if (G.hasT(i, t)) return c; return 4; };
 export const level = (G, i) => G.hasT(i, 'asi') ? 'Superintelligence' : G.hasT(i, 'recurse') ? 'Self-improving AI' : G.hasT(i, 'agi') ? 'General intelligence' : G.hasT(i, 'agents') ? 'Autonomous agents' : G.hasT(i, 'ai1') ? 'Frontier models' : 'Narrow AI';
 // what AI adds to the economy
-export function aiIncomeMult(G, i) { const x = frOf(G, i); if (!x) return 1; return 1 + x.auto / 100 * 0.6 - (x.ubi * 0.03 + x.retrain * 0.01 + x.compute * 0.015) + x.robotax * 0.01 * x.auto / 50; }
-export function aiResearchMult(G, i) { return (G.hasT(i, 'asi') ? 3 : G.hasT(i, 'recurse') ? 2 : G.hasT(i, 'agi') ? 1.5 : 1); }
+export function aiIncomeMult(G, i) { const x = frOf(G, i); if (!x) return 1; return 1 + x.auto / 100 * 0.6 - (x.ubi * 0.03 + x.retrain * 0.01 + x.compute * 0.015) + x.robotax * 0.01 * x.auto / 50 + (G.hasT(i, 'sbsp') ? 0.03 : 0) + (x.aiGov || 0) * 0.03 - (x.aiRights || 0) * 0.01 - (x.week4 || 0) * 0.03; }
+export function aiResearchMult(G, i) { return (G.hasT(i, 'asi') ? 3 : G.hasT(i, 'recurse') ? 2 : G.hasT(i, 'agi') ? 1.5 : 1) * (1 + (frOf(G, i)?.augment || 0) * 0.1); }
 // workers displaced, net of the new work AI creates (percentage points of the labour force), for living.js
-export const displacedPts = (G, i) => { const x = frOf(G, i); return x ? Math.max(0, x.disp - x.newJobs) : 0; };
+export const displacedPts = (G, i) => { const x = frOf(G, i); return x ? Math.max(0, x.disp - x.newJobs) * (1 - (x.week4 || 0) * 0.25) : 0; };
 export const ubiRelief = (G, i) => (frOf(G, i)?.ubi || 0) * 0.3; // share of the pain of joblessness a basic income takes away
 export function riskOf(G, i) { const x = frOf(G, i); return x ? x.risk : 0; }
 
@@ -80,8 +81,9 @@ function incident(G, i, kind) {
 export function setFrontier(G, i, k, v) {
   const x = frOf(G, i); if (!x) return { ok: false, msg: 'No data' }; const g = G.S.nations[i].gov;
   if (k === 'reg') { if (!REG[v]) return { ok: false, msg: 'No such regulation' }; const was = x.reg; x.reg = v; if (g && v !== was) { const d = ['open', 'licensed', 'restricted'].indexOf(v) - ['open', 'licensed', 'restricted'].indexOf(was); g.blocs.business = clamp(g.blocs.business - d * 5); g.blocs.labor = clamp(g.blocs.labor + d * 3); } return { ok: true }; }
-  const need = { retrain: 'retrain', robotax: 'robotax', ubi: 'ubi', compute: 'ai1', safety: 'ai1' }[k]; if (!need) return { ok: false, msg: 'No such policy' };
-  if (+v > 0 && !G.hasT(i, need)) return { ok: false, msg: `Needs ${({ retrain: 'National Retraining Programs', robotax: 'Compute and Robot Taxation', ubi: 'Universal Basic Income Systems', ai1: 'Frontier AI Models' })[need]} research` };
+  const need = { retrain: 'retrain', robotax: 'robotax', ubi: 'ubi', compute: 'ai1', safety: 'ai1', aiRights: 'asi', aiGov: 'asi', augment: 'bci', week4: 'agi' }[k];
+  if (k === 'compute' && +v > 1 && inPact(G, i)) return { ok: false, msg: 'The AI pact caps compute at subsidised' }; if (k === 'week4' && +v > 1) v = 1; if (!need) return { ok: false, msg: 'No such policy' };
+  if (+v > 0 && !G.hasT(i, need)) return { ok: false, msg: `Needs ${({ retrain: 'National Retraining Programs', robotax: 'Compute and Robot Taxation', ubi: 'Universal Basic Income Systems', ai1: 'Frontier AI Models', asi: 'Artificial Superintelligence', bci: 'Brain-Computer Interfaces', agi: 'Artificial General Intelligence' })[need]} research` };
   x[k] = Math.max(0, Math.min(2, +v)); return { ok: true };
 }
 export function frontierBrief(G) {
