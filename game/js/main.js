@@ -238,8 +238,8 @@ function frame(now) {
     }
     S.lastReal = Date.now();
     map.frac = S.paused || S.over ? 0 : Math.min(1, acc / tickMs(S.speed));
-    map.draw(now);
-    if (now - lastUi > 500) { lastUi = now; ui.refresh(); }
+    if (ui.front?.on) ui.front.draw(now); else map.draw(now);
+    if (now - lastUi > 500) { lastUi = now; ui.refresh(); ui.front?.refresh(); }
     if (Date.now() - lastSave > 90000) save();
     if (Date.now() - lastFeed > 15 * 60000) pullFeed();
     setSite(aiIsSite()); if (G.S.strat || aiAsk()) (G.S.strat ||= { plans: {}, queue: {}, last: {}, log: [], rejected: {}, calls: 0, lastT: -1e9 }).live = isLive(G, aiAsk(), aiStore); tickStrategist(G, aiAsk(), aiStore, r => { if (r.done?.length) { ui.refresh(); ui.renderBadges?.(); map.ownersChanged?.(); } }); // AI leaders' strategic reviews

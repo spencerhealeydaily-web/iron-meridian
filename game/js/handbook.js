@@ -168,6 +168,15 @@ export const CHAPTERS = [
       '<b>Settlements</b> grow from outposts into colonies and cities, and yield money, research and steel. Water ice grows them fastest; helium-3 and rare elements pay best.',
       '<b>War in space:</b> warships fight fleets of countries you are at war with; troop landers seize enemy settlements whose defenses they beat once the orbit is yours; orbital defenses protect your own.',
       '<b>From orbit:</b> with Kinetic Bombardment, warships in Earth orbit strike enemy provinces; orbital lasers add a level of missile defense.'])}` },
+  { id: 'frontierbase', title: 'The Frontier: your second base', body: () => `
+    <p>The <b>🪐 Frontier</b> button in the top bar switches to a separate game on the Moon, Mars, the asteroid belt, Europa and Titan. Earth keeps running while you are there. If you only want Earth, you never have to open it.</p>
+    ${ul(['<b>Getting there:</b> settle your first site from the Space tab. Your first outpost on each world comes with a landing pad and starter supplies.',
+      '<b>Materials and water ice</b> pay for everything. Mines, ice mines and supply runs from Earth (at a landing pad) bring them in. Every crew member drinks half a unit of ice a day.',
+      '<b>Buildings:</b> habitats (room for 6 crew), mines, ice mines, helium-3 extractors (money for Earth), fabricators (make units), landing pads, comms relays (autonomous units fight better) and defence batteries.',
+      '<b>Forces:</b> crewed troops, robot rovers, drone swarms, railgun batteries (they hit the next region too), point-defense lasers (they cut drone swarms down), AI command nodes and, after superintelligence, autonomous assault frames.',
+      '<b>Only people take ground:</b> drones and robots wear a garrison down, but only crews (or assault frames) can claim or capture a region. Found outposts by marching crews into a free neighbouring region.',
+      '<b>Controls:</b> drag to pan, wheel to zoom, click a region or force, right-click to move or attack. Attacking a nation at peace asks whether to declare war.',
+      '<b>Rules of engagement:</b> human in the loop (safer, slower), on the loop, or full autonomy (deadlier, but mistakes anger democracies and raise AI risk).'])}` },
   { id: 'aileaders', title: 'AI leaders', body: () => `
     <p>On the website, the other governments are run by an AI model (Gemini). Every few game days a batch of them reviews the world: the headlines, real-world news, their wars, economy, elections and the incidents involving them. Each then decides what to do, in character.</p>
     <p>Reviews alternate between foreign policy and home affairs. In a cabinet review a government sets its budget for research, development and welfare, decides whether its army should grow or shrink, picks what to research and build and its development path, and acts on prices, crime, migration and its laws. All of it follows one rulebook for competent government: invest for the long term, keep the books healthy, arm in proportion to real threats, fit laws to the society, diplomacy before force, and answer the news in proportion.</p>

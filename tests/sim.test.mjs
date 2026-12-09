@@ -1457,5 +1457,50 @@ if (pn.warheads) {
     const pr = SG.buildPrompt(G, SG.pickBatch(G, 8)); const cp = SG.buildCabinetPrompt(G, SG.pickCabinet(G, 8)); check(pr.length < 60000 && cp.length < 60000 && pr.includes('"space"') && cp.includes('ai_level'), `both briefings still fit one request (${pr.length} and ${cp.length} characters)`); nk.techs = tk; }
   check(D.TECHS.filter(t => t.br === 'AI').length >= 12 && D.TECHS.filter(t => t.br === 'Space').length >= 14, 'the AI and Space branches are in the research tree');
 }
+// F8: the Frontier's surfaces — regions, buildings, forces, battles, the capture rule, rules of engagement, life support
+{
+  const FM = await import('../game/js/frontmap.js'); const FW = await import('../game/js/frontwar.js'); const K = S.cos;
+  const okMaps = FM.BODY_KEYS.every(b => { const M = FM.surface(b); return M.regions.every(g => g.hexes.length > 0 && g.adj.length > 0); });
+  check(okMaps && FM.surface('luna').regions.length >= 30 && FM.surface('mars').regions.length >= 40, 'surface maps: every region has ground and neighbours');
+  check(K.sites.filter(s => s.b === 'mars').length === FM.surface('mars').regions.length, 'every surface region is a site');
+  const A = W.cidx.FRA, B = W.cidx.BRA; revive(A); revive(B); const nA = S.nations[A], nB = S.nations[B]; const tA = [...nA.techs], tB = [...nB.techs];
+  for (const t of ['orbit1', 'ai1', 'agents', 'olaser', 'sfleet1']) { if (!nA.techs.includes(t)) nA.techs.push(t); if (!nB.techs.includes(t)) nB.techs.push(t); } nA.money += 100; nB.money += 100;
+  for (const s of K.sites) if (s.b === 'mars' || s.o === A || s.o === B) Object.assign(s, { o: -1, lvl: 0, pop: 0, def: 0, bl: {}, q: null }); K.troops = K.troops.filter(t => t.b !== 'mars' && t.o !== A && t.o !== B);
+  const M = FM.surface('mars'); const site = k => FW.regionSite(G, 'mars', k); const k0 = 0; const k1 = M.regions[k0].adj[0]; const k2 = M.regions[k1].adj.find(x => x !== k0 && !M.regions[k0].adj.includes(x));
+  Object.assign(site(k0), { o: A, lvl: 2, pop: 2, def: 10, bl: { fab: 1, pad: 1, hab: 1 } }); K.fres[A] = { mat: 300, ice: 50 }; K.fres[B] = { mat: 300, ice: 50 }; K.roe[A] = 'on'; K.roe[B] = 'on';
+  const s0 = site(k0); const rb = FW.buildHere(G, A, s0.id, 'mine'); const busy = FW.buildProblem(G, A, s0.id, 'ice'); S.t += 24 * 3; FW.dailyFront(G);
+  check(rb.ok && busy === 'Already building' && s0.bl.mine === 1 && !s0.q, `build a mine; one project at a time (${busy})`);
+  const m0 = K.fres[A].mat; const sr = FW.supplyRun(G, A, 2); check(sr.ok && K.fres[A].mat - m0 === 24 && FW.supplyProblem(G, B, 1), 'supply runs from Earth need a landing pad');
+  check(FW.unitProblem(G, A, s0.id, 'frame') === 'Needs research' && FW.raise(G, A, s0.id, 'crew', 2).ok && FW.raise(G, A, s0.id, 'swarm', 2).ok, 'raise crews and drones; assault frames need superintelligence');
+  const fa = K.troops.find(t => t.o === A && t.b === 'mars'); check(FW.crewRoom(G, A) === 6 + 4 - 2, `crews need habitat room (${FW.crewRoom(G, A)} left)`);
+  // machines alone cannot found or take ground; crews can
+  const sw = FW.splitTroops(G, A, fa.id, ['swarm']); const drones = K.troops.at(-1); check(sw.ok && drones.u.every(u => u.t === 'swarm'), 'split drones off');
+  FW.moveTroops(G, A, drones.id, k1); for (let h = 0; h < 24 * 4; h++) { S.t++; FW.hourlyFront(G); }
+  check(drones.loc === k1 && FW.outpostProblem(G, A, site(k1).id) === 'Move crewed troops (or assault frames) in first', 'drones reach the next region but cannot claim it');
+  const mv = FW.moveTroops(G, A, fa.id, k1); for (let h = 0; h < 24 * 6 && fa.path.length; h++) { S.t++; FW.hourlyFront(G); }
+  const op1 = FW.foundOutpost(G, A, site(k1).id); check(mv.ok && op1.ok && site(k1).o === A, `crews found an outpost (${op1.msg})`);
+  // a rival next door: moving in needs a war; then battle, and only holders capture
+  Object.assign(site(k2), { o: B, lvl: 1, pop: 1, def: 4, bl: {} }); if (G.atWar(A, B)) G.makePeace(A, B);
+  const force = K.troops.find(t => t.o === A && t.b === 'mars' && t.loc === k1); check(FW.moveProblem(G, A, force.id, k2) === 'not-at-war', 'moving into a nation at peace asks for war first');
+  G.declareWar(A, B); K.troops.push({ id: K.fnext++, o: B, b: 'mars', loc: k2, path: [], prog: 0, u: [{ t: 'rover', hp: 60 }] });
+  const rr = FW.moveTroops(G, A, force.id, k2); let took = false; const rnd0 = G.rnd; G.rnd = () => 0.5; for (let h = 0; h < 24 * 12; h++) { S.t++; FW.hourlyFront(G); if (site(k2).o === A) { took = true; break; } } G.rnd = rnd0;
+    check(rr.ok && took && !K.troops.some(t => t.o === B && t.loc === k2 && t.b === 'mars'), `crews with drones beat the rover and take the region (${took})`);
+  // drones alone against a garrison: they wear it down but cannot take it
+  const k3 = M.regions[k2].adj.find(x => site(x).o === -1 && x !== k1 && x !== k0) ?? M.regions[k1].adj.find(x => site(x).o === -1);
+  Object.assign(site(k3), { o: B, lvl: 1, pop: 1, def: 3, bl: {} }); K.troops.push({ id: K.fnext++, o: A, b: 'mars', loc: k3, path: [], prog: 0, u: [{ t: 'swarm', hp: 30 }, { t: 'swarm', hp: 30 }] });
+  for (let h = 0; h < 24 * 4; h++) { S.t++; FW.hourlyFront(G); } check(site(k3).o === B && site(k3).def < 3, `drones alone break the garrison (${site(k3).def.toFixed(1)}) but cannot hold the ground`);
+  // rules of engagement: full autonomy strikes harder; mistakes anger democracies and raise AI risk
+  check(FW.setROE(G, A, 'out').ok && FW.roeOf(G, A) === 'out' && !FW.setROE(G, A, 'xx').ok, 'rules of engagement');
+  // life support: crews without water ice sicken
+  K.fres[A].ice = -100; const hp0 = K.troops.filter(t => t.o === A).flatMap(t => t.u).filter(u => u.t === 'crew').reduce((t, u) => t + u.hp, 0); FW.dailyFront(G);
+  const hp1 = K.troops.filter(t => t.o === A).flatMap(t => t.u).filter(u => u.t === 'crew').reduce((t, u) => t + u.hp, 0); check(hp1 < hp0, `without water ice crews sicken (${hp0} → ${hp1})`);
+  // the computer players build and expand
+  const C3 = W.cidx.IND; revive(C3); const nC = S.nations[C3]; const tC = [...nC.techs]; for (const t of ['orbit1', 'ai1']) if (!nC.techs.includes(t)) nC.techs.push(t); nC.money += 200;
+  const kc = M.regions.find(g => site(g.k).o === -1 && g.adj.every(x => site(x).o === -1)).k; Object.assign(site(kc), { o: C3, lvl: 2, pop: 2, def: 8, bl: { pad: 1, hab: 1, fab: 1 } }); K.fres[C3] = { mat: 400, ice: 100 };
+  for (let d = 0; d < 30; d++) { S.t += 24; FW.dailyFront(G); FW.aiFront(G, C3); for (let h = 0; h < 24; h++) FW.hourlyFront(G); }
+  const sumC = FW.frontSummary(G, C3); check(sumC.regions >= 2 && sumC.units >= 1, `the AI builds, raises forces and expands (${sumC.regions} regions, ${sumC.units} units)`);
+  { const SG = await import('../game/js/strategist.js'); const r = SG.execute(G, A, { do: 'space', arg: 'roe:in' }); check(r.ok && FW.roeOf(G, A) === 'in', `the AI's reviews can set the rules of engagement (${r.msg})`); }
+  G.makePeace(A, B); K.roe[A] = 'on'; nA.techs = tA; nB.techs = tB; nC.techs = tC;
+}
 const json = JSON.stringify(S); console.log('save json size', (json.length / 1024).toFixed(0), 'KB');
 console.log(fails ? `${fails} FAILURES` : 'ALL OK'); process.exit(fails ? 1 : 0);

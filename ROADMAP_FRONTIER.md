@@ -58,8 +58,24 @@ The game never ends, so the long game needs somewhere to go. After the present d
 - [x] **AI policy:** they fund compute, retrain and pay a basic income when displacement bites, and fund safety when risk rises.
 - [x] **Gemini reviews** see each country's place in both races and can order space and AI-policy actions; the rulebook tells them how.
 
+## F8. The Frontier as a second base (done, v0.76)
+- [x] **A separate game beside Earth,** like a builder base: the planet button in the top bar switches between Earth and the Frontier. Earth keeps running while you are away, and a player who only wants Earth can ignore the Frontier for good.
+- [x] **Surface maps** (`frontmap.js`): hex maps of the Moon (32 regions), Mars (40), the asteroid belt (14 asteroids linked by transfer hops), Europa (15) and Titan (16), split around real named features at their real latitude and longitude. Terrain (plains, highlands, craters, canyons, polar ice, hydrocarbon seas, asteroids) sets defence and movement.
+- [x] **Its own economy** (`frontwar.js`): materials and water ice. Habitats, mines, ice mines, helium-3 extractors, fabricators, landing pads, comms relays and defence batteries. Supply runs turn Earth money into materials at a landing pad. Crews drink water ice; without it they sicken.
+- [x] **Forces** grounded in the research below: crewed troops, robot rovers, drone swarms, railgun batteries, point-defense lasers, AI command nodes and, after superintelligence, autonomous assault frames.
+- [x] **Call of War controls:** drag, zoom, click to select, right-click to move or attack; moving into a nation at peace asks whether to declare war.
+- [x] **Rules of engagement:** human in the loop, on the loop (default) or full autonomy.
+- [x] **Computer countries** build, supply, raise forces, expand into free regions and attack rivals on the same world. Gemini reviews can order supply runs and set the rules of engagement.
+
+## Research: what war looks like when the Frontier opens
+The design follows the evidence of 2026, not science fiction that writes soldiers out.
+- **Machines give the mass, and the front is a kill zone.** In Ukraine, ground robots now carry supplies, evacuate the wounded and increasingly attack; Ukraine contracted about 25,000 of them in the first half of 2026 and aims for robots to carry all front-line supplies. Drones see everything within 15 to 40 km of the line and hit what moves. In the game: rovers and drone swarms are cheap and fast, swarms hit hardest, and point-defense lasers and defence batteries (counter-drone) blunt them.
+- **People still take and hold ground.** The same reporting is consistent: robots reduce the infantry needed but do not replace it; soldiers are still needed to clear positions and hold ground. In the game, only crews can capture a region (until superintelligence brings autonomous assault frames); drones wear a garrison down but cannot claim it.
+- **AI orchestrates.** Sensor networks and AI targeting tie the machines together. In the game, an AI command node lifts every autonomous unit with it (+25%, +50% with superintelligence) and a comms relay keeps them linked.
+- **Humans keep judgement over force, by policy.** US policy (DoD Directive 3000.09, 2023) requires that autonomous weapons let commanders exercise "appropriate levels of human judgment over the use of force". Scholars argue the speed of autonomy will strain that rule. In the game, the rules of engagement trade speed and punch against mistakes that anger democracies and raise AI risk.
+- **Why the Moon matters.** Military writing on cislunar space points to the Lagrange points, the lunar water ice (fuel and radiation shielding) and the advantage of launching from the Moon's shallow gravity well, while others argue keeping people alive in space is too costly for military presence. In the game: ice regions double ice output, helium-3 pays Earth, and crews are costly and need life support.
+
 ## Next
-- [ ] **F8. Planet surface maps:** zoomable province maps of the Moon and Mars on the main map canvas, so armies fight there with the same controls as on Earth, plus supply lines from orbit.
 - [ ] **F9. Earth and orbit together:** drop troops from orbit onto Earth provinces; space-based solar power; space elevators; orbital recon that lifts the fog of war; anti-satellite war on fleets.
 - [ ] **F10. Law in space:** Outer Space Treaty votes at the UN, claims and disputes over sites, joint colonies with allies, trading settlements in peace deals.
 - [ ] **F11. Life after superintelligence:** AI rights and AI in government; human augmentation and brain-computer interfaces; a four-day week; inequality between AI owners and everyone else; protest movements against machines.
