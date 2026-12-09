@@ -49,7 +49,10 @@ import { opProblem, opEstimate, startOp, cancelOp, opProgress, STAGES, opThreats
 import { PLAYER_COLOR } from './map.js';
 import { govCtx } from './sim.js';
 import * as SG from './strategist.js';
+import * as FR from './frontier.js';
+import * as CO from './cosmos.js';
 import * as INC from './incidents.js';
+const justified = (G, a, b) => INC.justified(G, a, b);
 import * as IV from './intervene.js';
 import * as TR from './terror.js';
 import * as LV from './living.js';
@@ -79,6 +82,8 @@ const ICONS = {
   brief: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 11h7M9 14h7M9 17h4"/><circle cx="9" cy="7.5" r="1"/>',
   crime: '<path d="M7 17l10-10M9.5 4.5l10 10a2.5 2.5 0 0 1-3.5 3.5l-10-10A2.5 2.5 0 0 1 9.5 4.5zM12 12l-4.5-4.5"/>',
   borders: '<path d="M3 12h18M3 12l4-4M3 12l4 4M21 12l-4-4M21 12l-4 4M12 4v4M12 16v4"/>',
+  frontier: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4M10 10h4v4h-4z"/>',
+  space: '<circle cx="12" cy="12" r="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-25 12 12)"/><circle cx="20" cy="6" r="1.2"/>',
   incidents: '<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5L20 20M8.4 8.4a1.7 1.7 0 1 1 2.2 1.6c-.5.2-.6.5-.6 1M10 12.4v.4"/>',
   interv: '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
   security: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -87,9 +92,9 @@ const ICONS = {
   media: '<path d="M3 6h14v10H3zM17 9l4-2v8l-4-2M7 20h6M10 16v4"/>',
   gov: '<path d="M3 21h18M5 21V10m14 11V10M9 21V10m6 11V10M3 10l9-6 9 6z"/>',
 };
-const TABS = [['brief', 'Daily brief'], ['nation', 'Nation'], ['gov', 'Government'], ['econ', 'Economy and daily life'], ['laws', 'Laws and society'], ['media', 'Media and propaganda'], ['security', 'Terrorism and security'], ['crime', 'Crime and drugs'], ['borders', 'Borders and migration'], ['research', 'Research'], ['stats', 'Statistics'],
-  ['diplo', 'Diplomacy'], ['news', 'World news'], ['un', 'United Nations'], ['incidents', 'Incidents and intelligence'], ['interv', 'Interventions abroad'], ['military', 'Military'], ['nuclear', 'Nuclear'], ['log', 'Log'], ['help', 'Handbook']];
-const HOME_TABS = new Set(['brief', 'nation', 'gov', 'econ', 'laws', 'media', 'security', 'crime', 'borders', 'research', 'stats']);
+const TABS = [['brief', 'Daily brief'], ['nation', 'Nation'], ['gov', 'Government'], ['econ', 'Economy and daily life'], ['laws', 'Laws and society'], ['media', 'Media and propaganda'], ['security', 'Terrorism and security'], ['crime', 'Crime and drugs'], ['borders', 'Borders and migration'], ['frontier', 'AI and automation'], ['research', 'Research'], ['stats', 'Statistics'],
+  ['diplo', 'Diplomacy'], ['news', 'World news'], ['un', 'United Nations'], ['incidents', 'Incidents and intelligence'], ['interv', 'Interventions abroad'], ['space', 'Space'], ['military', 'Military'], ['nuclear', 'Nuclear'], ['log', 'Log'], ['help', 'Handbook']];
+const HOME_TABS = new Set(['brief', 'nation', 'gov', 'econ', 'laws', 'media', 'security', 'crime', 'borders', 'frontier', 'research', 'stats']);
 
 // research tree layout: one band per branch, column = depth in the prerequisite chain (computed once)
 let _tl = null;
@@ -129,8 +134,10 @@ const RCATS = [
   ['intel', 'Intelligence & Cyber', null],
   ['economy', 'Economy', null],
   ['society', 'Society', null],
+  ['ai', 'Artificial Intelligence', null],
+  ['space', 'Space', null],
 ];
-const RCAT_BR = { air: 'Air', naval: 'Sea', support: 'Engineering', secret: 'Strategic', intel: 'Intel', economy: 'Economy', society: 'Society' };
+const RCAT_BR = { air: 'Air', naval: 'Sea', support: 'Engineering', secret: 'Strategic', intel: 'Intel', economy: 'Economy', society: 'Society', ai: 'AI', space: 'Space' };
 let _rcatMap = null;
 function rcatIds(k) {
   if (!_rcatMap) { _rcatMap = {}; const taken = new Set(); for (const [c, , ids] of RCATS) if (ids) { _rcatMap[c] = ids.filter(id => TECH_BY_ID[id]); ids.forEach(id => taken.add(id)); }
@@ -172,7 +179,7 @@ export class UI {
     }
     $('#drawer').addEventListener('input', e => this.onDrawerInput(e));
     map.onClick = (hit, e) => this.onMapClick(hit, e); map.onRight = (hit, e) => this.onMapRight(hit, e);
-    map.onDragMove = (a, p, add) => { const g = this.groupList(); if (g && g.includes(a)) this.orderMoves(g, p, add); else { this.openArmy(a); this.orderMove(a, p, add); } };
+    map.onDragMove = (a, p, add) => { const g = this.groupList(); if (g && g.includes(a)) this.command(g, { prov: p }, add); else { this.openArmy(a); this.command([a], { prov: p }, add); } };
     map.onLongPress = (hit, x, y) => this.ctxMenu(hit, x, y);
     this.sheet($('#side'), () => this.close()); this.sheet($('#drawer'), () => this.openTab(null));
     window.addEventListener('resize', () => { if (innerWidth > 760) for (const el of [$('#side'), $('#drawer')]) { el.style.height = ''; el.style.maxHeight = ''; } });
@@ -261,7 +268,7 @@ export class UI {
     if (this.missionMode && this.view?.type === 'army' && dest != null && dest >= 0) { const r = setMission(this.G, this.view.a, this.missionMode, dest); sfx(r.ok ? 'order' : 'error'); this.toast(r.msg, !r.ok); if (r.ok) this.setMove(false); this.renderSide(); return; }
     if (this.moveMode && this.selected().length && dest != null && dest >= 0) {
       if (this.attackMode && !this.map.hostile(dest)) { sfx('error'); this.toast('Not an enemy target: pick a province or army of a nation you are at war with, or use Move', true); return; }
-      this.orderMoves(this.selected(), dest); this.setMove(false); this.map.preview = null; return;
+      this.command(this.selected(), { prov: dest }); this.setMove(false); this.map.preview = null; return;
     }
     if (hit.ghost && !this.moveMode) { const g = hit.ghost; const age = this.G.S.t - g.t; this.toast(`${nm(this.G, g.o)}: about ${this.sizeLabel(g.u)} in ${pn(this.G, g.loc)}, last seen ${age < 48 ? Math.round(age) + ' game hours' : Math.round(age / 24) + ' game days'} ago (${g.by === 'satellite' ? 'satellite pass' : g.by === 'agents' ? "agents' report" : 'our own eyes'}). It may have moved.`); return; }
     if (hit.army && e?.shiftKey && hit.army.o === this.P) { // Shift-click: add to or take out of the selection
@@ -272,9 +279,30 @@ export class UI {
     if (hit.prov >= 0) this.openProvince(hit.prov); else this.close();
   }
   selected() { const g = this.groupList(); if (g) return g; return this.view?.type === 'army' && this.view.a.o === this.P ? [this.view.a] : []; }
-  onMapRight(hit, e) {
-    const list = this.selected(); const dest = hit.army ? hit.army.loc : hit.prov;
-    if (list.length && dest != null && dest >= 0) this.orderMoves(list, dest, e?.shiftKey);
+  onMapRight(hit, e) { if (e?.ctrlKey || e?.metaKey) return this.forceAttack(this.selected(), hit); this.command(this.selected(), hit, e?.shiftKey); }
+  // Ctrl + right click (or the long-press menu): attack even an ally or a country that gave us access
+  forceAttack(list, hit) { const G = this.G; const dest = hit.army ? hit.army.loc : hit.prov; const o = hit.army && hit.army.o !== this.P ? hit.army.o : dest != null && dest >= 0 && dest < G.W.P ? G.S.prov.o[dest] : null; if (!list.length || o == null || o === this.P) return this.command(list, hit); if (atWar(G, this.P, o)) return this.orderMoves(list, dest); this.warPrompt(o, () => this.orderMoves(list, dest)); }
+  // every way of ordering a move (right click, drag, move mode, long-press menu) comes through here
+  command(list, hit, add) {
+    const dest = hit.army ? hit.army.loc : hit.prov; const e = { shiftKey: add };
+    if (!list.length || dest == null || dest < 0) return;
+    // as in Call of War: ordering an attack on a country you are not at war with asks whether to declare war
+    const G = this.G, S = G.S, P = this.P; const target = hit.army && hit.army.o !== P ? hit.army.o : dest < G.W.P ? S.prov.o[dest] : null;
+    const enter = dest < G.W.P && target != null && target !== P && !atWar(G, P, target) && !hasTreaty(G, P, target, 'access') && !allied(G, P, target);
+    const strike = hit.army && hit.army.o !== P && !atWar(G, P, hit.army.o);
+    if (target != null && S.nations[target]?.alive && (enter || strike)) return this.warPrompt(target, () => this.orderMoves(list, dest, e?.shiftKey));
+    this.orderMoves(list, dest, e?.shiftKey);
+  }
+  warPrompt(t, then) {
+    const G = this.G, S = G.S, P = this.P; const ally = allied(G, P, t); const nap = hasTreaty(G, P, t, 'nap');
+    const joins = S.nations.map((n, j) => j).filter(j => j !== P && j !== t && S.nations[j].alive && allied(G, j, t) && !allied(G, j, P)).slice(0, 8);
+    const just = justified(G, P, t);
+    const body = `<h2 class="ttl">Declare war on ${esc(nm(G, t))}?</h2><p>${ally ? `<b>${esc(nm(G, t))} is your ally.</b> Attacking ends the alliance and is seen everywhere as betrayal. ` : nap ? 'You have a non-aggression pact with them: breaking it is seen as betrayal. ' : ''}Your armies will move in as soon as war is declared.</p>
+      <div class="sec"><div class="row"><span>Their strength</span><b>${Math.round(nationStrength(G, t))} vs your ${Math.round(nationStrength(G, P))}</b></div>
+      <div class="row"><span>Likely to join them</span><span>${joins.length ? joins.map(j => esc(nm(G, j))).join(', ') : 'no one we know of'}</span></div>
+      <div class="row"><span>The world's view</span><span>${just ? 'justified by the recent incident' : ally || nap ? 'a betrayal' : 'unprovoked aggression'}</span></div>${S.nations[t].warheads ? `<div class="row"><span>Nuclear weapons</span><b style="color:var(--red)">${S.nations[t].warheads} warheads</b></div>` : ''}</div>
+      <div class="actions"><button class="btn-red" data-m="ok">Declare war and attack</button><button data-m="no">Cancel</button></div>`;
+    this.modal(body, k => { this.closeModal(); if (k !== 'ok') { sfx('click'); return; } if (ally) for (const ty of ['alliance', 'access', 'nap']) if (hasTreaty(G, P, t, ty)) cancelTreaty(G, P, t, ty); declareWar(G, P, t); sfx('alert'); this.map.ownersChanged?.(); then?.(); this.renderTop?.(); this.renderBadges(); });
   }
   orderMoves(list, p, add) {
     if (list.length === 1) return this.orderMove(list[0], p, add);
@@ -300,6 +328,7 @@ export class UI {
     const items = [];
     if (sel.length && !sel.every(a => a.loc === p)) items.push(['move', `Move ${sel.length > 1 ? sel.length + ' armies' : 'army'} here`, true]);
     if (sel.some(a => a.path.length)) items.push(['wp', 'Add as waypoint']);
+    if (sel.length && !sea && o != null && o !== this.P && !atWar(this.G, this.P, o)) items.push(['atk', `Attack: declare war on ${nm(this.G, o)}`]);
     if (mineHere.length) items.push(['sel', mineHere.length > 1 ? `Select ${mineHere.length} armies here` : 'Select army here']);
     if (S.battles?.[p]) items.push(['rep', 'Battle report']);
     items.push(['prov', sea ? 'Sea zone details' : o === this.P ? 'Province: build & recruit' : 'Province details']);
@@ -308,7 +337,7 @@ export class UI {
     el.classList.remove('hidden'); const r = this.map.cv.getBoundingClientRect(); const w = el.offsetWidth, h = el.offsetHeight;
     el.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + x - w / 2)) + 'px'; el.style.top = Math.max(r.top + 6, Math.min(innerHeight - h - 6, r.top + y - h - 18)) + 'px';
     el.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; const k = b.dataset.c; this.closeCtx();
-      if (k === 'move') this.orderMoves(sel, p, false); else if (k === 'wp') this.orderMoves(sel, p, true);
+      if (k === 'atk') this.warPrompt(o, () => this.orderMoves(sel, p, false)); else if (k === 'move') this.command(sel, { prov: p }, false); else if (k === 'wp') this.command(sel, { prov: p }, true);
       else if (k === 'sel') mineHere.length > 1 ? this.openGroup(mineHere) : this.openArmy(mineHere[0]);
       else if (k === 'rep') this.battleReport(S.battles[p].id); else if (k === 'prov') this.openProvince(p); else if (k === 'dip') this.openDiplo(o); };
   }
@@ -689,9 +718,9 @@ export class UI {
   openTab(t) { this.tab = t; $('#drawer').classList.toggle('hidden', !t); const home = !!t && HOME_TABS.has(t); $('#drawer').classList.toggle('home', home); document.body.classList.toggle('homeopen', home); if (t) { $('#drawer').scrollTop = 0; this.renderDrawer(); } this.renderBadges(); }
   openDiplo(i) { this.dip = i; const k = this.G.W.codes[i]; if (this.G.S.unread) delete this.G.S.unread[k]; this.openTab('diplo'); }
   renderDrawer() {
-    const el = $('#drawer'); const st = el.scrollTop; const f = { brief: this.briefHTML, gov: this.govHTML, crime: this.crimeHTML, borders: this.bordersHTML, laws: this.lawsHTML, media: this.mediaHTML, incidents: this.incidentsHTML, interv: this.intervHTML, security: this.securityHTML, econ: this.econHTML, nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, news: this.newsHTML, un: this.unHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, stats: this.statsHTML, log: this.logHTML, help: this.helpHTML }[this.tab];
+    const el = $('#drawer'); const st = el.scrollTop; const f = { brief: this.briefHTML, gov: this.govHTML, crime: this.crimeHTML, borders: this.bordersHTML, laws: this.lawsHTML, media: this.mediaHTML, incidents: this.incidentsHTML, frontier: this.frontierHTML, space: this.spaceHTML, interv: this.intervHTML, security: this.securityHTML, econ: this.econHTML, nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, news: this.newsHTML, un: this.unHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, stats: this.statsHTML, log: this.logHTML, help: this.helpHTML }[this.tab];
     if (!f) return; const html = `<button class="x" data-act="closeTab" aria-label="Close">×</button>` + f.call(this);
-    el.classList.toggle('wide', this.tab === 'research' && (this._rv || 'cat') === 'cat');
+    el.classList.toggle('wide', (this.tab === 'research' && (this._rv || 'cat') === 'cat') || this.tab === 'space');
     if (html !== this._dh) { el.innerHTML = html; this._dh = html; el.scrollTop = st; const th = el.querySelector('.thread'); if (th && this._scrollThread) { th.scrollTop = th.scrollHeight; this._scrollThread = false; } }
   }
   nationHTML() {
@@ -807,6 +836,66 @@ export class UI {
     if (!x.moves.length) h += '<p class="note">No movement threatens you now. They grow from grievances: angry unions, believers who feel left behind, frustrated young people, nationalists, restless regions.</p>';
     for (const m of x.moves) h += `<div class="agency"><div class="row"><span><b>${esc(MOVES[m.k].name)}</b><br><small class="note">${esc(MOVES[m.k].why)}</small></span><span>strength ${Math.round(m.str)}</span></div><div class="hp"><i style="width:${Math.round(m.str)}%;background:var(--red)"></i></div><div class="actions"><button class="mini" data-act="lmove" data-id="${m.id}" data-how="grant">Give them what they want</button><button class="mini" data-act="lmove" data-id="${m.id}" data-how="coopt">Co-opt the leaders</button><button class="mini btn-red" data-act="lmove" data-id="${m.id}" data-how="suppress">Suppress</button></div></div>`;
     return h + '</div>';
+  }
+  // AI and automation: how far our AI has come, who it has displaced, and how we share the gains
+  frontierHTML() {
+    const G = this.G, S = G.S, P = this.P; const x = FR.frOf(G, P); if (!x) return '<p class="note">No data.</p>'; const net = FR.displacedPts(G, P); const e = LV.econOf(G, P);
+    const step = (k, labels, need) => `<span class="step"><button data-act="fset" data-k="${k}" data-d="-1" ${x[k] > 0 ? '' : 'disabled'} aria-label="Less">−</button><b>${labels[x[k]]}</b><button data-act="fset" data-k="${k}" data-d="1" ${x[k] < 2 && (!need || G.hasT(P, need)) ? '' : 'disabled'} title="${need && !G.hasT(P, need) ? 'Needs ' + esc(TECH_BY_ID[need].name) + ' research' : ''}" aria-label="More">+</button></span>`;
+    let h = `<div class="kick">AI and automation</div><h2 class="ttl">${esc(FR.level(G, P))}</h2><p class="note">The AI research branch raises how much work machines can do. They make the country richer and put people out of work; how you share the gains decides whether people thank you or turn on you.</p>`;
+    h += `<div class="sec"><div class="row"><span>Work done by AI and robots</span><b>${Math.round(x.auto)}%</b></div><div class="hp"><i style="width:${Math.round(x.auto)}%;background:var(--brass)"></i></div><div class="row"><span>Ceiling with our research</span><span>${FR.ceiling(G, P)}%</span></div>`;
+    h += `<div class="row"><span>Income from AI</span><span>+${Math.round((FR.aiIncomeMult(G, P) - 1) * 100)}%</span></div><div class="row"><span>Research multiplier</span><span>×${FR.aiResearchMult(G, P)}</span></div></div>`;
+    h += `<div class="sec"><h3>Work and people</h3><div class="row"><span>Jobs taken by automation</span><span>${x.disp.toFixed(1)}% of the workforce</span></div><div class="row"><span>New kinds of work</span><span>${x.newJobs.toFixed(1)}%</span></div><div class="row"><span>Net out of work</span><b style="color:${net > 6 ? 'var(--red)' : net > 2 ? 'var(--amber)' : 'inherit'}">${net.toFixed(1)}%</b></div>${e ? `<div class="row"><span>Unemployment / inequality</span><span>${e.unemp.toFixed(1)}% · Gini ${Math.round(e.ineq)}</span></div>` : ''}`;
+    h += `<div class="row"><span>Retraining</span>${step('retrain', ['None', 'Funded', 'National'], 'retrain')}</div><div class="row"><span>Robot and compute tax</span>${step('robotax', ['None', 'Moderate', 'High'], 'robotax')}</div><div class="row"><span>Universal basic income</span>${step('ubi', ['None', 'Partial', 'Full'], 'ubi')}</div>`;
+    h += `<p class="note">Retraining turns displaced workers into new kinds of work (1% of income a level). A robot tax pays for it but slows adoption and annoys business. A basic income takes the sting out of joblessness and wins labour; it costs 3% of income a level.</p></div>`;
+    h += `<div class="sec"><h3>The race and its risks</h3><div class="row"><span>Compute investment</span>${step('compute', ['Market only', 'Subsidised', 'National priority'], 'ai1')}</div><div class="row"><span>Regulation</span><span class="wrapbtns">${Object.entries(FR.REG).map(([k, l]) => `<button class="mini${x.reg === k ? ' btn-blue' : ''}" data-act="fset" data-k="reg" data-v="${k}" title="${esc(l)}">${esc(l.split(':')[0])}</button>`).join('')}</span></div>`;
+    h += `<div class="row"><span>AI safety spending</span>${step('safety', ['None', 'Serious', 'Major'], 'ai1')}</div><div class="row"><span>Risk of AI going wrong</span><b style="color:${x.risk > 40 ? 'var(--red)' : x.risk > 15 ? 'var(--amber)' : 'var(--green)'}">${Math.round(x.risk)}/100</b></div>`;
+    const firsts = Object.entries(S.fr.first || {}).map(([t, i]) => `${t === 'agi' ? 'General' : 'Super'}intelligence first: ${esc(nm(G, +i))}`); h += `<p class="note">${firsts.length ? firsts.join(' · ') + '. ' : 'No one has built general intelligence yet. '}General intelligence and superintelligence multiply research. Without alignment research, safety spending or rules, they can go wrong, from sabotage to a loss of control.</p></div>`;
+    return h;
+  }
+  // Space: the system map, our spaceport and fleets, the sites on each body, strikes on Earth from orbit
+  spaceHTML() {
+    const G = this.G, S = G.S, W = G.W, P = this.P; const K = S.cos; if (!K) return '<p class="note">No data.</p>'; const sum = CO.cosmosSummary(G, P);
+    const b = this._sb || 'luna'; const col = o => o === P ? 'var(--brass)' : o < 0 ? 'rgba(150,160,170,.35)' : atWar(G, P, o) ? 'var(--red)' : allied(G, P, o) ? '#4f8fdc' : '#9aa3ad';
+    let h = `<div class="kick">Space</div><h2 class="ttl">${sum.sites ? `${sum.sites} settlement${sum.sites > 1 ? 's' : ''} beyond Earth · ${sum.pop}k people` : 'The race into space'}</h2>`;
+    // system map
+    const xs = { leo: 50, luna: 150, mars: 290, belt: 430, europa: 590, titan: 740 }; const R = { leo: 26, luna: 14, mars: 18, belt: 22, europa: 13, titan: 15 };
+    let svg = `<svg viewBox="0 0 800 170" width="100%" role="img" aria-label="Map of the solar system"><line x1="20" y1="85" x2="780" y2="85" stroke="rgba(200,180,120,.25)" stroke-dasharray="4 6"/>`;
+    for (const [k, B] of Object.entries(CO.BODIES)) { const x = xs[k]; const on = k === b; const open = k === 'leo' ? G.hasT(P, 'orbit1') : CO.canReach(G, P, k);
+      svg += `<g data-act="sbody" data-k="${k}" style="cursor:pointer"><circle cx="${x}" cy="85" r="${R[k] + 10}" fill="transparent"/>${k === 'belt' ? Array.from({ length: 14 }, (_, n) => `<circle cx="${x + Math.cos(n) * 22}" cy="${85 + Math.sin(n * 1.7) * 20}" r="2.5" fill="#8b8173"/>`).join('') : `<circle cx="${x}" cy="85" r="${R[k]}" fill="${({ leo: '#2f6fb0', luna: '#b8b5ad', mars: '#c0532f', europa: '#d9c9a8', titan: '#c99a3e' })[k]}" stroke="${on ? '#ffd24a' : 'none'}" stroke-width="3"/>`}
+      <text x="${x}" y="${85 + R[k] + 24}" text-anchor="middle" font-size="13" fill="${open ? 'currentColor' : 'rgba(180,180,180,.5)'}">${B.name}</text>`;
+      if (k !== 'leo') { const st = CO.sitesOf(G, k); st.forEach((s, n) => { svg += `<circle cx="${x - (st.length - 1) * 4 + n * 8}" cy="${85 - R[k] - 14}" r="3" fill="${col(s.o)}"/>`; }); }
+      const fl = K.fleets.filter(f => !f.dest && f.at === k && (f.o === P || allied(G, P, f.o) || atWar(G, P, f.o))); if (fl.length) svg += `<text x="${x}" y="${85 - R[k] - 26}" text-anchor="middle" font-size="12" fill="${fl.some(f => atWar(G, P, f.o)) ? '#e2574c' : '#ffd24a'}">▲ ${fl.length}</text>`;
+      svg += '</g>'; }
+    for (const f of K.fleets.filter(f => f.dest && (f.o === P || atWar(G, P, f.o)))) { const a = xs[f.at], d = xs[f.dest]; const t = 1 - Math.max(0, f.eta - S.t) / Math.max(1, f.eta - (f.t0 || S.t - 24)); const x = a + (d - a) * Math.min(1, Math.max(0, t)); svg += `<text x="${x}" y="112" text-anchor="middle" font-size="12" fill="${f.o === P ? '#ffd24a' : '#e2574c'}">➤</text>`; }
+    h += svg + '</svg>';
+    // the spaceport and shipbuilding
+    const pw = CO.portProblem(G, P);
+    h += `<div class="sec"><h3>Spaceport and fleet</h3>${CO.portOf(G, P) ? '' : `<div class="actions"><button class="btn-blue" data-act="sport" ${pw ? `disabled title="${esc(pw)}"` : ''}>Build a spaceport ($${CO.PORT_COST}B)</button></div>${pw ? `<p class="note">${esc(pw)}.</p>` : ''}`}`;
+    if (CO.portOf(G, P)) h += `<div class="wrapbtns" style="justify-content:flex-start">${Object.entries(CO.SHIPS).map(([k, s]) => { const why = CO.shipProblem(G, P, k); return `<button class="mini" data-act="sship" data-k="${k}" ${why ? `disabled title="${esc(why)}"` : `title="${esc(s.desc)}"`}>${esc(s.name)} ($${s.cost}B, ${s.steel} steel)</button>`; }).join('')}</div>`;
+    const mine = K.fleets.filter(f => f.o === P);
+    for (const f of mine) { const ships = Object.entries(f.ships).filter(([, n]) => n).map(([k, n]) => `${n} ${CO.SHIPS[k].name.toLowerCase()}${n > 1 ? 's' : ''}`).join(', ');
+      h += `<div class="agency"><div class="row"><b>${f.dest ? `Under way to ${esc(CO.BODIES[f.dest].name)}` : esc(CO.BODIES[f.at].name)}</b><small class="note">${f.dest ? `arrives in ${Math.ceil((f.eta - S.t) / 24)} days` : ''}</small></div><p class="note">${esc(ships)}</p>`;
+      if (!f.dest) h += `<div class="wrapbtns" style="justify-content:flex-start">${Object.keys(CO.BODIES).filter(k => k !== f.at).map(k => { const why = CO.sendProblem(G, P, f.id, k, 'all'); return `<button class="mini" data-act="ssend" data-f="${f.id}" data-k="${k}" ${why ? `disabled title="${esc(why)}"` : `title="${CO.travel(G, P, f.at, k)} days"`}>To ${esc(CO.BODIES[k].name)}</button>`; }).join('')}</div>`;
+      h += '</div>'; }
+    h += '</div>';
+    // sites on the chosen body
+    if (b !== 'leo') { const st = CO.sitesOf(G, b); const here = K.fleets.find(f => f.o === P && f.at === b && !f.dest); const reach = CO.canReach(G, P, b);
+      h += `<div class="sec"><h3>${esc(CO.BODIES[b].name)}</h3>${reach ? '' : `<p class="note">Needs ${esc(TECH_BY_ID[CO.BODIES[b].need].name)} research.</p>`}<div class="sites">`;
+      for (const s of st) { const cw = CO.colonizeProblem(G, P, s.id); const iw = CO.invadeProblem(G, P, s.id); const leo = K.fleets.find(f => f.o === P && f.at === 'leo' && !f.dest);
+        let act = '';
+        if (s.o < 0 && reach) act = !cw ? `<button class="mini btn-blue" data-act="scol" data-site="${s.id}">Found an outpost</button>` : leo?.ships.transport ? `<button class="mini" data-act="ssend" data-f="${leo.id}" data-k="${b}" data-w="transport" data-o="colonize" data-site="${s.id}" title="${CO.travel(G, P, 'leo', b)} days">Send a transport to settle</button>` : `<small class="note">${esc(cw)}</small>`;
+        else if (s.o === P) act = `<button class="mini" data-act="sfort" data-site="${s.id}" ${s.odef >= 3 ? 'disabled' : ''}>Orbital defenses ($${CO.ODEF_COST}B)</button>`;
+        else if (s.o >= 0) act = !iw || (!atWar(G, P, s.o) && here?.ships.lander) ? `<button class="mini btn-red" data-act="sinv" data-site="${s.id}">Land troops</button>` : leo?.ships.lander && reach ? `<button class="mini" data-act="ssend" data-f="${leo.id}" data-k="${b}" data-w="war" data-o="invade" data-site="${s.id}">Send the war fleet</button>` : `<small class="note">${esc(iw || '')}</small>`;
+        h += `<div class="site" style="border-left:4px solid ${col(s.o)}"><b>${esc(s.name)}</b><small class="note">${esc(CO.RES[s.r])} · ${s.o < 0 ? 'unclaimed' : `${esc(nm(G, s.o))} · ${CO.LEVELS[s.lvl].toLowerCase()} · ${Math.round(s.pop)}k · defense ${Math.round(s.def + s.odef * 20 + s.lvl * 8)}`}</small>${act}</div>`; }
+      h += '</div></div>'; }
+    // strikes on Earth from orbit
+    if (G.hasT(P, 'kinetic')) { const foes = enemiesOf(G, P); const targets = []; for (const e of foes) { const ps = W.coreProvs[e].filter(p => S.prov.o[p] === e).map(p => [p, S.armies.filter(a => a.loc === p && a.o === e).reduce((t, a) => t + a.u.length, 0) + (p === S.nations[e].cap ? 3 : 0)]).sort((a, c) => c[1] - a[1]).slice(0, 3); targets.push(...ps.map(([p]) => p)); }
+      const why = targets.length ? CO.orbitalProblem(G, P, targets[0]) : 'Only against a country you are at war with';
+      h += `<div class="sec"><h3>Kinetic bombardment</h3><p class="note">Warships in Earth orbit drop tungsten rods on enemy provinces: units and buildings, not cities. Every strike costs you a little opinion everywhere.</p><div class="wrapbtns" style="justify-content:flex-start">${targets.slice(0, 9).map(p => `<button class="mini btn-red" data-act="sorb" data-p="${p}" ${why ? `disabled title="${esc(why)}"` : ''}>${esc(W.provinces[p].n)} (${esc(nm(G, S.prov.o[p]))})</button>`).join('') || `<small class="note">${esc(why)}</small>`}</div></div>`; }
+    // the race
+    const ranks = S.nations.map((n, i) => [i, CO.cosmosSummary(G, i)]).filter(([, c]) => c.sites).sort((a, c) => c[1].sites - a[1].sites || c[1].pop - a[1].pop).slice(0, 8);
+    if (ranks.length) { h += `<div class="sec"><h3>The race</h3>`; for (const [i, c] of ranks) h += `<div class="row"><span>${esc(nm(G, i))}</span><span>${c.sites} site${c.sites > 1 ? 's' : ''} on ${c.bodies.map(k => esc(CO.BODIES[k].name)).join(', ')} · ${c.pop}k</span></div>`; h += '</div>'; }
+    return h;
   }
   // AI leaders: strategic reviews by the model (strategist.js), their status, budget and recent decisions
   aiLeadersHTML() {
@@ -1336,6 +1425,15 @@ export class UI {
       case 'tset': { const x = TR.ctOf(G, P); r = TR.setCT(G, P, b.dataset.k, x[b.dataset.k] + +b.dataset.d); break; }
       case 'traid': r = TR.raid(G, P, +b.dataset.id, +b.dataset.n); if (r.ok) { sfx('alert'); this.toast(r.msg); } break;
       case 'tdrone': r = TR.droneStrike(G, P, +b.dataset.id); if (r.ok) { sfx('alert'); this.toast(r.msg); } break;
+      case 'fset': r = FR.setFrontier(G, P, b.dataset.k, b.dataset.v != null && isNaN(+b.dataset.v) ? b.dataset.v : (FR.frOf(G, P)[b.dataset.k] || 0) + +(b.dataset.d || 0)); if (r.ok) sfx('click'); break;
+      case 'sbody': this._sb = b.dataset.k; break;
+      case 'sport': r = CO.buildPort(G, P); if (r.ok) { sfx('order'); this.toast(r.msg); } break;
+      case 'sship': r = CO.buildShips(G, P, b.dataset.k, +(b.dataset.n || 1)); if (r.ok) { sfx('order'); this.toast(r.msg); } break;
+      case 'ssend': r = CO.sendFleet(G, P, +b.dataset.f, b.dataset.k, b.dataset.w || 'all', b.dataset.site != null ? { k: b.dataset.o, site: +b.dataset.site } : null); if (r.ok) { sfx('order'); this.toast(r.msg); } break;
+      case 'scol': r = CO.colonize(G, P, +b.dataset.site); if (r.ok) { sfx('capture'); this.toast(r.msg); } break;
+      case 'sinv': { const s = CO.siteById(G, +b.dataset.site); const go = () => { const r2 = CO.invade(G, P, +b.dataset.site); this.toast(r2.msg, !r2.ok || !r2.won); this._dh = null; this.renderDrawer(); }; if (s && s.o >= 0 && s.o !== P && !atWar(G, P, s.o)) { this.warPrompt(s.o, go); return; } go(); return; }
+      case 'sfort': r = CO.fortify(G, P, +b.dataset.site); if (r.ok) { sfx('order'); this.toast(r.msg); } break;
+      case 'sorb': r = CO.orbitalStrike(G, P, +b.dataset.p); if (r.ok) { sfx('alert'); this.toast(r.msg); this.map.ownersChanged?.(); } break;
       case 'eset': { const e = LV.econOf(G, P); const k = b.dataset.k; let v = b.dataset.v; if (b.dataset.d != null) v = (k === 'rate' ? e.rate : k === 'subE' ? e.subs.energy : k === 'subF' ? e.subs.food : e[k]) + +b.dataset.d; if (k === 'border') v = v === '1'; r = LV.setLiving(G, P, k, v); if (r.ok && r.msg) { sfx('order'); this.toast(r.msg); } break; }
       case 'edrive': r = LV.corruptionDrive(G, P, b.dataset.k); if (r.ok) { sfx('alert'); this.toast(r.msg); } break;
       case 'lprop': r = proposeLaw(G, P, b.dataset.k, b.dataset.v); if (r.ok) { sfx('order'); this.toast(r.msg); } break;

@@ -2,6 +2,7 @@
 // and layers on top of this for nations engaged with the player.
 import { techCost } from './techtrade.js';
 import { choosePath } from './devpath.js';
+import { spacePower } from './cosmos.js';
 import { hasBridge, demolish, isRiver } from './bridges.js';
 import { deployWeights, allocate } from './forces.js';
 import { opProblem, startOp } from './ops.js';
@@ -180,15 +181,19 @@ function aiDiplomacy(G, i, myStr) {
 }
 
 // research: spend research points on what the country needs (the cabinet's priorities, or the situation's)
-export const BRANCHES = ['Economy', 'Society', 'Engineering', 'Intel', 'Land', 'Air', 'Sea', 'Strategic'];
+export const BRANCHES = ['Economy', 'Society', 'Engineering', 'Intel', 'Land', 'Air', 'Sea', 'Strategic', 'AI', 'Space'];
 function aiResearch(G, i, pol, war) {
   const n = G.S.nations[i]; if (n.rp < 25) return;
   const gap = 24 * ({ 1: 8, 2: 9, 3: 12, 4: 15, 5: 18 }[n.tier] || 12); if (G.S.t - (n.lastTech ?? -1e9) < gap) return; // a country adopts new technology at a realistic pace, however much it spends
   const coastal = G.W.coreProvs[i].some(p => G.W.provinces[p].coast);
-  const order = pol?.research?.length ? pol.research : war ? ['Land', 'Air', 'Engineering', 'Economy'] : n.tier <= 2 ? ['Economy', 'Society', 'Intel', 'Air', 'Engineering', 'Land', ...(coastal ? ['Sea'] : [])] : ['Economy', 'Society', 'Engineering', 'Land', 'Intel'];
-  for (const br of order) {
+  const big = spacePower(G, i);
+  const order = pol?.research?.length ? pol.research : war ? ['Land', 'Air', 'Engineering', 'Economy', ...(big ? ['AI'] : [])] : big ? ['Economy', 'AI', 'Space', 'Society', 'Intel', 'Air', 'Engineering', 'Land', ...(coastal ? ['Sea'] : [])] : n.tier <= 2 ? ['Economy', 'Society', 'AI', 'Intel', 'Engineering', 'Air', 'Land'] : ['Economy', 'Society', 'Engineering', 'Land', 'Intel'];
+  // take the branches in turn, the first ones more often (each priority gets twice the turns of the next)
+  const turns = order.flatMap((br, k) => Array(Math.max(1, order.length - k)).fill(br)); const start = (n.rTurn = ((n.rTurn || 0) + 1) % turns.length);
+  for (let k = 0; k < turns.length; k++) {
+    const br = turns[(start + k) % turns.length];
     const opts = TECHS.filter(t => t.br === br && !n.techs.includes(t.id) && t.req.every(r => n.techs.includes(r)) && !/^nuke/.test(t.id)).map(t => [t, techCost(G, i, t.id)]).sort((a, b) => a[1] - b[1]);
-    if (!opts.length) continue; const [t, c] = opts[0]; if (n.rp >= c) { if (buyTech(G, i, t.id).ok) n.lastTech = G.S.t; return; } return; // save up for the next one in the top branch
+    if (!opts.length) continue; const [t, c] = opts[0]; if (n.rp >= c && buyTech(G, i, t.id).ok) n.lastTech = G.S.t; return; // save up for this one
   }
 }
 export function offer(G, from, type, text) {

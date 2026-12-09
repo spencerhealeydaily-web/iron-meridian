@@ -211,9 +211,38 @@ export const TECHS = [
   { id: 'quant', br: 'Intel', name: "Quantum Computing", cost: 320, req: ['crypto'], eff: "Research +5%, cyber offense +0.5", fx: { rp: 0.05, cyo: 0.5 } },
   { id: 'ai_int', br: 'Intel', name: "AI Intelligence Analysis", cost: 260, req: ['sigint'], eff: "Covert operations +10%", fx: { spy: 0.1 } },
 
+  // ---- the Frontier (ROADMAP_FRONTIER.md): artificial intelligence to superintelligence; space to the outer moons ----
+  { id: 'ai1', br: 'AI', name: 'Frontier AI Models', cost: 250, req: ['edu2'], eff: 'Large models across the economy: automation begins (AI and automation tab). Research +5%', fx: { rp: 0.05 } },
+  { id: 'compute1', br: 'AI', name: 'Hyperscale Compute', cost: 350, req: ['ai1'], eff: 'Gigawatt data centres: automation can reach 20% of work. Income +2%', fx: { inc: 0.02 } },
+  { id: 'agents', br: 'AI', name: 'Autonomous AI Agents', cost: 450, req: ['compute1'], eff: 'AI that does whole jobs: automation up to 35%. Research +10%', fx: { rp: 0.1 } },
+  { id: 'align1', br: 'AI', name: 'AI Alignment Research', cost: 300, req: ['ai1'], eff: 'Halves the risk of AI systems going wrong' },
+  { id: 'agi', br: 'AI', name: 'Artificial General Intelligence', cost: 900, req: ['agents'], eff: 'Machines as capable as people at almost any task: research ×1.5, automation up to 55%. The world will take notice.' },
+  { id: 'align2', br: 'AI', name: 'Interpretability and Control', cost: 600, req: ['align1', 'agents'], eff: 'Read and steer what AI systems think: risk falls again' },
+  { id: 'recurse', br: 'AI', name: 'Recursive Self-Improvement', cost: 1100, req: ['agi'], eff: 'AI that improves AI: research ×2, automation up to 70%. Risk rises without alignment.' },
+  { id: 'asi', br: 'AI', name: 'Artificial Superintelligence', cost: 1600, req: ['recurse'], eff: 'Beyond human ability in everything: research ×3, automation up to 85%, faster growth. Unaligned, it can turn on you.' },
+  { id: 'align3', br: 'AI', name: 'Provably Aligned Superintelligence', cost: 1200, req: ['align2', 'asi'], eff: 'Superintelligence that stays on our side: AI risk ends' },
+  { id: 'retrain', br: 'AI', name: 'National Retraining Programs', cost: 200, req: ['ai1'], eff: 'Retraining policy available: fewer workers displaced by automation' },
+  { id: 'robotax', br: 'AI', name: 'Compute and Robot Taxation', cost: 300, req: ['agents'], eff: 'Tax automation to fund the displaced' },
+  { id: 'ubi', br: 'AI', name: 'Universal Basic Income Systems', cost: 350, req: ['agents'], eff: 'Universal basic income policy available' },
+  { id: 'postscar', br: 'AI', name: 'Post-Scarcity Economy', cost: 1500, req: ['asi', 'ubi'], eff: 'Superintelligent production: income +25%, stability +5, automation up to 95%', fx: { inc: 0.25, stab: 5 } },
+  { id: 'launch1', br: 'Space', name: 'Reusable Rockets', cost: 200, req: [], eff: 'Cheap access to orbit: build a spaceport and launch ships (Space tab)' },
+  { id: 'orbit1', br: 'Space', name: 'Orbital Stations', cost: 350, req: ['launch1'], eff: 'Crewed stations in Earth orbit: build transports and fleets there' },
+  { id: 'lunar1', br: 'Space', name: 'Lunar Landers', cost: 400, req: ['orbit1'], eff: 'Found outposts on the Moon' },
+  { id: 'isru', br: 'Space', name: 'In-Situ Resource Use', cost: 450, req: ['lunar1'], eff: 'Colonies make their own water, air and fuel: they grow faster and produce more' },
+  { id: 'lunar2', br: 'Space', name: 'Lunar Industry', cost: 500, req: ['isru'], eff: 'Factories and helium-3 mines on the Moon: colonies yield +50%' },
+  { id: 'ntr', br: 'Space', name: 'Nuclear Thermal Propulsion', cost: 600, req: ['orbit1'], eff: 'Reach Mars in about a month' },
+  { id: 'mars1', br: 'Space', name: 'Mars Colonization', cost: 800, req: ['ntr', 'isru'], eff: 'Found colonies on Mars' },
+  { id: 'belt1', br: 'Space', name: 'Asteroid Mining', cost: 900, req: ['mars1'], eff: 'Claim the asteroid belt: metal beyond anything on Earth' },
+  { id: 'fusion', br: 'Space', name: 'Fusion Drive', cost: 1400, req: ['belt1', 'compute1'], eff: 'Transit times cut by two thirds; reach Europa and Titan' },
+  { id: 'terra', br: 'Space', name: 'Terraforming Engines', cost: 2000, req: ['fusion', 'asi'], eff: 'Colonies grow twice as fast and hold far more people' },
+  { id: 'sfleet1', br: 'Space', name: 'Orbital Warships', cost: 450, req: ['orbit1'], eff: 'Armed spacecraft: fight in space and escort colony ships' },
+  { id: 'sland', br: 'Space', name: 'Orbital Drop Troops', cost: 400, req: ['sfleet1'], eff: 'Landers that carry troops to seize colonies' },
+  { id: 'kinetic', br: 'Space', name: 'Kinetic Bombardment', cost: 600, req: ['sfleet1'], eff: 'Warships in Earth orbit can strike provinces of nations you are at war with' },
+  { id: 'olaser', br: 'Space', name: 'Orbital Laser Platforms', cost: 700, req: ['sfleet1', 'laser1'], eff: 'Missile defense +1 level from orbit', fx: { md: 1 } },
+  { id: 'sfleet2', br: 'Space', name: 'Torch Warships', cost: 1200, req: ['fusion', 'sfleet1'], eff: 'Fusion warships: three times the firepower of the first generation' },
 ];
 export const TECH_BY_ID = Object.fromEntries(TECHS.map(t => [t.id, t]));
-export const BRANCHES = ['Land', 'Engineering', 'Air', 'Sea', 'Strategic', 'Economy', 'Society', 'Intel'];
+export const BRANCHES = ['Land', 'Engineering', 'Air', 'Sea', 'Strategic', 'Economy', 'Society', 'Intel', 'AI', 'Space'];
 
 // Military spending as % of GDP (game values, approximate). Default 1.4.
 export const MIL_PCT = { USA: 3.4, RUS: 6, CHN: 1.7, IND: 2.4, SAU: 7, ISR: 5, PRK: 22, IRN: 2.5, PAK: 3, UKR: 20, KOR: 2.8, TUR: 2, GBR: 2.3, FRA: 2.1, DEU: 2, JPN: 1.4, POL: 4, GRC: 3, EGY: 1.2, DZA: 4.5, MAR: 3.5, TWN: 2.5, VNM: 2.3, BRA: 1.1, AUS: 2, CAN: 1.4, ITA: 1.5, ESP: 1.3, IRQ: 3.5, SYR: 4, OMN: 6, ARE: 5, KWT: 5, QAT: 5, JOR: 4.5, LBN: 3, ARM: 4, AZE: 5, BLR: 2, KAZ: 1, COL: 3, MMR: 3, LTU: 3, LVA: 3, EST: 3, FIN: 2.3, SWE: 2, NOR: 2, SGP: 3, ERI: 10, ETH: 1, NGA: 0.6, CUB: 3 };
@@ -230,9 +259,9 @@ export const TECH_TIER = {
   5: [],
 };
 export const TECH_EXTRA = {
-  USA: ['hard1', 'ew1', 'ews', 'cyd2', 'cyber3', 'srbm1', 'hyp1', 'loiter1', 'bomber1', 'jet2', 'sub1', 'navy2', 'md1', 'md2', 'sat1', 'econ2', 'econ3', 'land2', 'armor2', 'land3', 'drone2', 'cyber2', 'dip2', 'med2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'energy1'],
+  USA: ['hard1', 'ew1', 'ews', 'cyd2', 'cyber3', 'srbm1', 'hyp1', 'loiter1', 'bomber1', 'jet2', 'sub1', 'navy2', 'md1', 'md2', 'sat1', 'econ2', 'econ3', 'land2', 'armor2', 'land3', 'drone2', 'cyber2', 'dip2', 'med2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'energy1', 'ai1', 'launch1'],
   RUS: ['mobile1', 'hard1', 'ew1', 'ews', 'cyber3', 'srbm1', 'hyp1', 'loiter1', 'bomber1', 'sub1', 'md1', 'md2', 'sat1', 'land2', 'armor2', 'cyber2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'econ1'],
-  CHN: ['mobile1', 'hard1', 'ew1', 'ews', 'cyd2', 'cyber3', 'srbm1', 'hyp1', 'loiter1', 'bomber1', 'jet2', 'sub1', 'navy2', 'md1', 'sat1', 'econ2', 'econ3', 'land2', 'armor2', 'drone2', 'cyber2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'energy1'],
+  CHN: ['mobile1', 'hard1', 'ew1', 'ews', 'cyd2', 'cyber3', 'srbm1', 'hyp1', 'loiter1', 'bomber1', 'jet2', 'sub1', 'navy2', 'md1', 'sat1', 'econ2', 'econ3', 'land2', 'armor2', 'drone2', 'cyber2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'energy1', 'ai1', 'launch1'],
   GBR: ['ew1', 'cyd2', 'sub1', 'navy2', 'sat1', 'econ2', 'land2', 'armor2', 'cyber2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'md1'],
   FRA: ['hard1', 'ew1', 'ews', 'sub1', 'navy2', 'sat1', 'econ2', 'land2', 'armor2', 'cyber2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'bomber1', 'md1'],
   IND: ['mobile1', 'ew1', 'cm1', 'srbm1', 'sub1', 'sat1', 'land2', 'nuke1', 'nuke2', 'icbm', 'slbm', 'md1', 'navy1'],

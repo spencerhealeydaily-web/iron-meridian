@@ -10,6 +10,7 @@
 //   be genuine or a cover for purging rivals.
 // Figures are approximate starting points (late 2026), not live data.
 import { addLog, addNews } from './state.js';
+import { displacedPts, ubiRelief, frOf } from './frontier.js';
 
 const nm = (G, i) => G.W.countries[G.W.codes[i]]?.name || '?';
 const clamp = (x, a = 0, b = 100) => Math.max(a, Math.min(b, x));
@@ -45,7 +46,7 @@ export function costOfLiving(e) { return clamp(Math.max(0, e.infl - 3) * 1.1 + M
 // income multiplier: tight money, high inflation, strikes, lockdowns
 export function livingMult(G, i) { const e = econOf(G, i); if (!e) return 1; const tx = G.S.terror?.nat?.[i]?.shock; const terror = tx && tx.until > G.S.t ? tx.m : 0; return Math.max(0.5, 1 - Math.max(0, e.rate - neutral(e)) * 0.004 - Math.max(0, e.infl - 10) * 0.002 - (e.strike > G.S.t ? 0.06 : 0) - (e.lock === 'lockdown' ? 0.07 : 0) - terror); } // terror: tourists and investors stay away for a while
 export function livingStab(G, i) { const e = econOf(G, i); if (!e) return 0; return -Math.round(e.col / 6) - Math.round(Math.max(0, e.unemp - e.nat) * 0.6) - (e.strike > G.S.t ? 3 : 0); }
-export function livingApproval(G, i) { const e = econOf(G, i); if (!e) return 0; return -e.col * 0.25 - Math.max(0, e.unemp - e.nat) * 0.8 + (e.drive?.k === 'genuine' && e.drive.until > G.S.t ? 3 : 0); }
+export function livingApproval(G, i) { const e = econOf(G, i); if (!e) return 0; return -e.col * 0.25 - Math.max(0, e.unemp - e.nat) * 0.8 * (1 - ubiRelief(G, i)) + (e.drive?.k === 'genuine' && e.drive.until > G.S.t ? 3 : 0); }
 // pandemic damage multiplier for events.js: lockdowns, health funding and vaccination drives soften it
 export function pandemicFactor(G, i) { const e = econOf(G, i); if (!e) return 1; return (e.lock === 'lockdown' ? 0.45 : 1) * (1 - e.health * 0.12) * (e.vacc > G.S.t ? 0.6 : 1); }
 export const closedBorders = (G, i) => !!econOf(G, i)?.border;
@@ -66,9 +67,9 @@ export function weeklyLiving(G, ctx = {}) {
     else if (i !== S.player) e.rate = clamp(e.rate + (Math.max(0, e.infl - 4) - e.rate) * 0.2, 0, 80); // a captured bank keeps money cheap
     // jobs and inequality
     e.gT = e.gT == null ? yrGrowth : e.gT + (yrGrowth - e.gT) * 0.03; // growth against its own trend
-    const uT = e.nat + clamp(0.3 * (e.rate - neutral(e)), -2, 4) - clamp(yrGrowth - e.gT, -10, 10) * 0.35 + (e.strike > S.t ? 0.5 : 0) + (e.lock === 'lockdown' ? 3 : 0) - (wars ? 0.5 : 0) + (strangled ? 2 : 0);
+    const uT = e.nat + clamp(0.3 * (e.rate - neutral(e)), -2, 4) - clamp(yrGrowth - e.gT, -10, 10) * 0.35 + (e.strike > S.t ? 0.5 : 0) + (e.lock === 'lockdown' ? 3 : 0) - (wars ? 0.5 : 0) + (strangled ? 2 : 0) + displacedPts(G, i) * 0.6; // automation: displaced workers, net of new kinds of work
     e.unemp = clamp(e.unemp + (uT - e.unemp) * 0.1, 0.5, 45);
-    const iT = e.ineq0 + (laws.tax === 'low' ? 2 : laws.tax === 'high' ? -2 : 0) + (laws.wage === 'high' ? -1.5 : laws.wage === 'none' ? 1.5 : 0) - ((n.budget?.wel ?? 0.08) - 0.08) * 40 + (S.crime?.nat?.[i]?.corr || 0) * 6;
+    const iT = e.ineq0 + (laws.tax === 'low' ? 2 : laws.tax === 'high' ? -2 : 0) + (laws.wage === 'high' ? -1.5 : laws.wage === 'none' ? 1.5 : 0) - ((n.budget?.wel ?? 0.08) - 0.08) * 40 + (S.crime?.nat?.[i]?.corr || 0) * 6 + (frOf(G, i)?.auto || 0) * 0.12 - (frOf(G, i)?.ubi || 0) * 4 - (frOf(G, i)?.robotax || 0) * 2; // automation rewards the owners of capital
     e.ineq = clamp(e.ineq + (iT - e.ineq) * 0.01, 20, 70);
     // prices
     const eT = 100 * (0.6 + 0.4 * oilIdx) * (1 + (n.short || 0) * 0.5) * (laws.energy === 'green' ? 1.05 : 1) - e.subs.energy * 12;

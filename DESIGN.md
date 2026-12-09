@@ -1124,3 +1124,15 @@ Two docks: home affairs on the left (daily brief, nation, government, economy, l
 - Reviews alternate: foreign policy, then a **cabinet review** (`pickCabinet`: big economies first, then countries in trouble; each country at most every 30 game days). The cabinet sees its books (income, treasury, debt, credit rating, budget, research points), the economy, stability drags, blocs, society and misfit laws, crime, migration, terror, buildings, hostile neighbours and the next research options per branch. It answers with a budget (each share 0–0.4, total ≤ 0.7), army aim (grow/hold/shrink), research branch order, building order, development path and up to three domestic actions (laws, religion, media, economy, counter-terrorism, crime policy, migration policy).
 - `n.policy` lasts 120 days; `aiDaily` follows it for the budget, research, buildings, army growth and path.
 - **Built-in government** (no AI, or between reviews): computer countries now research (they never did before), by the situation (war: land, air, engineering; peace: economy and society first), at a realistic pace of one technology every 8–18 days by development level. Budgets react to debt and instability.
+
+## The Frontier (v0.75; ROADMAP_FRONTIER.md)
+
+- **Orders:** `UI.command` is the one path for move orders. A destination owned by a country we are not at war with (and have no alliance or access with), or another country's army, opens `warPrompt`. `forceAttack` (Ctrl + right-click, or the long-press menu's "Attack") does the same for allies.
+- **frontier.js** (`S.fr.nat[i]`): automation level `auto`, displaced `disp`, new jobs `newJobs`, policies (compute, retrain, robotax, ubi, safety, reg), `risk`. Weekly: automation moves 2.5% of the way to the ceiling per week at base speed; displacement is 45% of automation (−12% a retraining level); new jobs are 18% (+7% a retraining level). Feeds `living.js`: unemployment +0.6 × net displaced, inequality +0.12 × automation, and the joblessness penalty to approval × (1 − 0.3 × basic income level). Income × `aiIncomeMult`, research × `aiResearchMult`.
+- **cosmos.js** (`S.cos`): `sites` (body, name, resource, owner, level, population in thousands, defense, orbital defense level), `fleets` (owner, at, dest, eta, ships, order), `ports`.
+  - `dailyCosmos`: arrivals and orders, battles, growth and yields.
+  - `aiCosmos`: weekly decisions for computer countries.
+  - Travel times run over a body graph; the fusion drive multiplies them by 0.33.
+  - Battles: each ship is lost each day with probability 0.35 × enemy firepower ÷ total (half that for torch ships).
+  - Landings: landers × 10 attack against garrison + 20 per orbital defense level + 8 per settlement level.
+- **AI reviews:** `frontierFacts` (AI level, automation, policy, risk, space reach, free sites, rivals, ships it can build) is in both briefings; the `ai_policy` and `space` actions are in the catalogue; the rulebook's fourth rule covers the races.
