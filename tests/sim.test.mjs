@@ -1368,5 +1368,28 @@ if (pn.warheads) {
   // what the player can see of their thinking
   { const spy = await import('../game/js/spy.js'); const P2 = S.player; const lv = spy.level(G, P2, RUS); check(lv >= 15 ? SG.readOf(G, RUS) != null : SG.readOf(G, RUS) == null || G.allied(P2, RUS), `their intentions are hidden unless we have agents close to them (network ${Math.round(lv)})`); }
 }
+// Leaders who type back without the AI (voice.js), and big decisions handed to the AI when it is live
+{
+  const VO = await import('../game/js/voice.js'); const CL = await import('../game/js/claude.js'); const SG = await import('../game/js/strategist.js'); const ai = await import('../game/js/ai.js');
+  const P = S.player; const FRA = W.cidx.FRA, MEX = W.cidx.MEX; revive(FRA, MEX, P);
+  const r1 = VO.reply(G, FRA, null, 'We propose closer trade, and we are worried about Russia. Can you help with refugees at the border?');
+  check(/trade/i.test(r1) && /Russia/.test(r1) && /Office of the President of France/.test(r1) && r1.split('. ').length >= 3, `a built-in reply answers what was asked and is signed by an office: "${r1.replace(/\n/g, ' ').slice(0, 140)}…"`);
+  const r2 = VO.reply(G, MEX, 'alliance', 'Join us.', false); check(/cannot agree to the alliance/.test(r2) && /:/.test(r2), `a refusal gives reasons: "${r2.split('\n')[0].slice(0, 150)}"`);
+  const t = await CL.talk(G, FRA, 'Thank you for the help last week.'); check(t.used === 'rules' && /France/.test(S.msgs.FRA.at(-1).text), 'with no AI in this view, talk() replies through the writer');
+  // the player starts a war: the victim's allies write on their own (only while the AI isn't writing)
+  { const v = S.nations.map((n, j) => j).find(j => j !== P && S.nations[j].alive && !G.atWar(P, j) && S.treaties.some(x => x.type === 'alliance' && (x.a === j || x.b === j) && x.a !== P && x.b !== P));
+    if (v != null) { const allies = S.treaties.filter(x => x.type === 'alliance' && (x.a === v || x.b === v) && x.a !== P && x.b !== P).map(x => x.a === v ? x.b : x.a); const cnt = () => allies.reduce((t, a) => t + (S.msgs[W.codes[a]] || []).length, 0); const n0 = cnt(); const lastOf = () => allies.map(a => S.msgs[W.codes[a]]?.at(-1)).filter(m => m && m.t === S.t).map(m => m.text)[0] || '';
+      (S.strat ||= { plans: {}, queue: {}, last: {}, log: [], rejected: {}, calls: 0, lastT: -1e9 }).live = false; S.voice = { sent: {}, day: -1, today: 0 }; G.declareWar(P, v);
+      VO.dailyCorrespondence(G); const warn = Object.values(S.msgs).flat().filter(m => m.t === S.t && m.who === 'them' && /our ally|treaty|condemn/i.test(m.text)); check(warn.length > 0, `${nm(G, v)}'s friends warn the player after the attack: "${(warn[0]?.text || '').split('\n')[0].slice(0, 90)}"`);
+      G.makePeace(P, v); S.strat.live = true; S.voice = { sent: {}, day: -1, today: 0 }; const n1 = Object.values(S.msgs).flat().length; G.declareWar(P, v); VO.dailyCorrespondence(G); check(Object.values(S.msgs).flat().length === n1, 'while the AI is live, the AI writes these instead'); G.makePeace(P, v); }
+    else check(true, 'no allied victim available: skipped'); }
+  // a big decision goes to the AI when it is live: the rule AI queues it instead of declaring war
+  { const rnd0 = G.rnd; const X = S.strat; X.live = true; delete X.plans[W.cidx.BRA]; const j = W.cidx.BRA; revive(j); const nb = ai.neighborsOf(G, j).find(k => k !== P && !G.atWar(j, k) && !G.allied(j, k));
+    if (nb != null) { S.op[j * W.N + nb] = -100; S.op[nb * W.N + j] = -100; const before = G.atWar(j, nb); G.rnd = () => 0; ai.aiDaily(G, j); G.rnd = rnd0;
+      check(!before && !G.atWar(j, nb) && X.consider?.[j] && X.queue[j] >= 70, `the rule AI hands "${X.consider?.[j]?.what}" to the next review instead of rolling the dice`);
+      check(/urge war with/.test(SG.briefNation(G, j).considering || ''), 'the review is told what is being urged'); S.op[j * W.N + nb] = 0; S.op[nb * W.N + j] = 0; }
+    X.live = false; }
+  check(SG.briefNation(G, FRA).with_the_player.thread.length > 0, 'the review sees the conversation with the player');
+}
 const json = JSON.stringify(S); console.log('save json size', (json.length / 1024).toFixed(0), 'KB');
 console.log(fails ? `${fails} FAILURES` : 'ALL OK'); process.exit(fails ? 1 : 0);

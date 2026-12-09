@@ -7,7 +7,7 @@ import {
   nukeDelivery, mdLevel, dailyIncome, hasT, nm, pn, fmtB, fmtPop, maxHP, TREATY_NAME, missing, findPath,
 } from './sim.js';
 import { neighborsOf } from './ai.js';
-import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing, escalationPlans, chronicleClaude, chronicleAuto, headlineToItem , aiAsk, aiIsSite } from './claude.js';
+import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing, escalationPlans, chronicleClaude, chronicleAuto, headlineToItem , aiAsk, aiIsSite, enableClaude, disableClaude } from './claude.js';
 import { chronicles, dateline } from './chronicle.js';
 import { SCENARIO_DEFAULT, TENSION, AGGR, scenarioLabel } from './scenario.js';
 import { METRICS, nationStats, ranking, history, growth } from './stats.js';
@@ -804,6 +804,7 @@ export class UI {
   aiLeadersHTML() {
     const G = this.G, S = G.S; const st = SG.localStore(); const site = aiIsSite(); const set = SG.settings(st, site); const u = SG.usage(st); const live = !!aiAsk(); const x = SG.status();
     const COVERT = new Set(['spy_network', 'spy_op', 'influence_campaign', 'meddle_election', 'stage_false_flag', 'back_proxy']);
+    if (!site && claudeState() !== 'ready') return `<div class="sec"><h3>AI leaders</h3><p class="note">Your Gemini key works on the website version of the game, where every government thinks, decides and writes with it: <a href="https://iron-meridian-2jw.pages.dev" target="_blank" rel="noopener">iron-meridian-2jw.pages.dev</a> (sign in to keep your saves there). Pages inside Claude can't reach other websites, so here leaders use the built-in AI and still write back.</p>${claudeState() === 'optional' ? '<div class="actions"><button class="mini" data-act="claudeon">Use Claude here instead (asks for access)</button></div>' : ''}</div>`;
     let h = `<div class="sec"><h3>AI leaders</h3><p class="note">${!live ? 'No AI model is available here, so governments follow built-in rules.' : set.on ? `Every few game days ${set.batch} governments review the world and the news with ${site ? 'the site\'s AI (Gemini)' : 'Claude (your own Claude usage)'} and decide what to do; their choices are checked against the same rules you face. Armies and battles stay with the built-in AI.` : `Off. Governments follow built-in rules.${site ? '' : ' Turning this on here uses your own Claude usage.'}`}</p>`;
     h += `<div class="row"><span>Strategic reviews</span><button class="mini${set.on ? ' btn-blue' : ''}" data-act="aion" ${live ? '' : 'disabled'}>${set.on ? 'On' : 'Off'}</button></div>`;
     h += `<div class="row"><span>Reviews today</span><span class="step"><button data-act="aibud" data-d="-100" aria-label="Lower the budget">−</button><b>${u.n} / ${set.budget}</b><button data-act="aibud" data-d="100" aria-label="Raise the budget">+</button></span></div>`;
@@ -1101,7 +1102,7 @@ export class UI {
     h += `</div><div class="sec"><h3>Propose</h3><div class="actions">`;
     for (const t of (war ? ['peace'] : ['nap', 'trade', 'access', 'alliance'])) h += `<button data-act="propose" data-t="${t}" ${(!war && hasTreaty(this.G, i, P, t)) || this.busy ? 'disabled' : ''}>${PROPOSAL_LABEL[t]}</button>`;
     h += `<button class="btn-blue" data-act="deal" ${this.busy ? 'disabled' : ''}>Negotiate a deal…</button>`;
-    h += `</div></div><div class="sec"><h3>Message <span class="ai-tag">${claudeState() === 'ready' ? 'Replies by Claude' : 'Rule-based replies'}</span></h3><div class="thread">`;
+    h += `</div></div><div class="sec"><h3>Message <span class="ai-tag">${claudeState() === 'ready' ? (aiIsSite() ? 'Replies by the AI' : 'Replies by Claude') : 'Rule-based replies'}</span></h3><div class="thread">`;
     for (const m of (S.msgs[W.codes[i]] || [])) h += `<div class="msg ${m.who}">${esc(m.text)}<time>${esc(fmtDate(m.t))}</time></div>`;
     if (this.busy) h += `<div class="msg them">…</div>`;
     h += `</div><textarea id="msgBox" placeholder="Write to the government of ${esc(nm(this.G, i))}. Offer, warn, negotiate…" aria-label="Message">${esc(this._draft || '')}</textarea><div class="actions"><button class="btn-blue" data-act="send" ${this.busy ? 'disabled' : ''}>Send</button></div></div>`;
@@ -1122,7 +1123,7 @@ export class UI {
   newsHTML() {
     const { S, W } = this.G; const G = this.G; const f = this._nf || 'all';
     let h = `<div class="kick">World news</div><h2 class="ttl">The world this month</h2>`;
-    h += `<div class="sec"><h3>Intelligence briefing <span class="ai-tag">${claudeState() === 'ready' ? 'Written by Claude' : 'Top stories'}</span></h3>`;
+    h += `<div class="sec"><h3>Intelligence briefing <span class="ai-tag">${claudeState() === 'ready' ? (aiIsSite() ? 'Written by the AI' : 'Written by Claude') : 'Top stories'}</span></h3>`;
     if (S.brief) h += `<p class="note">${esc(fmtDate(S.brief.t))}</p>` + S.brief.items.map(x => `<div class="brief"><b>${esc(x.head)}</b>${x.text ? `<p>${esc(x.text)}</p>` : ''}</div>`).join('');
     h += `<div class="actions"><button class="btn-blue" data-act="brief" ${this.busy ? 'disabled' : ''}>${this.busy ? 'Briefing…' : S.brief ? 'New briefing' : 'Brief me'}</button></div></div>`;
     { const E = activeEvents(G); const items = []; if (E.pan) items.push(`<b>Pandemic</b>: ${esc(E.pan.name)}, in ${E.pan.hit.length} countries${E.pan.hit.includes(this.P) ? ' <b style="color:var(--red)">including yours</b>' : ''}. A vaccine is expected around ${esc(fmtDate(E.pan.vac))}.`); if (finCrisis(G)) items.push(`<b>Global financial crisis</b> until about ${esc(fmtDate(E.fin.until))}: incomes are down and borrowing costs up.`); for (const d of (E.dis || []).filter(d => d.until > S.t).slice(-4)) items.push(`${esc({ quake: 'Earthquake', hurricane: 'Hurricane', flood: 'Floods', drought: 'Drought', wildfire: 'Wildfires' }[d.kind])} recovery in ${esc(W.provinces[d.p].n)} (${esc(nm(G, d.i))})`);
@@ -1131,9 +1132,9 @@ export class UI {
       h += `<div class="sec chron"><div class="mast">The World Chronicle</div>`;
       if (!e) h += `<p class="note">The first monthly review goes to press on the 1st of next month.</p>`;
       else { const v = e.ai || e.rule;
-        h += `<div class="chm"><button class="mini" data-act="chi" data-k="${k - 1}" ${k ? '' : 'disabled'}>‹</button><span>${esc(e.month)}${e.ai ? ' · <span class="ai-tag">Written by Claude</span>' : ''}</span><button class="mini" data-act="chi" data-k="${k + 1}" ${k < ms.length - 1 ? '' : 'disabled'}>›</button></div>`;
+        h += `<div class="chm"><button class="mini" data-act="chi" data-k="${k - 1}" ${k ? '' : 'disabled'}>‹</button><span>${esc(e.month)}${e.ai ? ` · <span class="ai-tag">Written by ${aiIsSite() ? 'the AI' : 'Claude'}</span>` : ''}</span><button class="mini" data-act="chi" data-k="${k + 1}" ${k < ms.length - 1 ? '' : 'disabled'}>›</button></div>`;
         h += `<h4 class="chh">${esc(v.title)}</h4>${v.dek ? `<p class="chd">${esc(v.dek)}</p>` : ''}${v.paras.map(x => `<p class="chp">${esc(x)}</p>`).join('')}`;
-        if (!e.ai && claudeState() === 'ready') h += `<div class="actions"><button class="btn-blue" data-act="chronai" data-k="${k}" ${this.busy ? 'disabled' : ''}>${this.busy ? 'Writing…' : 'Have Claude write this review'}</button></div>`; }
+        if (!e.ai && claudeState() === 'ready') h += `<div class="actions"><button class="btn-blue" data-act="chronai" data-k="${k}" ${this.busy ? 'disabled' : ''}>${this.busy ? 'Writing…' : 'Have the AI write this review'}</button></div>`; }
       h += `</div>`; }
     { const R = realState(G); const pend = R.pending;
       h += `<div class="sec"><h3>Real-world news <span class="ai-tag">${R.on ? 'On' : 'Off'}</span></h3><p class="note">Real headlines can shape this world. A daily wire brings them in automatically when it is set up and you are signed in, or paste one below. Each one is checked against this world: if it has gone its own way (say, those two countries are not at war here), that part is skipped.</p>`;
@@ -1144,8 +1145,8 @@ export class UI {
       if (claudeState() === 'ready') {
         h += `<textarea id="rwtext" placeholder="Paste a real headline or a paragraph from a news report" aria-label="Real-world news report">${esc(this._rwText || '')}</textarea>`;
         if (this._rwItem) { const it = this._rwItem; h += `<div class="offer"><b>${esc(it.headline)}</b><p class="note">${esc(it.summary)}</p>${it.events.length ? `<ul class="borders">${it.events.map(e => `<li>${esc(realDescribe(G, e))}${realProblem(G, e) ? ` <small class="ai-tag">(skipped here: ${esc(realProblem(G, e))})</small>` : ''}</li>`).join('')}</ul>` : '<p class="note">News only: nothing changes in this world.</p>'}<div class="actions"><button class="mini btn-blue" data-act="rwapply">Bring it into the world</button><button class="mini" data-act="rwdrop">Discard</button></div></div>`; }
-        else h += `<div class="actions"><button class="btn-blue" data-act="rwread" ${this.busy ? 'disabled' : ''}>${this.busy ? 'Reading…' : 'Have Claude read it'}</button></div>`;
-      } else h += `<p class="note">Turning a headline into game effects needs Claude, which isn't available in this view.</p>`;
+        else h += `<div class="actions"><button class="btn-blue" data-act="rwread" ${this.busy ? 'disabled' : ''}>${this.busy ? 'Reading…' : 'Have the AI read it'}</button></div>`;
+      } else h += `<p class="note">Turning a headline into game effects needs the AI, which isn't available in this view.</p>`;
       h += `</div>`; }
     h += `<div class="sec"><h3>Blocs</h3>` + (S.blocs || []).map(b => `<div class="row"><span><b>${esc(b.name)}</b> <small>${b.kind === 'trade' ? 'trade bloc' : 'alliance'}${b.against != null ? ` · against ${esc(nm(G, b.against))}` : ''}</small></span><span title="${esc(b.m.map(i => nm(G, i)).join(', '))}">${b.m.length} members · led by ${esc(nm(G, b.lead))}</span></div>`).join('') + `</div>`;
     const kinds = [['all', 'All'], ['war', 'Wars'], ['bloc', 'Blocs'], ['cable', 'Statements'], ['demand', 'Demands'], ['politics', 'Politics'], ['event', 'Events'], ['real', 'Real world'], ['peace', 'Peace']];
@@ -1400,8 +1401,10 @@ export class UI {
       case 'rwapply': { const out = applyRealItem(this.G, this._rwItem); this._rwItem = null; this._rwText = ''; if (out) this.toast(out.pending.length ? 'In the news. It involves your nation: decide above.' : out.applied.length ? `In this world now: ${out.applied.length} change${out.applied.length > 1 ? 's' : ''}` : 'In the news. Nothing changes in this world.'); this._dh = null; this.renderDrawer(); return; }
       case 'tour': this.tour(); return;
       case 'chi': this._chi = +b.dataset.k; this._dh = null; this.renderDrawer(); return;
-      case 'chronai': { const e = chronicles(G)[+b.dataset.k]; this.busy = true; this._dh = null; this.renderDrawer(); let r = null; try { r = await chronicleClaude(G, e); } finally { this.busy = false; } if (!r) this.toast('Claude could not write the review just now'); this._dh = null; this.renderDrawer(); return; }
+      case 'chronai': { const e = chronicles(G)[+b.dataset.k]; this.busy = true; this._dh = null; this.renderDrawer(); let r = null; try { r = await chronicleClaude(G, e); } finally { this.busy = false; } if (!r) this.toast('The AI could not write the review just now'); this._dh = null; this.renderDrawer(); return; }
       case 'brief': { this.busy = true; this._dh = null; this.renderDrawer(); try { await briefing(G); } finally { this.busy = false; } this._dh = null; this.renderDrawer(); return; }
+      case 'claudeon': { const st2 = await enableClaude(); this.toast(st2 === 'ready' ? 'Claude is on in this view: leaders decide and write with it.' : 'Claude access was not granted.', st2 !== 'ready'); break; }
+      case 'claudeoff': disableClaude(); this.toast('Claude is off in this view.'); break;
       case 'aion': { const st = SG.localStore(); const set = SG.settings(st, aiIsSite()); set.on = !set.on; SG.saveSettings(st, set); this.toast(set.on ? 'AI leaders on: governments will review their strategy every few days.' : 'AI leaders off: built-in rules only.'); break; }
       case 'aibud': { const st = SG.localStore(); const set = SG.settings(st, aiIsSite()); set.budget = Math.max(50, Math.min(5000, set.budget + +b.dataset.d)); SG.saveSettings(st, set); break; }
       case 'airun': { const ask = aiAsk(); if (!ask) break; this._dh = null; const p = SG.runReview(G, ask, SG.localStore()); this.renderDrawer(); const res = await p; this.toast(res.used === 'ai' ? `${res.done.length} governments reviewed their strategy` : `The review failed: ${res.error || 'no answer'}`, res.used !== 'ai'); this.map.ownersChanged?.(); this.renderBadges(); break; }
@@ -1605,7 +1608,7 @@ export function startScreen(W, opts, onPick, onContinue) {
   const tier = c => ({ '1. High income: OECD': 'Developed', '2. High income: nonOECD': 'Wealthy', '3. Upper middle income': 'Emerging', '4. Lower middle income': 'Developing', '5. Low income': 'Fragile' })[W.countries[c].income] || '';
   const gameDate = x => new Date((x.start || Date.UTC(2026, 11, 3)) + Math.floor((x.gt || 0) / 24) * 86400000).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
   const draw = () => {
-    card.innerHTML = `<div class="start"><h1>WAR <span class="edition">Citizens</span></h1><p class="sub">A real-time world of 186 real nations and ${W.provinces.length.toLocaleString()} provinces. No victory screen: conquer, trade, threaten or keep the peace for years. Foreign leaders answer your diplomacy with Claude.</p>
+    card.innerHTML = `<div class="start"><h1>WAR <span class="edition">Citizens</span></h1><p class="sub">A real-time world of 186 real nations and ${W.provinces.length.toLocaleString()} provinces. No victory screen: conquer, trade, threaten or keep the peace for years. Foreign leaders think, decide and write back${aiIsSite() ? ' with the site\'s AI' : ''}.</p>
       ${o.note ? `<p class="note" style="color:var(--red)">${esc(o.note)}</p>` : ''}
       ${saves.length ? `<div class="sec"><h3>Your worlds</h3><div class="slots">${saves.map(x => `<div class="slot${x.id === o.active ? ' on' : ''}"><div><b>${esc(x.name)}</b> <small>${esc(W.countries[x.code]?.name || x.code)}${x.alive === false ? ' (fallen)' : ''}</small><br><small>${esc(gameDate(x))} · ${esc(scenarioLabel(x.scn))} · saved ${esc(new Date(x.t).toLocaleString())}</small></div><span class="actions" style="margin:0;flex-wrap:nowrap">${o.inGame && x.id === o.active ? '<small>Playing</small>' : `<button class="btn-blue" data-slot="${esc(x.id)}">Continue</button>`}<button class="btn-red" data-del="${esc(x.id)}" title="Delete this world" aria-label="Delete ${esc(x.name)}">Delete</button></span></div>`).join('')}</div></div>` : ''}
       <h3 style="margin-top:10px">New world</h3>

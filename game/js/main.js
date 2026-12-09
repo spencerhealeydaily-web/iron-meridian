@@ -5,7 +5,7 @@ import { makeG, tick, nm, fmtB } from './sim.js';
 import { MapView } from './map.js';
 import { UI, startScreen } from './ui.js';
 import { initClaude, chronicleClaude, chronicleAuto, aiAsk, aiIsSite } from './claude.js';
-import { tickStrategist, localStore, setSite } from './strategist.js';
+import { tickStrategist, localStore, setSite, isLive } from './strategist.js';
 const aiStore = localStore();
 import { chronicles } from './chronicle.js';
 import { applyFeed, realState } from './realnews.js';
@@ -181,7 +181,7 @@ const hooks = {
   syncCalendar() { if (!G) return; const local = Date.now() - new Date().getTimezoneOffset() * 60000; G.S.start = Math.floor(local / 3600000) * 3600000 - G.S.t * 3600000; setStart(G.S.start); map.invalidate(); }, // the player's local date and hour (game dates display as written)
   togglePause() { if (G) G.S.paused = !G.S.paused; },
   save: f => save(f),
-  saveInfo: () => `${store.mode === 'cloud' ? 'Saved to your Claude account' : 'Saved in this browser only'}${savedAt ? ' · last ' + new Date(savedAt).toLocaleTimeString() : ''}`,
+  saveInfo: () => `${store.mode === 'cloud' ? (aiIsSite() ? 'Saved to your account' : 'Saved to your Claude account') : 'Saved in this browser only'}${savedAt ? ' · last ' + new Date(savedAt).toLocaleTimeString() : ''}`,
   exportSave: () => packState(G.S),
   async importSave(code) { try { const S = await unpackState(code); if (!S?.nations || !migrateState(S).ok) return false; S.lastReal = Date.now(); await save(); active = claimSlot(); attach(S); await save(); return true; } catch { return false; } },
   newGame() { showStart(); },
@@ -242,7 +242,7 @@ function frame(now) {
     if (now - lastUi > 500) { lastUi = now; ui.refresh(); }
     if (Date.now() - lastSave > 90000) save();
     if (Date.now() - lastFeed > 15 * 60000) pullFeed();
-    setSite(aiIsSite()); tickStrategist(G, aiAsk(), aiStore, r => { if (r.done?.length) { ui.refresh(); ui.renderBadges?.(); map.ownersChanged?.(); } }); // AI leaders' strategic reviews
+    setSite(aiIsSite()); if (G.S.strat || aiAsk()) (G.S.strat ||= { plans: {}, queue: {}, last: {}, log: [], rejected: {}, calls: 0, lastT: -1e9 }).live = isLive(G, aiAsk(), aiStore); tickStrategist(G, aiAsk(), aiStore, r => { if (r.done?.length) { ui.refresh(); ui.renderBadges?.(); map.ownersChanged?.(); } }); // AI leaders' strategic reviews
   }
   requestAnimationFrame(frame);
 }
