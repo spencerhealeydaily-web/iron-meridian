@@ -83,6 +83,7 @@ export class MapView {
     this.rebuildBorders(); this.rebuildLabels();
     this.cache = document.createElement('canvas');
     // terrain hillshade (neutral gray = flat), blended over province colors; loads in the background
+    this.forceFlat = (() => { try { return localStorage.getItem('im-mapview') === 'flat'; } catch { return false; } })(); // Menu: the flat map instead of the globe
     this.relief = null; this.showRelief = (() => { try { return localStorage.getItem('im-relief') !== '0'; } catch { return true; } })();
     const img = new Image(); img.onload = () => { this.relief = img; this.invalidate(); }; img.onerror = () => {}; img.src = 'data/relief.jpg';
     this.bindInput(); this.resize();
@@ -130,8 +131,17 @@ export class MapView {
     if (!this.inited) { this.inited = true; this.fitWorld(); }
     this.clampCam(); this.invalidate();
   }
+  // the flat map, centred on the player's country (it wraps east–west, so the rest of the world sits either side)
+  centerFlat() { const W = this.G.W; const S = this.G.S; const cap = W.provinces[S.nations[S.player]?.cap ?? 0]; this.fitWorld(); const c = this.cam; c.k *= 0.72; c.y = (this.vh - W.h * c.k) / 2; /* a little over one world across: what lies beyond each edge shows on the other side too */ if (cap) { c.x = this.vw / 2 - cap.x * c.k; this.clampCam(); } this.camMoved(); }
+  // switch between the globe and the flat map (remembered in this browser)
+  setFlat(flat) {
+    this.forceFlat = !!flat; try { localStorage.setItem('im-mapview', flat ? 'flat' : 'globe'); } catch { }
+    document.body.classList.toggle('flatmap', this.forceFlat); this.fling = null;
+    if (flat) { this.globeMain = false; this.centerFlat(); } else this.globeMain = undefined; // the globe sets itself up on the next frame
+    this.invalidate();
+  }
   fitWorld() { const W = this.G.W; const k = Math.min(this.vw / W.w, this.vh / W.h) * 1.05; this.cam = { k, x: (this.vw - W.w * k) / 2, y: (this.vh - W.h * k) / 2 }; }
-  minK() { return Math.min(this.vw / this.G.W.w, this.vh / this.G.W.h) * 0.9; }
+  minK() { return Math.min(this.vw / this.G.W.w, this.vh / this.G.W.h) * 0.6; } // zoomed out, the wrapped flat map shows more than one world across
   // offsets of the world's copies (one world-width apart) that overlap a strip of the screen [0, width]
   wrapOffs(x, width) { const mw = this.G.W.w * this.cam.k; const out = []; let o = -Math.ceil((x + mw) / mw) * mw; for (let n = 0; n < 8 && x + o < width; n++, o += mw) if (x + o + mw > 0) out.push(o); return out.length ? out : [0]; }
   clampCam() { const W = this.G.W, c = this.cam; if (this.globeMain) { c.k = Math.max(this.vh * 0.33 / GK, Math.min(40, c.k)); c.x = this.vw / 2; c.y = this.vh / 2; return; } c.k = Math.max(this.minK(), Math.min(40, c.k)); const mw = W.w * c.k, mh = W.h * c.k; c.x = ((c.x % mw) + mw) % mw - mw; if (c.x + mw < this.vw * 0.5) c.x += mw; c.y = Math.min(this.vh * 0.6, Math.max(this.vh * 0.4 - mh, c.y)); }
@@ -234,7 +244,7 @@ export class MapView {
   // pixels per map unit at the centre), so the rest of the map code works as before; toScreen and toWorld go through
   // the globe. The world is drawn once as a texture; the part in view is drawn again, sharp, as a detail texture. ----
   initGlobe() {
-    this.globeMain = !!getGlobe().ok && !this.forceFlat; if (!this.globeMain) return; const S = this.G.S; const cap = this.G.W.provinces[S.nations[S.player]?.cap ?? 0];
+    this.globeMain = !!getGlobe().ok && !this.forceFlat; document.body.classList.toggle('flatmap', !this.globeMain); if (!this.globeMain) { if (this.inited) this.centerFlat(); return; } const S = this.G.S; const cap = this.G.W.provinces[S.nations[S.player]?.cap ?? 0];
     const [lon, lat] = cap ? earthToLL(cap.x, cap.y) : [0, 20]; this.gv = { lon0: lon, lat0: Math.max(-60, Math.min(70, lat)) }; this.cam = { x: this.vw / 2, y: this.vh / 2 + 10, k: this.vh * 0.9 / GK }; this.clampCam(); this._worldDirty = true; this._detDirty = true;
   }
   // turn the globe so that the place ll = [lon, lat] sits under the screen point (sx, sy): dragging and zooming

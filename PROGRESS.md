@@ -2012,3 +2012,4 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - Fixed: the energy shortage never cut income (the line that applied it had been swallowed by a comment).
 - **Creative mode** (new game → Mode): the player's stocks never run out; building and training are instant (Menu toggle); achievements off.
 - Tests: sim checks for the commander (4 postponements then the standing order; alarm held without a launch; paying ends an ultimatum) and creative mode; new UI test security_creative.
+- v0.85.1: **Flat map option** (Menu → Map, remembered in the browser): the flat map centred on your own country, zoomed out to a little over one world across so what lies past each edge also shows on the other side (as China, the Americas are visible). Switching back brings the globe. New UI test flat_map.
