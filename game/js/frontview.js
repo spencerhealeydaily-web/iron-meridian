@@ -66,7 +66,7 @@ export class FrontView {
   // surface coordinates (hex units) <-> longitude and latitude, matching the projection texture
   g2ll(gx, gy) { const M = surface(this.body); return [gx / M.W * 360 - 180, 90 - gy / (M.H * 0.866) * 180]; }
   ll2g(lon, lat) { const M = surface(this.body); return [(lon + 180) / 360 * M.W, (90 - lat) / 180 * M.H * 0.866]; }
-  gview() { const v = this.view, M = surface(this.body); const b = this.box || { aw: this.cv.width / this.dpr, top: 60, ah: this.cv.height / this.dpr - 60 }; return { cx: b.aw / 2, cy: b.top + b.ah / 2, r: v.k * M.W / (2 * Math.PI), lon0: v.lon0, lat0: v.lat0 }; }
+  gview() { const v = this.view, M = surface(this.body); const b = this.box || { aw: this.cv.width / this.dpr, top: 60, ah: this.cv.height / this.dpr - 60 }; const r = v.k * M.W / (2 * Math.PI); v.ox = Math.max(-r, Math.min(r, v.ox || 0)); v.oy = Math.max(-r, Math.min(r, v.oy || 0)); return { cx: b.aw / 2 + v.ox, cy: b.top + b.ah / 2 + v.oy, r, lon0: v.lon0, lat0: v.lat0 }; }
   // where a province's centre is on screen now (null on the far side)
   screenOf(k) { const g = surface(this.body).regions[k]; if (!g) return null; const [lon, lat] = this.g2ll(g.cx, g.cy); const [x, y, z] = gProject(this.gview(), lon, lat); return z > 0 ? [x, y] : null; }
   turn(dlon, dlat) { const v = this.view; if (!v || v.lon0 == null) return; v.lon0 = ((v.lon0 + dlon + 540) % 360) - 180; v.lat0 = Math.max(-80, Math.min(80, v.lat0 + dlat)); }
@@ -74,11 +74,11 @@ export class FrontView {
   // ---- input ----
   bind() {
     const cv = this.cv; let drag = null, moved = false; const pts = new Map(); let pinch = null;
-    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.offsetX, e.offsetY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), k: this.view.k }; } drag = { x: e.offsetX, y: e.offsetY, vx: this.view.x, vy: this.view.y, lon0: this.view.lon0, lat0: this.view.lat0, btn: e.button }; moved = false; });
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.offsetX, e.offsetY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), k: this.view.k }; } drag = { x: e.offsetX, y: e.offsetY, vx: this.view.x, vy: this.view.y, ox: this.view.ox || 0, oy: this.view.oy || 0, btn: e.button }; moved = false; });
     cv.addEventListener('pointermove', e => {
       if (!pts.has(e.pointerId)) { this.hover = this.hit(e.offsetX, e.offsetY); return; } pts.set(e.pointerId, [e.offsetX, e.offsetY]);
       if (pinch && pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); this.zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, pinch.k * d / pinch.d / this.view.k); moved = true; return; }
-      if (!drag) return; const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) moved = true; if (moved && drag.btn === 0) { if (this.view.lon0 != null) { const r = this.gview().r; this.view.lon0 = drag.lon0; this.view.lat0 = drag.lat0; this.turn(-dx / r * 57.3, dy / r * 57.3); } else { this.view.x = drag.vx + dx; this.view.y = drag.vy + dy; } this.clampView(); }
+      if (!drag) return; const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) moved = true; if (moved && drag.btn === 0) { if (this.view.lon0 != null) { this.view.ox = drag.ox + dx; this.view.oy = drag.oy + dy; } else { this.view.x = drag.vx + dx; this.view.y = drag.vy + dy; } this.clampView(); }
     });
     const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!drag) return; const d = drag; drag = null; if (moved) return; if (d.btn === 2) this.order(e.offsetX, e.offsetY); else if (d.btn === 0) this.click(e.offsetX, e.offsetY); };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); drag = null; pinch = null; });
@@ -91,7 +91,7 @@ export class FrontView {
     window.addEventListener('keydown', e => { if (!this.on || e.target.closest?.('input,textarea,select')) return; if (e.key === 'Escape') { this.sel = null; this.refresh(true); }
       const step = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, 10], ArrowDown: [0, -10] }[e.key]; if (step) { e.preventDefault(); e.stopPropagation(); if (this.view?.lon0 != null) this.turn(...step); else if (this.view) { this.view.x -= step[0] * 4; this.view.y += step[1] * 4; } } }, true);
   }
-  zoomAt(x, y, f) { const v = this.view; if (v.lon0 != null) { v.k = Math.max(v.fitK * 0.9, Math.min(160, v.k * f)); return; } const wide = this.body === 'sys' || this.body === 'deep'; const lo = v.fitK ? v.fitK * 0.9 : wide ? 0.35 : 6; const k = Math.max(lo, Math.min(wide ? 12 : 160, v.k * f)); f = k / v.k; v.x = x - (x - v.x) * f; v.y = y - (y - v.y) * f; v.k = k; this.clampView(); }
+  zoomAt(x, y, f) { const v = this.view; if (v.lon0 != null) { const o = this.gview(); const k0 = v.k; v.k = Math.max(v.fitK * 0.9, Math.min(160, v.k * f)); const g = v.k / k0; const ncx = x - (x - o.cx) * g, ncy = y - (y - o.cy) * g; v.ox += ncx - o.cx; v.oy += ncy - o.cy; return; } const wide = this.body === 'sys' || this.body === 'deep'; const lo = v.fitK ? v.fitK * 0.9 : wide ? 0.35 : 6; const k = Math.max(lo, Math.min(wide ? 12 : 160, v.k * f)); f = k / v.k; v.x = x - (x - v.x) * f; v.y = y - (y - v.y) * f; v.k = k; this.clampView(); }
   // a surface map stays on the table: no repeating edges, and it cannot be dragged away
   clampView() { const v = this.view; if (!v?.fitK || this.body === 'sys' || this.body === 'deep') return; if (v.lon0 != null) return this.turn(0, 0); const M = surface(this.body); const W = this.cv.width / this.dpr, H = this.cv.height / this.dpr; const mw = M.W * v.k, mh = M.H * 0.866 * v.k; const b = this.box || { aw: W, top: 60, ah: H - 60 };
     const fr = this.frame(); v.x = fr.x - ((((fr.x - v.x) % mw) + mw) % mw); if (mh <= b.ah) v.y = b.top + (b.ah - mh) / 2; else v.y = Math.min(b.top + 40, Math.max(b.top + b.ah - mh - 40, v.y)); }
@@ -154,7 +154,7 @@ export class FrontView {
     if (r) { this.ui.toast(r.msg, !r.ok); sfx(r.ok ? 'build' : 'error'); }
     this.refresh(true);
   }
-  centerOn(k) { const M = surface(this.body); const g = M.regions[k]; if (!g) return; const [lon, lat] = this.g2ll(g.cx, g.cy); this.view.lon0 = lon; this.view.lat0 = Math.max(-80, Math.min(80, lat)); }
+  centerOn(k) { const M = surface(this.body); const g = M.regions[k]; if (!g) return; const [lon, lat] = this.g2ll(g.cx, g.cy); this.view.lon0 = lon; this.view.lat0 = Math.max(-80, Math.min(80, lat)); this.view.ox = 0; this.view.oy = 0; }
   // ---- the surface as a holographic projection on the war-room table ----
   // Provinces are smooth, Earth-like shapes (a warped Voronoi of the real features), not hexes; the same map decides
   // clicks. Terrain shows as elevation contours; ground someone holds glows in their colour.
@@ -252,9 +252,8 @@ export class FrontView {
     ctx.strokeStyle = 'rgba(90,170,230,.07)'; ctx.lineWidth = 1; for (let x = (v.x % 40 + 40) % 40; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); } for (let y = (v.y % 40 + 40) % 40; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
     if (!K?.troops) return;
     // the planet is a hologram globe on the war-room table: drag or use the arrow keys to turn it, the wheel to zoom
-    const o = this.gview(); this.plates = []; const gl = getGlobe();
-    { const g = ctx.createRadialGradient(o.cx, o.cy, o.r * 0.9, o.cx, o.cy, o.r * 1.25); g.addColorStop(0, 'rgba(60,170,255,.18)'); g.addColorStop(1, 'rgba(60,170,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(o.cx, o.cy, o.r * 1.25, 0, 7); ctx.fill(); }
-    if (gl.ok) { const tex = this.globeTex(now); if (this._texKey !== tex.key) { gl.setTexture(tex.cv); this._texKey = tex.key; } const im = gl.render(W, H, d, o, { holo: true, glow: hueOf(b).map(c => c / 255 * 0.5 + 0.3) }); ctx.drawImage(im, 0, 0, W, H); }
+    const o = this.gview(); this.plates = []; const gl = getGlobe('planet');
+    if (gl.ok) { const tex = this.globeTex(now); if (this._texKey !== tex.key) { gl.setTexture(tex.cv); this._texKey = tex.key; } gl.mount('gplanet', this.cv); gl.cv.style.visibility = 'visible'; gl.render(W, H, d, o, { holo: true, glow: hueOf(b).map(c => c / 255 * 0.5 + 0.3) }); ctx.clearRect(0, 0, W, H); }
     else { const L = this.layer(); ctx.save(); ctx.beginPath(); ctx.arc(o.cx, o.cy, o.r, 0, 7); ctx.clip(); ctx.drawImage(L, o.cx - o.r * 2, o.cy - o.r, o.r * 4, o.r * 2); ctx.restore(); }
     // latitude and longitude rings, like a holographic globe
     ctx.strokeStyle = 'rgba(140,220,255,.16)'; ctx.lineWidth = 1; for (let lat = -60; lat <= 60; lat += 30) { ctx.beginPath(); let on = false; for (let lon = -180; lon <= 180; lon += 6) { const [x, y, z] = gProject(o, lon, lat); if (z > 0) { on ? ctx.lineTo(x, y) : ctx.moveTo(x, y); on = true; } else on = false; } ctx.stroke(); }
@@ -286,7 +285,7 @@ export class FrontView {
       if (fight && Math.floor(now / 300) % 2) { ctx.fillStyle = '#ff7a5c'; ctx.beginPath(); ctx.arc(x + w / 2, y - h / 2, 3, 0, 7); ctx.fill(); }
       this.plates.push({ id: a.id, k: a.loc, x, y, w, h });
     });
-    { ctx.font = '600 10px Rajdhani,"Barlow Condensed",sans-serif'; ctx.fillStyle = 'rgba(150,220,255,.7)'; ctx.textAlign = 'left'; ctx.fillText(`CENTRE ${Math.abs(Math.round(v.lat0))}°${v.lat0 >= 0 ? 'N' : 'S'} ${Math.abs(Math.round(v.lon0))}°${v.lon0 >= 0 ? 'E' : 'W'} · DRAG OR ARROW KEYS TO TURN`, 20, H - 60); }
+    { ctx.font = '600 10px Rajdhani,"Barlow Condensed",sans-serif'; ctx.fillStyle = 'rgba(150,220,255,.7)'; ctx.textAlign = 'left'; ctx.fillText(`CENTRE ${Math.abs(Math.round(v.lat0))}°${v.lat0 >= 0 ? 'N' : 'S'} ${Math.abs(Math.round(v.lon0))}°${v.lon0 >= 0 ? 'E' : 'W'} · ARROW KEYS TURN THE GLOBE · DRAG TO MOVE · WHEEL TO ZOOM`, 20, H - 60); }
     const name = BODIES[b]?.dyn ? `${BODIES[b].name.toUpperCase()}${BODIES[b].star ? ' · ' + EG.STARS[BODIES[b].star].name.toUpperCase() : ''}` : (BODY_NAME[b] || b).toUpperCase();
     this.hud(ctx, W, H, this.warRoom(), `TACTICAL DISPLAY · SURFACE PROJECTION · ${name}`);
   }
