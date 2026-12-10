@@ -7,7 +7,7 @@ srv = subprocess.Popen([sys.executable, '-m', 'http.server', '8774'], cwd=os.pat
 time.sleep(1)
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(); pg = await b.new_page(viewport={'width': 1400, 'height': 900})
+        b = await p.chromium.launch(args=['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist']); pg = await b.new_page(viewport={'width': 1400, 'height': 900})
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto('http://localhost:8774/'); await pg.wait_for_selector('[data-act=start]', timeout=60000)
         await pg.click('[data-c=USA]'); await pg.click('[data-act=start]'); await pg.wait_for_timeout(1200)
@@ -49,11 +49,24 @@ async def main():
         # planet maps wrap inside their frame
         await J("() => document.querySelector('#frontBtn').click()"); await pg.wait_for_timeout(300)
         await J("() => window.__im.ui.front.setBody('mars')"); await pg.wait_for_timeout(500)
-        x0 = await J("() => window.__im.ui.front.view.x")
+        l0 = await J("() => window.__im.ui.front.view.lon0")
         for i in range(5):
             await pg.mouse.move(800, 450); await pg.mouse.down(); await pg.mouse.move(300, 450, steps=5); await pg.mouse.up(); await pg.wait_for_timeout(80)
-        st = await J("() => { const f = window.__im.ui.front; const fr = f.frame(); return [f.view.x, fr.x, fr.w, f.hit(fr.x + fr.w / 2, fr.y + fr.h / 2)?.region]; }")
-        check('a planet turns inside its frame', st[3] is not None and st[3] >= 0, st)
+        l1 = await J("() => window.__im.ui.front.view.lon0")
+        await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(100)
+        l2 = await J("() => window.__im.ui.front.view.lon0")
+        st = await J("() => { const f = window.__im.ui.front; const o = f.gview(); return [Math.round(o.r), f.hit(o.cx, o.cy)?.region]; }")
+        check('a planet is a globe you turn by dragging and with the arrow keys', l1 != l0 and l2 != l1 and st[1] is not None and st[1] >= 0, (l0, l1, l2, st))
+        check('the planet globe is large', st[0] > 400, st[0])
+        # the Earth's globe view
+        await J("() => window.__im.ui.front.toggle(false)"); await pg.wait_for_timeout(200)
+        await pg.click('#globeBtn'); await pg.wait_for_timeout(1200)
+        g0 = await J("() => [window.__im.ui.map.globeOn, window.__im.ui.map.gv.lon0]")
+        await pg.keyboard.press('ArrowLeft'); await pg.wait_for_timeout(100)
+        g1 = await J("() => window.__im.ui.map.gv.lon0")
+        await pg.mouse.click(700, 480); await pg.wait_for_timeout(500)
+        g2 = await J("() => [window.__im.ui.map.globeOn, window.__im.ui.map.cam.k >= 3]")
+        check('the Earth globe: open it, turn it with the arrow keys, click to go down to the map', g0[0] is True and g1 != g0[1] and g2 == [False, True], (g0, g1, g2))
         print('ERRORS', errs); print('ALL OK' if ok and not errs else 'SOME FAILED')
         await b.close()
 try: asyncio.run(main())

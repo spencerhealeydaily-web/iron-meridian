@@ -159,6 +159,7 @@ export class UI {
     $('#dock').innerHTML = '<div class="dockh">World</div>' + TABS.filter(([k]) => !HOME_TABS.has(k)).map(btn).join('');
     for (const d of ['#dock', '#dockL']) $(d).onclick = e => { const b = e.target.closest('button[data-tab]'); if (b) this.openTab(this.tab === b.dataset.tab ? null : b.dataset.tab); };
     this.front = new FrontView(this); $('#frontBtn').onclick = () => this.front.toggle();
+    $('#globeBtn').onclick = () => { if (!map.setGlobe(!map.globeOn)) this.toast('This browser cannot draw the globe (no WebGL).', true); }; map.onGlobe = on => { $('#globeBtn').classList.toggle('on', on); document.body.classList.toggle('globe', on); if (on) this.close(); };
     $('#boxBtn').onclick = () => this.setBoxMode(!map.boxMode);
     { const L = { all: 'Troops: all', foes: 'Troops: ours + enemies', mine: 'Troops: ours' }; const order = ['all', 'foes', 'mine']; try { map.troops = localStorage.getItem('war.troops') || 'all'; } catch { map.troops = 'all'; } if (!L[map.troops]) map.troops = 'all';
       const show = () => { const b = $('#troopBtn'); b.textContent = L[map.troops]; b.classList.toggle('on', map.troops !== 'all'); b.setAttribute('aria-pressed', map.troops !== 'all'); }; show();
@@ -203,7 +204,7 @@ export class UI {
       map.cv.style.cursor = e.buttons ? '' : sel.length && map.preview ? (map.preview.attack ? 'crosshair' : 'pointer') : h.army ? 'pointer' : '';
     });
     map.cv.addEventListener('pointerleave', () => { if (!map.dragArmy) map.preview = null; map.hover = -1; });
-    document.addEventListener('keydown', e => { if (e.target.closest('input,textarea')) return; if (e.key === 'Escape') { this.setMove(false); this.setBoxMode(false); this.close(); } if (e.key === ' ') { e.preventDefault(); hooks.togglePause(); this.renderTop(); } if (e.key === 'm' || e.key === 'M') { sound.setOn(!sound.on); this.toast(sound.on ? 'Sound on' : 'Sound muted'); } });
+    document.addEventListener('keydown', e => { if (e.target.closest('input,textarea')) return; if (!this.front?.on && !e.ctrlKey && !e.metaKey) { const st = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (st) { e.preventDefault(); if (this.map.globeOn) this.map.turnGlobe(st[0] * 10, st[1] * 8); else { const c = this.map.cam; c.x -= st[0] * this.map.vw * 0.12; c.y += st[1] * this.map.vh * 0.12; this.map.clampCam(); this.map.camMoved(); } return; } if ((e.key === 'g' || e.key === 'G') && !e.altKey) { this.map.setGlobe(!this.map.globeOn); return; } } if (e.key === 'Escape') { if (this.map.globeOn) this.map.setGlobe(false); this.setMove(false); this.setBoxMode(false); this.close(); } if (e.key === ' ') { e.preventDefault(); hooks.togglePause(); this.renderTop(); } if (e.key === 'm' || e.key === 'M') { sound.setOn(!sound.on); this.toast(sound.on ? 'Sound on' : 'Sound muted'); } });
     document.addEventListener('click', e => { if (e.target.closest('button:not([disabled])')) sfx('click'); }, true);
   }
   setG(G) { this.G = G; this.dip = null; this.view = null; this.close(); if (this.front) { this.front.layers = {}; this.front.masks = {}; this.front.views = {}; this.front.sel = null; if (this.front.on) this.front.toggle(false); } }

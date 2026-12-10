@@ -7,7 +7,7 @@ srv = subprocess.Popen([sys.executable, '-m', 'http.server', '8766'], cwd=os.pat
 time.sleep(1)
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(); pg = await b.new_page(viewport={'width': 1400, 'height': 900})
+        b = await p.chromium.launch(args=['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist']); pg = await b.new_page(viewport={'width': 1400, 'height': 900})
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto('http://localhost:8766/'); await pg.wait_for_selector('[data-act=start]', timeout=60000)
         await pg.click('[data-c=USA]'); await pg.click('[data-act=start]'); await pg.wait_for_timeout(1000)
@@ -64,11 +64,12 @@ async def main():
         check('a supply run from Earth', m1 - m0 == 12, (m0, m1))
         # select the force by clicking its plate on the map, then right-click a free neighbour
         await pg.wait_for_timeout(300)
+        await J("() => window.__im.ui.front.centerOn(0)"); await pg.wait_for_timeout(300)
         pl = await J("() => window.__im.ui.front.plates?.[0]")
         await pg.mouse.click(pl['x'], pl['y'] + 54); await pg.wait_for_timeout(250)
         sel = await J("() => window.__im.ui.front.sel")
         check('click a force plate to select it', sel and sel.get('force') is not None, sel)
-        nb = await J("""() => { const { G, ui } = window.__im; const f = ui.front; const v = f.view; return import('./js/frontmap.js').then(M => { const S = M.surface('luna'); const k = S.regions[0].adj.find(x => G.S.cos.sites.find(s => s.b === 'luna' && s.k === x).o === -1); const g = S.regions[k]; return { k, x: v.x + g.cx * v.k, y: v.y + g.cy * v.k }; }); }""")
+        nb = await J("""() => { const { G, ui } = window.__im; const f = ui.front; const v = f.view; return import('./js/frontmap.js').then(M => { const S = M.surface('luna'); const k = S.regions[0].adj.find(x => G.S.cos.sites.find(s => s.b === 'luna' && s.k === x).o === -1); f.centerOn(k); const [x, y] = f.screenOf(k); return { k, x, y }; }); }""")
         await pg.mouse.click(nb['x'], nb['y'] + 54, button='right'); await pg.wait_for_timeout(250)
         path = await J("() => { const { G } = window.__im; const a = G.S.cos.troops.find(t => t.o === G.S.player && t.b === 'luna'); return a.path; }")
         check('right-click a region to move there', len(path) >= 1 and path[-1] == nb['k'], (path, nb['k']))

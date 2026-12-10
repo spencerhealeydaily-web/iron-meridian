@@ -11,6 +11,7 @@ import * as SC from './starcmd.js';
 import { BODIES } from './cosmos.js';
 import * as EG from './endgame.js';
 import * as SW from './starwar.js';
+import { globe as getGlobe, project as gProject, invert as gInvert } from './globe.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -25,7 +26,7 @@ const PAL = {
 const TINT = { plains: 0, highlands: 0.22, crater: -0.18, canyon: -0.3, ice: 0.45, sea: -0.6, rock: 0.05, clouds: 0.1 };
 const SPACE = { luna: '#07090d', mars: '#0b0706', belt: '#05060a', europa: '#060a10', titan: '#0d0904', venus: '#120c05', ganymede: '#07080b', callisto: '#060607', enceladus: '#050a12' };
 const PX = 34; // cache pixels per hex unit
-const RES_PX = 16; // projection pixels per hex unit
+const RES_PX = 24; // projection pixels per hex unit
 const HUE = { luna: [150, 200, 230], mars: [255, 140, 80], belt: [210, 170, 120], europa: [140, 210, 255], titan: [255, 170, 80], venus: [255, 210, 120], ganymede: [170, 190, 220], callisto: [150, 160, 190], enceladus: [170, 235, 255], ocean: [90, 190, 255], eyeball: [255, 150, 110], super: [130, 230, 160], ice: [170, 225, 255], desert: [255, 190, 110] };
 const hueOf = b => HUE[b] || HUE[KIND[b]] || [120, 210, 255];
 const R = 1 / Math.sqrt(3); // pointy hex radius in hex units (hex width 1)
@@ -57,19 +58,27 @@ export class FrontView {
     if (this.body === 'deep') { const w = this.cv.width / this.dpr, h = this.cv.height / this.dpr; const wide = w > 760; const aw = wide ? w - 380 : w, top = wide ? 60 : 130, ah = (wide ? h : h * 0.55) - top; this.views.deep ||= { k: Math.min(aw, ah) / 900, x: aw / 2, y: top + ah / 2 }; this.view = this.views.deep; return; }
     if (this.body === 'sys') { const w = this.cv.width / this.dpr, h = this.cv.height / this.dpr; const wide = w > 760; const aw = wide ? w - 380 : w, top = wide ? 60 : 130, ah = (wide ? h : h * 0.55) - top; this.views.sys ||= { k: Math.min(aw, ah) / 640, x: aw / 2, y: top + ah / 2 }; this.view = this.views.sys; return; }
     const M = surface(this.body); const w = this.cv.width / this.dpr, h = this.cv.height / this.dpr; const wide = w > 760; const aw = wide ? w - 380 : w, top = wide ? 60 : 130, ah = (wide ? h : h * 0.55) - top;
-    const mw = M.W, mh = M.H * 0.866; const k = Math.min((aw - 40) / mw, (ah - 40) / mh); this.box = { aw, top, ah, fitK: k };
-    if (!this.views[this.body]) this.views[this.body] = { k, x: (aw - mw * k) / 2, y: top + (ah - mh * k) / 2, fitK: k };
-    this.view = this.views[this.body];
+    // a planet is a globe on the table, big enough that most of a hemisphere is in play without turning it
+    const kFor = r => r * 2 * Math.PI / M.W; const k = kFor(ah * 0.7); const fitK = kFor(Math.min(aw, ah) * 0.44); this.box = { aw, top, ah, fitK };
+    if (!this.views[this.body]) { const mine = this.K()?.sites.find(s => s.b === this.body && s.o === this.P); const g = mine ? M.regions[mine.k] : null; this.views[this.body] = { k, fitK, lon0: g ? this.g2ll(g.cx, g.cy)[0] : 0, lat0: g ? Math.max(-50, Math.min(50, this.g2ll(g.cx, g.cy)[1])) : 15 }; }
+    this.view = this.views[this.body]; this.view.fitK = fitK;
   }
+  // surface coordinates (hex units) <-> longitude and latitude, matching the projection texture
+  g2ll(gx, gy) { const M = surface(this.body); return [gx / M.W * 360 - 180, 90 - gy / (M.H * 0.866) * 180]; }
+  ll2g(lon, lat) { const M = surface(this.body); return [(lon + 180) / 360 * M.W, (90 - lat) / 180 * M.H * 0.866]; }
+  gview() { const v = this.view, M = surface(this.body); const b = this.box || { aw: this.cv.width / this.dpr, top: 60, ah: this.cv.height / this.dpr - 60 }; return { cx: b.aw / 2, cy: b.top + b.ah / 2, r: v.k * M.W / (2 * Math.PI), lon0: v.lon0, lat0: v.lat0 }; }
+  // where a province's centre is on screen now (null on the far side)
+  screenOf(k) { const g = surface(this.body).regions[k]; if (!g) return null; const [lon, lat] = this.g2ll(g.cx, g.cy); const [x, y, z] = gProject(this.gview(), lon, lat); return z > 0 ? [x, y] : null; }
+  turn(dlon, dlat) { const v = this.view; if (!v || v.lon0 == null) return; v.lon0 = ((v.lon0 + dlon + 540) % 360) - 180; v.lat0 = Math.max(-80, Math.min(80, v.lat0 + dlat)); }
   setBody(b) { this.body = b; this.sel = null; this.hover = null; this.fit(); this.refresh(true); }
   // ---- input ----
   bind() {
     const cv = this.cv; let drag = null, moved = false; const pts = new Map(); let pinch = null;
-    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.offsetX, e.offsetY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), k: this.view.k }; } drag = { x: e.offsetX, y: e.offsetY, vx: this.view.x, vy: this.view.y, btn: e.button }; moved = false; });
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.offsetX, e.offsetY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), k: this.view.k }; } drag = { x: e.offsetX, y: e.offsetY, vx: this.view.x, vy: this.view.y, lon0: this.view.lon0, lat0: this.view.lat0, btn: e.button }; moved = false; });
     cv.addEventListener('pointermove', e => {
       if (!pts.has(e.pointerId)) { this.hover = this.hit(e.offsetX, e.offsetY); return; } pts.set(e.pointerId, [e.offsetX, e.offsetY]);
       if (pinch && pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); this.zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, pinch.k * d / pinch.d / this.view.k); moved = true; return; }
-      if (!drag) return; const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) moved = true; if (moved && drag.btn === 0) { this.view.x = drag.vx + dx; this.view.y = drag.vy + dy; this.clampView(); }
+      if (!drag) return; const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) moved = true; if (moved && drag.btn === 0) { if (this.view.lon0 != null) { const r = this.gview().r; this.view.lon0 = drag.lon0; this.view.lat0 = drag.lat0; this.turn(-dx / r * 57.3, dy / r * 57.3); } else { this.view.x = drag.vx + dx; this.view.y = drag.vy + dy; } this.clampView(); }
     });
     const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!drag) return; const d = drag; drag = null; if (moved) return; if (d.btn === 2) this.order(e.offsetX, e.offsetY); else if (d.btn === 0) this.click(e.offsetX, e.offsetY); };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); drag = null; pinch = null; });
@@ -79,11 +88,12 @@ export class FrontView {
     this.bar.addEventListener('click', e => this.act(e));
     this.panel.addEventListener('click', e => this.act(e));
     this.bar.addEventListener('change', e => { if (e.target.id === 'fother' && e.target.value) { this.setBody(e.target.value); return; } if (e.target.id === 'froe') { FW.setROE(this.G, this.P, e.target.value); this.ui.toast(FW.ROE[e.target.value].name + ': ' + FW.ROE[e.target.value].desc); this.refresh(true); } });
-    window.addEventListener('keydown', e => { if (!this.on || e.target.closest?.('input,textarea,select')) return; if (e.key === 'Escape') { this.sel = null; this.refresh(true); } });
+    window.addEventListener('keydown', e => { if (!this.on || e.target.closest?.('input,textarea,select')) return; if (e.key === 'Escape') { this.sel = null; this.refresh(true); }
+      const step = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, 10], ArrowDown: [0, -10] }[e.key]; if (step) { e.preventDefault(); e.stopPropagation(); if (this.view?.lon0 != null) this.turn(...step); else if (this.view) { this.view.x -= step[0] * 4; this.view.y += step[1] * 4; } } }, true);
   }
-  zoomAt(x, y, f) { const v = this.view; const wide = this.body === 'sys' || this.body === 'deep'; const lo = v.fitK ? v.fitK * 0.9 : wide ? 0.35 : 6; const k = Math.max(lo, Math.min(wide ? 12 : 160, v.k * f)); f = k / v.k; v.x = x - (x - v.x) * f; v.y = y - (y - v.y) * f; v.k = k; this.clampView(); }
+  zoomAt(x, y, f) { const v = this.view; if (v.lon0 != null) { v.k = Math.max(v.fitK * 0.9, Math.min(160, v.k * f)); return; } const wide = this.body === 'sys' || this.body === 'deep'; const lo = v.fitK ? v.fitK * 0.9 : wide ? 0.35 : 6; const k = Math.max(lo, Math.min(wide ? 12 : 160, v.k * f)); f = k / v.k; v.x = x - (x - v.x) * f; v.y = y - (y - v.y) * f; v.k = k; this.clampView(); }
   // a surface map stays on the table: no repeating edges, and it cannot be dragged away
-  clampView() { const v = this.view; if (!v?.fitK || this.body === 'sys' || this.body === 'deep') return; const M = surface(this.body); const W = this.cv.width / this.dpr, H = this.cv.height / this.dpr; const mw = M.W * v.k, mh = M.H * 0.866 * v.k; const b = this.box || { aw: W, top: 60, ah: H - 60 };
+  clampView() { const v = this.view; if (!v?.fitK || this.body === 'sys' || this.body === 'deep') return; if (v.lon0 != null) return this.turn(0, 0); const M = surface(this.body); const W = this.cv.width / this.dpr, H = this.cv.height / this.dpr; const mw = M.W * v.k, mh = M.H * 0.866 * v.k; const b = this.box || { aw: W, top: 60, ah: H - 60 };
     const fr = this.frame(); v.x = fr.x - ((((fr.x - v.x) % mw) + mw) % mw); if (mh <= b.ah) v.y = b.top + (b.ah - mh) / 2; else v.y = Math.min(b.top + 40, Math.max(b.top + b.ah - mh - 40, v.y)); }
   // the window the surface shows through: the whole map when it fits, the play area when zoomed in; the surface turns inside it like a globe
   frame() { const v = this.view, M = surface(this.body); const b = this.box || { aw: this.cv.width / this.dpr, top: 60, ah: this.cv.height / this.dpr - 60 }; const mw = M.W * v.k, mh = M.H * 0.866 * v.k;
@@ -94,7 +104,7 @@ export class FrontView {
     if (this.body === 'sys') { let best = null, bd = 22; for (const q of this.sysPts || []) { const d = Math.hypot(q.x - sx, q.y - sy); if (d < bd) { bd = d; best = q.o; } } return best ? { orb: best } : null; }
     const M = surface(this.body); const v = this.view; let x = (sx - v.x) / v.k, y = (sy - v.y) / v.k;
     for (const f of this.plates || []) if (Math.abs(sx - f.x) < f.w / 2 + 2 && Math.abs(sy - f.y) < f.h / 2 + 2) return { force: f.id, region: f.k };
-    const Pj = this.projection(this.body); const fr = this.frame(); if (sx < fr.x || sx > fr.x + fr.w || sy < fr.y || sy > fr.y + fr.h) return null; const px = Math.floor((((x % M.W) + M.W) % M.W) * RES_PX), py = Math.floor(y * RES_PX); if (py < 0 || py >= Pj.h) return null; const k = Pj.reg[py * Pj.w + Math.min(Pj.w - 1, px)]; return k >= 0 ? { region: k } : null;
+    const Pj = this.projection(this.body); const ll = gInvert(this.gview(), sx, sy); if (!ll) return null; [x, y] = this.ll2g(ll[0], ll[1]); const px = Math.floor((((x % M.W) + M.W) % M.W) * RES_PX), py = Math.floor(y * RES_PX); if (py < 0 || py >= Pj.h) return null; const k = Pj.reg[py * Pj.w + Math.min(Pj.w - 1, px)]; return k >= 0 ? { region: k } : null;
   }
   click(x, y) {
     const h = this.hit(x, y); const sel = this.sel;
@@ -144,7 +154,7 @@ export class FrontView {
     if (r) { this.ui.toast(r.msg, !r.ok); sfx(r.ok ? 'build' : 'error'); }
     this.refresh(true);
   }
-  centerOn(k) { const M = surface(this.body); const g = M.regions[k]; const w = this.cv.width / this.dpr, h = this.cv.height / this.dpr; this.view.x = w / 2 - g.cx * this.view.k; this.view.y = h / 2 - g.cy * this.view.k; this.clampView(); }
+  centerOn(k) { const M = surface(this.body); const g = M.regions[k]; if (!g) return; const [lon, lat] = this.g2ll(g.cx, g.cy); this.view.lon0 = lon; this.view.lat0 = Math.max(-80, Math.min(80, lat)); }
   // ---- the surface as a holographic projection on the war-room table ----
   // Provinces are smooth, Earth-like shapes (a warped Voronoi of the real features), not hexes; the same map decides
   // clicks. Terrain shows as elevation contours; ground someone holds glows in their colour.
@@ -177,6 +187,10 @@ export class FrontView {
     }
     c.putImageData(img, 0, 0); this.layers[b] = { sig, cv }; return cv;
   }
+  // the projection plus the hover and selection glow, as one image for the globe's texture
+  globeTex(now) { const b = this.body; const L = this.layer(); const hv = this.hover?.region ?? -1, sl = this.sel?.region ?? -1; const key = b + '|' + this.layers[b].sig + '|' + hv + '|' + sl;
+    if (this._tex?.key === key) return this._tex; const cv = this._tex?.cv || document.createElement('canvas'); cv.width = L.width; cv.height = L.height; const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); c.drawImage(L, 0, 0);
+    if (hv >= 0 && hv !== sl) { c.globalAlpha = 0.14; c.drawImage(this.mask(b, hv, '170,230,255'), 0, 0); } if (sl >= 0) { c.globalAlpha = 0.22; c.drawImage(this.mask(b, sl, '255,236,170'), 0, 0); } c.globalAlpha = 1; return (this._tex = { key, cv }); }
   // a glow over one province (hover, selection), cached per province
   mask(b, k, rgb) {
     const key = b + ':' + k + ':' + rgb; this.masks ||= {}; if (this.masks[key]) return this.masks[key]; const { w, h, reg } = this.projection(b); const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d'); const img = c.createImageData(w, h); const D = img.data; const [r, g, bb] = rgb.split(',').map(Number);
@@ -237,45 +251,42 @@ export class FrontView {
     const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#020711'); bg.addColorStop(1, '#03101c'); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = 'rgba(90,170,230,.07)'; ctx.lineWidth = 1; for (let x = (v.x % 40 + 40) % 40; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); } for (let y = (v.y % 40 + 40) % 40; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
     if (!K?.troops) return;
-    const L = this.layer(); const mw = M.W * v.k; const s = v.k / RES_PX; ctx.imageSmoothingEnabled = true;
-    // the surface turns inside its frame like a globe: drag east or west for ever
-    const fr = this.frame(); ctx.save(); ctx.shadowColor = 'rgba(80,190,255,.45)'; ctx.shadowBlur = 24; ctx.fillStyle = '#04101c'; ctx.fillRect(fr.x - 6, fr.y - 6, fr.w + 12, fr.h + 12); ctx.restore();
-    ctx.save(); ctx.beginPath(); ctx.rect(fr.x, fr.y, fr.w, fr.h); ctx.clip(); const vx0 = v.x; this.plates = [];
-    for (let off = -Math.ceil((v.x - fr.x) / mw) * mw; v.x + off < fr.x + fr.w && off < 8 * mw; off += mw) { if (vx0 + off + mw < fr.x) continue; v.x = vx0 + off;
-      { const x = v.x; ctx.globalAlpha = 0.96; ctx.drawImage(L, x, v.y, L.width * s, L.height * s); ctx.globalAlpha = 1;
-      if (this.hover?.region != null && this.hover.region !== this.sel?.region) { ctx.globalAlpha = 0.12; ctx.drawImage(this.mask(b, this.hover.region, '170,230,255'), x, v.y, L.width * s, L.height * s); ctx.globalAlpha = 1; }
-      if (this.sel?.region != null && M.regions[this.sel.region]) { ctx.globalAlpha = 0.1 + 0.05 * Math.sin(now / 300); ctx.drawImage(this.mask(b, this.sel.region, '255,236,170'), x, v.y, L.width * s, L.height * s); ctx.globalAlpha = 1; } }
-      ctx.strokeStyle = 'rgba(120,210,255,.5)'; ctx.font = '600 10px Rajdhani,"Barlow Condensed",sans-serif'; ctx.fillStyle = 'rgba(150,220,255,.7)'; ctx.textAlign = 'center'; for (let lon = -150; lon <= 180; lon += 30) { const x = v.x + (lon + 180) / 360 * mw; ctx.beginPath(); ctx.moveTo(x, fr.y); ctx.lineTo(x, fr.y + 6); ctx.stroke(); ctx.fillText(`${Math.abs(lon)}°${lon < 0 ? 'W' : lon > 0 && lon < 180 ? 'E' : ''}`, x, fr.y + 15); }
-    const sx = (gx, gy) => [v.x + gx * v.k, v.y + gy * v.k];
-      // province names and resources, then colonies
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const big = v.k > 14; const placed = [];
-      const order = [...M.regions].sort((a, c) => (FW.regionSite(G, b, c.k)?.o >= 0) - (FW.regionSite(G, b, a.k)?.o >= 0) || (!!c.res - !!a.res) || c.hexes.length - a.hexes.length);
-      for (const g of order) { const st = FW.regionSite(G, b, g.k); const [x, y] = sx(g.cx, g.cy); if (x < -120 || x > W + 120 || y < -80 || y > H + 80) continue; const held = st && st.o >= 0;
-        const fsz = Math.max(9, Math.min(13, v.k * 0.4)); ctx.font = `600 ${fsz}px Rajdhani,"Barlow Condensed",sans-serif`; const lw = ctx.measureText(g.name.toUpperCase()).width + 8; const ly = y - (held ? 16 : v.k * 0.5); const box = [x - lw / 2, ly - fsz / 2 - 2, x + lw / 2, ly + fsz / 2 + 14]; const clash = placed.some(q => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1]);
-        if (!clash) placed.push(box);
-        if ((big || g.res) && !(held && v.k >= 18) && !clash) { ctx.font = `600 ${Math.max(9, Math.min(13, v.k * 0.4))}px Rajdhani,"Barlow Condensed",sans-serif`; ctx.fillStyle = held ? this.color(st.o) : 'rgba(170,225,250,.75)'; ctx.fillText(g.name.toUpperCase(), x, y - (held ? 16 : v.k * 0.5)); }
-        if (g.res && !held && v.k > 9 && !clash) { ctx.strokeStyle = 'rgba(255,210,120,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 4); ctx.lineTo(x - 4, y); ctx.closePath(); ctx.stroke(); ctx.font = `700 ${Math.max(8, Math.min(11, v.k * 0.3))}px Rajdhani,"Barlow Condensed",sans-serif`; ctx.fillStyle = 'rgba(255,210,120,.8)'; ctx.fillText(({ ice: 'ICE', metal: 'METAL', rare: 'RARE', he3: 'HE-3' })[g.res], x, y + 12); }
-        if (held) this.colony(ctx, st, x, y, v.k, now); }
-      // forces: holo plates with a type code, size and health; dashed routes
-      const byLoc = new Map();
-      for (const a of K.troops) { if (a.b !== b) continue; const l = byLoc.get(a.loc) || []; l.push(a); byLoc.set(a.loc, l); }
-      for (const [k, list] of byLoc) list.forEach((a, i) => {
-        const g = M.regions[k]; const off = Math.min(60, v.k * 1.4); let [x, y] = sx(g.cx, g.cy); x += (i - (list.length - 1) / 2) * 38; y -= off;
-        if (a.path.length) { const nx = M.regions[a.path[0]]; const [px, py] = sx(nx.cx, nx.cy); x += (px - x) * a.prog * 0.8; y += (py - off - y) * a.prog * 0.8;
-          ctx.save(); ctx.setLineDash([5, 5]); ctx.lineDashOffset = -now / 50; ctx.strokeStyle = a.o === this.P ? 'rgba(255,230,150,.85)' : 'rgba(255,110,90,.7)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x, y); for (const p of a.path) { const [qx, qy] = sx(M.regions[p].cx, M.regions[p].cy); ctx.lineTo(qx, qy - off); } ctx.stroke(); ctx.restore(); }
-        const top = this.mainType(a); const txt = `${FW.FUNITS[top].short} ${a.u.length}`; ctx.font = '700 12px Rajdhani,"Barlow Condensed",sans-serif'; const w = ctx.measureText(txt).width + 16, h = 18;
-        const sel = this.sel?.force === a.id; const fight = this.fighting(a); const col = this.color(a.o);
-        ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = sel ? 14 : 6; ctx.fillStyle = 'rgba(4,14,26,.88)'; ctx.beginPath(); ctx.moveTo(x - w / 2 + 5, y - h / 2); ctx.lineTo(x + w / 2, y - h / 2); ctx.lineTo(x + w / 2, y + h / 2 - 5); ctx.lineTo(x + w / 2 - 5, y + h / 2); ctx.lineTo(x - w / 2, y + h / 2); ctx.lineTo(x - w / 2, y - h / 2 + 5); ctx.closePath(); ctx.fill(); ctx.strokeStyle = sel ? '#fff3c4' : fight ? '#ff5a46' : col; ctx.lineWidth = sel ? 2 : 1.4; ctx.stroke(); ctx.restore();
-        ctx.fillStyle = col; ctx.fillRect(x - w / 2 + 3, y - h / 2 + 3, 3, h - 6);
-        const hp = a.u.reduce((t, u) => t + u.hp / FW.FUNITS[u.t].hp, 0) / a.u.length; ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(x - w / 2 + 8, y + h / 2 - 3, w - 12, 2); ctx.fillStyle = hp > 0.6 ? '#7fe3a0' : hp > 0.3 ? '#ffc65a' : '#ff6a50'; ctx.fillRect(x - w / 2 + 8, y + h / 2 - 3, (w - 12) * hp, 2);
-        ctx.fillStyle = '#dff6ff'; ctx.fillText(txt, x + 3, y - 1); ctx.strokeStyle = 'rgba(160,230,255,.4)'; ctx.beginPath(); ctx.moveTo(x, y + h / 2); ctx.lineTo(x, y + off - 4); ctx.stroke();
-        if (fight && Math.floor(now / 300) % 2) { ctx.fillStyle = '#ff7a5c'; ctx.beginPath(); ctx.arc(x + w / 2, y - h / 2, 3, 0, 7); ctx.fill(); }
-        this.plates.push({ id: a.id, k: a.loc, x, y, w, h });
-      });
-      }
-    v.x = vx0; ctx.restore();
-    { const fh = L.height * s; ctx.strokeStyle = 'rgba(120,210,255,.7)'; ctx.lineWidth = 1.2; ctx.strokeRect(fr.x - 6, fr.y - 6, fr.w + 12, fr.h + 12); ctx.font = '600 10px Rajdhani,"Barlow Condensed",sans-serif'; ctx.fillStyle = 'rgba(150,220,255,.7)'; ctx.textAlign = 'left';
-      for (let lat = -60; lat <= 60; lat += 30) { const y = v.y + (90 - lat) / 180 * fh; if (y < fr.y || y > fr.y + fr.h) continue; ctx.beginPath(); ctx.moveTo(fr.x - 6, y); ctx.lineTo(fr.x + 2, y); ctx.stroke(); ctx.fillText(`${Math.abs(lat)}°${lat < 0 ? 'S' : lat > 0 ? 'N' : ''}`, fr.x + 5, y + 3); } }
+    // the planet is a hologram globe on the war-room table: drag or use the arrow keys to turn it, the wheel to zoom
+    const o = this.gview(); this.plates = []; const gl = getGlobe();
+    { const g = ctx.createRadialGradient(o.cx, o.cy, o.r * 0.9, o.cx, o.cy, o.r * 1.25); g.addColorStop(0, 'rgba(60,170,255,.18)'); g.addColorStop(1, 'rgba(60,170,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(o.cx, o.cy, o.r * 1.25, 0, 7); ctx.fill(); }
+    if (gl.ok) { const tex = this.globeTex(now); if (this._texKey !== tex.key) { gl.setTexture(tex.cv); this._texKey = tex.key; } const im = gl.render(W, H, d, o, { holo: true, glow: hueOf(b).map(c => c / 255 * 0.5 + 0.3) }); ctx.drawImage(im, 0, 0, W, H); }
+    else { const L = this.layer(); ctx.save(); ctx.beginPath(); ctx.arc(o.cx, o.cy, o.r, 0, 7); ctx.clip(); ctx.drawImage(L, o.cx - o.r * 2, o.cy - o.r, o.r * 4, o.r * 2); ctx.restore(); }
+    // latitude and longitude rings, like a holographic globe
+    ctx.strokeStyle = 'rgba(140,220,255,.16)'; ctx.lineWidth = 1; for (let lat = -60; lat <= 60; lat += 30) { ctx.beginPath(); let on = false; for (let lon = -180; lon <= 180; lon += 6) { const [x, y, z] = gProject(o, lon, lat); if (z > 0) { on ? ctx.lineTo(x, y) : ctx.moveTo(x, y); on = true; } else on = false; } ctx.stroke(); }
+    for (let lon = -180; lon < 180; lon += 30) { ctx.beginPath(); let on = false; for (let lat = -88; lat <= 88; lat += 4) { const [x, y, z] = gProject(o, lon, lat); if (z > 0) { on ? ctx.lineTo(x, y) : ctx.moveTo(x, y); on = true; } else on = false; } ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(140,220,255,.55)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(o.cx, o.cy, o.r, 0, 7); ctx.stroke();
+    const sx = (gx, gy) => { const [lon, lat] = this.g2ll(gx, gy); return gProject(o, lon, lat); };
+    // province names and resources, then colonies
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const big = v.k > 14; const placed = [];
+    const order = [...M.regions].sort((a, c) => (FW.regionSite(G, b, c.k)?.o >= 0) - (FW.regionSite(G, b, a.k)?.o >= 0) || (!!c.res - !!a.res) || c.hexes.length - a.hexes.length);
+    for (const g of order) { const st = FW.regionSite(G, b, g.k); const [x, y, z] = sx(g.cx, g.cy); if (z < 0.12 || x < -120 || x > W + 120 || y < -80 || y > H + 80) continue; const held = st && st.o >= 0;
+      const fsz = Math.max(9, Math.min(13, v.k * 0.4)); ctx.font = `600 ${fsz}px Rajdhani,"Barlow Condensed",sans-serif`; const lw = ctx.measureText(g.name.toUpperCase()).width + 8; const ly = y - (held ? 16 : v.k * 0.5); const box = [x - lw / 2, ly - fsz / 2 - 2, x + lw / 2, ly + fsz / 2 + 14]; const clash = placed.some(q => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1]);
+      if (!clash) placed.push(box);
+      if ((big || g.res) && !(held && v.k >= 18) && !clash) { ctx.font = `600 ${Math.max(9, Math.min(13, v.k * 0.4))}px Rajdhani,"Barlow Condensed",sans-serif`; ctx.fillStyle = held ? this.color(st.o) : 'rgba(170,225,250,.75)'; ctx.fillText(g.name.toUpperCase(), x, y - (held ? 16 : v.k * 0.5)); }
+      if (g.res && !held && v.k > 9 && !clash) { ctx.strokeStyle = 'rgba(255,210,120,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 4); ctx.lineTo(x - 4, y); ctx.closePath(); ctx.stroke(); ctx.font = `700 ${Math.max(8, Math.min(11, v.k * 0.3))}px Rajdhani,"Barlow Condensed",sans-serif`; ctx.fillStyle = 'rgba(255,210,120,.8)'; ctx.fillText(({ ice: 'ICE', metal: 'METAL', rare: 'RARE', he3: 'HE-3' })[g.res], x, y + 12); }
+      if (held) this.colony(ctx, st, x, y, v.k, now); }
+    // forces: holo plates with a type code, size and health; dashed routes
+    const byLoc = new Map();
+    for (const a of K.troops) { if (a.b !== b) continue; const l = byLoc.get(a.loc) || []; l.push(a); byLoc.set(a.loc, l); }
+    for (const [k, list] of byLoc) list.forEach((a, i) => {
+      const g = M.regions[k]; const off = Math.min(60, v.k * 1.4); let [x, y, z0] = sx(g.cx, g.cy); if (z0 < 0.12) return; x += (i - (list.length - 1) / 2) * 38; y -= off;
+      if (a.path.length) { const nx = M.regions[a.path[0]]; const [px, py] = sx(nx.cx, nx.cy); x += (px - x) * a.prog * 0.8; y += (py - off - y) * a.prog * 0.8;
+        ctx.save(); ctx.setLineDash([5, 5]); ctx.lineDashOffset = -now / 50; ctx.strokeStyle = a.o === this.P ? 'rgba(255,230,150,.85)' : 'rgba(255,110,90,.7)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x, y); for (const p of a.path) { const [qx, qy] = sx(M.regions[p].cx, M.regions[p].cy); ctx.lineTo(qx, qy - off); } ctx.stroke(); ctx.restore(); }
+      const top = this.mainType(a); const txt = `${FW.FUNITS[top].short} ${a.u.length}`; ctx.font = '700 12px Rajdhani,"Barlow Condensed",sans-serif'; const w = ctx.measureText(txt).width + 16, h = 18;
+      const sel = this.sel?.force === a.id; const fight = this.fighting(a); const col = this.color(a.o);
+      ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = sel ? 14 : 6; ctx.fillStyle = 'rgba(4,14,26,.88)'; ctx.beginPath(); ctx.moveTo(x - w / 2 + 5, y - h / 2); ctx.lineTo(x + w / 2, y - h / 2); ctx.lineTo(x + w / 2, y + h / 2 - 5); ctx.lineTo(x + w / 2 - 5, y + h / 2); ctx.lineTo(x - w / 2, y + h / 2); ctx.lineTo(x - w / 2, y - h / 2 + 5); ctx.closePath(); ctx.fill(); ctx.strokeStyle = sel ? '#fff3c4' : fight ? '#ff5a46' : col; ctx.lineWidth = sel ? 2 : 1.4; ctx.stroke(); ctx.restore();
+      ctx.fillStyle = col; ctx.fillRect(x - w / 2 + 3, y - h / 2 + 3, 3, h - 6);
+      const hp = a.u.reduce((t, u) => t + u.hp / FW.FUNITS[u.t].hp, 0) / a.u.length; ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(x - w / 2 + 8, y + h / 2 - 3, w - 12, 2); ctx.fillStyle = hp > 0.6 ? '#7fe3a0' : hp > 0.3 ? '#ffc65a' : '#ff6a50'; ctx.fillRect(x - w / 2 + 8, y + h / 2 - 3, (w - 12) * hp, 2);
+      ctx.fillStyle = '#dff6ff'; ctx.fillText(txt, x + 3, y - 1); ctx.strokeStyle = 'rgba(160,230,255,.4)'; ctx.beginPath(); ctx.moveTo(x, y + h / 2); ctx.lineTo(x, y + off - 4); ctx.stroke();
+      if (fight && Math.floor(now / 300) % 2) { ctx.fillStyle = '#ff7a5c'; ctx.beginPath(); ctx.arc(x + w / 2, y - h / 2, 3, 0, 7); ctx.fill(); }
+      this.plates.push({ id: a.id, k: a.loc, x, y, w, h });
+    });
+    { ctx.font = '600 10px Rajdhani,"Barlow Condensed",sans-serif'; ctx.fillStyle = 'rgba(150,220,255,.7)'; ctx.textAlign = 'left'; ctx.fillText(`CENTRE ${Math.abs(Math.round(v.lat0))}°${v.lat0 >= 0 ? 'N' : 'S'} ${Math.abs(Math.round(v.lon0))}°${v.lon0 >= 0 ? 'E' : 'W'} · DRAG OR ARROW KEYS TO TURN`, 20, H - 60); }
     const name = BODIES[b]?.dyn ? `${BODIES[b].name.toUpperCase()}${BODIES[b].star ? ' · ' + EG.STARS[BODIES[b].star].name.toUpperCase() : ''}` : (BODY_NAME[b] || b).toUpperCase();
     this.hud(ctx, W, H, this.warRoom(), `TACTICAL DISPLAY · SURFACE PROJECTION · ${name}`);
   }
