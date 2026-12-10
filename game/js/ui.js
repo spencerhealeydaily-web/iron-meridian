@@ -159,6 +159,7 @@ export class UI {
     $('#dock').innerHTML = '<div class="dockh">World</div>' + TABS.filter(([k]) => !HOME_TABS.has(k)).map(btn).join('');
     for (const d of ['#dock', '#dockL']) $(d).onclick = e => { const b = e.target.closest('button[data-tab]'); if (b) this.openTab(this.tab === b.dataset.tab ? null : b.dataset.tab); };
     this.front = new FrontView(this); $('#frontBtn').onclick = () => this.front.toggle();
+    $('#globeBtn').onclick = () => { if (!map.setGlobe(!map.globeOn)) this.toast('This browser cannot draw the globe (no WebGL).', true); }; map.onGlobe = on => { $('#globeBtn').classList.toggle('on', on); document.body.classList.toggle('globe', on); if (on) this.close(); };
     $('#boxBtn').onclick = () => this.setBoxMode(!map.boxMode);
     { const L = { all: 'Troops: all', foes: 'Troops: ours + enemies', mine: 'Troops: ours' }; const order = ['all', 'foes', 'mine']; try { map.troops = localStorage.getItem('war.troops') || 'all'; } catch { map.troops = 'all'; } if (!L[map.troops]) map.troops = 'all';
       const show = () => { const b = $('#troopBtn'); b.textContent = L[map.troops]; b.classList.toggle('on', map.troops !== 'all'); b.setAttribute('aria-pressed', map.troops !== 'all'); }; show();
@@ -183,6 +184,8 @@ export class UI {
       window.addEventListener('pointerup', () => { drag = null; });
     }
     $('#drawer').addEventListener('input', e => this.onDrawerInput(e));
+    this.clickMove = (() => { try { return localStorage.getItem('im-clickmove') !== '0'; } catch { return true; } })();
+    map.hoverOrder = h => (this.clickMove || this.moveMode) && !this.missionMode && !(h.army && h.army.o === this.P) ? this.selected() : null;
     map.onClick = (hit, e) => this.onMapClick(hit, e); map.onRight = (hit, e) => this.onMapRight(hit, e);
     map.onDragMove = (a, p, add) => { const g = this.groupList(); if (g && g.includes(a)) this.command(g, { prov: p }, add); else { this.openArmy(a); this.command([a], { prov: p }, add); } };
     map.onLongPress = (hit, x, y) => this.ctxMenu(hit, x, y);
@@ -201,7 +204,7 @@ export class UI {
       map.cv.style.cursor = e.buttons ? '' : sel.length && map.preview ? (map.preview.attack ? 'crosshair' : 'pointer') : h.army ? 'pointer' : '';
     });
     map.cv.addEventListener('pointerleave', () => { if (!map.dragArmy) map.preview = null; map.hover = -1; });
-    document.addEventListener('keydown', e => { if (e.target.closest('input,textarea')) return; if (e.key === 'Escape') { this.setMove(false); this.setBoxMode(false); this.close(); } if (e.key === ' ') { e.preventDefault(); hooks.togglePause(); this.renderTop(); } if (e.key === 'm' || e.key === 'M') { sound.setOn(!sound.on); this.toast(sound.on ? 'Sound on' : 'Sound muted'); } });
+    document.addEventListener('keydown', e => { if (e.target.closest('input,textarea')) return; if (!this.front?.on && !e.ctrlKey && !e.metaKey) { const st = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (st) { e.preventDefault(); if (this.map.globeOn) this.map.turnGlobe(st[0] * 10, st[1] * 8); else { const c = this.map.cam; c.x -= st[0] * this.map.vw * 0.12; c.y += st[1] * this.map.vh * 0.12; this.map.clampCam(); this.map.camMoved(); } return; } if ((e.key === 'g' || e.key === 'G') && !e.altKey) { this.map.setGlobe(!this.map.globeOn); return; } } if (e.key === 'Escape') { if (this.map.globeOn) this.map.setGlobe(false); this.setMove(false); this.setBoxMode(false); this.close(); } if (e.key === ' ') { e.preventDefault(); hooks.togglePause(); this.renderTop(); } if (e.key === 'm' || e.key === 'M') { sound.setOn(!sound.on); this.toast(sound.on ? 'Sound on' : 'Sound muted'); } });
     document.addEventListener('click', e => { if (e.target.closest('button:not([disabled])')) sfx('click'); }, true);
   }
   setG(G) { this.G = G; this.dip = null; this.view = null; this.close(); if (this.front) { this.front.layers = {}; this.front.masks = {}; this.front.views = {}; this.front.sel = null; if (this.front.on) this.front.toggle(false); } }
@@ -275,6 +278,11 @@ export class UI {
       if (this.attackMode && !this.map.hostile(dest)) { sfx('error'); this.toast('Not an enemy target: pick a province or army of a nation you are at war with, or use Move', true); return; }
       this.command(this.selected(), { prov: dest }); this.setMove(false); this.map.preview = null; return;
     }
+    // Call of War: with an army selected, a click on the map sends it there (another of our armies is selected instead;
+    // clicking the selected army again lets go of it, as does Esc). Turn this off in the Menu to inspect while selected.
+    { const sel = this.selected(); if (this.clickMove && sel.length && !e?.ctrlKey) {
+      if (hit.army && hit.army.o === this.P) { if (!e?.shiftKey && sel.length === 1 && sel[0] === hit.army) { this.close(); this.map.preview = null; return; } }
+      else if (dest != null && dest >= 0) { this.command(sel, hit, e?.shiftKey); this.map.preview = null; this.map.hoverPreview = false; return; } } }
     if (hit.ghost && !this.moveMode) { const g = hit.ghost; const age = this.G.S.t - g.t; this.toast(`${nm(this.G, g.o)}: about ${this.sizeLabel(g.u)} in ${pn(this.G, g.loc)}, last seen ${age < 48 ? Math.round(age) + ' game hours' : Math.round(age / 24) + ' game days'} ago (${g.by === 'satellite' ? 'satellite pass' : g.by === 'agents' ? "agents' report" : 'our own eyes'}). It may have moved.`); return; }
     if (hit.army && e?.shiftKey && hit.army.o === this.P) { // Shift-click: add to or take out of the selection
       const cur = new Set(this.selected()); cur.has(hit.army) ? cur.delete(hit.army) : cur.add(hit.army); const list = [...cur];
@@ -614,7 +622,7 @@ export class UI {
     if (!air) h += btn('attack', 'Attack', 'attack');
     if (one) { h += btn('half', 'Split', 'split', one.u.length > 1); h += btn('merge', 'Merge', 'merge', G.S.armies.some(b => canMerge(one, b, G))); h += btn('stop', 'Stop', 'stop', moving); h += btn('prov', one.loc >= G.W.P ? 'Sea zone' : 'Province', 'prov', true, `data-p="${one.loc}"`); }
     else { h += btn('gmerge', 'Merge', 'merge'); h += btn('gstop', 'Stop', 'stop', moving); }
-    return h + '</div><p class="hintline">Right-click to move or attack · Shift adds a waypoint · Right-drag to lasso</p>';
+    return h + `</div><p class="hintline">${this.clickMove ? 'Click the map to move or attack (right-click works too)' : 'Right-click to move or attack'} · Shift adds a waypoint · Esc lets go · Right-drag to lasso</p>`;
   }
   // crossing operations for one army: the active one, and roadless borders it could cross
   opsSectionHTML(a) {
@@ -1703,11 +1711,13 @@ export class UI {
       <div class="slider"><label for="aggr"><span>AI aggression</span><span id="aggrv">${Math.round((S.aggr ?? 1) * 100)}%</span></label><input type="range" id="aggr" min="0" max="200" value="${Math.round((S.aggr ?? 1) * 100)}"><small>How readily computer nations start wars.</small></div>
       <div class="row"><span>Sound</span><span><button data-m="snd">${sound.on ? 'On' : 'Off'}</button></span></div>
       ${sound.on ? `<div class="slider"><label for="vol"><span>Volume</span><span id="volv">${Math.round(sound.vol * 100)}%</span></label><input type="range" id="vol" min="0" max="100" value="${Math.round(sound.vol * 100)}"><small>Press M any time to mute or unmute.</small></div>` : ''}
+      <div class="row"><span>Click to move</span><button data-m="clickmove" title="On: with an army selected, a click on the map sends it there, as in Call of War. Off: left click only selects; right click or the Move button sends.">${this.clickMove ? 'On' : 'Off'}</button></div>
       <div class="row"><span>Terrain shading</span><button data-m="relief">${this.map.showRelief ? 'On' : 'Off'}</button></div>
       <div class="row"><span>Unit markers</span><button data-m="ustyle">${unitStyle() === 'nato' ? 'NATO symbols' : 'Illustrated'}</button></div>
       <div class="row"><span>World</span><span>${esc(scenarioLabel(S.scn))}</span></div>
       <div class="actions"><button data-m="save">Save now</button><button data-m="slots">Saved worlds…</button><button data-m="tour">Guided tour</button><button data-m="export">Copy save code</button><button data-m="import">Load save code</button><button class="btn-red" data-m="new">New game…</button><button data-m="no">Close</button></div><textarea id="saveCode" class="hidden" aria-label="Save code"></textarea>`, async (k) => {
       if (k === 'snd') { sound.setOn(!sound.on); this.menu(); return; }
+      if (k === 'clickmove') { this.clickMove = !this.clickMove; try { localStorage.setItem('im-clickmove', this.clickMove ? '1' : '0'); } catch { } this.menu(); return; }
       if (k === 'relief') { const m = this.map; m.showRelief = !m.showRelief; try { localStorage.setItem('im-relief', m.showRelief ? '1' : '0'); } catch { } m.invalidate(); this.menu(); return; }
       if (k === 'save') { await this.hooks.save(true); this.toast('Saved'); this.closeModal(); }
       if (k === 'slots') { this.slotsModal(); return; }

@@ -180,7 +180,7 @@ export const CHAPTERS = [
       '<b>Buildings:</b> habitats (room for 6 crew), mines, ice mines, helium-3 extractors (money for Earth), fabricators (make units), landing pads, comms relays (autonomous units fight better) and defence batteries.',
       '<b>Forces:</b> crewed troops, robot rovers, drone swarms, railgun batteries (they hit the next region too), point-defense lasers (they cut drone swarms down), AI command nodes and, after superintelligence, autonomous assault frames.',
       '<b>Only people take ground:</b> drones and robots wear a garrison down, but only crews (or assault frames) can claim or capture a region. Found outposts by marching crews into a free neighbouring region.',
-      '<b>Controls:</b> drag to pan, wheel to zoom, click a region or force, right-click to move or attack. Attacking a nation at peace asks whether to declare war.',
+      '<b>Controls:</b> each planet is a globe: drag or use the arrow keys to turn it, the wheel to zoom. Click a region or force; right-click (or the panel) to move or attack. Attacking a nation at peace asks whether to declare war.',
       '<b>Rules of engagement:</b> human in the loop (safer, slower), on the loop, or full autonomy (deadlier, but mistakes anger democracies and raise AI risk).'])}` },
   { id: 'longroad', title: 'The long road: other stars and beyond', body: () => `
     ${ul(['<b>Earth from orbit</b> (Space tab): drop troops from landers in Earth orbit onto enemy provinces; shoot at enemy ships in orbit; space solar power and the space elevator; orbital recon shows every enemy province.',

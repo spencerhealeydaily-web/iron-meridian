@@ -1,4 +1,5 @@
 // Canvas map renderer: provinces, borders, armies, battles, missiles. Camera + input.
+import { globe as getGlobe, project as gProject, invert as gInvert, earthToLL, llToEarth } from './globe.js';
 import { UNITS } from './data.js';
 import { getB } from './state.js';
 import { drawSymbol, drawToken, unitStyle, stackType, echelon } from './symbols.js';
@@ -51,7 +52,7 @@ export class MapView {
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.G = G; const W = G.W;
     this.cam = { x: 0, y: 0, k: 1 }; this.dpr = Math.min(2, window.devicePixelRatio || 1);
     this.sel = null; this.selArmy = null; this.selArmies = new Set(); this.box = null; this.mode = 'geo'; this.hover = -1;
-    this.onClick = () => {}; this.onRight = () => {}; this.onDragMove = () => {}; this.onBoxSelect = () => {}; this.onLongPress = () => {}; this.boxMode = false; this.fling = null; this.coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches; this.preview = null; this.dragArmy = null; this.dirty = true; this.cacheOk = false;
+    this.onClick = () => {}; this.onRight = () => {}; this.hoverOrder = () => null; this.onDragMove = () => {}; this.onBoxSelect = () => {}; this.onLongPress = () => {}; this.boxMode = false; this.fling = null; this.coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches; this.preview = null; this.dragArmy = null; this.dirty = true; this.cacheOk = false;
     this.armyRects = []; this.battleRects = []; this.floats = []; this.frac = 0; this.stats = { redraws: 0 };
     // decode arcs
     const q = W.q;
@@ -123,7 +124,9 @@ export class MapView {
   }
   fitWorld() { const W = this.G.W; const k = Math.min(this.vw / W.w, this.vh / W.h) * 1.05; this.cam = { k, x: (this.vw - W.w * k) / 2, y: (this.vh - W.h * k) / 2 }; }
   minK() { return Math.min(this.vw / this.G.W.w, this.vh / this.G.W.h) * 0.9; }
-  clampCam() { const W = this.G.W, c = this.cam; c.k = Math.max(this.minK(), Math.min(40, c.k)); const mw = W.w * c.k, mh = W.h * c.k; c.x = Math.min(this.vw * 0.6, Math.max(this.vw * 0.4 - mw, c.x)); c.y = Math.min(this.vh * 0.6, Math.max(this.vh * 0.4 - mh, c.y)); }
+  // offsets of the world's copies (one world-width apart) that overlap a strip of the screen [0, width]
+  wrapOffs(x, width) { const mw = this.G.W.w * this.cam.k; const out = []; let o = -Math.ceil((x + mw) / mw) * mw; for (let n = 0; n < 8 && x + o < width; n++, o += mw) if (x + o + mw > 0) out.push(o); return out.length ? out : [0]; }
+  clampCam() { const W = this.G.W, c = this.cam; c.k = Math.max(this.minK(), Math.min(40, c.k)); const mw = W.w * c.k, mh = W.h * c.k; c.x = ((c.x % mw) + mw) % mw - mw; if (c.x + mw < this.vw * 0.5) c.x += mw; c.y = Math.min(this.vh * 0.6, Math.max(this.vh * 0.4 - mh, c.y)); }
   toWorld(sx, sy) { return [(sx - this.cam.x) / this.cam.k, (sy - this.cam.y) / this.cam.k]; }
   toScreen(x, y) { return [x * this.cam.k + this.cam.x, y * this.cam.k + this.cam.y]; }
   focus(p, k) { const pr = this.G.W.provinces[p]; const c = this.cam; c.k = Math.max(c.k, k || 3); c.x = this.vw / 2 - pr.x * c.k; c.y = this.vh / 2 - pr.y * c.k; this.clampCam(); this.camMoved(); }
@@ -133,7 +136,7 @@ export class MapView {
     for (const r of this.battleRects) if (Math.hypot(sx - r.x, sy - r.y) <= r.r) return { battle: r.p, prov: r.p };
     for (const r of this.armyRects) if (sx >= r.x && sx <= r.x + r.w && sy >= r.y && sy <= r.y + r.h) return { army: r.a };
     for (const r of this.ghostRects || []) if (sx >= r.x && sx <= r.x + r.w && sy >= r.y && sy <= r.y + r.h) return { ghost: r.g, prov: r.g.loc };
-    const [x, y] = this.toWorld(sx, sy); const ctx = this.ctx; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    let [x, y] = this.toWorld(sx, sy); x = ((x % this.G.W.w) + this.G.W.w) % this.G.W.w; const ctx = this.ctx; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     let hit = -1;
     for (let i = 0; i < this.paths.length; i++) { const b = this.paths[i].bb; if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue; if (ctx.isPointInPath(this.paths[i].path, x, y, 'evenodd')) { hit = i; break; } }
     ctx.restore();
@@ -158,7 +161,7 @@ export class MapView {
     const touchy = e => e.pointerType === 'touch' || e.pointerType === 'pen';
     const cancelPress = () => { if (press) { clearTimeout(press.timer); press = null; } };
     cv.addEventListener('contextmenu', e => e.preventDefault());
-    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.offsetX, e.offsetY]); moved = false; this.fling = null;
+    cv.addEventListener('pointerdown', e => { if (this.globeOn) return this.globeInput('down', e); cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.offsetX, e.offsetY]); moved = false; this.fling = null;
       if (pts.size === 1) {
         drag = { x: e.offsetX, y: e.offsetY, cx: this.cam.x, cy: this.cam.y, btn: e.button, touch: touchy(e) }; trail.length = 0; trail.push([performance.now(), e.offsetX, e.offsetY]);
         // Mouse, as in Call of War: left click selects and left drag pans; hold the right button and draw round
@@ -170,8 +173,13 @@ export class MapView {
         if (drag.touch && !drag.box) { const x = e.offsetX, y = e.offsetY; press = { timer: setTimeout(() => { if (!drag || moved || pts.size !== 1) return; drag.used = true; press = null; navigator.vibrate?.(12); this.onLongPress(this.pick(x, y), x, y); }, 480) }; }
       }
       else if (pts.size === 2) { cancelPress(); const [a, b] = [...pts.values()]; const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; const [wx, wy] = this.toWorld(mx, my); pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, k: this.cam.k, wx, wy }; drag = null; this.preview = null; this.dragArmy = null; this.box = null; } });
-    cv.addEventListener('pointermove', e => {
-      if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.offsetX, e.offsetY]);
+    let hoverT = 0;
+    cv.addEventListener('pointerleave', () => { if (this.hoverPreview) { this.preview = null; this.hoverPreview = false; } this.hover = -1; });
+    cv.addEventListener('pointermove', e => { if (this.globeOn) return this.globeInput('move', e);
+      if (!pts.has(e.pointerId)) { // the mouse moving with no button held: as in Call of War, a selected army's route follows the cursor
+        if (touchy(e)) return; const now = performance.now(); if (now - hoverT < 40) return; hoverT = now; const h = this.pick(e.offsetX, e.offsetY); this.hover = h.prov ?? -1;
+        const list = this.hoverOrder(h); if (list && list.length) { this.setPreview(list, h.army ? h.army.loc : h.prov, e.shiftKey); this.hoverPreview = !!this.preview; } else if (this.hoverPreview) { this.preview = null; this.hoverPreview = false; }
+        return; } pts.set(e.pointerId, [e.offsetX, e.offsetY]);
       if (pinch && pts.size === 2) { // pinch zooms and pans together: the world point under the fingers stays under them
         const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; const c = this.cam;
         c.k = pinch.k * d / pinch.d; this.clampCam(); c.x = mx - pinch.wx * c.k; c.y = my - pinch.wy * c.k; this.clampCam(); this.camMoved(); moved = true; return;
@@ -183,7 +191,7 @@ export class MapView {
         if (moved) { this.cam.x = drag.cx + dx; this.cam.y = drag.cy + dy; this.clampCam(); this.camMoved(); trail.push([performance.now(), e.offsetX, e.offsetY]); if (trail.length > 6) trail.shift(); }
       }
     });
-    const up = e => {
+    const up = e => { if (this.globeOn) return this.globeInput('up', e);
       if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); cancelPress();
       if (pinch && pts.size === 1) { // one finger left after a pinch: carry on panning from it
         pinch = null; const [p] = [...pts.values()]; drag = { x: p[0], y: p[1], cx: this.cam.x, cy: this.cam.y, btn: 0, touch: true, used: true }; moved = true; return;
@@ -207,8 +215,52 @@ export class MapView {
       if (pts.size === 0) drag = null;
     };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); cancelPress(); drag = null; pinch = null; this.dragArmy = null; this.preview = null; this.box = null; this.lasso = null; });
-    cv.addEventListener('wheel', e => { e.preventDefault(); this.zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+    cv.addEventListener('wheel', e => { e.preventDefault(); if (this.globeOn) return this.globeInput('wheel', e); this.zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
     cv.addEventListener('dblclick', e => { if (e.pointerType !== 'touch' && !this.coarse) this.zoomAt(e.offsetX, e.offsetY, 2); });
+  }
+
+  // ---- the globe view: the whole Earth as a globe you can turn (drag, arrow keys), big enough to show most of a
+  // hemisphere; a click drops into the map at that spot, and zooming in far does the same ----
+  setGlobe(on) {
+    if (on && !getGlobe().ok) return false; this.globeOn = !!on; if (on) { const [lon, lat] = earthToLL(...this.toWorld(this.vw / 2, this.vh / 2)); this.gv = { lon0: isFinite(lon) ? lon : 0, lat0: Math.max(-60, Math.min(70, isFinite(lat) ? lat : 20)), r: this.vh * 0.68 }; this._gtexT = 0; this.preview = null; }
+    this.onGlobe?.(this.globeOn); return true;
+  }
+  turnGlobe(dlon, dlat) { const g = this.gv; g.lon0 = ((g.lon0 + dlon + 540) % 360) - 180; g.lat0 = Math.max(-80, Math.min(80, g.lat0 + dlat)); }
+  gview() { return { cx: this.vw / 2, cy: this.vh / 2 + 20, r: this.gv.r, lon0: this.gv.lon0, lat0: this.gv.lat0 }; }
+  // the political map of the whole world, drawn once as the globe's texture (again every few seconds while open)
+  worldTexture() {
+    const { W } = this.G; const k = 4096 / W.w; const save = { vw: this.vw, vh: this.vh, cam: this.cam, M: this.M, dpr: this.dpr, cacheCam: this.cacheCam };
+    const cv = this._gtex || document.createElement('canvas'); cv.width = 4096; cv.height = Math.round(W.h * k); this.vw = cv.width; this.vh = cv.height; this.M = 0; this.dpr = 1; this.cam = { x: 0, y: 0, k };
+    try { this.drawLand(cv.getContext('2d')); } finally { Object.assign(this, save); this.cacheOk = false; } return (this._gtex = cv);
+  }
+  globeInput(type, e) {
+    const g = this.gv; const cv = this.cv;
+    if (type === 'wheel') { g.r = Math.max(this.vh * 0.3, g.r * Math.exp(-e.deltaY * 0.0015)); if (g.r > this.vh * 2.6) this.leaveGlobe(this.vw / 2, this.vh / 2 + 20); return; }
+    if (type === 'down') { cv.setPointerCapture(e.pointerId); this._gd = { x: e.offsetX, y: e.offsetY, lon0: g.lon0, lat0: g.lat0, moved: false }; return; }
+    if (type === 'move') { const d = this._gd; if (!d) { const ll = gInvert(this.gview(), e.offsetX, e.offsetY); this.hover = -1; if (ll) { const [x, y] = llToEarth(ll[0], ll[1]); this.hover = this.provAt(x, y); } return; }
+      const dx = e.offsetX - d.x, dy = e.offsetY - d.y; if (Math.abs(dx) + Math.abs(dy) > 4) d.moved = true; if (d.moved) { g.lon0 = d.lon0; g.lat0 = d.lat0; this.turnGlobe(-dx / g.r * 57.3, dy / g.r * 57.3); } return; }
+    if (type === 'up') { const d = this._gd; this._gd = null; if (d && !d.moved) this.leaveGlobe(e.offsetX, e.offsetY); }
+  }
+  provAt(x, y) { const ctx = this.ctx; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); let hit = -1; for (let i = 0; i < this.paths.length; i++) { const b = this.paths[i].bb; if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue; if (ctx.isPointInPath(this.paths[i].path, x, y, 'evenodd')) { hit = i; break; } } ctx.restore(); return hit; }
+  // into the flat map at the point under the pointer
+  leaveGlobe(sx, sy) { const ll = gInvert(this.gview(), sx, sy); this.setGlobe(false); if (!ll) return; const [x, y] = llToEarth(ll[0], ll[1]); const c = this.cam; c.k = Math.max(c.k, 3); c.x = this.vw / 2 - x * c.k; c.y = this.vh / 2 - y * c.k; this.clampCam(); this.camMoved(); const p = this.provAt(x, y); if (p >= 0) this.onClick?.({ prov: p }, {}); }
+  drawGlobe(now) {
+    const ctx = this.ctx, d = this.dpr; const { S, W } = this.G; const o = this.gview(); const gl = getGlobe();
+    ctx.setTransform(d, 0, 0, d, 0, 0); const bg = ctx.createRadialGradient(o.cx, o.cy, o.r * 0.5, o.cx, o.cy, Math.max(this.vw, this.vh)); bg.addColorStop(0, '#0d2230'); bg.addColorStop(1, '#03080d'); ctx.fillStyle = bg; ctx.fillRect(0, 0, this.vw, this.vh);
+    for (let i = 0; i < 160; i++) { const h = (i * 2654435761 >>> 0) / 4294967296, h2 = (i * 1597334677 >>> 0) / 4294967296; ctx.fillStyle = `rgba(255,255,255,${0.15 + (i % 5) * 0.08})`; ctx.fillRect(h * this.vw, h2 * this.vh, 1.2, 1.2); }
+    if (!this._gtex || now - (this._gtexT || 0) > 4000) { this.worldTexture(); gl.setTexture(this._gtex); this._gtexT = now; }
+    ctx.drawImage(gl.render(this.vw, this.vh, d, o, { earth: true, glow: [0.55, 0.78, 1] }), 0, 0, this.vw, this.vh);
+    const P = S.player; const kEq = o.r * 2 * Math.PI / W.w; const pr = (x, y) => { const [lon, lat] = earthToLL(x, y); return gProject(o, lon, lat); };
+    if (this.hover >= 0 && this.hover < W.P) { const q = W.provinces[this.hover]; const [x, y, z] = pr(q.x, q.y); if (z > 0) { ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 6, 0, TAU); ctx.stroke(); } }
+    // country names, capitals and the armies, as on the flat map but simpler
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const placed = [];
+    for (const L of this.labels) { const fs = Math.min(26, L.size * kEq * 0.012); if (fs < 9) continue; const [x, y, z] = pr(L.x, L.y); if (z < 0.25) continue; const name = W.countries[W.codes[L.i]].name.toUpperCase(); ctx.font = `700 ${fs}px "Barlow Condensed", sans-serif`; const w = ctx.measureText(name).width; const r = [x - w / 2, y - fs / 2, x + w / 2, y + fs / 2]; if (placed.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) continue; placed.push(r);
+      ctx.globalAlpha = Math.min(1, z * 1.5); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(240,228,198,0.5)'; ctx.fillStyle = L.i === P ? '#0b2150' : 'rgba(34,24,12,0.85)'; ctx.strokeText(name, x, y); ctx.fillText(name, x, y); ctx.globalAlpha = 1; }
+    const marks = new Map(); for (const a of S.armies) { if (a.o !== P && (!atWar(this.G, P, a.o) || !seen(this.G, P, a))) continue; const q = W.provinces[a.loc]; if (!q) continue; const [x, y, z] = pr(q.x, q.y); if (z < 0.1) continue; const key = a.loc + ':' + a.o; const cur = marks.get(key); if (cur) { cur.n += a.u.length; continue; } marks.set(key, { x, y, o: a.o, n: a.u.length, z }); }
+    for (const m of marks.values()) { const col = m.o === P ? '#2f6fd8' : this.colors[m.o] || '#999'; ctx.globalAlpha = Math.min(1, m.z * 2); ctx.fillStyle = col; ctx.strokeStyle = '#111'; ctx.lineWidth = 1; ctx.fillRect(m.x - 5, m.y - 5, 10, 10); ctx.strokeRect(m.x - 5, m.y - 5, 10, 10); ctx.globalAlpha = 1; }
+    for (const bp of this.G.btl || []) { const q = W.provinces[bp]; if (!q) continue; const [x, y, z] = pr(q.x, q.y); if (z < 0.1) continue; ctx.strokeStyle = `rgba(255,80,60,${0.5 + 0.5 * Math.sin(now / 200)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.stroke(); }
+    ctx.font = '600 12px "Barlow Condensed", sans-serif'; ctx.fillStyle = 'rgba(230,240,245,.8)'; ctx.textAlign = 'center'; ctx.fillText('GLOBE · drag or arrow keys to turn · wheel to zoom · click to go down to the map', this.vw / 2, this.vh - 46);
+    this.armyRects = []; this.battleRects = [];
   }
 
   fillColor(p) {
@@ -291,38 +343,40 @@ export class MapView {
     ctx.setTransform(d, 0, 0, d, 0, 0);
     const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, '#10232c'); g.addColorStop(1, '#0a171e');
     ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
-    ctx.setTransform(d * k, 0, 0, d * k, d * c.x, d * c.y);
-    const og = ctx.createRadialGradient(W.w / 2, W.h / 2, W.h * 0.1, W.w / 2, W.h / 2, W.w * 0.62); og.addColorStop(0, '#1b4657'); og.addColorStop(1, '#122f3d');
-    ctx.fillStyle = og; ctx.fill(this.outline);
-    { const pat = this.wavePattern(ctx); if (pat) { pat.setTransform(new DOMMatrix().scale(1 / k)); ctx.save(); ctx.clip(this.outline); ctx.fillStyle = pat; ctx.globalAlpha = 0.5; ctx.fill(this.outline); ctx.restore(); } } // a light ripple texture, screen-sized
-    ctx.strokeStyle = 'rgba(200,230,240,0.07)'; ctx.lineWidth = 1 / k; ctx.stroke(this.grat);
-    ctx.strokeStyle = 'rgba(200,230,240,0.2)'; ctx.lineWidth = 1.2 / k; ctx.stroke(this.outline);
-    // shallow water along the coasts, then a bright shoreline
-    ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(70,140,150,0.14)'; ctx.lineWidth = 14 / k; ctx.stroke(this.bCoast);
-    ctx.strokeStyle = 'rgba(90,160,165,0.18)'; ctx.lineWidth = 7 / k; ctx.stroke(this.bCoast);
-    ctx.strokeStyle = 'rgba(140,195,195,0.22)'; ctx.lineWidth = 3 / k; ctx.stroke(this.bCoast);
-    const x0 = -c.x / k, y0 = -c.y / k, x1 = (VW - c.x) / k, y1 = (VH - c.y) / k;
-    for (let i = 0; i < this.paths.length; i++) {
-      const b = this.paths[i].bb; if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) continue;
-      ctx.fillStyle = this.fillColor(i); ctx.fill(this.paths[i].path, 'evenodd');
-      if (S.prov.fall[i] > 1) { ctx.fillStyle = `rgba(180,200,40,${Math.min(0.55, S.prov.fall[i] / 140)})`; ctx.fill(this.paths[i].path, 'evenodd'); }
-      const occ = W.cidx[W.provinces[i].c] !== S.prov.o[i];
-      if (occ && (this.mode === 'political' || this.mode === 'geo')) { ctx.save(); ctx.clip(this.paths[i].path, 'evenodd'); ctx.strokeStyle = this.colors[W.cidx[W.provinces[i].c]]; ctx.globalAlpha = 0.55; ctx.lineWidth = 3 / k; ctx.beginPath(); for (let x = b[0] - (b[3] - b[1]); x < b[2]; x += 9 / k) { ctx.moveTo(x, b[3]); ctx.lineTo(x + (b[3] - b[1]), b[1]); } ctx.stroke(); ctx.restore(); }
+    // the world wraps east–west like a globe: draw every copy that shows
+    for (const off of this.wrapOffs(c.x, VW)) { const cx = c.x + off;
+      ctx.setTransform(d * k, 0, 0, d * k, d * cx, d * c.y);
+      const og = ctx.createRadialGradient(W.w / 2, W.h / 2, W.h * 0.1, W.w / 2, W.h / 2, W.w * 0.62); og.addColorStop(0, '#1b4657'); og.addColorStop(1, '#122f3d');
+      ctx.fillStyle = og; ctx.fillRect(0, 0, W.w, W.h); // the ocean fills the whole strip so the copies meet without a seam
+      { const pat = this.wavePattern(ctx); if (pat) { pat.setTransform(new DOMMatrix().scale(1 / k)); ctx.save(); ctx.fillStyle = pat; ctx.globalAlpha = 0.5; ctx.fillRect(0, 0, W.w, W.h); ctx.restore(); } } // a light ripple texture, screen-sized
+      ctx.strokeStyle = 'rgba(200,230,240,0.07)'; ctx.lineWidth = 1 / k; ctx.stroke(this.grat);
+      // shallow water along the coasts, then a bright shoreline
+      ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(70,140,150,0.14)'; ctx.lineWidth = 14 / k; ctx.stroke(this.bCoast);
+      ctx.strokeStyle = 'rgba(90,160,165,0.18)'; ctx.lineWidth = 7 / k; ctx.stroke(this.bCoast);
+      ctx.strokeStyle = 'rgba(140,195,195,0.22)'; ctx.lineWidth = 3 / k; ctx.stroke(this.bCoast);
+      const x0 = -cx / k, y0 = -c.y / k, x1 = (VW - cx) / k, y1 = (VH - c.y) / k;
+      for (let i = 0; i < this.paths.length; i++) {
+        const b = this.paths[i].bb; if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) continue;
+        ctx.fillStyle = this.fillColor(i); ctx.fill(this.paths[i].path, 'evenodd');
+        if (S.prov.fall[i] > 1) { ctx.fillStyle = `rgba(180,200,40,${Math.min(0.55, S.prov.fall[i] / 140)})`; ctx.fill(this.paths[i].path, 'evenodd'); }
+        const occ = W.cidx[W.provinces[i].c] !== S.prov.o[i];
+        if (occ && (this.mode === 'political' || this.mode === 'geo')) { ctx.save(); ctx.clip(this.paths[i].path, 'evenodd'); ctx.strokeStyle = this.colors[W.cidx[W.provinces[i].c]]; ctx.globalAlpha = 0.55; ctx.lineWidth = 3 / k; ctx.beginPath(); for (let x = b[0] - (b[3] - b[1]); x < b[2]; x += 9 / k) { ctx.moveTo(x, b[3]); ctx.lineTo(x + (b[3] - b[1]), b[1]); } ctx.stroke(); ctx.restore(); }
+      }
+      if (this.relief && this.showRelief) {
+        ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = k <= 3 ? 0.62 + 0.12 * Math.log2(Math.max(1, k)) : Math.max(0.3, 0.81 - 0.22 * Math.log2(k / 3)); // fade past 3x: the 4000px relief has no more detail
+        ctx.imageSmoothingQuality = 'high'; ctx.drawImage(this.relief, 0, 0, W.w, W.h); ctx.restore();
+      }
+      if (k > 1.6) { ctx.strokeStyle = 'rgba(30,24,14,0.3)'; ctx.lineWidth = 0.8 / k; ctx.setLineDash([3 / k, 2.5 / k]); ctx.stroke(this.bProv); ctx.setLineDash([]); }
+      if (k > 2 && this.mode !== 'terrain') this.drawLinks(ctx, k);
+      if (this.mode === 'terrain') { const tb = this.terrainBorders();
+        ctx.strokeStyle = 'rgba(160,130,90,0.75)'; ctx.lineWidth = 1.1 / k; ctx.stroke(tb.hill);
+        ctx.strokeStyle = 'rgba(122,32,24,0.9)'; ctx.lineWidth = 2.2 / k; ctx.stroke(tb.mtn);
+        ctx.strokeStyle = 'rgba(40,110,210,0.9)'; ctx.lineWidth = 2 / k; ctx.stroke(tb.riv); }
+      if (this.mode !== 'terrain') { ctx.strokeStyle = 'rgba(24,18,10,0.28)'; ctx.lineWidth = 5 / k; ctx.stroke(this.bNat); } // a soft inked band, then the line
+      ctx.strokeStyle = 'rgba(22,17,10,0.88)'; ctx.lineWidth = (this.mode === 'terrain' ? 0.8 : this.mode === 'geo' ? 2.4 : 1.5) / k; ctx.stroke(this.bNat);
+      ctx.strokeStyle = 'rgba(12,22,26,0.85)'; ctx.lineWidth = 1.3 / k; ctx.stroke(this.bCoast);
+      ctx.strokeStyle = '#e2473a'; ctx.lineWidth = 2.6 / k; ctx.setLineDash([6 / k, 4 / k]); ctx.stroke(this.bFront); ctx.setLineDash([]);
     }
-    if (this.relief && this.showRelief) {
-      ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = k <= 3 ? 0.62 + 0.12 * Math.log2(Math.max(1, k)) : Math.max(0.3, 0.81 - 0.22 * Math.log2(k / 3)); // fade past 3x: the 4000px relief has no more detail
-      ctx.imageSmoothingQuality = 'high'; ctx.drawImage(this.relief, 0, 0, W.w, W.h); ctx.restore();
-    }
-    if (k > 1.6) { ctx.strokeStyle = 'rgba(30,24,14,0.3)'; ctx.lineWidth = 0.8 / k; ctx.setLineDash([3 / k, 2.5 / k]); ctx.stroke(this.bProv); ctx.setLineDash([]); }
-    if (k > 2 && this.mode !== 'terrain') this.drawLinks(ctx, k);
-    if (this.mode === 'terrain') { const tb = this.terrainBorders();
-      ctx.strokeStyle = 'rgba(160,130,90,0.75)'; ctx.lineWidth = 1.1 / k; ctx.stroke(tb.hill);
-      ctx.strokeStyle = 'rgba(122,32,24,0.9)'; ctx.lineWidth = 2.2 / k; ctx.stroke(tb.mtn);
-      ctx.strokeStyle = 'rgba(40,110,210,0.9)'; ctx.lineWidth = 2 / k; ctx.stroke(tb.riv); }
-    if (this.mode !== 'terrain') { ctx.strokeStyle = 'rgba(24,18,10,0.28)'; ctx.lineWidth = 5 / k; ctx.stroke(this.bNat); } // a soft inked band, then the line
-    ctx.strokeStyle = 'rgba(22,17,10,0.88)'; ctx.lineWidth = (this.mode === 'terrain' ? 0.8 : this.mode === 'geo' ? 2.4 : 1.5) / k; ctx.stroke(this.bNat);
-    ctx.strokeStyle = 'rgba(12,22,26,0.85)'; ctx.lineWidth = 1.3 / k; ctx.stroke(this.bCoast);
-    ctx.strokeStyle = '#e2473a'; ctx.lineWidth = 2.6 / k; ctx.setLineDash([6 / k, 4 / k]); ctx.stroke(this.bFront); ctx.setLineDash([]);
   }
 
   // migration map mode: the biggest flows of people as arcs between capitals
@@ -367,8 +421,10 @@ export class MapView {
     }
     const f = Math.min(1, (k - 2) / 1.5); ctx.save(); ctx.lineCap = 'round';
     // soft, thin and pale like Call of War's: easy to follow without shouting over the map
-    ctx.strokeStyle = `rgba(236,214,150,${0.42 * f})`; ctx.lineWidth = 1.15 / k; ctx.stroke(this._links.road);
-    ctx.strokeStyle = `rgba(236,200,170,${0.32 * f})`; ctx.lineWidth = 1 / k; ctx.setLineDash([1.5 / k, 3.5 / k]); ctx.stroke(this._links.foot);
+    // Call of War's road lines: a pale dashed line with a faint dark edge, long dashes so they read at a glance
+    ctx.strokeStyle = `rgba(30,26,18,${0.26 * f})`; ctx.lineWidth = 2.4 / k; ctx.stroke(this._links.road);
+    ctx.strokeStyle = `rgba(250,240,208,${0.9 * f})`; ctx.lineWidth = 1.35 / k; ctx.setLineDash([9 / k, 3.5 / k]); ctx.stroke(this._links.road);
+    ctx.strokeStyle = `rgba(250,236,214,${0.6 * f})`; ctx.lineWidth = 1.1 / k; ctx.setLineDash([2.5 / k, 3.5 / k]); ctx.stroke(this._links.foot);
     ctx.setLineDash([]);
     // a small node at each province centre, where routes meet
     if (k > 2.6) { const x0 = -this.cam.x / k, y0 = -this.cam.y / k, x1 = (this.vw + 2 * this.M - this.cam.x) / k, y1 = (this.vh + 2 * this.M - this.cam.y) / k; ctx.beginPath();
@@ -444,42 +500,52 @@ export class MapView {
   }
 
   draw(now) {
+    if (this.globeOn) return this.drawGlobe(now);
     if ((this.mode === 'terrain' || this.mode === 'supply' || this.mode === 'airdef') && this._day !== Math.floor(this.G.S.t / 24)) { this._day = Math.floor(this.G.S.t / 24); this._ad = null; this.invalidate(); } // seasons, supply and air defense change daily
     const ctx = this.ctx, d = this.dpr; const { S, W } = this.G; const k = this.cam.k;
     if (this.fling) { const f = this.fling; const dt = Math.min(50, now - f.t); f.t = now; this.cam.x += f.vx * dt; this.cam.y += f.vy * dt; this.clampCam(); this.camMoved(); const decay = Math.pow(0.0035, dt / 1000); f.vx *= decay; f.vy *= decay; if (Math.hypot(f.vx, f.vy) < 0.02) this.fling = null; }
     this.blitBase(ctx);
-    ctx.setTransform(d * k, 0, 0, d * k, d * this.cam.x, d * this.cam.y);
-    // selection
-    this.drawZones(ctx, k);
-    const zr = p => { const [x, y, s] = this.zoneRect(p); const r = new Path2D(); r.rect(x, y, s, s); return r; };
-    if (this.sel != null && this.sel >= W.P) { const r = zr(this.sel); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill(r); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6 / k; ctx.stroke(r); }
-    else if (this.sel != null && this.sel >= 0) { ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fill(this.paths[this.sel].path, 'evenodd'); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 / k; ctx.stroke(this.paths[this.sel].path); }
-    if (this.hover >= 0 && this.hover !== this.sel) { ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.2 / k; ctx.stroke(this.hover >= W.P ? zr(this.hover) : this.paths[this.hover].path); }
-    // paths of player armies
-    ctx.lineCap = 'round';
-    for (const a of S.armies) {
-      if (!a.path.length || (a.o !== S.player && !this.isSel(a))) continue;
-      const [sx, sy] = this.armyPos(a); ctx.beginPath(); ctx.moveTo(sx, sy);
-      for (const p of a.path) ctx.lineTo(W.provinces[p].x, W.provinces[p].y);
-      ctx.strokeStyle = this.isSel(a) ? '#fff' : 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2 / k; ctx.setLineDash([5 / k, 4 / k]); ctx.lineDashOffset = -now / 60 / k; ctx.stroke(); ctx.setLineDash([]);
-      const last = W.provinces[a.path[a.path.length - 1]]; ctx.beginPath(); ctx.arc(last.x, last.y, 3.5 / k, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
-    }
-    this.drawAir(ctx, k, now);
-    if ((S.nw || 0) > 20) { ctx.save(); ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.fillStyle = `rgba(60,58,55,${Math.min(0.45, ((S.nw || 0) - 20) / 200)})`; ctx.fillRect(0, 0, this.vw, this.vh); ctx.restore(); } // nuclear winter darkens the world
-    if (S.prot) for (const [p, x] of Object.entries(S.prot)) { if (x.until <= S.t) continue; const q = W.provinces[+p]; ctx.beginPath(); ctx.arc(q.x, q.y + 6 / k, 4 / k, 0, TAU); ctx.fillStyle = x.riot ? '#d2473b' : '#e0a526'; ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `700 ${6 / k}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', q.x, q.y + 6.3 / k); } // protests and riots
-    // screen space overlays
-    ctx.setTransform(d, 0, 0, d, 0, 0);
-    this.drawLabels(ctx);
-    this.drawSnow(ctx);
-    this.drawWorks(ctx, now);
-    this.drawBlown(ctx);
-    this.drawOps(ctx, now);
-    this.drawArmies(ctx);
-    this.drawBattles(ctx, now);
-    this.drawFloats(ctx, now);
-    this.drawPreview(ctx);
-    if (this.mode === 'crime') this.drawDrugRoutes(ctx);
-    if (this.mode === 'migration') this.drawMigrationFlows(ctx);
+    // everything over the map is drawn once per copy of the world on screen; pick boxes collect across copies
+    const camX = this.cam.x; this.armyRects = []; this.battleRects = []; this.ghostRects = [];
+    this.wrapOffs(camX, this.vw).forEach((off, wi) => { this._wrapI = wi; this.cam.x = camX + off;
+      ctx.setTransform(d * k, 0, 0, d * k, d * this.cam.x, d * this.cam.y);
+      // selection
+      this.drawZones(ctx, k);
+      const zr = p => { const [x, y, s] = this.zoneRect(p); const r = new Path2D(); r.rect(x, y, s, s); return r; };
+      if (this.sel != null && this.sel >= W.P) { const r = zr(this.sel); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill(r); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6 / k; ctx.stroke(r); }
+      else if (this.sel != null && this.sel >= 0) { ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fill(this.paths[this.sel].path, 'evenodd'); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 / k; ctx.stroke(this.paths[this.sel].path); }
+      if (this.hover >= 0 && this.hover !== this.sel) { ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.2 / k; ctx.stroke(this.hover >= W.P ? zr(this.hover) : this.paths[this.hover].path); }
+      // paths of player armies
+      ctx.lineCap = 'round';
+      for (const a of S.armies) {
+        if (!a.path.length || (a.o !== S.player && !this.isSel(a))) continue;
+        const [sx, sy] = this.armyPos(a); ctx.beginPath(); ctx.moveTo(sx, sy);
+        for (const p of a.path) ctx.lineTo(W.provinces[p].x, W.provinces[p].y);
+        const atk = this.hostile(a.path[a.path.length - 1]); const col = atk ? '#ff8a72' : '#f4f1e0'; const sel = this.isSel(a);
+        ctx.strokeStyle = 'rgba(15,15,12,0.45)'; ctx.lineWidth = (sel ? 4.6 : 3.6) / k; ctx.stroke();
+        ctx.strokeStyle = col; ctx.globalAlpha = sel ? 1 : 0.8; ctx.lineWidth = (sel ? 2.4 : 1.8) / k; ctx.setLineDash([7 / k, 4 / k]); ctx.lineDashOffset = -now / 50 / k; ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+        // an arrowhead at the end, pointing the way it is going
+        const last = W.provinces[a.path[a.path.length - 1]]; const prev = a.path.length > 1 ? W.provinces[a.path[a.path.length - 2]] : { x: sx, y: sy }; const ang = Math.atan2(last.y - prev.y, last.x - prev.x); const L = (sel ? 9 : 7) / k;
+        ctx.beginPath(); ctx.moveTo(last.x + Math.cos(ang) * L * 0.4, last.y + Math.sin(ang) * L * 0.4); ctx.lineTo(last.x - Math.cos(ang - 0.5) * L, last.y - Math.sin(ang - 0.5) * L); ctx.lineTo(last.x - Math.cos(ang + 0.5) * L, last.y - Math.sin(ang + 0.5) * L); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = 'rgba(15,15,12,0.6)'; ctx.lineWidth = 1 / k; ctx.stroke();
+      }
+      this.drawAir(ctx, k, now);
+      if ((S.nw || 0) > 20) { ctx.save(); ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.fillStyle = `rgba(60,58,55,${Math.min(0.45, ((S.nw || 0) - 20) / 200)})`; ctx.fillRect(0, 0, this.vw, this.vh); ctx.restore(); } // nuclear winter darkens the world
+      if (S.prot) for (const [p, x] of Object.entries(S.prot)) { if (x.until <= S.t) continue; const q = W.provinces[+p]; ctx.beginPath(); ctx.arc(q.x, q.y + 6 / k, 4 / k, 0, TAU); ctx.fillStyle = x.riot ? '#d2473b' : '#e0a526'; ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `700 ${6 / k}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', q.x, q.y + 6.3 / k); } // protests and riots
+      // screen space overlays
+      ctx.setTransform(d, 0, 0, d, 0, 0);
+      this.drawLabels(ctx);
+      this.drawSnow(ctx);
+      this.drawWorks(ctx, now);
+      this.drawBlown(ctx);
+      this.drawOps(ctx, now);
+      this.drawArmies(ctx);
+      this.drawBattles(ctx, now);
+      this.drawFloats(ctx, now);
+      this.drawPreview(ctx);
+      if (this.mode === 'crime') this.drawDrugRoutes(ctx);
+      if (this.mode === 'migration') this.drawMigrationFlows(ctx);
+  
+    }); this.cam.x = camX; this._wrapI = 0;
     ctx.setTransform(d, 0, 0, d, 0, 0);
     this.drawFx(ctx);
   }
@@ -572,7 +638,7 @@ export class MapView {
   }
 
   drawBattles(ctx, now) {
-    const { S, W } = this.G; const P = S.player; this.battleRects = [];
+    const { S, W } = this.G; const P = S.player; if (!this._wrapI) this.battleRects = [];
     for (const p of this.G.btl) {
       const [x0, y] = this.toScreen(W.provinces[p].x, W.provinces[p].y); const x = x0 - 44; // left of the unit stack
       if (x < -30 || y < -30 || x > this.vw + 30 || y > this.vh + 30) continue;
@@ -717,7 +783,7 @@ export class MapView {
   // troop filter: 'all', 'foes' (ours and those at war with us) or 'mine'
   showUnit(a) { const P = this.G.S.player; if (a.o === P || this.isSel(a) || !this.troops || this.troops === 'all') return true; return this.troops === 'foes' && atWar(this.G, a.o, P); }
   drawArmies(ctx) {
-    const { S, W } = this.G; const k = this.cam.k; this.armyRects = [];
+    const { S, W } = this.G; const k = this.cam.k; if (!this._wrapI) this.armyRects = [];
     const groups = new Map();
     for (const a of S.armies) {
       const far = k < 0.55; if (far && a.o !== S.player && !atWar(this.G, a.o, S.player) && !this.isSel(a)) continue;
@@ -760,7 +826,7 @@ export class MapView {
   }
   // fog of war: faded "last seen" markers from satellite passes and agents' reports, with their age
   drawGhosts(ctx, s) {
-    const { S } = this.G; this.ghostRects = []; const k = this.cam.k; if (k < 0.55) return;
+    const { S } = this.G; if (!this._wrapI) this.ghostRects = []; const k = this.cam.k; if (k < 0.55) return;
     const byLoc = new Map(); for (const g of ghosts(this.G)) { const l = byLoc.get(g.loc); l ? l.push(g) : byLoc.set(g.loc, [g]); }
     for (const [loc, list] of byLoc) {
       const pr = this.G.W.provinces[loc]; const [x, y] = this.toScreen(pr.x, pr.y); if (x < -50 || y < -50 || x > this.vw + 50 || y > this.vh + 50) continue;

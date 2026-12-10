@@ -1442,7 +1442,7 @@ if (pn.warheads) {
   const ch = S.nations[B]; revive(B, C3); const t2 = [...ch.techs]; for (const t of ['launch1', 'orbit1', 'lunar1', 'sfleet1', 'sland']) if (!ch.techs.includes(t)) ch.techs.push(t); ch.money += 500; ch.steel += 20000; K.ports[B] = S.t;
   if (!G.atWar(B, C3)) G.declareWar(B, C3);
   CO.buildShips(G, B, 'warship', 4); CO.buildShips(G, B, 'lander', 6); const cf = K.fleets.find(f => f.o === B && f.at === 'leo' && !f.dest); CO.sendFleet(G, B, cf.id, 'luna', 'war');
-  S.t += 24 * 3; CO.dailyCosmos(G); const rnd0 = G.rnd; G.rnd = () => 0.9; const ri = CO.invade(G, B, site.id); G.rnd = rnd0;
+  S.t += 24 * 3; CO.dailyCosmos(G); const rnd0 = G.rnd; G.rnd = () => 0.9; Object.assign(site, { def: 5, odef: 0, lvl: Math.min(site.lvl, 1), bl: {} }); const ri = CO.invade(G, B, site.id); G.rnd = rnd0;
   check(ri.ok && ri.won && site.o === B, `China's landers seize ${site.name} from Japan (${ri.msg})`);
   { for (const f of K.fleets) if (f.at === 'luna' && !f.dest) f.ships = { transport: 0, lander: 0, warship: 0, torch: 0 }; K.fleets = K.fleets.filter(f => f.dest || f.at !== 'luna');
     K.fleets.push({ id: 9001, o: B, at: 'luna', dest: null, eta: 0, ships: { transport: 0, lander: 0, warship: 4, torch: 0 }, order: null }, { id: 9002, o: C3, at: 'luna', dest: null, eta: 0, ships: { transport: 0, lander: 0, warship: 3, torch: 0 }, order: null });
