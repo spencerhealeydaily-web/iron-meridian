@@ -6,6 +6,28 @@ import { VERSION, UNITS, MIL_PCT, PPP, TECH_TIER, TECH_EXTRA, TECH_TERRAIN, TECH
 
 export let START_DATE = Date.UTC(2026, 11, 3); // game day 0 = 3 Dec of the scenario's start year (2026 by default)
 export function setStart(ms) { START_DATE = ms || Date.UTC(2026, 11, 3); }
+// ---- The real clock ----
+// Game time is locked to real US Eastern time: one game hour per real hour, and the game date is today's date
+// (in the scenario's year). S.rt0 is the real moment (ms) of game hour 0; S.yoff shifts the year for scenarios.
+export const HOUR = 3600000;
+const etFmt = typeof Intl !== 'undefined' ? new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric' }) : null;
+export function etParts(ms = Date.now()) {
+  const p = {}; for (const x of etFmt.formatToParts(new Date(ms))) p[x.type] = +x.value;
+  return { y: p.year, mo: p.month - 1, d: p.day, h: p.hour % 24 };
+}
+export const realHour = (ms = Date.now()) => Math.floor(ms / HOUR) * HOUR; // Eastern time is a whole number of hours from UTC
+export const realTarget = (S, ms = Date.now()) => Math.floor((ms - S.rt0) / HOUR); // the game hour the real clock is at
+// tie a world to the real clock (new worlds and saves from before the lock); returns true when the date moved
+export function lockClock(S) {
+  if (S.rt0 == null) { S.yoff ??= (S.scn?.year || 2026) - etParts().y; S.rt0 = realHour() - S.t * HOUR; }
+  return alignClock(S);
+}
+// the calendar shows the real Eastern date and hour (this also follows daylight saving changes)
+export function alignClock(S, ms = Date.now()) {
+  const q = etParts(ms); const at = Math.floor((ms - S.rt0) / HOUR);
+  const s = Date.UTC(q.y + (S.yoff || 0), q.mo, q.d, q.h) - at * HOUR;
+  if (s === S.start) return false; S.start = s; setStart(s); return true;
+}
 
 // Deterministic RNG (mulberry32)
 export function rng(state) {

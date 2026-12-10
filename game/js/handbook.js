@@ -25,23 +25,18 @@ function missileTable() {
 export const CHAPTERS = [
   { id: 'start', title: 'Getting started', body: () => `
     <p>You lead one of 186 real nations in a present-day world that never ends. There is no victory screen: you set your own goals. Grow rich, build alliances, deter your rivals, conquer, or keep the peace for decades. Every other nation is run by the computer, and their leaders answer your diplomacy through Claude.</p>
-    ${ul(['<b>The map</b> is a globe that fills the screen. The arrow keys turn it; drag to move your view across it; scroll or pinch to zoom. Click a province to open its panel on the left.',
-      '<b>The top bar</b> shows your resources and the date. The speed buttons sit beside the date.',
+    ${ul(['<b>The map</b> is a globe that fills the screen. Drag it with the mouse (or a finger) or use the arrow keys to turn it; scroll or pinch to zoom. The globe is slightly flattened, so more land fits on screen. Click a province to open its panel on the left.',
+      '<b>The top bar</b> shows your resources and the date, which is the real date and US Eastern time.',
       '<b>The dock</b> on the right opens the big panels: Nation, Research, Diplomacy, World news, United Nations, Military, Nuclear, Statistics, Log and this Handbook.',
       '<b>The map modes</b>, bottom right, recolour the map. <b>Geographic</b> (the default, as in Call of War) paints the land by what it is (forest, farmland, desert, tundra) with no national colours: nations show by their bold borders and names, and armies by their tokens. <b>Political</b> fills each nation with its colour; diplomatic, economic, terrain, supply and air defense show the rest.',
-      '<b>Keys:</b> Space pauses and resumes, Escape closes panels and cancels moves, M mutes the sound.'])}
+      '<b>Keys:</b> arrow keys turn the globe, Escape closes panels and cancels moves, M mutes the sound.'])}
     <p>New to the game? The guided tour (button above) walks you through your first few minutes.</p>` },
-  { id: 'time', title: 'Time and speed', body: () => `
-    <p>The world runs in real time, and it keeps running while you are away. When you come back, the game replays the time you missed and gives you a briefing.</p>
-    <table class="hbt"><tr><th>Speed</th><th>One game day takes</th><th>Good for</th></tr>
-    <tr><td>Real</td><td>a real day (1 game hour per real hour)</td><td>a world in step with reality; pairs with real-world news</td></tr>
-    <tr><td>¼x</td><td>4 real hours</td><td>a slow, deliberate game</td></tr>
-    <tr><td>1x</td><td>1 real hour</td><td>the standard pace: a game year in about 15 real days</td></tr>
-    <tr><td>6x / 24x / 120x</td><td>10 min / 2½ min / 30 s</td><td>moving fast through quiet periods</td></tr></table>
-    ${ul(['Time away is replayed at 1x, or at your own speed if that is slower, so a Real-speed world stays in step with the real one.',
-      'A paused game stays paused while you are away.',
-      'Menu → <b>Match today\'s real date</b> moves the game calendar to the real date and hour. Seasons follow the calendar.',
-      'An incoming nuclear alarm pauses the game so you can decide.'])}` },
+  { id: 'time', title: 'Time', body: () => `
+    <p>Game time is locked to the real clock: the game date is today's real date and the hour is US Eastern time. A game hour lasts a real hour. Time can't be sped up or paused, and the world keeps running while you are away. When you come back, the game replays the time you missed and gives you a briefing.</p>
+    ${ul(['<b>Armies are five times faster than real life.</b> Marching, sailing and flying, battles, and taking ground all run at five times the real pace, so a march that would take 5 days takes 1, and wars still move.',
+      'Everything else (income, research, building, diplomacy, elections) runs at the real pace: a game day is a real day.',
+      'Seasons follow the real calendar. Historical scenarios keep their year but use today\'s date.',
+      'An incoming nuclear alarm does not stop time: decide before the deadline.'])}` },
   { id: 'economy', title: 'Economy and resources', body: () => `
     <p>Your resources are money ($ billions), troops (manpower), steel, oil, uranium and research points (RP). The top bar shows each one and its daily change.</p>
     ${ul(['<b>Income</b> comes from your provinces\' GDP, raised by Industry and stability and cut by war, blockades, sanctions, occupation, pandemics and crises.',
@@ -180,7 +175,7 @@ export const CHAPTERS = [
       '<b>Buildings:</b> habitats (room for 6 crew), mines, ice mines, helium-3 extractors (money for Earth), fabricators (make units), landing pads, comms relays (autonomous units fight better) and defence batteries.',
       '<b>Forces:</b> crewed troops, robot rovers, drone swarms, railgun batteries (they hit the next region too), point-defense lasers (they cut drone swarms down), AI command nodes and, after superintelligence, autonomous assault frames.',
       '<b>Only people take ground:</b> drones and robots wear a garrison down, but only crews (or assault frames) can claim or capture a region. Found outposts by marching crews into a free neighbouring region.',
-      '<b>Controls:</b> each planet is a globe: the arrow keys turn it, dragging moves your view, the wheel zooms. Click a region or force; right-click (or the panel) to move or attack. Attacking a nation at peace asks whether to declare war.',
+      '<b>Controls:</b> each planet is a globe: drag it or use the arrow keys to turn it, the wheel zooms. Click a region or force; right-click (or the panel) to move or attack. Attacking a nation at peace asks whether to declare war.',
       '<b>Rules of engagement:</b> human in the loop (safer, slower), on the loop, or full autonomy (deadlier, but mistakes anger democracies and raise AI risk).'])}` },
   { id: 'longroad', title: 'The long road: other stars and beyond', body: () => `
     ${ul(['<b>Earth from orbit</b> (Space tab): drop troops from landers in Earth orbit onto enemy provinces; shoot at enemy ships in orbit; space solar power and the space elevator; orbital recon shows every enemy province.',
@@ -234,7 +229,7 @@ export const CHAPTERS = [
       '<b>Paste a headline</b> (World news → Real-world news) and the AI turns it into effects. You see them before anything changes.',
       '<b>Your world may have diverged:</b> each effect is checked against it. A ceasefire between two countries that are not at war in your world, or news about a nation you have conquered, is skipped, with the reason shown.',
       '<b>Your own nation</b> is never changed without your say. Choose <i>Ask me first</i> (the default), <i>Let it happen</i>, or <i>Keep my nation out</i>.',
-      'It pairs naturally with Real speed and a calendar matched to today.'])}` },
+      'It fits naturally: the game\'s calendar is always today\'s real date.'])}` },
   { id: 'goals', title: 'Statistics and achievements', body: () => `
     ${ul(['The Statistics tab ranks every nation by GDP, military power, territory and population, with graphs over time.',
       'There are 28 achievements, measured against where your nation started, so the United States can\'t earn "become the largest economy" on day one.'])}` },

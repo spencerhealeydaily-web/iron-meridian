@@ -1,5 +1,5 @@
 // Pure simulation: hourly ticks, daily economy, player/AI actions. No DOM.
-import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL, techFx } from './data.js';
+import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL, techFx, PACE } from './data.js';
 import { rng, getB, setB, addLog, addNews, newArmy, fmtDate, migrateState, setStart } from './state.js';
 import { weeklyDiplomacy, initBlocs } from './worlddip.js';
 import { initLeaders, weeklyPolitics, onAttacked, isDemocracy } from './personality.js';
@@ -103,7 +103,7 @@ export function armySpeed(G, a, sea, loc = a.loc) {
       s *= cyberSpeed(G, a.o); // logistics systems hacked
       if (G.S.prov.o[loc] === a.o || allied(G, a.o, G.S.prov.o[loc])) s *= 1 + 0.2 * getB(G.S, loc, 'infra'); if (hasT(n, 'logi1')) s *= 1.15; if (a.u.some(u => UNITS[u.t].cls === 'hard')) s *= supplySpeed(a); } // no fuel, no speed
   }
-  return s; // km per game day
+  return s * PACE; // km per game day (armies move PACE times faster than real life)
 }
 export function armyStrength(a) { return a.u.reduce((s, x) => s + x.hp / UNITS[x.t].hp * (UNITS[x.t].atk[0] + UNITS[x.t].atk[1]) * 0.5 + x.hp / 40, 0); }
 export function nationStrength(G, i) { return G.S.armies.reduce((s, a) => s + (a.o === i ? armyStrength(a) : 0), 0); }
@@ -141,7 +141,7 @@ export function findPath(G, a, dest, opts = {}) {
   if (!okNode(dest)) return null;
   const NN = W.NN || W.P; const dist = new Float64Array(NN).fill(Infinity), prev = new Int32Array(NN).fill(-1);
   const heap = new MinHeap(); heap.push(0, a.loc); dist[a.loc] = 0;
-  const baseSpd = dom === 'land' ? armySpeed(G, a, false, a.loc) : Math.min(...a.u.map(x => UNITS[x.t].spd));
+  const baseSpd = dom === 'land' ? armySpeed(G, a, false, a.loc) : Math.min(...a.u.map(x => UNITS[x.t].spd)) * PACE;
   while (heap.size) {
     const [d, u] = heap.pop();
     if (d > dist[u]) continue; if (u === dest) break;
@@ -150,10 +150,10 @@ export function findPath(G, a, dest, opts = {}) {
       if (dom === 'naval' && (W.seas ? !e.sea || e.fixed >= 0 : !e.sea && !(W.provinces[u].coast && W.provinces[e.to].coast))) continue; // ships stay on the water
       // entering enemy territory is fine, but don't path *through* enemy armies' provinces cheaply
       const tm = mob ? moveMul(e, mob, S.nations[a.o], a) : 1; if (tm <= 0) continue; // terrain: vehicles can't cross mountains without a road
-      const spd = e.sea && dom === 'land' ? 380 : baseSpd * tm; // the marching speed (techs, roads, supply), so the route chosen is the quickest shown
+      const spd = e.sea && dom === 'land' ? 380 * PACE : baseSpd * tm; // the marching speed (techs, roads, supply), so the route chosen is the quickest shown
       let nd = d + e.km / spd;
       if (dom === 'land' && e.sea && u < W.P && e.to >= W.P) nd += 0.6; // embarking takes time: go round by land unless the sea really is quicker
-      if (dom === 'land' && S.prov.o[e.to] !== a.o && atWar(G, a.o, S.prov.o[e.to])) nd += 0.25; // capture delay
+      if (dom === 'land' && S.prov.o[e.to] !== a.o && atWar(G, a.o, S.prov.o[e.to])) nd += 0.25 / PACE; // capture delay
       if (nd < dist[e.to]) { dist[e.to] = nd; prev[e.to] = u; heap.push(nd, e.to); }
     }
   }
@@ -528,6 +528,7 @@ function combat(G) {
         else if (B.o === owner || allied(G, B.o, owner)) d /= (1.1 + 0.15 * getB(S, loc, 'fort')) * (W.provinces[loc].c === W.codes[B.o] ? 1.15 : 1); // defending your own homeland (balance pass)
         if (UNITS[u.t].cls === 'air' && hasT(S.nations[B.o], 'jet2')) d *= 0.8;
         if (assaulting(G, B) && UNITS[u.t].cls !== 'air') d *= 1.5;
+        d *= PACE; // battles run PACE times faster than real life
         dmg.set(u, (dmg.get(u) || 0) + d); const key = loc + '|' + A.o; dealt.set(key, (dealt.get(key) || 0) + d);
       }
     }
@@ -598,7 +599,7 @@ function occupation(G) {
     if (defenders.length) continue;
     touched.add(p);
     const occ = hostile[0].o; S.prov.occBy[p] = occ;
-    const rate = 1 / (6 + 4 * getB(S, p, 'fort') + Math.min(12, S.prov.pop[p] / 2e6));
+    const rate = PACE / (6 + 4 * getB(S, p, 'fort') + Math.min(12, S.prov.pop[p] / 2e6));
     S.prov.occ[p] += rate;
     if (S.prov.occ[p] >= 1) transfer(G, p, occ);
   }

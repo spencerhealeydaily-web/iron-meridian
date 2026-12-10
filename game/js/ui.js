@@ -165,7 +165,6 @@ export class UI {
       $('#troopBtn').onclick = () => { map.troops = order[(order.indexOf(map.troops) + 1) % 3]; try { localStorage.setItem('war.troops', map.troops); } catch { } show(); map.invalidate?.(); this.toast({ all: 'Showing every force we can see.', foes: 'Showing our forces and our enemies\' only.', mine: 'Showing only our forces.' }[map.troops]); }; }
     { const setShut = v => { $('#modes').classList.toggle('shut', v); $('#modesBtn').textContent = v ? 'Show' : 'Hide'; try { localStorage.setItem('im-modes', v ? 'shut' : 'open'); } catch { } }; let shut = true; try { shut = localStorage.getItem('im-modes') !== 'open'; } catch { } setShut(shut); $('#modesBtn').onclick = () => setShut(!$('#modes').classList.contains('shut')); }
     $('#modes').onclick = e => { const b = e.target.closest('button[data-m]'); if (!b) return; map.mode = b.dataset.m; map.invalidate(); for (const x of $('#modes').querySelectorAll('button[data-m]')) x.classList.toggle('on', x === b); this.legend(); };
-    $('#speed').onclick = e => { const b = e.target.closest('button[data-s]'); if (b) hooks.setSpeed(+b.dataset.s); this.renderTop(); };
     $('#menuBtn').onclick = () => this.menu();
     $('#moveCancel').onclick = () => this.setMove(false);
     $('#ticker').onclick = () => this.openTab('log');
@@ -203,7 +202,7 @@ export class UI {
       map.cv.style.cursor = e.buttons ? '' : sel.length && map.preview ? (map.preview.attack ? 'crosshair' : 'pointer') : h.army ? 'pointer' : '';
     });
     map.cv.addEventListener('pointerleave', () => { if (!map.dragArmy) map.preview = null; map.hover = -1; });
-    document.addEventListener('keydown', e => { if (e.target.closest('input,textarea')) return; if (!this.front?.on && !e.ctrlKey && !e.metaKey) { const st = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (st) { e.preventDefault(); if (this.map.globeMain) this.map.turnGlobe(st[0] * 10, st[1] * 8); else { const c = this.map.cam; c.x -= st[0] * this.map.vw * 0.12; c.y += st[1] * this.map.vh * 0.12; this.map.clampCam(); this.map.camMoved(); } return; } } if (e.key === 'Escape') { this.setMove(false); this.setBoxMode(false); this.close(); } if (e.key === ' ') { e.preventDefault(); hooks.togglePause(); this.renderTop(); } if (e.key === 'm' || e.key === 'M') { sound.setOn(!sound.on); this.toast(sound.on ? 'Sound on' : 'Sound muted'); } });
+    document.addEventListener('keydown', e => { if (e.target.closest('input,textarea')) return; if (!this.front?.on && !e.ctrlKey && !e.metaKey) { const st = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (st) { e.preventDefault(); if (this.map.globeMain) this.map.turnGlobe(st[0] * 10, st[1] * 8); else { const c = this.map.cam; c.x -= st[0] * this.map.vw * 0.12; c.y += st[1] * this.map.vh * 0.12; this.map.clampCam(); this.map.camMoved(); } return; } } if (e.key === 'Escape') { this.setMove(false); this.setBoxMode(false); this.close(); } if (e.key === 'm' || e.key === 'M') { sound.setOn(!sound.on); this.toast(sound.on ? 'Sound on' : 'Sound muted'); } });
     document.addEventListener('click', e => { if (e.target.closest('button:not([disabled])')) sfx('click'); }, true);
   }
   setG(G) { this.G = G; this.dip = null; this.view = null; this.close(); if (this.front) { this.front.layers = {}; this.front.masks = {}; this.front.views = {}; this.front.sel = null; if (this.front.on) this.front.toggle(false); } }
@@ -249,8 +248,8 @@ export class UI {
       ['Uranium', fmtN(n.uranium), ''], ['Research', fmtN(n.rp) + ' RP', dl('rp')], ['Stability', Math.round(n.stab) + '%', ''], ...(n.warheads ? [['Warheads', String(n.warheads), '']] : []),
     ];
     $('#res').innerHTML = chips.map(([l, v, x]) => `<div class="rc" style='--ic:${RES_ICON[l] || 'none'}' title="${l}"><b>${v}</b><small>${l} ${x}</small></div>`).join('');
-    $('#date').textContent = fmtDate(S.t) + ' · ' + provSeason(this.G.W, S.nations[this.P].cap, S.t).name;
-    const sp = S.paused ? 0 : S.speed; for (const b of $('#speed').children) b.classList.toggle('on', +b.dataset.s === sp);
+    const mm = String(new Date().getMinutes()).padStart(2, '0'); // the real minute (Eastern time is a whole number of hours from UTC)
+    $('#date').textContent = fmtDate(S.t).replace(/:00$/, ':' + mm) + ' ET · ' + provSeason(this.G.W, S.nations[this.P].cap, S.t).name;
   }
   renderTicker() {
     const S = this.G.S; const P = this.P;
@@ -421,7 +420,7 @@ export class UI {
     const occ = core !== o; const n = S.nations[o];
     let h = `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">Province · ${esc(nm(this.G, o))}</div><h2 class="ttl">${esc(pr.n)}</h2>`;
     if (!mine && o != null) h += `<div class="actions" style="margin:2px 0 6px"><button class="mini" data-act="diplo" data-n="${o}">Intelligence on ${esc(nm(this.G, o))}'s forces</button></div>`;
-    h += `<div>${this.relPill(o)} ${occ ? `<span class="pill">Occupied — core of ${esc(nm(this.G, core))}</span>` : ''} ${n.cap === p ? '<span class="pill">Capital</span>' : ''} ${S.blkP?.includes(p) ? '<span class="pill war">Port blockaded</span>' : ''}</div>`;
+    h += `<div>${this.relPill(o)} ${occ ? `<span class="pill">Part of ${esc(nm(this.G, o))} · taken from ${esc(nm(this.G, core))}</span>` : ''} ${n.cap === p ? '<span class="pill">Capital</span>' : ''} ${S.blkP?.includes(p) ? '<span class="pill war">Port blockaded</span>' : ''}</div>`;
     const bt = S.battles?.[p]; if (bt) h += `<div class="actions"><button class="btn-red" data-act="breport" data-id="${bt.id}">Battle under way — report</button></div>`;
     h += `<div class="sec"><div class="row"><span>Population</span><span>${fmtPop(S.prov.pop[p])}</span></div><div class="row"><span>GDP</span><span>$${fmtB(S.prov.gdp[p] / 1000)}/yr</span></div>`;
     if (pr.city) h += `<div class="row"><span>Main city</span><span>${esc(pr.city)}</span></div>`;
@@ -1704,8 +1703,7 @@ export class UI {
   }
   menu() {
     const S = this.G.S;
-    this.modal(`<h2 class="ttl">Menu</h2><p class="note">The world keeps running while you are away. At 1x one game day passes per real hour; at Real speed one game hour passes per real hour, so a game day lasts a whole real day. Time away is caught up at 1x, or at your speed if that is slower. A paused game stays paused.</p>
-      <div class="row"><span>Calendar</span><span><button data-m="sync" title="Set the game's date and hour to the real date and hour now. Best at Real speed.">Match today's real date</button></span></div>
+    this.modal(`<h2 class="ttl">Menu</h2><p class="note">Time is locked to the real clock (US Eastern): the game date is today's date and a game hour is a real hour. It can't be sped up or paused, and the world keeps running while you are away. Armies march and fight five times faster than in real life, so a 5-day march takes 1 day.</p>
       <div class="row"><span>Save</span><span>${esc(this.hooks.saveInfo())}</span></div>
       <div class="slider"><label for="aggr"><span>AI aggression</span><span id="aggrv">${Math.round((S.aggr ?? 1) * 100)}%</span></label><input type="range" id="aggr" min="0" max="200" value="${Math.round((S.aggr ?? 1) * 100)}"><small>How readily computer nations start wars.</small></div>
       <div class="row"><span>Sound</span><span><button data-m="snd">${sound.on ? 'On' : 'Off'}</button></span></div>
@@ -1721,7 +1719,6 @@ export class UI {
       if (k === 'save') { await this.hooks.save(true); this.toast('Saved'); this.closeModal(); }
       if (k === 'slots') { this.slotsModal(); return; }
       if (k === 'tour') { this.closeModal(); this.tour(); return; }
-      if (k === 'sync') { this.confirm('Match the real calendar?', 'The game date jumps to today\'s real date and hour, and seasons follow. Nothing else changes. At Real speed it then stays in step with the real world.', 'Match the calendar', () => { this.hooks.syncCalendar(); this.toast('The game calendar now matches the real date'); this.refresh(); }); return; }
       if (k === 'ustyle') { setUnitStyle(unitStyle() === 'nato' ? 'token' : 'nato'); this.map.dirty = true; this.menu(); this.refresh?.(); return; }
       if (k === 'export') { const t = $('#saveCode'); t.classList.remove('hidden'); t.value = await this.hooks.exportSave(); t.select(); try { await navigator.clipboard.writeText(t.value); this.toast('Save code copied'); } catch { this.toast('Select the code and copy it'); } }
       if (k === 'import') { const t = $('#saveCode'); if (t.classList.contains('hidden') || !t.value.trim()) { t.classList.remove('hidden'); t.value = ''; t.placeholder = 'Paste a save code, then press Load save code again'; t.focus(); return; } const ok = await this.hooks.importSave(t.value.trim()); if (!ok) this.toast('That save code could not be read', true); else this.closeModal(); }

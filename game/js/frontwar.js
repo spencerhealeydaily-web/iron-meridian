@@ -13,6 +13,7 @@
 // - logistics decide: crews need habitats and water ice for life support; materials come from mines; a landing pad
 //   brings supply runs from Earth; a comms relay keeps the machines connected.
 import { addLog, addNews } from './state.js';
+import { PACE } from './data.js';
 import { surface, TERRAIN } from './frontmap.js';
 import { presence } from './starcmd.js';
 import { dispute, elevator, breach, regime } from './endgame.js';
@@ -76,7 +77,7 @@ export function raise(G, i, sid, t, n = 1) {
   for (let k = 0; k < n; k++) a.u.push({ t, hp: U.hp }); return { ok: true, msg: `${n} × ${U.name} ready at ${s.name}.` };
 }
 // ---- moving ----
-export const tspeed = a => Math.min(...a.u.map(u => FUNITS[u.t].speed));
+export const tspeed = a => Math.min(...a.u.map(u => FUNITS[u.t].speed)) * PACE; // troops move PACE times faster than real life
 function route(G, a, to) { const M = surface(a.b); const prev = new Map([[a.loc, -1]]); const q = [a.loc]; while (q.length) { const x = q.shift(); if (x === to) break; for (const y of M.regions[x].adj) if (!prev.has(y) && passable(G, a.o, a.b, y)) { prev.set(y, x); q.push(y); } } if (!prev.has(to)) return null; const p = []; for (let x = to; x !== a.loc; x = prev.get(x)) p.unshift(x); return p; }
 function passable(G, i, b, k) { const s = site(G, b, k); const o = s?.o ?? -1; return o < 0 || o === i || G.atWar(i, o) || G.allied(i, o); }
 export function moveProblem(G, i, id, to) { const a = C(G).troops.find(x => x.id === id && x.o === i); if (!a) return 'No such force'; if (to === a.loc) return 'Already there'; const s = site(G, a.b, to); if (s && s.o >= 0 && s.o !== i && !G.atWar(i, s.o) && !G.allied(i, s.o)) return 'not-at-war'; if (!route(G, a, to)) return 'No route'; return null; }
@@ -109,7 +110,7 @@ export function hourlyFront(G) {
       // our fire lands on enemy units here, and on the site's garrison if it is theirs
       const fp = firepower(G, o, b, k, foes.some(pdl) || (s && foes.includes(s.o) && pdl(s.o))); if (fp <= 0) continue;
       const targets = here.filter(t => foes.includes(t.o)).flatMap(t => t.u); const tdef = TERRAIN[M.regions[k].t].def * (s && foes.includes(s.o) ? 1 + (s.bl.def || 0) * 0.5 : 1);
-      let dmg = fp * 2.2 / tdef; if (roeOf(G, o) === 'out' && G.rnd() < 0.04) mistake(G, o, b, k);
+      let dmg = fp * 2.2 / tdef * PACE; if (roeOf(G, o) === 'out' && G.rnd() < 0.04) mistake(G, o, b, k);
       if (targets.length) { for (const u of targets.sort(() => G.rnd() - 0.5)) { const hit = Math.min(u.hp, dmg / Math.max(1, targets.length) * 1.5 / (FUNITS[u.t].def / 6)); u.hp -= hit; dmg -= hit * 0.5; if (dmg <= 0) break; } }
       else if (s && foes.includes(s.o)) s.def = Math.max(0, s.def - dmg * 0.05);
       void defendSite;

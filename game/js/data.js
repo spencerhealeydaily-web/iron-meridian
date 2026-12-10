@@ -1,3 +1,5 @@
+// Armies march, fight and take ground this many times faster than real life, because game time runs on the real clock.
+export const PACE = 5;
 // Static game tables. Pure data — no DOM.
 
 export const VERSION = 2; // save format version: bump it and add a step to MIGRATIONS (state.js) whenever saved state changes shape

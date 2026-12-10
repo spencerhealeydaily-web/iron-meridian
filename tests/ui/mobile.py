@@ -24,10 +24,10 @@ async def main():
         k1 = await pg.evaluate("() => window.__im.map.cam.k"); w1 = await pg.evaluate(f"() => window.__im.map.toWorld({cv['width']/2 + 30}, {cv['height']/2})")
         res['pinch'] = [round(k0, 2), round(k1, 2), 'anchor drift', round(abs(w1[0] - w0[0]) + abs(w1[1] - w0[1]), 2)]
         # flick
-        x0 = await pg.evaluate("() => window.__im.map.cam.x")
+        x0 = await pg.evaluate("() => window.__im.map.globeMain ? window.__im.map.gv.lon0 : window.__im.map.cam.x")
         await touch('touchStart', [(cx, cy)])
         for i in range(1, 7): await touch('touchMove', [(cx - i * 25, cy)]); await pg.wait_for_timeout(12)
-        await touch('touchEnd', []); x1 = await pg.evaluate("() => window.__im.map.cam.x"); await pg.wait_for_timeout(400); x2 = await pg.evaluate("() => window.__im.map.cam.x")
+        await touch('touchEnd', []); x1 = await pg.evaluate("() => window.__im.map.globeMain ? window.__im.map.gv.lon0 : window.__im.map.cam.x"); await pg.wait_for_timeout(400); x2 = await pg.evaluate("() => window.__im.map.globeMain ? window.__im.map.gv.lon0 : window.__im.map.cam.x")
         res['flick'] = ['released at', round(x1 - x0), 'glided further', round(x2 - x1)]
         # double tap
         k2 = await pg.evaluate("() => window.__im.map.cam.k")

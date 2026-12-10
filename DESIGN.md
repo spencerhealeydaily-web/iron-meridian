@@ -40,7 +40,7 @@ Any real sovereign nation (about 186) is playable. Two are featured:
 
 ## Time
 
-- 1 real hour = 1 game day at 1x speed. Speeds: 1x, 4x, 24x, plus a pause.
+- Time runs on the real clock (US Eastern): 1 real hour = 1 game hour, no speed control or pause (v0.84). Armies march, fight and take ground 5x faster than real life (`PACE`).
 - The sim ticks every game hour. Catch-up runs the missed ticks on load. During catch-up
   the AI uses rule-based decisions. Claude-driven decisions resume once the player is
   back.
@@ -818,16 +818,17 @@ War. This is an original treatment of that style: no assets or layouts are copie
 - **Pasting a headline:** World news → Real-world news → paste → Claude (`headlineToItem`)
   proposes effects, which the player reviews before applying.
 
-## Slow speeds and the real calendar
+## The real clock (v0.84; replaces the speed buttons)
 
-- **Speeds:** Real (1/24x: one game hour per real hour), ¼x, 1x, 6x, 24x and 120x. Tick
-  length is `150000 / speed` ms per game hour.
-- **Time away** runs at `min(1, speed)`, so a Real-speed world stays in step with reality.
-- **Matching the calendar:** Menu → "Match today's real date" sets `S.start` so the game
-  date and hour equal the player's local date and hour now.
-  - `fmtDate` now shows the true hour from `START_DATE + t`, which equals the old output
-    for midnight starts.
-  - Seasons follow the calendar.
+- Game time is locked to real US Eastern time. `S.rt0` is the real moment of game hour 0; the loop ticks until
+  `S.t = floor((now - S.rt0) / 1 h)`, at most 40 ticks a frame, and `map.frac` is the fraction of the current hour.
+- The calendar shows the real ET date and hour: `alignClock` sets `S.start` from `Intl` (America/New_York), so it also
+  follows daylight saving. `S.yoff` keeps a scenario's year (1936 stays 1936, with today's month and day).
+- New worlds start at the current real hour (after one settling day); saves from before v0.84 are tied to the clock
+  on load. Time away is replayed up to 400 days; anything older is skipped.
+- `PACE = 5` (data.js) multiplies army speeds (land, sea, air; Frontier troops), battle damage and the occupation
+  rate. Everything else runs at the real pace.
+- Automated test browsers may set `S.speed > 1` to fast-forward (navigator.webdriver only).
 
 ## Handbook and guided tour
 

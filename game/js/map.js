@@ -1,5 +1,5 @@
 // Canvas map renderer: provinces, borders, armies, battles, missiles. Camera + input.
-import { globe as getGlobe, project as gProject, invert as gInvert, earthToLL, llToEarth, NE } from './globe.js';
+import { globe as getGlobe, project as gProject, invert as gInvert, earthToLL, llToEarth, NE, discR } from './globe.js';
 import { UNITS } from './data.js';
 import { getB } from './state.js';
 import { drawSymbol, drawToken, unitStyle, stackType, echelon } from './symbols.js';
@@ -104,14 +104,21 @@ export class MapView {
     }
     this.bCoast = coast; this.bNat = nat; this.bProv = prov; this.bFront = front;
   }
+  // one name per piece of a nation's land, so ground you capture carries your name. A piece is a run of provinces
+  // with the same owner joined by land; tiny pieces get no room for a name when drawn.
   rebuildLabels() {
-    const { W, S } = this.G; const acc = W.codes.map(() => ({ x: 0, y: 0, w: 0, area: 0 }));
-    for (const p of W.provinces) {
-      if (p.zone) continue; const o = S.prov.o[p.id]; const c = S.nations[o]?.cap; const cp = W.provinces[c];
-      if (cp && Math.hypot(cp.x - p.x, cp.y - p.y) > 620) continue;
-      const w = Math.sqrt(p.area); const A = acc[o]; A.x += p.x * w; A.y += p.y * w; A.w += w; A.area += p.area;
+    const { W, S } = this.G; const o = S.prov.o; const seen = new Uint8Array(W.P); const out = [];
+    for (const p0 of W.provinces) {
+      if (p0.zone || p0.id >= W.P || seen[p0.id]) continue; const own = o[p0.id]; if (own == null || own < 0) continue;
+      const A = { x: 0, y: 0, w: 0, area: 0 }; const st = [p0.id]; seen[p0.id] = 1; const x0 = p0.x;
+      while (st.length) {
+        const q = st.pop(); const p = W.provinces[q]; const w = Math.sqrt(p.area); let x = p.x; if (x - x0 > W.w / 2) x -= W.w; else if (x0 - x > W.w / 2) x += W.w; // across the date line
+        A.x += x * w; A.y += p.y * w; A.w += w; A.area += p.area;
+        for (const n of p.nb || []) if (n < W.P && !seen[n] && o[n] === own && !W.provinces[n].zone) { seen[n] = 1; st.push(n); }
+      }
+      if (A.w) out.push({ i: own, x: ((A.x / A.w) % W.w + W.w) % W.w, y: A.y / A.w, size: Math.sqrt(A.area) });
     }
-    this.labels = acc.map((A, i) => A.w ? { i, x: A.x / A.w, y: A.y / A.w, size: Math.sqrt(A.area) } : null).filter(Boolean).sort((a, b) => b.size - a.size);
+    this.labels = out.sort((a, b) => b.size - a.size);
   }
 
   resize() {
@@ -127,11 +134,11 @@ export class MapView {
   minK() { return Math.min(this.vw / this.G.W.w, this.vh / this.G.W.h) * 0.9; }
   // offsets of the world's copies (one world-width apart) that overlap a strip of the screen [0, width]
   wrapOffs(x, width) { const mw = this.G.W.w * this.cam.k; const out = []; let o = -Math.ceil((x + mw) / mw) * mw; for (let n = 0; n < 8 && x + o < width; n++, o += mw) if (x + o + mw > 0) out.push(o); return out.length ? out : [0]; }
-  clampCam() { const W = this.G.W, c = this.cam; if (this.globeMain) { c.k = Math.max(this.vh * 0.36 / GK, Math.min(40, c.k)); const r = c.k * GK; c.x = Math.max(this.vw / 2 - r, Math.min(this.vw / 2 + r, c.x)); c.y = Math.max(this.vh / 2 - r, Math.min(this.vh / 2 + r, c.y)); return; } c.k = Math.max(this.minK(), Math.min(40, c.k)); const mw = W.w * c.k, mh = W.h * c.k; c.x = ((c.x % mw) + mw) % mw - mw; if (c.x + mw < this.vw * 0.5) c.x += mw; c.y = Math.min(this.vh * 0.6, Math.max(this.vh * 0.4 - mh, c.y)); }
+  clampCam() { const W = this.G.W, c = this.cam; if (this.globeMain) { c.k = Math.max(this.vh * 0.33 / GK, Math.min(40, c.k)); c.x = this.vw / 2; c.y = this.vh / 2; return; } c.k = Math.max(this.minK(), Math.min(40, c.k)); const mw = W.w * c.k, mh = W.h * c.k; c.x = ((c.x % mw) + mw) % mw - mw; if (c.x + mw < this.vw * 0.5) c.x += mw; c.y = Math.min(this.vh * 0.6, Math.max(this.vh * 0.4 - mh, c.y)); }
   toWorld(sx, sy) { if (this.globeMain) { const ll = gInvert(this.gview(), sx, sy); return ll ? llToEarth(ll[0], ll[1]) : [NaN, NaN]; } return [(sx - this.cam.x) / this.cam.k, (sy - this.cam.y) / this.cam.k]; }
   toScreen(x, y) { if (this.globeMain) { const [lon, lat] = earthToLL(x, y); const [sx, sy, z] = gProject(this.gview(), lon, lat); return z > 0.03 ? [sx, sy] : [-1e5, -1e5]; } return [x * this.cam.k + this.cam.x, y * this.cam.k + this.cam.y]; }
   focus(p, k) { const pr = this.G.W.provinces[p]; const c = this.cam; if (this.globeMain) { const [lon, lat] = earthToLL(pr.x, pr.y); this.gv.lon0 = lon; this.gv.lat0 = Math.max(-80, Math.min(80, lat)); c.k = Math.max(c.k, k || 3); c.x = this.vw / 2; c.y = this.vh / 2; this.clampCam(); this.camMoved(); return; } c.k = Math.max(c.k, k || 3); c.x = this.vw / 2 - pr.x * c.k; c.y = this.vh / 2 - pr.y * c.k; this.clampCam(); this.camMoved(); }
-  zoomAt(sx, sy, f) { const c = this.cam; if (this.globeMain) { const k0 = c.k; c.k = k0 * f; this.clampCam(); const g = c.k / k0; c.x = sx - (sx - c.x) * g; c.y = sy - (sy - c.y) * g; this.clampCam(); this.camMoved(); return; } const [wx, wy] = this.toWorld(sx, sy); c.k *= f; this.clampCam(); c.x = sx - wx * c.k; c.y = sy - wy * c.k; this.clampCam(); this.camMoved(); }
+  zoomAt(sx, sy, f) { const c = this.cam; if (this.globeMain) { const ll = gInvert(this.gview(), sx, sy); c.k *= f; this.clampCam(); if (ll) this.grab(ll, sx, sy); this.camMoved(); return; } const [wx, wy] = this.toWorld(sx, sy); c.k *= f; this.clampCam(); c.x = sx - wx * c.k; c.y = sy - wy * c.k; this.clampCam(); this.camMoved(); }
 
   pick(sx, sy) {
     for (const r of this.battleRects) if (Math.hypot(sx - r.x, sy - r.y) <= r.r) return { battle: r.p, prov: r.p };
@@ -160,11 +167,12 @@ export class MapView {
   bindInput() {
     const cv = this.cv; const pts = new Map(); let drag = null, pinch = null, moved = false, press = null, lastTap = null; const trail = [];
     const touchy = e => e.pointerType === 'touch' || e.pointerType === 'pen';
+    this.grip = (x, y) => this.globeMain ? { ll: gInvert(this.gview(), x, y), lon0: this.gv.lon0, lat0: this.gv.lat0 } : {}; // dragging turns the globe: the place grabbed stays under the pointer
     const cancelPress = () => { if (press) { clearTimeout(press.timer); press = null; } };
     cv.addEventListener('contextmenu', e => e.preventDefault());
     cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.offsetX, e.offsetY]); moved = false; this.fling = null;
       if (pts.size === 1) {
-        drag = { x: e.offsetX, y: e.offsetY, cx: this.cam.x, cy: this.cam.y, btn: e.button, touch: touchy(e) }; trail.length = 0; trail.push([performance.now(), e.offsetX, e.offsetY]);
+        drag = { x: e.offsetX, y: e.offsetY, cx: this.cam.x, cy: this.cam.y, btn: e.button, touch: touchy(e), ...this.grip(e.offsetX, e.offsetY) }; trail.length = 0; trail.push([performance.now(), e.offsetX, e.offsetY]);
         // Mouse, as in Call of War: left click selects and left drag pans; hold the right button and draw round
         // armies to lasso them (Shift + left drag, or the Lasso button, does the same). A right click gives orders.
         // On touch there is no right button: drag an army's marker to move it, or use the Lasso button.
@@ -189,19 +197,20 @@ export class MapView {
         const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.abs(dx) + Math.abs(dy) > (drag.touch ? 10 : 5)) { moved = true; cancelPress(); }
         if (moved && drag.box) { const L = this.lasso || (this.lasso = [[drag.x, drag.y]]); const q = L[L.length - 1]; if (Math.hypot(e.offsetX - q[0], e.offsetY - q[1]) > 3) L.push([e.offsetX, e.offsetY]); this.box = { x0: drag.x, y0: drag.y, x1: e.offsetX, y1: e.offsetY }; return; }
         if (moved && drag.army) { this.dragArmy = drag.army; const h = this.pick(e.offsetX, e.offsetY); this.setPreview(this.selArmies.has(drag.army) ? [...this.selArmies] : [drag.army], h.army ? h.army.loc : h.prov, e.shiftKey); return; }
-        if (moved) { this.cam.x = drag.cx + dx; this.cam.y = drag.cy + dy; this.clampCam(); this.camMoved(); trail.push([performance.now(), e.offsetX, e.offsetY]); if (trail.length > 6) trail.shift(); }
+        if (moved && this.globeMain) { if (drag.ll) this.grab(drag.ll, e.offsetX, e.offsetY); else { this.gv.lon0 = drag.lon0; this.gv.lat0 = drag.lat0; this.spin(dx, dy); } this.camMoved(); trail.push([performance.now(), e.offsetX, e.offsetY]); if (trail.length > 6) trail.shift(); }
+        else if (moved) { this.cam.x = drag.cx + dx; this.cam.y = drag.cy + dy; this.clampCam(); this.camMoved(); trail.push([performance.now(), e.offsetX, e.offsetY]); if (trail.length > 6) trail.shift(); }
       }
     });
     const up = e => { 
       if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); cancelPress();
       if (pinch && pts.size === 1) { // one finger left after a pinch: carry on panning from it
-        pinch = null; const [p] = [...pts.values()]; drag = { x: p[0], y: p[1], cx: this.cam.x, cy: this.cam.y, btn: 0, touch: true, used: true }; moved = true; return;
+        pinch = null; const [p] = [...pts.values()]; drag = { x: p[0], y: p[1], cx: this.cam.x, cy: this.cam.y, btn: 0, touch: true, used: true, ...this.grip(p[0], p[1]) }; moved = true; return;
       }
       if (pts.size < 2) pinch = null;
       if (drag?.used) { /* long-press handled it */ }
       else if (drag && moved && drag.box && pts.size === 0) { const L = this.lasso; this.lasso = null; this.box = null; if (L) this.onBoxSelect(this.armiesInLasso(L), e); }
       else if (drag && moved && drag.army && pts.size === 0) { const pv = this.preview; this.dragArmy = null; this.preview = null; if (pv && pv.items.some(it => it.a === drag.army) && (pv.dest !== drag.army.loc || pv.add)) this.onDragMove(drag.army, pv.dest, pv.add); }
-      else if (drag && moved && pts.size === 0 && drag.touch) { // flick: keep gliding
+      else if (drag && moved && pts.size === 0 && (drag.touch || this.globeMain)) { // flick: keep gliding (the globe keeps turning)
         const now = performance.now(); const t0 = trail.find(t => now - t[0] < 120); const t1 = trail[trail.length - 1];
         if (t0 && t1 && t1[0] > t0[0] && now - t1[0] < 60) { const vx = (t1[1] - t0[1]) / (t1[0] - t0[0]), vy = (t1[2] - t0[2]) / (t1[0] - t0[0]); if (Math.hypot(vx, vy) > 0.3) this.fling = { vx, vy, t: now }; }
       }
@@ -220,7 +229,7 @@ export class MapView {
     cv.addEventListener('dblclick', e => { if (e.pointerType !== 'touch' && !this.coarse) this.zoomAt(e.offsetX, e.offsetY, 2); });
   }
 
-  // ---- the globe: the Earth is shown as a globe. The arrow keys turn it; dragging moves your view across it; the
+  // ---- the globe: the Earth is shown as a globe, kept centred. Dragging and the arrow keys turn it; the
   // wheel or a pinch zooms. this.cam keeps the screen position of the globe's centre (x, y) and the zoom (k: screen
   // pixels per map unit at the centre), so the rest of the map code works as before; toScreen and toWorld go through
   // the globe. The world is drawn once as a texture; the part in view is drawn again, sharp, as a detail texture. ----
@@ -228,6 +237,10 @@ export class MapView {
     this.globeMain = !!getGlobe().ok && !this.forceFlat; if (!this.globeMain) return; const S = this.G.S; const cap = this.G.W.provinces[S.nations[S.player]?.cap ?? 0];
     const [lon, lat] = cap ? earthToLL(cap.x, cap.y) : [0, 20]; this.gv = { lon0: lon, lat0: Math.max(-60, Math.min(70, lat)) }; this.cam = { x: this.vw / 2, y: this.vh / 2 + 10, k: this.vh * 0.9 / GK }; this.clampCam(); this._worldDirty = true; this._detDirty = true;
   }
+  // turn the globe so that the place ll = [lon, lat] sits under the screen point (sx, sy): dragging and zooming
+  grab(ll, sx, sy) { const g = this.gv; for (let i = 0; i < 4; i++) { const q = gInvert(this.gview(), sx, sy); if (!q) break; const dl = ((ll[0] - q[0] + 540) % 360) - 180, dp = ll[1] - q[1]; if (Math.abs(dl) + Math.abs(dp) < 1e-4) break; g.lon0 = ((g.lon0 + dl + 540) % 360) - 180; g.lat0 = Math.max(-80, Math.min(80, g.lat0 + dp)); } }
+  // turn by a screen distance in pixels (a fling, or a drag that started off the globe)
+  spin(dx, dy) { const r = this.cam.k * GK; const g = this.gv; g.lon0 = ((g.lon0 - dx / r * 57.3 / Math.max(0.3, Math.cos(g.lat0 / 57.3)) + 540) % 360) - 180; g.lat0 = Math.max(-80, Math.min(80, g.lat0 + dy / r * 57.3)); }
   gview() { return { cx: this.cam.x, cy: this.cam.y, r: this.cam.k * GK, lon0: this.gv.lon0, lat0: this.gv.lat0 }; }
   // the arrow keys: a step is smaller when zoomed in
   turnGlobe(dx, dy) { if (!this.globeMain) return; const r = this.cam.k * GK; const s = Math.min(1, this.vh * 0.9 / r); const g = this.gv; g.lon0 = ((g.lon0 + dx * s + 540) % 360) - 180; g.lat0 = Math.max(-80, Math.min(80, g.lat0 + dy * s)); this.camMoved(); }
@@ -261,10 +274,10 @@ export class MapView {
   }
   toWorldC() { const ll = gInvert(this.gview(), this.vw / 2, this.vh / 2) || [this.gv.lon0, this.gv.lat0]; return llToEarth(ll[0], ll[1]); }
   drawGlobe(now) {
-    const ctx = this.ctx, d = this.dpr; const { S, W } = this.G; const o = this.gview(); const gl = getGlobe();
-    if (this.fling) { const f = this.fling; const dt = Math.min(50, now - f.t); f.t = now; this.cam.x += f.vx * dt; this.cam.y += f.vy * dt; this.clampCam(); const decay = Math.pow(0.0035, dt / 1000); f.vx *= decay; f.vy *= decay; if (Math.hypot(f.vx, f.vy) < 0.02) this.fling = null; }
+    const ctx = this.ctx, d = this.dpr; const { S, W } = this.G; const o = this.gview(); const gl = getGlobe(); const R0 = discR(o);
+    if (this.fling) { const f = this.fling; const dt = Math.min(50, now - f.t); f.t = now; this.spin(f.vx * dt, f.vy * dt); this.camMoved(); const decay = Math.pow(0.0035, dt / 1000); f.vx *= decay; f.vy *= decay; if (Math.hypot(f.vx, f.vy) < 0.02) this.fling = null; }
     ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, this.vw, this.vh);
-    if (o.r < Math.hypot(this.vw, this.vh)) for (let i = 0; i < 160; i++) { const h = (i * 2654435761 >>> 0) / 4294967296, h2 = (i * 1597334677 >>> 0) / 4294967296; const x = h * this.vw, y = h2 * this.vh; if (Math.hypot(x - o.cx, y - o.cy) < o.r * 1.05) continue; ctx.fillStyle = `rgba(255,255,255,${0.15 + (i % 5) * 0.08})`; ctx.fillRect(x, y, 1.2, 1.2); }
+    if (R0 < Math.hypot(this.vw, this.vh)) for (let i = 0; i < 160; i++) { const h = (i * 2654435761 >>> 0) / 4294967296, h2 = (i * 1597334677 >>> 0) / 4294967296; const x = h * this.vw, y = h2 * this.vh; if (Math.hypot(x - o.cx, y - o.cy) < R0 * 1.05) continue; ctx.fillStyle = `rgba(255,255,255,${0.15 + (i % 5) * 0.08})`; ctx.fillRect(x, y, 1.2, 1.2); }
     this.updateGlobeTex(now); gl.mount('gearth', this.cv); gl.render(this.vw, this.vh, d, o, { earth: true, glow: [0.55, 0.78, 1] }); // composited by the page under this canvas
     // routes of our armies (and of a selected one), on the globe
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -277,7 +290,7 @@ export class MapView {
     this.drawLabels(ctx); this.drawSnow(ctx); this.drawWorks(ctx, now); this.drawBlown(ctx); this.drawOps(ctx, now); this.drawArmies(ctx); this.drawBattles(ctx, now); this.drawFloats(ctx, now); this.drawPreview(ctx);
     if (this.mode === 'crime') this.drawDrugRoutes(ctx); if (this.mode === 'migration') this.drawMigrationFlows(ctx);
     ctx.setTransform(d, 0, 0, d, 0, 0); this.drawFx(ctx);
-    ctx.font = '600 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(230,240,245,.55)'; ctx.fillText('ARROW KEYS TURN THE GLOBE · DRAG TO MOVE · WHEEL TO ZOOM', 72, this.vh - 50);
+    ctx.font = '600 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(230,240,245,.55)'; ctx.fillText('DRAG OR ARROW KEYS TO TURN THE GLOBE · WHEEL TO ZOOM', 72, this.vh - 50);
   }
 
   fillColor(p) {
@@ -376,8 +389,8 @@ export class MapView {
         const b = this.paths[i].bb; if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) continue;
         ctx.fillStyle = this.fillColor(i); ctx.fill(this.paths[i].path, 'evenodd');
         if (S.prov.fall[i] > 1) { ctx.fillStyle = `rgba(180,200,40,${Math.min(0.55, S.prov.fall[i] / 140)})`; ctx.fill(this.paths[i].path, 'evenodd'); }
-        const occ = W.cidx[W.provinces[i].c] !== S.prov.o[i];
-        if (occ && (this.mode === 'political' || this.mode === 'geo')) { ctx.save(); ctx.clip(this.paths[i].path, 'evenodd'); ctx.strokeStyle = this.colors[W.cidx[W.provinces[i].c]]; ctx.globalAlpha = 0.55; ctx.lineWidth = 3 / k; ctx.beginPath(); for (let x = b[0] - (b[3] - b[1]); x < b[2]; x += 9 / k) { ctx.moveTo(x, b[3]); ctx.lineTo(x + (b[3] - b[1]), b[1]); } ctx.stroke(); ctx.restore(); }
+        const occ = W.cidx[W.provinces[i].c] !== S.prov.o[i] && this.mode === 'diplomatic'; // captured land is simply the captor's (only the diplomatic map marks former owners)
+        if (occ) { ctx.save(); ctx.clip(this.paths[i].path, 'evenodd'); ctx.strokeStyle = this.colors[W.cidx[W.provinces[i].c]]; ctx.globalAlpha = 0.55; ctx.lineWidth = 3 / k; ctx.beginPath(); for (let x = b[0] - (b[3] - b[1]); x < b[2]; x += 9 / k) { ctx.moveTo(x, b[3]); ctx.lineTo(x + (b[3] - b[1]), b[1]); } ctx.stroke(); ctx.restore(); }
       }
       if (this.relief && this.showRelief) {
         ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = k <= 3 ? 0.62 + 0.12 * Math.log2(Math.max(1, k)) : Math.max(0.3, 0.81 - 0.22 * Math.log2(k / 3)); // fade past 3x: the 4000px relief has no more detail
@@ -635,13 +648,13 @@ export class MapView {
   // cities as Call of War draws them: a sprawl of rooftops sized by population, with the name on a dark band.
   // Big cities show first, smaller ones as you zoom in; towns under 100,000 people are left out.
   drawTowns(ctx, placed) {
-    const T = this.G.W.towns; if (!T) return; const k = this.cam.k;
+    const T = this.G.W.towns; if (!T) return; const k = this.cam.k; const { S } = this.G;
     const minPop = k > 7 ? 100 : k > 4.5 ? 250 : k > 2.8 ? 700 : k > 1.7 ? 2000 : k > 1.15 ? 6000 : Infinity; const capsOn = k > 1.15;
     if (!capsOn) return;
     const list = T; // only real cities (100,000 people or more, and capitals): no small towns, to keep the map clean
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const t of list) {
-      const [n, x, y, pop, cap] = t; if (!(cap || pop >= minPop)) continue;
+      const [n, x, y, pop, cap0, pid] = t; const cap = cap0 && (pid == null || S.nations[S.prov.o[pid]]?.cap === pid); if (!(cap0 || pop >= minPop)) continue; // a fallen capital loses its star
       const [sx, sy] = this.toScreen(x, y); if (sx < -120 || sy < -120 || sx > this.vw + 120 || sy > this.vh + 120) continue;
       const rw = 0.5 + Math.sqrt(pop) * 0.075; const rp = Math.min(150, rw * k); // the city's footprint
       const big = cap || pop >= 5000; const fs = big ? 11 : 10; ctx.font = `600 ${fs}px Georgia, "Times New Roman", serif`; ctx.letterSpacing = '3px';
