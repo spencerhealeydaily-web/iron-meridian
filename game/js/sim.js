@@ -51,6 +51,10 @@ import { airMissions, airFire, interdicted, setAirEmitter } from './airwar.js';
 import { tickMissiles, setMissileEmitter } from './missiles.js';
 import { secTick, issueUltimatum } from './security.js';
 import { CREATIVE } from './scenario.js';
+import { cmdFire, cmdGuard, commandTick } from './command.js';
+import { missionsTick } from './missions.js';
+import { cardsTick } from './cards.js';
+import { challengeTick } from './challenges.js';
 import { carrierStrikes, navalFire, navalTaken, updateBlockades, blockadeLoss, hiddenSubs, setNavalEmitter } from './naval.js';
 
 export const PRICE_T = [0, 1, 0.9, 0.6, 0.4, 0.25];
@@ -439,7 +443,7 @@ function nukeImpact(G, m, fxDelay = 0) {
 // ---------- simulation ----------
 export function tick(G) {
   const { S } = G; S.t++;
-  moveArmies(G); combat(G); airMissions(G); carrierStrikes(G); occupation(G); tickOps(G); tickWorks(G);
+  const btl0 = G.btl; moveArmies(G); combat(G); commandTick(G, btl0, G.btl); airMissions(G); carrierStrikes(G); occupation(G); tickOps(G); tickWorks(G);
   const cre = S.scn?.creative; if (cre) creativeTopUp(G);
   for (let p = 0; p < G.W.P; p++) if (S.prov.q[p].length) processQueue(G, p, cre && S.cre?.instant !== false && S.prov.o[p] === S.player ? 1e9 : 1); // creative: instant building and training
   for (const m of S.missiles.filter(m => m.t1 <= S.t)) nukeImpact(G, m);
@@ -447,6 +451,7 @@ export function tick(G) {
   if (S.un) closeVotes(G);
   if (S.alarm || S.ult?.length) secTick(G, secCtx(G)); // the security commander: deadlines nobody answered
   if (S.alarm) alarmTick(G, nukeCtx(G));
+  if (S.nations[S.player]?.alive && !S.over) { const pc = { emit: ev => emit(G, ev) }; missionsTick(G, pc); cardsTick(G, pc); if (S.t % 24 === 0) challengeTick(G, pc); } // the player's missions, decision cards and challenge
   S.missiles = S.missiles.filter(m => m.t1 > S.t);
   if (S.t % 24 === 0) { daily(G); chronicleDaily(G, { emit: ev => emit(G, ev) }); if (!S.scn?.creative) checkAchievements(G, { emit: ev => emit(G, ev) }); }
   const h = S.t % 24;
@@ -523,7 +528,7 @@ function combat(G) {
       const targets = foes.flatMap(B => B.u.map(u => [B, u]));
       const nA = S.nations[A.o]; const shells = (nA.ammo ?? 1) > 0 ? 1 : AMMO.out; // out of munitions: half fire
       { let use = 0; for (const u of A.u) use += AMMO.use[UNITS[u.t].cls] * (u.t === 'artillery' ? AMMO.arty : 1); if (nA.ammo != null) { const was = nA.ammo; nA.ammo = Math.max(0, nA.ammo - use / 24 * PACE); nA._ammoUsed = (nA._ammoUsed || 0) + Math.min(was, use / 24 * PACE); if (was > 0 && nA.ammo <= 0 && A.o === S.player) addLog(S, 'supply', 'OUT OF MUNITIONS: our forces are firing at half strength until the arms industry catches up. Keep steel and money flowing.'); } }
-      const r = shells * (0.85 + G.rnd() * 0.3) * (assaulting(G, A) ? 0.6 : 1) * supplyFire(A) * airFire(G, A.o, loc) * cyberFire(G, A.o); // and who holds the sky, and whether its comms work // caught on the river bank; short of ammunition
+      const r = cmdFire(G, A, loc) * shells * (0.85 + G.rnd() * 0.3) * (assaulting(G, A) ? 0.6 : 1) * supplyFire(A) * airFire(G, A.o, loc) * cyberFire(G, A.o); // and who holds the sky, and whether its comms work // caught on the river bank; short of ammunition
       // fire per class
       const fire = [0, 0, 0, 0];
       const t0 = G.btlT.get(loc) ?? S.t; const ships = A.u.some(u => UNITS[u.t].cls === 'naval');
@@ -538,6 +543,7 @@ function combat(G) {
         else if (B.o === owner || allied(G, B.o, owner)) d /= (1.1 + 0.15 * getB(S, loc, 'fort')) * (W.provinces[loc].c === W.codes[B.o] ? 1.15 : 1); // defending your own homeland (balance pass)
         if (UNITS[u.t].cls === 'air' && hasT(S.nations[B.o], 'jet2')) d *= 0.8;
         if (assaulting(G, B) && UNITS[u.t].cls !== 'air') d *= 1.5;
+        d /= cmdGuard(G, B, loc); // reserves committed, and the general's experience
         d *= PACE; // PACE: see data.js
         dmg.set(u, (dmg.get(u) || 0) + d); const key = loc + '|' + A.o; dealt.set(key, (dealt.get(key) || 0) + d);
       }
@@ -710,6 +716,7 @@ function daily(G) {
     const n = S.nations[i]; if (!n.alive) continue; const A = agg[i];
     const core0 = W.coreProvs[i]; const DV = devEffects(G, i, { wars: enemiesOf(G, i).length, trades: G.S.treaties.filter(t => t.type === 'trade' && (t.a === i || t.b === i)).length, coastal: core0.length ? core0.filter(p => W.provinces[p].coast).length / core0.length : 0 });
     A.steel *= DV.steel * (1 + techFx(n, 'steel')); A.oil *= DV.oil * (1 + techFx(n, 'oil')); A.uranium *= DV.uranium; A.labs *= DV.labs; // the development path
+    if (n.fair) { const f = n.fair; A.money *= f; A.steel *= f; A.oil *= f; A.mp *= f; A.mpCap *= f; A.labs *= f; A.uranium *= Math.min(f, 3); } // fair balance (balance.js)
     prod.steel += A.steel; prod.oil += A.oil; prod.uranium += A.uranium; use.oil += oilUse[i]; use.steel += A.steel * 0.85; use.uranium += A.uranium * 0.6 + (n.nukeProd ? 5 : 0);
     let mult = 1 + (hasT(n, 'econ1') ? 0.1 : 0) + (hasT(n, 'econ2') ? 0.1 : 0) + (hasT(n, 'econ3') ? 0.15 : 0);
     const trades = G.S.treaties.filter(t => t.type === 'trade' && (t.a === i || t.b === i)).length;

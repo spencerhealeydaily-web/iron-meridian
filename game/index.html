@@ -25,6 +25,21 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .hidden{display:none!important}
 h1,h2,h3,h4{font-family:"Barlow Condensed",sans-serif;margin:0;line-height:1.05;font-weight:600}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* play layer: news band, decision dispatch, battle panel */
+#newsband{position:fixed;top:60px;left:50%;transform:translateX(-50%);width:min(720px,calc(100% - 220px));height:24px;overflow:hidden;z-index:12;background:rgba(15,15,10,.72);border:1px solid #4b4737;border-radius:5px;pointer-events:none;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+#newsband .tkm{display:inline-flex;gap:18px;white-space:nowrap;padding-left:100%;animation:tick 70s linear infinite;font-size:12.5px;line-height:24px;color:#efe6c8;letter-spacing:.02em}
+#newsband i{color:var(--brass2,#c9a24a);font-style:normal}
+@keyframes tick{to{transform:translateX(-100%)}}
+#dispatch{position:fixed;right:68px;bottom:64px;width:min(340px,calc(100% - 90px));z-index:16;background:rgba(23,22,15,.94);border:1px solid #6b6447;border-left:3px solid var(--brass2,#c9a24a);border-radius:7px;padding:9px 11px;color:#f1e8cf;box-shadow:0 6px 22px rgba(0,0,0,.45)}
+#dispatch .offer{border:0;padding:0;margin:4px 0 0;background:none}#dispatch .kick{display:flex;justify-content:space-between;align-items:center}
+#dispatch small.note{display:block;margin-top:5px;opacity:.75;font-size:11px}
+#bpanel{position:fixed;left:68px;top:92px;width:min(320px,calc(100% - 90px));z-index:15;background:rgba(30,14,12,.9);border:1px solid #7a3a30;border-left:3px solid var(--red,#c33);border-radius:7px;padding:8px 10px;color:#f6e3dc}
+#bpanel .bt{margin-top:6px}#bpanel .bth small{opacity:.8}#bpanel .bar.war{height:6px;background:#5a2a24;margin:4px 0}#bpanel .bar.war i{background:#e6c35a}
+#bpanel .bto{display:flex;flex-wrap:wrap;gap:4px}
+button.mini{font-size:11px;padding:2px 7px;line-height:1.4}button.mini.on{background:#e6c35a;color:#1a1408}
+@media (max-width:700px){#newsband{display:none}#bpanel{left:8px;top:auto;bottom:120px}#dispatch{right:8px;bottom:120px}}
+body.frontier #newsband,body.frontier #bpanel,body.frontier #dispatch{display:none}
 </style>
 </head>
 <body>
@@ -202,6 +217,9 @@ input[type=search],input[type=number]{width:100%;border:1px solid var(--rule);bo
 #movehint{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:30;background:#ffd23f;color:#1b1d20;padding:8px 14px;border-radius:8px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 </style>
 <div id="ticker"></div>
+<div id="newsband" class="hidden" aria-label="World news"></div>
+<div id="dispatch" class="hidden" aria-live="polite"></div>
+<div id="bpanel" class="hidden"></div>
 <div id="modes"><button data-m="geo" class="on" title="Land coloured by geography, nations by their borders">Geographic</button><button data-m="political">Political</button><button data-m="diplomatic">Diplomatic</button><button data-m="economic">Economic</button><button data-m="terrain">Terrain</button><button data-m="supply">Supply</button><button data-m="migration" title="Where people arrive and leave, and the biggest flows">Migration</button><button data-m="crime" title="Organised crime and the drug routes">Crime</button><button data-m="airdef" title="Missile and air defense coverage: chance to shoot down an incoming missile">Air defense</button><button id="troopBtn" title="Which troops the map shows: everyone, ours and our enemies, or only ours">Troops: all</button><button id="boxBtn" title="Lasso: draw round several of your armies to select them (on a mouse, hold the right button and draw)" aria-pressed="false">Lasso</button><button id="modesBtn" class="mtog" title="Show or hide the other map views">Hide</button></div>
 <div id="toast"></div>
 <div id="ctx" class="hidden" role="menu"></div>

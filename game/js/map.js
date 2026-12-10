@@ -95,15 +95,15 @@ export class MapView {
   ownersChanged() { this.rebuildBorders(); this.rebuildLabels(); this.invalidate(); }
 
   rebuildBorders() {
-    const o = this.G.S.prov.o; const coast = new Path2D(), nat = new Path2D(), prov = new Path2D(), front = new Path2D();
+    const o = this.G.S.prov.o; const coast = new Path2D(), nat = new Path2D(), prov = new Path2D(), front = new Path2D(); const fa = [];
     const add = (path, a) => { const pts = this.arcs[a]; for (let i = 0; i < pts.length; i += 2) i ? path.lineTo(pts[i], pts[i + 1]) : path.moveTo(pts[i], pts[i + 1]); };
     const P = this.G.S.player;
     for (const [a, s] of this.arcSides) {
       if (s.length === 1) { add(coast, a); continue; }
       const A = o[s[0]], B = o[s[1]];
-      if (A === B) add(prov, a); else { add(nat, a); if ((A === P || B === P) && atWar(this.G, A, B)) add(front, a); }
+      if (A === B) add(prov, a); else { add(nat, a); if ((A === P || B === P) && atWar(this.G, A, B)) { add(front, a); fa.push(a); } }
     }
-    this.bCoast = coast; this.bNat = nat; this.bProv = prov; this.bFront = front;
+    this.bCoast = coast; this.bNat = nat; this.bProv = prov; this.bFront = front; this.frontArcs = fa;
   }
   // one name per piece of a nation's land, so ground you capture carries your name. A piece is a run of provinces
   // with the same owner joined by land; tiny pieces get no room for a name when drawn.
@@ -297,7 +297,7 @@ export class MapView {
     for (const a of S.armies) { if (!a.mis) continue; const mine = a.o === S.player; if (!mine && S.prov.o[a.mis.p] !== S.player && !this.isSel(a)) continue; const b = W.provinces[a.loc], t = W.provinces[a.mis.p]; ctx.beginPath(); this.gLine(ctx, [[b.x, b.y], [(b.x * 2 + t.x) / 3, (b.y * 2 + t.y) / 3], [(b.x + t.x * 2) / 3, (b.y + t.y * 2) / 3], [t.x, t.y]]); ctx.strokeStyle = mine ? 'rgba(255,190,90,.7)' : 'rgba(255,90,80,.7)'; ctx.lineWidth = 1.4; ctx.setLineDash([2, 4]); ctx.stroke(); ctx.setLineDash([]); }
     // everything else is drawn in screen space and lands on the globe through toScreen
     this.armyRects = []; this.battleRects = []; this.ghostRects = []; this._wrapI = 0;
-    this.drawLabels(ctx); this.drawSnow(ctx); this.drawWorks(ctx, now); this.drawBlown(ctx); this.drawOps(ctx, now); this.drawArmies(ctx); this.drawBattles(ctx, now); this.drawFloats(ctx, now); this.drawPreview(ctx);
+    this.drawLabels(ctx); this.drawSnow(ctx); this.drawWorks(ctx, now); this.drawBlown(ctx); this.drawOps(ctx, now); this.drawFront(ctx, now); this.drawArmies(ctx); this.drawBattles(ctx, now); this.drawFloats(ctx, now); this.drawPreview(ctx);
     if (this.mode === 'crime') this.drawDrugRoutes(ctx); if (this.mode === 'migration') this.drawMigrationFlows(ctx);
     ctx.setTransform(d, 0, 0, d, 0, 0); this.drawFx(ctx);
     ctx.font = '600 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(230,240,245,.55)'; ctx.fillText('DRAG OR ARROW KEYS TO TURN THE GLOBE · WHEEL TO ZOOM', 72, this.vh - 50);
@@ -415,7 +415,7 @@ export class MapView {
       if (this.mode !== 'terrain') { ctx.strokeStyle = 'rgba(24,18,10,0.28)'; ctx.lineWidth = 5 / k; ctx.stroke(this.bNat); } // a soft inked band, then the line
       ctx.strokeStyle = 'rgba(22,17,10,0.88)'; ctx.lineWidth = (this.mode === 'terrain' ? 0.8 : this.mode === 'geo' ? 2.4 : 1.5) / k; ctx.stroke(this.bNat);
       ctx.strokeStyle = 'rgba(12,22,26,0.85)'; ctx.lineWidth = 1.3 / k; ctx.stroke(this.bCoast);
-      ctx.strokeStyle = '#e2473a'; ctx.lineWidth = 2.6 / k; ctx.setLineDash([6 / k, 4 / k]); ctx.stroke(this.bFront); ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(226,71,58,.45)'; ctx.lineWidth = 2 / k; ctx.stroke(this.bFront); // the animated front line is drawn over this (drawFront)
     }
   }
 
@@ -580,7 +580,7 @@ export class MapView {
       this.drawBlown(ctx);
       this.drawOps(ctx, now);
       this.drawArmies(ctx);
-      this.drawBattles(ctx, now);
+      this.drawFront(ctx, now); this.drawBattles(ctx, now);
       this.drawFloats(ctx, now);
       this.drawPreview(ctx);
       if (this.mode === 'crime') this.drawDrugRoutes(ctx);
@@ -666,18 +666,28 @@ export class MapView {
     for (const t of list) {
       const [n, x, y, pop, cap0, pid] = t; const cap = cap0 && (pid == null || S.nations[S.prov.o[pid]]?.cap === pid); if (!(cap0 || pop >= minPop)) continue; // a fallen capital loses its star
       const [sx, sy] = this.toScreen(x, y); if (sx < -120 || sy < -120 || sx > this.vw + 120 || sy > this.vh + 120) continue;
-      const rw = 0.5 + Math.sqrt(pop) * 0.075; const rp = Math.min(150, rw * k); // the city's footprint
+      const grow = pid == null ? 1 : Math.max(0.7, Math.min(1.9, Math.sqrt((S.prov.gdp[pid] || 1) / (this.G.W.provinces[pid].gdp || S.prov.gdp[pid] || 1)) * (1 + 0.06 * (getB(S, pid, 'industry') + getB(S, pid, 'infra'))))); // cities grow with their economy and what you build
+      const rw = (0.5 + Math.sqrt(pop) * 0.075) * grow; const rp = Math.min(170, rw * k); // the city's footprint
       const big = cap || pop >= 5000; const fs = big ? 11 : 10; ctx.font = `600 ${fs}px Georgia, "Times New Roman", serif`; ctx.letterSpacing = '3px';
       const label = n.toUpperCase(); const w = ctx.measureText(label).width; const ly = sy + Math.max(6, rp * 0.45); const r = [sx - w / 2 - 10, ly - fs / 2 - 3, sx + w / 2 + 10, ly + fs / 2 + 3];
       if (placed.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) { ctx.letterSpacing = '0px'; continue; } placed.push(r);
       if (rp >= 5) { const sp = citySprite((x * 7 + y * 13) | 0); ctx.globalAlpha = Math.min(1, (rp - 4) / 6); ctx.drawImage(sp, sx - rp, sy - rp, rp * 2, rp * 2); ctx.globalAlpha = 1; }
-      else { ctx.beginPath(); ctx.arc(sx, sy, 2.2, 0, TAU); ctx.fillStyle = '#c99289'; ctx.fill(); ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgba(30,25,20,.7)'; ctx.stroke(); }
+      if (rp >= 5 && pid != null && S.prov.q[pid]?.length && S.prov.o[pid] === S.player) { const cx = sx + rp * 0.55, cy = sy - rp * 0.55, h = Math.max(7, Math.min(16, rp * 0.4)); ctx.lineWidth = 1.6; ctx.strokeStyle = '#f0c040'; ctx.beginPath(); ctx.moveTo(cx, cy + h); ctx.lineTo(cx, cy - h); ctx.lineTo(cx + h * 1.1, cy - h); ctx.moveTo(cx + h * 0.9, cy - h); ctx.lineTo(cx + h * 0.9, cy - h * 0.3 + Math.sin(performance.now() / 400) * 2); ctx.stroke(); } // a crane: something is being built here
+      if (rp < 5) { ctx.beginPath(); ctx.arc(sx, sy, 2.2, 0, TAU); ctx.fillStyle = '#c99289'; ctx.fill(); ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgba(30,25,20,.7)'; ctx.stroke(); }
       ctx.fillStyle = 'rgba(28,30,30,0.74)'; ctx.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
       if (cap) { const cx = r[0] - 8; ctx.beginPath(); ctx.arc(cx, ly, 7, 0, TAU); ctx.fillStyle = '#17160f'; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = '#e2b24a'; ctx.stroke(); ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 2.2 : 5.2; ctx.lineTo(cx + Math.cos(a) * rr, ly + Math.sin(a) * rr); } ctx.closePath(); ctx.fillStyle = '#f0c35a'; ctx.fill(); }
       ctx.fillStyle = cap ? '#f3d27a' : '#f4f1e8'; ctx.fillText(label, sx + 1.5, ly + 0.5); ctx.letterSpacing = '0px';
     }
   }
 
+  // your war fronts: a glowing line with dashes that march along it
+  drawFront(ctx, now) {
+    const A = this.frontArcs; if (!A?.length) return; ctx.save(); ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const path = new Path2D(); for (const a of A) { const pts = this.arcs[a]; let on = false; for (let i = 0; i < pts.length; i += 2) { const [sx, sy] = this.toScreen(pts[i], pts[i + 1]); if (sx < -5e4) { on = false; continue; } on ? path.lineTo(sx, sy) : path.moveTo(sx, sy); on = true; } }
+    const pulse = 0.5 + 0.5 * Math.sin(now / 500);
+    ctx.strokeStyle = `rgba(255,90,60,${0.18 + 0.14 * pulse})`; ctx.lineWidth = 7; ctx.stroke(path);
+    ctx.strokeStyle = '#ff6b4f'; ctx.lineWidth = 2.2; ctx.setLineDash([7, 6]); ctx.lineDashOffset = -now / 60; ctx.stroke(path); ctx.restore();
+  }
   drawBattles(ctx, now) {
     const { S, W } = this.G; const P = S.player; if (!this._wrapI) this.battleRects = [];
     for (const p of this.G.btl) {
