@@ -43,12 +43,15 @@ h1,h2,h3,h4{font-family:"Barlow Condensed",sans-serif;margin:0;line-height:1.05;
 .speed button{border:0;border-radius:0;min-height:30px;padding:3px 8px;font-family:"Barlow Condensed";font-weight:600;background:transparent}
 .speed button.on{background:var(--ink);color:var(--paper)}
 #map{position:fixed;inset:var(--top,54px) 0 0 0;width:100%;height:calc(100% - var(--top,54px));touch-action:none;display:block;cursor:grab}
+/* the globes are drawn by WebGL on a canvas under the map canvas, which carries everything else */
+.globe-gl{position:fixed;inset:var(--top,54px) 0 0 0;width:100%;height:calc(100% - var(--top,54px));pointer-events:none;display:block;background:radial-gradient(circle at 50% 50%,#0d2230 0%,#03080d 75%)}
+#gearth{z-index:0}#map{z-index:1}#gplanet{display:none;z-index:1;background:radial-gradient(circle at 40% 50%,#061525 0%,#020711 70%)}body.frontier #gplanet{display:block}body.frontier #gearth{display:none}
 #map:active{cursor:grabbing}
 </style>
 <header id="top">
   <div class="nat"><i id="natChip"></i><span id="natName">War: Citizens</span></div>
   <div id="res"></div>
-  <div id="clock"><span id="date"></span><div class="speed" id="speed"><button data-s="0" title="Pause">II</button><button data-s="0.041666666666666664" title="Real time: 1 game hour per real hour, so a game day lasts a real day">Real</button><button data-s="0.25" title="Quarter speed: 1 game day every 4 real hours">¼x</button><button data-s="1" title="1 game day per real hour">1x</button><button data-s="6" title="6 game days per real hour">6x</button><button data-s="24" title="1 game day every 2½ real minutes">24x</button><button data-s="120" title="1 game day every 30 real seconds">120x</button></div><button id="globeBtn" title="Globe view: the whole Earth as a globe you can turn (G). Click it to go down to the map." aria-label="Globe">🌐 Globe</button><button id="frontBtn" title="The Frontier: Moon, Mars, the belt, Europa and Titan. A separate base you can ignore; Earth keeps running." aria-label="Frontier">🪐 Frontier</button><button id="menuBtn" aria-label="Menu">Menu</button></div>
+  <div id="clock"><span id="date"></span><div class="speed" id="speed"><button data-s="0" title="Pause">II</button><button data-s="0.041666666666666664" title="Real time: 1 game hour per real hour, so a game day lasts a real day">Real</button><button data-s="0.25" title="Quarter speed: 1 game day every 4 real hours">¼x</button><button data-s="1" title="1 game day per real hour">1x</button><button data-s="6" title="6 game days per real hour">6x</button><button data-s="24" title="1 game day every 2½ real minutes">24x</button><button data-s="120" title="1 game day every 30 real seconds">120x</button></div><button id="frontBtn" title="The Frontier: Moon, Mars, the belt, Europa and Titan. A separate base you can ignore; Earth keeps running." aria-label="Frontier">🪐 Frontier</button><button id="menuBtn" aria-label="Menu">Menu</button></div>
 </header>
 <canvas id="map"></canvas>
 <style>

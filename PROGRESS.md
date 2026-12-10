@@ -1990,3 +1990,9 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - **Route lines** back to the first style (pale dashes with a faint dark edge), lighter and with longer dashes.
 - **Globes:** the Earth has a globe view (the 🌐 Globe button or G): turn it by dragging or with the arrow keys, zoom with the wheel, click to go down to the map at that spot. The flat map wraps east–west and the arrow keys pan it. Every planet of the Frontier is now a large holographic globe, turned the same way.
 - **Fixed:** armies took a sea route for a hop to the next province (route choice now uses the real marching speed); a space-landing test depended on chance.
+
+## 2026-12-09: Session 75 (cont.), v0.83 The globe is the map
+- The Earth is now always a globe (WebGL): the arrow keys turn it, dragging moves your view across it, the wheel or a pinch zooms. Everything works on it: selecting and moving armies with the route following the mouse, clicking provinces, lassoing, cities, labels, battles, missions.
+- How: the world is drawn once as a texture and the part in view again, sharp, as a detail texture (with the selection and hover); the globe is drawn by a shader on its own canvas under the map canvas, which carries the units, labels and routes through a globe-aware toScreen/toWorld. About 5 ms a frame.
+- Planets work the same way: arrow keys turn, dragging moves the view.
+- Without WebGL the flat map (which wraps east–west) is used.
