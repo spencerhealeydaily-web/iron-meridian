@@ -141,7 +141,7 @@ export function findPath(G, a, dest, opts = {}) {
   if (!okNode(dest)) return null;
   const NN = W.NN || W.P; const dist = new Float64Array(NN).fill(Infinity), prev = new Int32Array(NN).fill(-1);
   const heap = new MinHeap(); heap.push(0, a.loc); dist[a.loc] = 0;
-  const landSpd = Math.min(...a.u.map(x => UNITS[x.t].spd));
+  const baseSpd = dom === 'land' ? armySpeed(G, a, false, a.loc) : Math.min(...a.u.map(x => UNITS[x.t].spd));
   while (heap.size) {
     const [d, u] = heap.pop();
     if (d > dist[u]) continue; if (u === dest) break;
@@ -150,8 +150,9 @@ export function findPath(G, a, dest, opts = {}) {
       if (dom === 'naval' && (W.seas ? !e.sea || e.fixed >= 0 : !e.sea && !(W.provinces[u].coast && W.provinces[e.to].coast))) continue; // ships stay on the water
       // entering enemy territory is fine, but don't path *through* enemy armies' provinces cheaply
       const tm = mob ? moveMul(e, mob, S.nations[a.o], a) : 1; if (tm <= 0) continue; // terrain: vehicles can't cross mountains without a road
-      const spd = dom === 'land' && e.sea ? 380 : landSpd * tm;
+      const spd = e.sea && dom === 'land' ? 380 : baseSpd * tm; // the marching speed (techs, roads, supply), so the route chosen is the quickest shown
       let nd = d + e.km / spd;
+      if (dom === 'land' && e.sea && u < W.P && e.to >= W.P) nd += 0.6; // embarking takes time: go round by land unless the sea really is quicker
       if (dom === 'land' && S.prov.o[e.to] !== a.o && atWar(G, a.o, S.prov.o[e.to])) nd += 0.25; // capture delay
       if (nd < dist[e.to]) { dist[e.to] = nd; prev[e.to] = u; heap.push(nd, e.to); }
     }

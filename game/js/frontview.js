@@ -84,14 +84,17 @@ export class FrontView {
   zoomAt(x, y, f) { const v = this.view; const wide = this.body === 'sys' || this.body === 'deep'; const lo = v.fitK ? v.fitK * 0.9 : wide ? 0.35 : 6; const k = Math.max(lo, Math.min(wide ? 12 : 160, v.k * f)); f = k / v.k; v.x = x - (x - v.x) * f; v.y = y - (y - v.y) * f; v.k = k; this.clampView(); }
   // a surface map stays on the table: no repeating edges, and it cannot be dragged away
   clampView() { const v = this.view; if (!v?.fitK || this.body === 'sys' || this.body === 'deep') return; const M = surface(this.body); const W = this.cv.width / this.dpr, H = this.cv.height / this.dpr; const mw = M.W * v.k, mh = M.H * 0.866 * v.k; const b = this.box || { aw: W, top: 60, ah: H - 60 };
-    if (mw <= b.aw) v.x = (b.aw - mw) / 2; else v.x = Math.min(40, Math.max(b.aw - mw - 40, v.x)); if (mh <= b.ah) v.y = b.top + (b.ah - mh) / 2; else v.y = Math.min(b.top + 40, Math.max(b.top + b.ah - mh - 40, v.y)); }
+    const fr = this.frame(); v.x = fr.x - ((((fr.x - v.x) % mw) + mw) % mw); if (mh <= b.ah) v.y = b.top + (b.ah - mh) / 2; else v.y = Math.min(b.top + 40, Math.max(b.top + b.ah - mh - 40, v.y)); }
+  // the window the surface shows through: the whole map when it fits, the play area when zoomed in; the surface turns inside it like a globe
+  frame() { const v = this.view, M = surface(this.body); const b = this.box || { aw: this.cv.width / this.dpr, top: 60, ah: this.cv.height / this.dpr - 60 }; const mw = M.W * v.k, mh = M.H * 0.866 * v.k;
+    const x = mw <= b.aw - 40 ? (b.aw - mw) / 2 : 20, w = mw <= b.aw - 40 ? mw : b.aw - 40; const y = mh <= b.ah - 20 ? v.y : b.top + 10, h = mh <= b.ah - 20 ? mh : b.ah - 20; return { x, y, w, h }; }
   // screen → hex region (wrapping east–west), or a force plate
   hit(sx, sy) {
     if (this.body === 'deep') { let best = null, bd = 26; for (const q of this.deepPts || []) { const d = Math.hypot(q.x - sx, q.y - sy); if (d < bd) { bd = d; best = q.st; } } return best ? { star: best } : null; }
     if (this.body === 'sys') { let best = null, bd = 22; for (const q of this.sysPts || []) { const d = Math.hypot(q.x - sx, q.y - sy); if (d < bd) { bd = d; best = q.o; } } return best ? { orb: best } : null; }
     const M = surface(this.body); const v = this.view; let x = (sx - v.x) / v.k, y = (sy - v.y) / v.k;
     for (const f of this.plates || []) if (Math.abs(sx - f.x) < f.w / 2 + 2 && Math.abs(sy - f.y) < f.h / 2 + 2) return { force: f.id, region: f.k };
-    const Pj = this.projection(this.body); const px = Math.floor(x * RES_PX), py = Math.floor(y * RES_PX); if (py < 0 || py >= Pj.h || px < 0 || px >= Pj.w) return null; const k = Pj.reg[py * Pj.w + Math.min(Pj.w - 1, px)]; return k >= 0 ? { region: k } : null;
+    const Pj = this.projection(this.body); const fr = this.frame(); if (sx < fr.x || sx > fr.x + fr.w || sy < fr.y || sy > fr.y + fr.h) return null; const px = Math.floor((((x % M.W) + M.W) % M.W) * RES_PX), py = Math.floor(y * RES_PX); if (py < 0 || py >= Pj.h) return null; const k = Pj.reg[py * Pj.w + Math.min(Pj.w - 1, px)]; return k >= 0 ? { region: k } : null;
   }
   click(x, y) {
     const h = this.hit(x, y); const sel = this.sel;
@@ -149,7 +152,7 @@ export class FrontView {
     const M = surface(b); if (M.proj) return M.proj; const w = Math.ceil(M.W * RES_PX), h = Math.ceil(M.H * 0.866 * RES_PX); const reg = new Int16Array(w * h), el = new Float32Array(w * h); const belt = b === 'belt'; const G2 = M.regions;
     for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
       const x = px / RES_PX, y = py / RES_PX; const wx = x + (fbm(x * 0.32, y * 0.32) - 0.5) * 1.7, wy = y + (fbm(x * 0.32 + 40, y * 0.32 + 40) - 0.5) * 1.7; let best = -1, bd = 1e9;
-      for (const g of G2) { const dx = wx - g.x; const d = dx * dx + (wy - g.y) * (wy - g.y) * 1.3; if (d < bd) { bd = d; best = g.k; } }
+      for (const g of G2) { let dx = Math.abs(wx - g.x); dx = Math.min(dx, M.W - dx); const d = dx * dx + (wy - g.y) * (wy - g.y) * 1.3; if (d < bd) { bd = d; best = g.k; } }
       if (belt && bd > 2.2 + fbm(x * 1.3, y * 1.3) * 2.2) best = -1; const i = py * w + px; reg[i] = best; el[i] = fbm(x * 0.55 + 3, y * 0.55 + 7);
     }
     return (M.proj = { w, h, reg, el });
@@ -235,40 +238,44 @@ export class FrontView {
     ctx.strokeStyle = 'rgba(90,170,230,.07)'; ctx.lineWidth = 1; for (let x = (v.x % 40 + 40) % 40; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); } for (let y = (v.y % 40 + 40) % 40; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
     if (!K?.troops) return;
     const L = this.layer(); const mw = M.W * v.k; const s = v.k / RES_PX; ctx.imageSmoothingEnabled = true;
-    // the projection wraps east–west like a globe
-    { const off = 0; const x = v.x + off; ctx.save(); ctx.shadowColor = 'rgba(80,190,255,.45)'; ctx.shadowBlur = 24; ctx.fillStyle = '#04101c'; ctx.fillRect(x - 6, v.y - 6, L.width * s + 12, L.height * s + 12); ctx.restore(); ctx.globalAlpha = 0.96; ctx.drawImage(L, x, v.y, L.width * s, L.height * s); ctx.globalAlpha = 1;
+    // the surface turns inside its frame like a globe: drag east or west for ever
+    const fr = this.frame(); ctx.save(); ctx.shadowColor = 'rgba(80,190,255,.45)'; ctx.shadowBlur = 24; ctx.fillStyle = '#04101c'; ctx.fillRect(fr.x - 6, fr.y - 6, fr.w + 12, fr.h + 12); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.rect(fr.x, fr.y, fr.w, fr.h); ctx.clip(); const vx0 = v.x; this.plates = [];
+    for (let off = -Math.ceil((v.x - fr.x) / mw) * mw; v.x + off < fr.x + fr.w && off < 8 * mw; off += mw) { if (vx0 + off + mw < fr.x) continue; v.x = vx0 + off;
+      { const x = v.x; ctx.globalAlpha = 0.96; ctx.drawImage(L, x, v.y, L.width * s, L.height * s); ctx.globalAlpha = 1;
       if (this.hover?.region != null && this.hover.region !== this.sel?.region) { ctx.globalAlpha = 0.12; ctx.drawImage(this.mask(b, this.hover.region, '170,230,255'), x, v.y, L.width * s, L.height * s); ctx.globalAlpha = 1; }
       if (this.sel?.region != null && M.regions[this.sel.region]) { ctx.globalAlpha = 0.1 + 0.05 * Math.sin(now / 300); ctx.drawImage(this.mask(b, this.sel.region, '255,236,170'), x, v.y, L.width * s, L.height * s); ctx.globalAlpha = 1; } }
-    { // the table's frame: a glowing edge with latitude and longitude ticks
-      const fw = L.width * s, fh = L.height * s; ctx.strokeStyle = 'rgba(120,210,255,.7)'; ctx.lineWidth = 1.2; ctx.strokeRect(v.x - 6, v.y - 6, fw + 12, fh + 12); ctx.font = '600 10px Rajdhani,"Barlow Condensed",sans-serif'; ctx.fillStyle = 'rgba(150,220,255,.7)'; ctx.textAlign = 'center';
-      for (let lon = -180; lon <= 180; lon += 30) { const x = v.x + (lon + 180) / 360 * fw; ctx.beginPath(); ctx.moveTo(x, v.y - 6); ctx.lineTo(x, v.y - 12); ctx.stroke(); ctx.fillText(`${Math.abs(lon)}°${lon < 0 ? 'W' : lon > 0 ? 'E' : ''}`, x, v.y - 18); }
-      ctx.textAlign = 'left'; for (let lat = -60; lat <= 60; lat += 30) { const y = v.y + (90 - lat) / 180 * fh; ctx.beginPath(); ctx.moveTo(v.x - 6, y); ctx.lineTo(v.x + 2, y); ctx.stroke(); ctx.fillText(`${Math.abs(lat)}°${lat < 0 ? 'S' : lat > 0 ? 'N' : ''}`, v.x + 5, y + 3); } }
+      ctx.strokeStyle = 'rgba(120,210,255,.5)'; ctx.font = '600 10px Rajdhani,"Barlow Condensed",sans-serif'; ctx.fillStyle = 'rgba(150,220,255,.7)'; ctx.textAlign = 'center'; for (let lon = -150; lon <= 180; lon += 30) { const x = v.x + (lon + 180) / 360 * mw; ctx.beginPath(); ctx.moveTo(x, fr.y); ctx.lineTo(x, fr.y + 6); ctx.stroke(); ctx.fillText(`${Math.abs(lon)}°${lon < 0 ? 'W' : lon > 0 && lon < 180 ? 'E' : ''}`, x, fr.y + 15); }
     const sx = (gx, gy) => [v.x + gx * v.k, v.y + gy * v.k];
-    // province names and resources, then colonies
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const big = v.k > 14; const placed = [];
-    const order = [...M.regions].sort((a, c) => (FW.regionSite(G, b, c.k)?.o >= 0) - (FW.regionSite(G, b, a.k)?.o >= 0) || (!!c.res - !!a.res) || c.hexes.length - a.hexes.length);
-    for (const g of order) { const st = FW.regionSite(G, b, g.k); const [x, y] = sx(g.cx, g.cy); if (x < -120 || x > W + 120 || y < -80 || y > H + 80) continue; const held = st && st.o >= 0;
-      const fsz = Math.max(9, Math.min(13, v.k * 0.4)); ctx.font = `600 ${fsz}px Rajdhani,"Barlow Condensed",sans-serif`; const lw = ctx.measureText(g.name.toUpperCase()).width + 8; const ly = y - (held ? 16 : v.k * 0.5); const box = [x - lw / 2, ly - fsz / 2 - 2, x + lw / 2, ly + fsz / 2 + 14]; const clash = placed.some(q => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1]);
-      if (!clash) placed.push(box);
-      if ((big || g.res) && !(held && v.k >= 18) && !clash) { ctx.font = `600 ${Math.max(9, Math.min(13, v.k * 0.4))}px Rajdhani,"Barlow Condensed",sans-serif`; ctx.fillStyle = held ? this.color(st.o) : 'rgba(170,225,250,.75)'; ctx.fillText(g.name.toUpperCase(), x, y - (held ? 16 : v.k * 0.5)); }
-      if (g.res && !held && v.k > 9 && !clash) { ctx.strokeStyle = 'rgba(255,210,120,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 4); ctx.lineTo(x - 4, y); ctx.closePath(); ctx.stroke(); ctx.font = `700 ${Math.max(8, Math.min(11, v.k * 0.3))}px Rajdhani,"Barlow Condensed",sans-serif`; ctx.fillStyle = 'rgba(255,210,120,.8)'; ctx.fillText(({ ice: 'ICE', metal: 'METAL', rare: 'RARE', he3: 'HE-3' })[g.res], x, y + 12); }
-      if (held) this.colony(ctx, st, x, y, v.k, now); }
-    // forces: holo plates with a type code, size and health; dashed routes
-    this.plates = []; const byLoc = new Map();
-    for (const a of K.troops) { if (a.b !== b) continue; const l = byLoc.get(a.loc) || []; l.push(a); byLoc.set(a.loc, l); }
-    for (const [k, list] of byLoc) list.forEach((a, i) => {
-      const g = M.regions[k]; const off = Math.min(60, v.k * 1.4); let [x, y] = sx(g.cx, g.cy); x += (i - (list.length - 1) / 2) * 38; y -= off;
-      if (a.path.length) { const nx = M.regions[a.path[0]]; const [px, py] = sx(nx.cx, nx.cy); x += (px - x) * a.prog * 0.8; y += (py - off - y) * a.prog * 0.8;
-        ctx.save(); ctx.setLineDash([5, 5]); ctx.lineDashOffset = -now / 50; ctx.strokeStyle = a.o === this.P ? 'rgba(255,230,150,.85)' : 'rgba(255,110,90,.7)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x, y); for (const p of a.path) { const [qx, qy] = sx(M.regions[p].cx, M.regions[p].cy); ctx.lineTo(qx, qy - off); } ctx.stroke(); ctx.restore(); }
-      const top = this.mainType(a); const txt = `${FW.FUNITS[top].short} ${a.u.length}`; ctx.font = '700 12px Rajdhani,"Barlow Condensed",sans-serif'; const w = ctx.measureText(txt).width + 16, h = 18;
-      const sel = this.sel?.force === a.id; const fight = this.fighting(a); const col = this.color(a.o);
-      ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = sel ? 14 : 6; ctx.fillStyle = 'rgba(4,14,26,.88)'; ctx.beginPath(); ctx.moveTo(x - w / 2 + 5, y - h / 2); ctx.lineTo(x + w / 2, y - h / 2); ctx.lineTo(x + w / 2, y + h / 2 - 5); ctx.lineTo(x + w / 2 - 5, y + h / 2); ctx.lineTo(x - w / 2, y + h / 2); ctx.lineTo(x - w / 2, y - h / 2 + 5); ctx.closePath(); ctx.fill(); ctx.strokeStyle = sel ? '#fff3c4' : fight ? '#ff5a46' : col; ctx.lineWidth = sel ? 2 : 1.4; ctx.stroke(); ctx.restore();
-      ctx.fillStyle = col; ctx.fillRect(x - w / 2 + 3, y - h / 2 + 3, 3, h - 6);
-      const hp = a.u.reduce((t, u) => t + u.hp / FW.FUNITS[u.t].hp, 0) / a.u.length; ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(x - w / 2 + 8, y + h / 2 - 3, w - 12, 2); ctx.fillStyle = hp > 0.6 ? '#7fe3a0' : hp > 0.3 ? '#ffc65a' : '#ff6a50'; ctx.fillRect(x - w / 2 + 8, y + h / 2 - 3, (w - 12) * hp, 2);
-      ctx.fillStyle = '#dff6ff'; ctx.fillText(txt, x + 3, y - 1); ctx.strokeStyle = 'rgba(160,230,255,.4)'; ctx.beginPath(); ctx.moveTo(x, y + h / 2); ctx.lineTo(x, y + off - 4); ctx.stroke();
-      if (fight && Math.floor(now / 300) % 2) { ctx.fillStyle = '#ff7a5c'; ctx.beginPath(); ctx.arc(x + w / 2, y - h / 2, 3, 0, 7); ctx.fill(); }
-      this.plates.push({ id: a.id, k: a.loc, x, y, w, h });
-    });
+      // province names and resources, then colonies
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const big = v.k > 14; const placed = [];
+      const order = [...M.regions].sort((a, c) => (FW.regionSite(G, b, c.k)?.o >= 0) - (FW.regionSite(G, b, a.k)?.o >= 0) || (!!c.res - !!a.res) || c.hexes.length - a.hexes.length);
+      for (const g of order) { const st = FW.regionSite(G, b, g.k); const [x, y] = sx(g.cx, g.cy); if (x < -120 || x > W + 120 || y < -80 || y > H + 80) continue; const held = st && st.o >= 0;
+        const fsz = Math.max(9, Math.min(13, v.k * 0.4)); ctx.font = `600 ${fsz}px Rajdhani,"Barlow Condensed",sans-serif`; const lw = ctx.measureText(g.name.toUpperCase()).width + 8; const ly = y - (held ? 16 : v.k * 0.5); const box = [x - lw / 2, ly - fsz / 2 - 2, x + lw / 2, ly + fsz / 2 + 14]; const clash = placed.some(q => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1]);
+        if (!clash) placed.push(box);
+        if ((big || g.res) && !(held && v.k >= 18) && !clash) { ctx.font = `600 ${Math.max(9, Math.min(13, v.k * 0.4))}px Rajdhani,"Barlow Condensed",sans-serif`; ctx.fillStyle = held ? this.color(st.o) : 'rgba(170,225,250,.75)'; ctx.fillText(g.name.toUpperCase(), x, y - (held ? 16 : v.k * 0.5)); }
+        if (g.res && !held && v.k > 9 && !clash) { ctx.strokeStyle = 'rgba(255,210,120,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 4); ctx.lineTo(x - 4, y); ctx.closePath(); ctx.stroke(); ctx.font = `700 ${Math.max(8, Math.min(11, v.k * 0.3))}px Rajdhani,"Barlow Condensed",sans-serif`; ctx.fillStyle = 'rgba(255,210,120,.8)'; ctx.fillText(({ ice: 'ICE', metal: 'METAL', rare: 'RARE', he3: 'HE-3' })[g.res], x, y + 12); }
+        if (held) this.colony(ctx, st, x, y, v.k, now); }
+      // forces: holo plates with a type code, size and health; dashed routes
+      const byLoc = new Map();
+      for (const a of K.troops) { if (a.b !== b) continue; const l = byLoc.get(a.loc) || []; l.push(a); byLoc.set(a.loc, l); }
+      for (const [k, list] of byLoc) list.forEach((a, i) => {
+        const g = M.regions[k]; const off = Math.min(60, v.k * 1.4); let [x, y] = sx(g.cx, g.cy); x += (i - (list.length - 1) / 2) * 38; y -= off;
+        if (a.path.length) { const nx = M.regions[a.path[0]]; const [px, py] = sx(nx.cx, nx.cy); x += (px - x) * a.prog * 0.8; y += (py - off - y) * a.prog * 0.8;
+          ctx.save(); ctx.setLineDash([5, 5]); ctx.lineDashOffset = -now / 50; ctx.strokeStyle = a.o === this.P ? 'rgba(255,230,150,.85)' : 'rgba(255,110,90,.7)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x, y); for (const p of a.path) { const [qx, qy] = sx(M.regions[p].cx, M.regions[p].cy); ctx.lineTo(qx, qy - off); } ctx.stroke(); ctx.restore(); }
+        const top = this.mainType(a); const txt = `${FW.FUNITS[top].short} ${a.u.length}`; ctx.font = '700 12px Rajdhani,"Barlow Condensed",sans-serif'; const w = ctx.measureText(txt).width + 16, h = 18;
+        const sel = this.sel?.force === a.id; const fight = this.fighting(a); const col = this.color(a.o);
+        ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = sel ? 14 : 6; ctx.fillStyle = 'rgba(4,14,26,.88)'; ctx.beginPath(); ctx.moveTo(x - w / 2 + 5, y - h / 2); ctx.lineTo(x + w / 2, y - h / 2); ctx.lineTo(x + w / 2, y + h / 2 - 5); ctx.lineTo(x + w / 2 - 5, y + h / 2); ctx.lineTo(x - w / 2, y + h / 2); ctx.lineTo(x - w / 2, y - h / 2 + 5); ctx.closePath(); ctx.fill(); ctx.strokeStyle = sel ? '#fff3c4' : fight ? '#ff5a46' : col; ctx.lineWidth = sel ? 2 : 1.4; ctx.stroke(); ctx.restore();
+        ctx.fillStyle = col; ctx.fillRect(x - w / 2 + 3, y - h / 2 + 3, 3, h - 6);
+        const hp = a.u.reduce((t, u) => t + u.hp / FW.FUNITS[u.t].hp, 0) / a.u.length; ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(x - w / 2 + 8, y + h / 2 - 3, w - 12, 2); ctx.fillStyle = hp > 0.6 ? '#7fe3a0' : hp > 0.3 ? '#ffc65a' : '#ff6a50'; ctx.fillRect(x - w / 2 + 8, y + h / 2 - 3, (w - 12) * hp, 2);
+        ctx.fillStyle = '#dff6ff'; ctx.fillText(txt, x + 3, y - 1); ctx.strokeStyle = 'rgba(160,230,255,.4)'; ctx.beginPath(); ctx.moveTo(x, y + h / 2); ctx.lineTo(x, y + off - 4); ctx.stroke();
+        if (fight && Math.floor(now / 300) % 2) { ctx.fillStyle = '#ff7a5c'; ctx.beginPath(); ctx.arc(x + w / 2, y - h / 2, 3, 0, 7); ctx.fill(); }
+        this.plates.push({ id: a.id, k: a.loc, x, y, w, h });
+      });
+      }
+    v.x = vx0; ctx.restore();
+    { const fh = L.height * s; ctx.strokeStyle = 'rgba(120,210,255,.7)'; ctx.lineWidth = 1.2; ctx.strokeRect(fr.x - 6, fr.y - 6, fr.w + 12, fr.h + 12); ctx.font = '600 10px Rajdhani,"Barlow Condensed",sans-serif'; ctx.fillStyle = 'rgba(150,220,255,.7)'; ctx.textAlign = 'left';
+      for (let lat = -60; lat <= 60; lat += 30) { const y = v.y + (90 - lat) / 180 * fh; if (y < fr.y || y > fr.y + fr.h) continue; ctx.beginPath(); ctx.moveTo(fr.x - 6, y); ctx.lineTo(fr.x + 2, y); ctx.stroke(); ctx.fillText(`${Math.abs(lat)}°${lat < 0 ? 'S' : lat > 0 ? 'N' : ''}`, fr.x + 5, y + 3); } }
     const name = BODIES[b]?.dyn ? `${BODIES[b].name.toUpperCase()}${BODIES[b].star ? ' · ' + EG.STARS[BODIES[b].star].name.toUpperCase() : ''}` : (BODY_NAME[b] || b).toUpperCase();
     this.hud(ctx, W, H, this.warRoom(), `TACTICAL DISPLAY · SURFACE PROJECTION · ${name}`);
   }
