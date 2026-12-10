@@ -32,11 +32,17 @@ export const CHAPTERS = [
       '<b>Keys:</b> arrow keys turn the globe, Escape closes panels and cancels moves, M mutes the sound.'])}
     <p>New to the game? The guided tour (button above) walks you through your first few minutes.</p>` },
   { id: 'time', title: 'Time', body: () => `
-    <p>Game time is locked to the real clock: the game date is today's real date and the hour is US Eastern time. A game hour lasts a real hour. Time can't be sped up or paused, and the world keeps running while you are away. When you come back, the game replays the time you missed and gives you a briefing.</p>
-    ${ul(['<b>Armies are five times faster than real life.</b> Marching, sailing and flying, battles, and taking ground all run at five times the real pace, so a march that would take 5 days takes 1, and wars still move.',
-      'Everything else (income, research, building, diplomacy, elections) runs at the real pace: a game day is a real day.',
+    <p>The calendar is the real clock: the date shown is today's and the time is US Eastern time. Time can't be sped up or paused, and the world keeps running while you are away. When you come back, the game replays the time you missed and gives you a briefing.</p>
+    ${ul(['<b>A game day passes every 5 real hours.</b> Income, research, building, diplomacy and politics run on game days, so “per day” in the top bar means per 5 real hours. Build and research times are in game days.',
+      '<b>Armies are five times faster than real life.</b> Marching, sailing and flying, battles, and taking ground run at five times the real pace: a march that would take 5 days takes 1.',
       'Seasons follow the real calendar. Historical scenarios keep their year but use today\'s date.',
-      'An incoming nuclear alarm does not stop time: decide before the deadline.'])}` },
+      'Time-critical threats (a possible missile launch, a war about to start) go to your security commander if you are away or don\'t answer in time: it takes the cautious holding action and leaves the real decision to you. See Military → Security commander.'])}` },
+  { id: 'security', title: 'Security commander and creative mode', body: () => `
+    <p>Some threats come with a deadline. An <b>early-warning alarm</b> gives you about 25 real minutes (2 game hours) to retaliate or stand down. An <b>ultimatum</b> from a far stronger, hostile neighbour gives you 5 real hours (one game day) to pay or refuse; refusing may mean war.</p>
+    ${ul(['If you don\'t answer in time, your <b>security commander</b> (Military tab, on by default) takes the cautious holding action so the decision waits for you: it holds fire on an alarm and never launches on warning, and it opens talks to buy another game day on an ultimatum, up to 4 times (each costs a little goodwill).',
+      'When the other side will wait no longer, the commander follows your standing order: pay if the sum is under 10% of the treasury, or always refuse.',
+      'Open threats show in Military → Security commander and in the Diplomacy inbox, with the real time left. Coming back after time away, a notice points to any still waiting.',
+      '<b>Creative mode</b> (new game → Mode): your treasury, troops, steel, oil, uranium, research points and munitions never run out, and building and training are instant (switch that off in the Menu). Achievements are off in creative worlds.'])}` },
   { id: 'economy', title: 'Economy and resources', body: () => `
     <p>Your resources are money ($ billions), troops (manpower), steel, oil, uranium and research points (RP). The top bar shows each one and its daily change.</p>
     ${ul(['<b>Income</b> comes from your provinces\' GDP, raised by Industry and stability and cut by war, blockades, sanctions, occupation, pandemics and crises.',
@@ -72,6 +78,8 @@ export const CHAPTERS = [
       '<b>Engineering:</b> engineers build roads, tunnels, bridges and railways on borders. What they build stays on the map for whoever holds the ground. Heavy-lift operations (cranes, ropeways, helicopters) can haul vehicles over roadless ground: multi-day operations in stages, exposed to attack.',
       '<b>Rivers:</b> bridges let you cross freely. They can be blown up by your own troops or from the air. A major river with no bridge needs a Bridging Unit (pontoon bridges) for vehicles; foot troops go over in boats.',
       '<b>Seasons</b> follow the calendar and the latitude: winter snows close high passes, spring thaw and autumn rain bring mud, monsoons stop vehicles, and cold hurts troops without the right gear.',
+      '<b>Munitions</b> (top bar) are a national stock of shells, missiles and rounds. Battles use them up, artillery fastest; your arms industry refills the stock to a reserve from steel and money (at war, short of steel, it buys abroad at a high price). With none left, every army fires at half strength.',
+      '<b>Fuel:</b> vehicles, aircraft and ships burn oil while they move, on top of their daily upkeep. Without oil at home, armies beyond your borders run short of supply.',
       '<b>Supply</b> comes from your own and allied land and is hauled forward through provinces you hold, over the real terrain. Below 50% supply an army fights weaker, slows, loses strength every day and cannot heal. Forward supply depots help. Overseas armies are supplied by sea unless an enemy fleet blockades the route. The Supply map mode shows your supply.'])}` },
   { id: 'sea-air', title: 'Navies, air power and missiles', body: () => `
     <p><b>Seas</b> are a grid of about 3,500 named sea zones. Fleets sail zone to zone and hold them. Armies cross on transports and can't fight at sea. Straits and canals (Bosporus, Suez, Panama, Hormuz…) are natural choke points. An enemy warship off your port blockades it and cuts your sea trade. Submarines are hidden, and carriers launch air strikes along coasts.</p>

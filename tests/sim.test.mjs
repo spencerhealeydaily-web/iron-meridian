@@ -400,7 +400,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const ny = pv('New York'), bz = pv('Bretagne');
   const crossing = sim.findPath(G, { o: usa, loc: ny.id, u: [{ t: 'infantry', hp: 10 }], path: [] }, bz.id);
   const zones = crossing ? crossing.filter(p => p >= W.P).length : 0; const days = crossing ? sim.pathDays(G, { o: usa, loc: ny.id, u: [{ t: 'infantry', hp: 10 }], path: [] }, crossing) : 0;
-  check(zones >= 8 && days > 8 / 5 && days < 30 / 5, /* armies sail five times faster than real life */ `New York to Brittany by sea: ${zones} sea zones, ${days.toFixed(1)} days`);
+  check(zones >= 8 && days > 8 / 1.05 && days < 30 / 1.05, /* game days: armies are PACE (25/24) faster than the base speeds */ `New York to Brittany by sea: ${zones} sea zones, ${days.toFixed(1)} days`);
   // a fleet sails out and holds a sea zone
   revive(P);
   const coast = W.coreProvs[P].find(id => W.provinces[id].coast && W.edges[id].some(e => e.to >= W.P));
@@ -1617,6 +1617,33 @@ if (pn.warheads) {
   const P0 = S.player; S.player = B; const SIM = await import('../game/js/sim.js'); if (!G.allied(A, B)) SIM.addTreaty(G, A, B, 'alliance'); for (const s of K.sites.filter(s => s.b === 'luna' && s.o === -1).slice(0, 3)) Object.assign(s, { o: A, lvl: 1, pop: 1, bl: {} });
   S.offers = []; G.rnd = () => 0.001; SW.aiStarWar(G, A); G.rnd = rnd; S.player = P0; check((S.offers || []).some(o => o.type === 'jointcol' && o.from === A), 'an ally invites us into a joint colony');
   nA.techs = tA; nB.techs = tB; nC.techs = tC; S.offers = [];
+}
+// creative mode: unlimited resources, instant building, no achievements
+{
+  const S2 = createGame(W, 'FRA', 99, { creative: true }); const G2 = makeG(W, S2); const P2 = S2.player; const n2 = S2.nations[P2];
+  advance(G2, 1); check(S2.scn.creative && n2.money >= 1e5 && n2.steel >= 1e6 && n2.rp >= 1e6 && n2.ammo >= 1e6, 'creative: the stocks are full');
+  const { getB } = await import('../game/js/state.js'); const p2 = W.provinces.find(p => S2.prov.o[p.id] === P2 && getB(S2, p.id, 'hospital') < 3 && !S2.prov.q[p.id].length).id; const lv = getB(S2, p2, 'hospital');
+  const rb = build(G2, P2, p2, 'hospital'); advance(G2, 1);
+  check(getB(S2, p2, 'hospital') === lv + 1 && !S2.prov.q[p2].length, `creative: building is instant (${JSON.stringify(rb).slice(0, 60)})`);
+  n2.money = 0; advance(G2, 1); check(n2.money >= 1e5, 'creative: the treasury refills');
+}
+// security commander: timed threats are held, not decided
+{
+  const SEC = await import('../game/js/security.js'); const SIM = await import('../game/js/sim.js'); const nu = await import('../game/js/nuclear.js');
+  const foe = S.nations.findIndex((n, i) => n.alive && i !== P && !atWar(G, i, P)); const ctx = SIM.secCtx(G);
+  const sec = SEC.secOf(G); sec.on = true; sec.fallback = 'refuse'; S.ult = []; sec.log = []; const fn = nm(G, foe);
+  const u = SEC.issueUltimatum(G, foe, 1, ctx); check(u && S.ult.length === 1 && u.due === S.t + 24, 'an ultimatum gives the player one game day');
+  for (let k = 0; k < 24 * (SEC.MAX_TALKS + 1) + 2 && S.ult.some(x => x.id === u.id); k++) advance(G, 1);
+  const mine = sec.log.filter(l => l.msg.includes(fn)); S.ult = [];
+  check(mine.filter(l => /bought one more game day/.test(l.msg)).length === SEC.MAX_TALKS && mine.some(l => /patience ran out/.test(l.msg)), `the commander postponed ${SEC.MAX_TALKS} times, then followed the standing order`);
+  const u2 = SEC.issueUltimatum(G, foe, 0.5, ctx); const m0 = S.nations[P].money; const r2 = SEC.answerUltimatum(G, u2.id, 'pay', ctx);
+  check(r2.ok && !S.ult.length && S.nations[P].money < m0, 'paying ends an ultimatum');
+  // an alarm under launch on warning: the commander holds fire
+  const me = S.nations[P]; const d0 = me.doc; me.doc = 'low'; const w0 = me.warheads; me.warheads = Math.max(2, w0 || 0); const mis0 = S.missiles.length;
+  S.alarm = { from: foe, t: S.t, n: 3, sats: false, due: S.t + 2 }; advance(G, 3);
+  check(S.alarm?.held && S.missiles.length === mis0, 'the commander holds fire on an unanswered early-warning alarm');
+  advance(G, 24); check(!S.alarm && S.missiles.length === mis0, 'with no attack, the held alarm stands down without a launch');
+  me.doc = d0; me.warheads = w0; sec.log = [];
 }
 const json = JSON.stringify(S); console.log('save json size', (json.length / 1024).toFixed(0), 'KB');
 console.log(fails ? `${fails} FAILURES` : 'ALL OK'); process.exit(fails ? 1 : 0);

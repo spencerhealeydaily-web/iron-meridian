@@ -32,7 +32,7 @@ async def main():
             await pg.click('#tour [data-tour=next]'); await pg.wait_for_timeout(250)
         gone = await pg.evaluate("() => !document.querySelector('#tour') && localStorage.getItem('im-tour') === 'done'")
         sp = await pg.evaluate("() => document.querySelector('#speed') === null && !!document.querySelector('#rtclock')")
-        cal = await pg.evaluate("async () => { const {G} = window.__im; const st = await import('./js/state.js'); const q = st.etParts(); const d = new Date(G.S.start + G.S.t * 3600000); return d.getUTCMonth() === q.mo && d.getUTCDate() === q.d && d.getUTCHours() === q.h && Math.abs(st.realTarget(G.S) - G.S.t) <= 1; }")
+        cal = await pg.evaluate("async () => { const {G} = window.__im; const st = await import('./js/state.js'); const q = st.etParts(); const d = new Date(st.calMs(G.S.t)); return d.getUTCMonth() === q.mo && d.getUTCDate() === q.d && Math.abs(st.realTarget(G.S) - G.S.t) <= 1 && G.S.rate === st.RATE; }")
         await pg.wait_for_timeout(800); date = await pg.evaluate("() => document.querySelector('#date').textContent")
         print('chapters', len(chapters), chapters[:4]); print('search pontoon ->', found); print('unit table rows', units)
         print('tour steps', len(steps), steps[:5], '... | closed', gone); print('no speed buttons', sp, '| locked to the real ET clock', cal, date)

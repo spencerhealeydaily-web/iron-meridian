@@ -821,13 +821,15 @@ War. This is an original treatment of that style: no assets or layouts are copie
 ## The real clock (v0.84; replaces the speed buttons)
 
 - Game time is locked to real US Eastern time. `S.rt0` is the real moment of game hour 0; the loop ticks until
-  `S.t = floor((now - S.rt0) / 1 h)`, at most 40 ticks a frame, and `map.frac` is the fraction of the current hour.
+  `S.t = floor((now - S.rt0) · RATE / 1 h)`, at most 40 ticks a frame, and `map.frac` is the fraction of the current hour.
 - The calendar shows the real ET date and hour: `alignClock` sets `S.start` from `Intl` (America/New_York), so it also
   follows daylight saving. `S.yoff` keeps a scenario's year (1936 stays 1936, with today's month and day).
 - New worlds start at the current real hour (after one settling day); saves from before v0.84 are tied to the clock
   on load. Time away is replayed up to 400 days; anything older is skipped.
-- `PACE = 5` (data.js) multiplies army speeds (land, sea, air; Frontier troops), battle damage and the occupation
-  rate. Everything else runs at the real pace.
+- v0.85: the simulation runs `RATE` = 4.8 game hours per real hour (a game day every 5 real hours); `S.rt0`/`S.rate`
+  anchor it, and `calMs(t)` maps a game hour to its real moment and Eastern date for display, seasons and the
+  chronicle. `PACE = 25/24` (data.js) on army speeds, battle damage and occupation keeps armies at 5x the real pace.
+- Security commander (security.js): see the Handbook chapter. Munitions: `AMMO` in data.js; fuel on the move: `FUEL`.
 - Automated test browsers may set `S.speed > 1` to fast-forward (navigator.webdriver only).
 
 ## Handbook and guided tour

@@ -63,7 +63,8 @@ export function resolveAlarm(G, choice, ctx) {
   if (choice === 'fire') { const r = ctx.fire(A.from); addNews(S, { kind: 'nuclear', a: S.player, b: A.from, head: `${nm(G, S.player)} fires on a false alarm`, text: `Responding to an early-warning report that turned out to be false, ${nm(G, S.player)} launched nuclear missiles at ${nm(G, A.from)}.` }); return { ok: true, msg: 'Missiles away. There was no attack: it was a false alarm.', r }; }
   addLog(S, 'nuke', `It was a false alarm: no missiles were coming from ${nm(G, A.from)}. Forces stood down.`); return { ok: true, msg: 'Stood down. It was a false alarm.' };
 }
-export function alarmTick(G, ctx) { const A = G.S.alarm; if (A && G.S.t >= A.due) { if (doctrineOf(G, G.S.player) === 'low') { addLog(G.S, 'nuke', 'Launch on warning: with no order to stand down, your forces fired.'); resolveAlarm(G, 'fire', ctx); } else resolveAlarm(G, 'wait', ctx); } }
+export function alarmTick(G, ctx) { const A = G.S.alarm; if (A && G.S.t >= A.due) { if (doctrineOf(G, G.S.player) === 'low' && !A.held) { // the security commander's hold overrides launch on warning
+     addLog(G.S, 'nuke', 'Launch on warning: with no order to stand down, your forces fired.'); resolveAlarm(G, 'fire', ctx); } else resolveAlarm(G, 'wait', ctx); } }
 
 // ---------- second-strike survivability ----------
 // Warheads are based at sea (missile submarines on patrol), on road-mobile launchers, in silos, or stored.
