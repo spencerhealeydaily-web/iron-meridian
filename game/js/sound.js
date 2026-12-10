@@ -19,7 +19,7 @@ function ctx() {
 
 export const sound = {
   get on() { return st.on; }, get vol() { return st.vol; },
-  setOn(v) { st.on = !!v; save(); if (st.on) { ctx(); ac?.resume?.(); sfx('click'); } },
+  setOn(v) { st.on = !!v; save(); if (st.on) { ctx(); ac?.resume?.(); sfx('click'); } ambience.sync(); },
   setVol(v) { st.vol = Math.max(0, Math.min(1, v)); save(); if (master) master.gain.value = st.vol * 0.5; },
 };
 
@@ -61,3 +61,28 @@ export function sfx(name) {
   if (!ctx()) return; if (ac.state === 'suspended') ac.resume?.();
   try { FX[name](ac.currentTime + 0.01); } catch (e) { console.warn('sfx', name, e); }
 }
+
+// ---- War-room ambience: a slow, quiet generated pad (minor chords through a soft filter, changing every ~9 s).
+// Plays while sound is on and ambience is on (Menu). No audio files.
+let amb = null;
+const CHORDS = [[110, 130.81, 164.81], [98, 123.47, 146.83], [87.31, 110, 130.81], [82.41, 98, 123.47]]; // Am, G, F, Em (low)
+export const ambience = {
+  get on() { return st.amb !== false; },
+  set(v) { st.amb = !!v; save(); this.sync(); },
+  sync() {
+    const want = st.on && st.amb !== false;
+    if (want && !amb && ctx()) {
+      const g = ac.createGain(); g.gain.value = 0.0001; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 520; f.Q.value = 0.6;
+      const lfo = ac.createOscillator(); const lg = ac.createGain(); lfo.frequency.value = 0.05; lg.gain.value = 180; lfo.connect(lg).connect(f.frequency); lfo.start();
+      f.connect(g).connect(master);
+      const osc = []; for (let i = 0; i < 6; i++) { const o = ac.createOscillator(); o.type = i % 2 ? 'triangle' : 'sine'; o.detune.value = (i % 2 ? 7 : -7); const og = ac.createGain(); og.gain.value = 0.16; o.connect(og).connect(f); o.start(); osc.push(o); }
+      let k = 0; const step = () => { const c = CHORDS[k++ % CHORDS.length]; const t = ac.currentTime; osc.forEach((o, i) => o.frequency.setTargetAtTime(c[i % 3] * (i >= 3 ? 2 : 1), t, 2.5)); };
+      step(); const timer = setInterval(step, 9000);
+      g.gain.setTargetAtTime(0.09, ac.currentTime, 3);
+      amb = { g, osc, lfo, timer };
+    } else if (!want && amb) {
+      const a = amb; amb = null; clearInterval(a.timer); a.g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.6);
+      setTimeout(() => { for (const o of a.osc) try { o.stop(); } catch { } try { a.lfo.stop(); } catch { } }, 2500);
+    }
+  },
+};

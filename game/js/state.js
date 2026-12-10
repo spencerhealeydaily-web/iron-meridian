@@ -2,6 +2,7 @@
 import { edgeRule } from './terrain.js';
 import { applyScenario, scenarioLabel } from './scenario.js';
 import { startingForces, deployWeights, allocate } from './forces.js';
+import { applyFair } from './balance.js';
 import { VERSION, UNITS, MIL_PCT, PPP, TECH_TIER, TECH_EXTRA, TECH_TERRAIN, TECH_BY_ID, NUKES, NATO, CSTO, EU, EXTRA_ALLIANCES, EXTRA_TRADE, TENSIONS, BLD_ORDER, PERSONA } from './data.js';
 
 export let START_DATE = Date.UTC(2026, 11, 3); // game day 0 = 3 Dec of the scenario's start year (2026 by default)
@@ -13,6 +14,10 @@ export function setStart(ms) { START_DATE = ms || Date.UTC(2026, 11, 3); }
 // S.rate the rate it was set with, S.yoff the year shift of a scenario.
 export const HOUR = 3600000;
 export const RATE = 24 / 5;
+// Session pace (new game → Pace): a game day every 5 real minutes while you play; the world pauses when you leave
+// and its calendar starts at the real date and time the world was made.
+export const SESSION_RATE = 24 * 12;
+export const rateOf = S => S?.scn?.pace === 'session' ? SESSION_RATE : RATE;
 const etFmt = typeof Intl !== 'undefined' ? new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }) : null;
 export function etParts(ms = Date.now()) {
   const p = {}; for (const x of etFmt.formatToParts(new Date(ms))) p[x.type] = +x.value;
@@ -23,14 +28,17 @@ export const hourFrac = (S, ms = Date.now()) => (ms - S.rt0) * (S.rate || 1) / H
 // tie a world to the real clock: new worlds, saves from before the lock, and saves made at another rate
 export function lockClock(S, ms = Date.now()) {
   if (S.rt0 == null) S.yoff ??= (S.scn?.year || 2026) - etParts(ms).y;
-  if (S.rt0 == null || S.rate !== RATE) { S.rate = RATE; S.rt0 = ms - S.t * HOUR / RATE; }
+  const rate = rateOf(S);
+  if (rate === SESSION_RATE) { S.cal0 ??= nowCal(S, ms) - S.t * HOUR; S.rate = rate; S.rt0 = ms - S.t * HOUR / rate; } // a session world: no time passed while away
+  else if (S.rt0 == null || S.rate !== rate) { S.rate = rate; S.rt0 = ms - S.t * HOUR / rate; }
   setCal(S);
 }
 // the calendar of the open world: game hour t -> a time whose UTC fields read as the Eastern date and hour
 let CAL = null; const calCache = new Map();
-export function setCal(S) { CAL = S && S.rt0 != null ? { rt0: S.rt0, rate: S.rate || 1, yoff: S.yoff || 0 } : null; calCache.clear(); }
+export function setCal(S) { CAL = S && S.rt0 != null ? { rt0: S.rt0, rate: S.rate || 1, yoff: S.yoff || 0, cal0: S.scn?.pace === 'session' ? S.cal0 : null } : null; calCache.clear(); }
 export function calMs(t) {
   if (!CAL || !etFmt) return START_DATE + t * HOUR; // no clock (tests, tools): the scenario's own calendar
+  if (CAL.cal0 != null) return CAL.cal0 + t * HOUR; // a session world: its own calendar, from the real date it began
   const k = Math.floor(t); let v = calCache.get(k); if (v != null) return v;
   const q = etParts(CAL.rt0 + k * HOUR / CAL.rate); v = Date.UTC(q.y + CAL.yoff, q.mo, q.d, q.h, q.mi);
   if (calCache.size > 5000) calCache.clear(); calCache.set(k, v); return v;
@@ -193,6 +201,7 @@ export function createGame(W, playerCode, seed = Date.now() % 1e9, scn = null) {
   for (const a of NATO.map(ix)) for (const b of CSTO.map(ix)) if (a != null && b != null && S.op[a * N + b] > -30) setOp(a, b, -30);
 
   applyScenario(W, S, scn, rnd); setStart(S.start);
+  if (S.scn.fair) applyFair(W, S); // fair balance: pull every nation toward a mid-sized power (balance.js)
   S.lastReal = Date.now();
   addLog(S, 'start', `Game begins on ${fmtDate(0)}. You lead ${W.countries[playerCode].name}.${S.scn.year !== 2026 || S.scn.tension !== 'normal' ? ` Scenario: ${scenarioLabel(S.scn)}.` : ''}`);
   return S;

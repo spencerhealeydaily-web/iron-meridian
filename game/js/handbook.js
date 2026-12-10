@@ -37,6 +37,18 @@ export const CHAPTERS = [
       '<b>Armies are five times faster than real life.</b> Marching, sailing and flying, battles, and taking ground run at five times the real pace: a march that would take 5 days takes 1.',
       'Seasons follow the real calendar. Historical scenarios keep their year but use today\'s date.',
       'Time-critical threats (a possible missile launch, a war about to start) go to your security commander if you are away or don\'t answer in time: it takes the cautious holding action and leaves the real decision to you. See Military → Security commander.'])}` },
+  { id: 'modes', title: 'Play modes: pace, balance, challenges', body: () => `
+    <p>Three choices on the New world screen decide how a world plays.</p>
+    ${ul(['<b>Pace: Live</b> runs on the real clock, day and night, whether you are there or not (a game day every 5 real hours). <b>Pace: Session</b> is for sitting down to play: a game day every 5 real minutes while you play, and the world pauses when you leave. Its calendar starts at the real date and time the world began.',
+      '<b>Balance: Fair</b> pulls every nation toward a typical mid-sized power: small nations get more income, stocks and forces, giants get less, and the order of nations is kept. Ireland, say, starts level with Germany and Britain.',
+      '<b>Challenges</b> are short scenarios with a goal and a deadline, made for a session: Hold the Strait (Taiwan), The 38th Parallel (South Korea), Baltic Shield (Lithuania), Unify the Balkans (Serbia), Liberate Kuwait (USA), Celtic Tiger (Ireland).'])}
+    <p><b>Operations</b> (World → Operations) is the board for a session:</p>
+    ${ul(['<b>Missions:</b> up to 3 at once, offered fresh every game day from your situation: take or hold a province, industrialize a city, raise formations, finish research, win over a nation. Each pays days of income, research points, and experience for a general.',
+      '<b>Decisions:</b> a small matter comes up every few minutes in a session (every couple of hours live), shown in a card on the map. If you leave it, the cautious last choice is taken.',
+      '<b>Covert missions:</b> steal technology, sabotage industry or stir unrest. Each plays out in three phases (infiltrate, act, get out); any can fail, and getting caught on the way out costs relations.',
+      '<b>Battles:</b> while your troops fight, a panel lists your battles with up to 3 orders each: artillery barrage, commit reserves, air support, fighting retreat.',
+      '<b>Generals:</b> every army has a named general who gains experience in battle and from missions, rising from Brigadier to Field Marshal; each rank adds 5% firepower.',
+      '<b>Sessions:</b> the Operations tab counts this session (days, ground, battles, missions); End session (or coming back after a break) shows a recap and a goal for next time. Menu → War-room ambience plays quiet music while sound is on.'])}` },
   { id: 'security', title: 'Security commander and creative mode', body: () => `
     <p>Some threats come with a deadline. An <b>early-warning alarm</b> gives you about 25 real minutes (2 game hours) to retaliate or stand down. An <b>ultimatum</b> from a far stronger, hostile neighbour gives you 5 real hours (one game day) to pay or refuse; refusing may mean war.</p>
     ${ul(['If you don\'t answer in time, your <b>security commander</b> (Military tab, on by default) takes the cautious holding action so the decision waits for you: it holds fire on an alarm and never launches on warning, and it opens talks to buy another game day on an ultimatum, up to 4 times (each costs a little goodwill).',

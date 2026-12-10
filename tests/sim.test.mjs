@@ -1618,6 +1618,27 @@ if (pn.warheads) {
   S.offers = []; G.rnd = () => 0.001; SW.aiStarWar(G, A); G.rnd = rnd; S.player = P0; check((S.offers || []).some(o => o.type === 'jointcol' && o.from === A), 'an ally invites us into a joint colony');
   nA.techs = tA; nB.techs = tB; nC.techs = tC; S.offers = [];
 }
+// v0.86: fair balance, session pace, missions, covert ops, decision cards, battle orders, generals, challenges
+{
+  const st = await import('../game/js/state.js'); const MIS = await import('../game/js/missions.js'); const CARDS = await import('../game/js/cards.js'); const CMD = await import('../game/js/command.js'); const CH = await import('../game/js/challenges.js');
+  const F = createGame(W, 'IRL', 5, { fair: true }); const fi = F.nations[W.cidx.IRL].fair, fu = F.nations[W.cidx.USA].fair;
+  check(fi > 1 && fu < 0.5 && F.scn.fair, `fair balance lifts Ireland (x${fi}) and trims the USA (x${fu})`);
+  const SS = createGame(W, 'TWN', 6, { pace: 'session', challenge: 'taiwan' }); st.lockClock(SS, 1e12); check(SS.rate === st.SESSION_RATE && SS.cal0 != null, 'session pace: a game day every 5 real minutes, own calendar');
+  st.lockClock(SS, 1e12 + 3600000 * 5); check(st.realTarget(SS, 1e12 + 3600000 * 5) === SS.t, 'session pace: time away does not pass (re-anchored on return)');
+  st.setCal(null);
+  const GS = makeG(W, SS); CH.startChallenge(GS); check(SS.chal?.id === 'taiwan' && atWar(GS, W.cidx.CHN, W.cidx.TWN), 'the Taiwan challenge starts the war');
+  advance(GS, 24); check(CH.chalProgress(GS).text.includes('of 30'), 'challenge progress reads: ' + CH.chalProgress(GS).text);
+  const o = MIS.opsOf(GS); MIS.refreshOffers(GS); check(o.offers.length >= 2, `the operations board offers missions (${o.offers.map(m => m.kind).join(', ')})`);
+  const r = MIS.accept(GS, o.offers[0].id); check(r.ok && o.active.length === 1 && o.active[0].due > SS.t, 'a mission can be accepted');
+  const m0 = SS.nations[SS.player].money; SS.nations[SS.player].money += 100; const cv = MIS.launchCovert(GS, W.cidx.CHN, 'unrest'); check(cv.ok && o.covert.length === 1, 'a covert mission launches');
+  advance(GS, 30); check(o.covert.length === 0 && (o.done + o.failed) >= 1, 'the covert mission resolved within its three phases');
+  const C = CARDS.cardsOf(GS); check(C.made + C.open.length >= 1, `decision cards come up (${C.open.length} open, ${C.made} settled)`);
+  if (C.open.length) { const d = CARDS.decide(GS, C.open[0].id, 0); check(d.ok, 'a decision can be made'); }
+  const loc = [...GS.btl].find(l => SS.armies.some(a => a.loc === l && a.o === SS.player));
+  if (loc != null) { SS.nations[SS.player].ammo = 1e4; const b = CMD.orderBattle(GS, loc, 'barrage'); check(b.ok && SS.bcmd[loc].barrage > SS.t, 'a barrage can be ordered in a battle'); }
+  else { const a = SS.armies.find(x => x.o === SS.player); const foe = SS.armies.find(x => x.o === W.cidx.CHN); foe.loc = a.loc; advance(GS, 1); const b = CMD.orderBattle(GS, a.loc, 'reserves'); check(b.ok || /over/.test(b.msg), 'battle orders work: ' + b.msg); }
+  const gA = SS.armies.find(x => x.o === SS.player); const g = CMD.genOf(GS, gA); const x0 = g.xp; CMD.giveXP(GS, gA, 100); check(g.name && CMD.rankOf(g.xp) >= 1 && g.xp === x0 + 100, `generals gain experience and rank (${CMD.genTitle(g)})`);
+}
 // creative mode: unlimited resources, instant building, no achievements
 {
   const S2 = createGame(W, 'FRA', 99, { creative: true }); const G2 = makeG(W, S2); const P2 = S2.player; const n2 = S2.nations[P2];

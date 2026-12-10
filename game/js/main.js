@@ -1,5 +1,6 @@
 import './web.js'; // website mode: accounts, cloud saves and Claude via /api (does nothing elsewhere)
 // Bootstrap: load world, storage, game loop, real-time catch-up.
+import { startChallenge } from './challenges.js';
 import { buildWorld, createGame, packState, unpackState, migrateState, fmtDate, lockClock, setCal, realTarget, hourFrac, HOUR, RATE } from './state.js';
 import { makeG, tick, nm, fmtB } from './sim.js';
 import { MapView } from './map.js';
@@ -9,7 +10,7 @@ import { tickStrategist, localStore, setSite, isLive } from './strategist.js';
 const aiStore = localStore();
 import { chronicles } from './chronicle.js';
 import { applyFeed, realState } from './realnews.js';
-import { sfx } from './sound.js';
+import { sfx, ambience } from './sound.js';
 
 const $ = s => document.querySelector(s);
 // Time is locked to the real clock (US Eastern): the date shown is today's, and the simulation runs at RATE game
@@ -113,6 +114,7 @@ async function loadSlot(id) {
   const m = migrateState(S); if (!m.ok) return { ok: false, reason: `That save can't be opened: ${m.reason}.` };
   if (G) await save(); active = id; await writeIndex(); attach(S);
   const info = await catchUp(); ui.deltas = G.S.flow?.[G.S.player]; map.focus(G.S.nations[G.S.player].cap, 1.4); await save(); // the open world is the most recent
+  resumeSession(); ambience.sync();
   return { ok: true, info };
 }
 
@@ -128,6 +130,10 @@ function attach(S) {
     if (ev.type === 'nuke-launch' && ev.to === P) ui?.toast(`Incoming nuclear missiles from ${nm(G, ev.a)}!`, true);
     if (ev.type === 'nuke-impact') map?.invalidate();
     if (ev.type === 'alarm') { sfx('siren'); ui?.alarmModal(); } // early-warning alert: decide before the deadline (time does not stop)
+    if (ev.type === 'mission' && !catchingUp) { ui?.toast(ev.ok ? `Mission complete: ${ev.m.title} (${ev.r})` : `Mission failed: ${ev.m.title}`, !ev.ok); sfx(ev.ok ? 'build' : 'alert'); }
+    if (ev.type === 'covert' && !catchingUp) { ui?.toast(ev.ok ? `Covert mission in ${nm(G, ev.c.j)} succeeded: ${ev.c.result}` : `Covert mission in ${nm(G, ev.c.j)} failed: ${ev.c.log.at(-1)}`, !ev.ok); }
+    if (ev.type === 'card' && !catchingUp) sfx('click');
+    if (ev.type === 'challenge' && !catchingUp) { sfx(ev.r === 'won' ? 'build' : 'alert'); ui?.modal(`<div class="kick">Challenge ${ev.r === 'won' ? 'won' : 'lost'}</div><h2 class="ttl">${ev.name}</h2><p>${ev.r === 'won' ? 'Well done. The world carries on: keep playing as long as you like.' : 'It slipped away this time. The world carries on, or start the challenge again from New world.'}</p><div class="actions"><button class="btn-blue" data-m="ok">Continue</button></div>`, () => ui.closeModal()); }
     if (ev.type === 'ultimatum' && !catchingUp) { sfx('alert'); ui?.ultimatumModal(ev.u); } // a deadline to answer (security.js)
     if (ev.type === 'security' && !catchingUp) { ui?.toast(ev.msg.replace(/^Security commander: /, 'Security commander: '), ev.ev === 'refused'); sfx('alert'); }
     if (ev.type === 'hits') map?.addHits(ev.hits);
@@ -155,6 +161,12 @@ function attach(S) {
   window.__im = { G, map, ui }; // handy for debugging from the console
 }
 
+// a session world reopened: show how the last session went, and start counting a new one
+function resumeSession() {
+  if (G.S.scn?.pace !== 'session') return; const r = G.S.lastRecap; G.S.leftAt = null;
+  if (r && r.days >= 1 && !navigator.webdriver) ui.modal(ui.recapHTML(r, 'Last session') + `<div class="actions"><button class="btn-blue" data-m="ok">Carry on</button></div>`, () => ui.closeModal());
+  G.S.lastRecap = null; ui.startSession();
+}
 // after time away: point to threats still waiting for an answer
 function threatsWaiting() { const S = G?.S; const n = (S?.alarm ? 1 : 0) + (S?.ult?.length || 0); if (n) setTimeout(() => ui?.toast(`${n} threat${n > 1 ? 's' : ''} waiting for your answer: Military → Security commander`, true, () => ui.openTab('military')), 1500); }
 function catchUp(S0) {
@@ -200,8 +212,10 @@ async function begin(code, scn) {
   if (!slots.length && !G) active = 'main';
   const S = createGame(W, code, undefined, scn); attach(S);
   catchingUp = true; for (let i = 0; i < 24; i++) tick(G); catchingUp = false; // settle the first day so the economy has figures
-  S.rt0 = Date.now() - S.t * HOUR / RATE; S.rate = RATE; setCal(S); // the world starts now, on today's real date and time
+  S.cards = null; S.board = null; // decisions and missions start with the player
+  S.rt0 = null; S.cal0 = null; S.rate = null; lockClock(S); // the world starts now, on today's real date and time
   const first = S.log.find(l => l.kind === 'start'); if (first) first.msg = first.msg.replace(/^Game begins on [^.]*\./, `Game begins on ${fmtDate(S.t)}.`);
+  startChallenge(G); ui.startSession(); ambience.sync(); // a challenge's opening moves (challenges.js); session statistics start now
   G.S.lastReal = Date.now(); ui.deltas = G.S.flow?.[G.S.player]; ui.refresh();
   map.focus(G.S.nations[G.S.player].cap, code === 'USA' ? 1.2 : 3);
   save();
@@ -254,7 +268,8 @@ function frame(now) {
 
 document.addEventListener('visibilitychange', async () => {
   if (!G) return;
-  if (document.hidden) { save(); return; }
+  if (document.hidden) { if (G.S.scn?.pace === 'session') { G.S.lastRecap = ui.sessionStats(); G.S.leftAt = Date.now(); } save(); return; }
+  if (G.S.scn?.pace === 'session' && G.S.leftAt && Date.now() - G.S.leftAt > 10 * 60000) resumeSession(); // back after a break: last session's recap, and a new session
   const info = await catchUp(); if (info && info.days >= 1) ui.briefing(info); map.invalidate(); threatsWaiting();
 });
 

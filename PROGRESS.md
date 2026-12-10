@@ -2013,3 +2013,14 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - **Creative mode** (new game → Mode): the player's stocks never run out; building and training are instant (Menu toggle); achievements off.
 - Tests: sim checks for the commander (4 postponements then the standing order; alarm held without a launch; paying ends an ultimatum) and creative mode; new UI test security_creative.
 - v0.85.1: **Flat map option** (Menu → Map, remembered in the browser): the flat map centred on your own country, zoomed out to a little over one world across so what lies past each edge also shows on the other side (as China, the Americas are visible). Switching back brings the globe. New UI test flat_map.
+
+## 2026-12-10: Session 75 (cont.), v0.86 Play modes for a sit-down session
+- **New world screen:** Pace (Live / Session), Balance (Realistic / Fair), Challenge (none or one of six).
+- **Session pace** (`SESSION_RATE` = 288 game hours per real hour: a game day every 5 real minutes): the world pauses when you leave (re-anchored on return, no catch-up) and keeps its own calendar from the real date and time it began (`S.cal0`). Badge SESSION by the date.
+- **Fair balance** (balance.js): economy, stocks and forces pulled toward the median of the 40 largest economies on a log scale (A = 0.7). `n.fair` multiplies daily output; armies are topped up or trimmed at the start. Ireland x1.6, USA x0.1.
+- **Challenges** (challenges.js): Hold the Strait (TWN), The 38th Parallel (KOR), Baltic Shield (LTU), Unify the Balkans (SRB), Liberate Kuwait (USA), Celtic Tiger (IRL); progress in Operations; win/lose notice.
+- **Operations tab** (missions.js): missions (take, hold, build, raise, research, ties; 3 active; rewards in days of income, research, general experience) and covert missions in three phases (steal tech, sabotage, unrest).
+- **Decision cards** (cards.js): 18 kinds, every 4 real minutes in a session (2.5 hours live), floating card on the map; unanswered → the cautious default.
+- **Battle command and generals** (command.js): battle panel with 3 orders per battle (barrage +50% fire, reserves −25% damage taken, air support +30%, fighting retreat); every player army has a named general (Brigadier → Field Marshal, +5% fire per rank); wins and losses counted.
+- **Presentation:** cities grow with their economy and building (cranes while building), war fronts glow and march, news band of headlines, war-room ambience (generated music, Menu), the time away told as a story, session recap with a goal for next time.
+- Tests: sim checks for all of the above; new UI test play_modes.

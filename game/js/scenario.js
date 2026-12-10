@@ -11,13 +11,13 @@ export const TENSION = {
   brink: { name: 'Brink of war', desc: 'Rising tensions, and the bitterest rivalries have already turned into wars.' },
 };
 export const SCENARIO_DEFAULT = { year: BASE_YEAR, tension: 'normal', aggr: 1 };
-export const normScenario = s => ({ year: Math.max(BASE_YEAR, Math.min(MAX_YEAR, Math.round(+s?.year || BASE_YEAR))), tension: TENSION[s?.tension] ? s.tension : 'normal', aggr: Math.max(0, Math.min(2, +(s?.aggr ?? 1) || 0)), ...(s?.creative ? { creative: true } : {}) });
+export const normScenario = s => ({ year: Math.max(BASE_YEAR, Math.min(MAX_YEAR, Math.round(+s?.year || BASE_YEAR))), tension: TENSION[s?.tension] ? s.tension : 'normal', aggr: Math.max(0, Math.min(2, +(s?.aggr ?? 1) || 0)), ...(s?.creative ? { creative: true } : {}), ...(s?.pace === 'session' ? { pace: 'session' } : {}), ...(s?.fair ? { fair: true } : {}), ...(s?.challenge ? { challenge: String(s.challenge) } : {}) });
 // Creative mode: the player's resources never run out (and, by default, building and training are instant), to try
 // everything out. Achievements are off in creative worlds.
 export const CREATIVE = { money: 1e5, manpower: 1e5, steel: 1e6, oil: 1e6, uranium: 1e5, rp: 1e6, ammo: 1e6 };
 export const AGGR = [[0.5, 'Peaceful'], [1, 'Normal'], [1.5, 'Aggressive'], [2, 'Warlike']];
 export const startDateOf = scn => Date.UTC(normScenario(scn).year, 11, 3);
-export const scenarioLabel = scn => { const s = normScenario(scn); return `${s.creative ? 'Creative · ' : ''}${s.year} · ${TENSION[s.tension].name}${s.aggr !== 1 ? ` · ${(AGGR.find(a => a[0] === s.aggr) || [0, `AI ${Math.round(s.aggr * 100)}%`])[1]} AI` : ''}`; };
+export const scenarioLabel = scn => { const s = normScenario(scn); return `${s.pace === 'session' ? 'Session · ' : ''}${s.fair ? 'Fair · ' : ''}${s.creative ? 'Creative · ' : ''}${s.year} · ${TENSION[s.tension].name}${s.aggr !== 1 ? ` · ${(AGGR.find(a => a[0] === s.aggr) || [0, `AI ${Math.round(s.aggr * 100)}%`])[1]} AI` : ''}`; };
 
 // by income tier (1 rich … 5 poor): annual real growth, population growth, technologies researched a year
 const GROW = [0, 0.018, 0.025, 0.035, 0.045, 0.04];
