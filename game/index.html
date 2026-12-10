@@ -39,7 +39,7 @@ h1,h2,h3,h4{font-family:"Barlow Condensed",sans-serif;margin:0;line-height:1.05;
 .rc small em{font-style:normal;color:var(--green)}.rc small em.neg{color:var(--red)}
 #clock{display:flex;align-items:center;gap:8px;white-space:nowrap}
 #date{font-family:"Barlow Condensed";font-size:17px;font-weight:600;min-width:132px;text-align:right}
-.speed{display:flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+#rtclock{font-family:"Barlow Condensed";font-weight:700;font-size:11px;letter-spacing:.12em;color:var(--red,#c33);border:1px solid currentColor;border-radius:4px;padding:1px 6px}
 .speed button{border:0;border-radius:0;min-height:30px;padding:3px 8px;font-family:"Barlow Condensed";font-weight:600;background:transparent}
 .speed button.on{background:var(--ink);color:var(--paper)}
 #map{position:fixed;inset:var(--top,54px) 0 0 0;width:100%;height:calc(100% - var(--top,54px));touch-action:none;display:block;cursor:grab}
@@ -51,7 +51,7 @@ h1,h2,h3,h4{font-family:"Barlow Condensed",sans-serif;margin:0;line-height:1.05;
 <header id="top">
   <div class="nat"><i id="natChip"></i><span id="natName">War: Citizens</span></div>
   <div id="res"></div>
-  <div id="clock"><span id="date"></span><div class="speed" id="speed"><button data-s="0" title="Pause">II</button><button data-s="0.041666666666666664" title="Real time: 1 game hour per real hour, so a game day lasts a real day">Real</button><button data-s="0.25" title="Quarter speed: 1 game day every 4 real hours">¼x</button><button data-s="1" title="1 game day per real hour">1x</button><button data-s="6" title="6 game days per real hour">6x</button><button data-s="24" title="1 game day every 2½ real minutes">24x</button><button data-s="120" title="1 game day every 30 real seconds">120x</button></div><button id="frontBtn" title="The Frontier: Moon, Mars, the belt, Europa and Titan. A separate base you can ignore; Earth keeps running." aria-label="Frontier">🪐 Frontier</button><button id="menuBtn" aria-label="Menu">Menu</button></div>
+  <div id="clock"><span id="date"></span><span id="rtclock" title="Game time is locked to real US Eastern time. Armies march and fight five times faster than real life so wars still move.">LIVE</span><button id="frontBtn" title="The Frontier: Moon, Mars, the belt, Europa and Titan. A separate base you can ignore; Earth keeps running." aria-label="Frontier">🪐 Frontier</button><button id="menuBtn" aria-label="Menu">Menu</button></div>
 </header>
 <canvas id="map"></canvas>
 <style>
@@ -228,7 +228,7 @@ input[type=search],input[type=number]{width:100%;border:1px solid var(--rule);bo
 @media (max-width:760px){
   #top{height:auto;min-height:54px;flex-wrap:wrap;padding:6px 10px;gap:6px 10px}
   #top .nat{font-size:17px}#res{order:3;flex-basis:100%}#date{min-width:0;font-size:15px}
-  #clock{order:2;flex-basis:100%;justify-content:space-between;gap:6px}#clock .speed button[data-s="0.041666666666666664"]{display:none}
+  #clock{order:2;flex-basis:100%;justify-content:space-between;gap:6px}
   #side,#drawer{left:0;right:0;top:auto;bottom:0;width:auto;max-height:58vh;border-radius:14px 14px 0 0}
   .dock{z-index:14}#dock{right:8px}#dockL{left:8px}.dock button{width:40px;height:40px}#side{left:0!important}body.homeopen #side{left:0!important}#drawer.home{left:0}
   #ticker{max-width:calc(100% - 70px);bottom:60px}

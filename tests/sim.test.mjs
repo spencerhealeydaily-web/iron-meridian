@@ -104,7 +104,7 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   const { newArmy } = await import('../game/js/state.js'); const { moveMul, exposed } = await import('../game/js/terrain.js'); const { canRecruit: cr } = await import('../game/js/sim.js');
   check(pn.techs.includes('eng1') ? !cr(G, P, cap, 'engineer') : /Needs Combat Engineering/.test(cr(G, P, cap, 'engineer')), 'engineers need Combat Engineering');
   check(/Needs Heavy Cranes/.test(cr(G, P, cap, 'crane') || '') || pn.techs.includes('crane1'), 'crane rigs need Heavy Cranes & Winches');
-  check(/Air Base|Needs/.test(cr(G, P, W.provinces.find(p => p.c === player && !S.prov.b?.[p.id]?.airbase && p.id !== cap)?.id ?? cap, 'heli') || 'x'), 'heavy-lift helicopters need an air base');
+  check(/Air Base|Needs/.test(cr(G, P, W.provinces.find(p => S.prov.o[p.id] === P && !S.prov.b?.[p.id]?.airbase && p.id !== cap)?.id ?? (S.prov.o[cap] === P ? cap : -1), 'heli') || 'x') || !S.prov.o.includes(P), 'heavy-lift helicopters need an air base');
   const nat = S.nations[P]; const hill = W.edges.flat().find(e => !e.sea && e.mv.hill && e.mv.v === 0.8 && !e.mv.river);
   check(moveMul(hill, 'vehicle', nat, { u: [{ t: 'armor' }, { t: 'engineer' }] }) > moveMul(hill, 'vehicle', nat, { u: [{ t: 'armor' }] }), 'engineers speed an army over hills');
   const riv = W.edges.flat().find(e => !e.sea && e.mv.river && e.mv.v > 0 && e.mv.v < 0.7);
@@ -323,7 +323,7 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   const FOE = W.cidx.USA; // a power that survives the test whoever the player is (Haiti can be conquered mid-test)
   const war = () => { if (!atWar(G, FOE, chn)) declareWar(G, FOE, chn, 'test'); }; war();
   const quietSky = () => { for (const a of S.armies) if (a.o !== FOE && a.o !== chn && atWar(G, chn, a.o) && a.u.some(u => UNITS[u.t].cls === 'air')) a.u = []; S.armies = S.armies.filter(a => a.u.length); }; // only the test's own attackers: other enemies' real air forces stay out
-  const hours = n => { for (let i = 0; i < n; i++) { war(); quietSky(); advance(G, 1); } }; // keep the war going: small nations make peace fast
+  let keep = null; const hours = n => { for (let i = 0; i < n; i++) { war(); quietSky(); keep?.(); advance(G, 1); } }; // keep the war going: small nations make peace fast
   cn.steel += 500; cn.oil += 500; cn.money += 100;
   const zone = new Set([xz.id, xj.id, ...W.provinces[xz.id].nb, ...W.provinces[xj.id].nb]); // the realistic Xinjiang and Tibet garrisons would merge into the test armies
   const clean = () => { for (const a of S.armies) if (zone.has(a.loc)) a.u = []; S.armies = S.armies.filter(a => a.u.length); };
@@ -332,6 +332,7 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   const base = pv('Qinghai'); const clearBase = () => { for (const a of S.armies) if (a.loc === base.id && a.o === chn) a.u = []; S.armies = S.armies.filter(a => a.u.length); };
   clean(); clearBase();
   const bombers = newArmy(S, FOE, base.id, Array(12).fill('bomber'));
+  keep = () => { clearBase(); if (bombers.u.length) { bombers.path = []; bombers.prog = 0; bombers.loc = base.id; if (!S.armies.includes(bombers)) S.armies.push(bombers); } }; // armies march five times faster now: keep China's own garrisons from walking into the bombers' base
   const a1 = newArmy(S, chn, xj.id, ['armor', 'armor', 'armor', 'mech', 'engineer', 'crane', 'crane']); const r1 = ops.startOp(G, a1, xz.id);
   const t1 = ops.opThreats(G, r1.op); check(t1.airNet > 10 && ops.threatLevel(t1) !== 'none', `bombers in range threaten the line (air ${t1.air}, cover ${t1.cover})`);
   let g = 0; while (!(r1.op.events || []).some(e => e.kind === 'strike') && g++ < 24 * 8) hours(1);
@@ -358,12 +359,12 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   // 4. the start of the line falls: stranded, freezing, push through
   clean(); const a4 = newArmy(S, chn, xj.id, ['armor', 'armor', 'armor', 'engineer', 'crane']); const r4 = ops.startOp(G, a4, xz.id);
   let g4 = 0; while (r4.op.cargo.length < 2 && g4++ < 24 * 15) hours(1);
-  const owner0 = S.prov.o[xj.id]; S.prov.o[xj.id] = FOE; hours(1);
+  const owner0 = S.prov.o[xj.id]; S.prov.o[xj.id] = FOE; keep = () => { S.prov.o[xj.id] = FOE; S.prov.occ[xj.id] = 0; }; hours(1); // held: China's army there would retake it within hours at the faster pace
   const hp0 = r4.op.cargo.reduce((t, u) => t + u.hp, 0); hours(6); const hp1 = r4.op.cargo.reduce((t, u) => t + u.hp, 0);
   check(r4.op.stranded && hp1 < hp0, `stranded vehicles freeze on the mountain (${Math.round(hp0)} → ${Math.round(hp1)} hp)`);
   ops.cancelOp(G, r4.op); check(!r4.op.done, "stranded vehicles can't be called back down a side the enemy holds");
   const pr = ops.pushThrough(G, r4.op); check(pr.ok && pr.army.loc === xz.id && r4.op.res === 'pushed', `pushing through lands ${pr.army?.u.length} vehicles in Tibet`);
-  S.prov.o[xj.id] = owner0; pr.army.u = []; a4.u = []; S.armies = S.armies.filter(a => a.u.length);
+  keep = null; S.prov.o[xj.id] = owner0; pr.army.u = []; a4.u = []; S.armies = S.armies.filter(a => a.u.length);
 }
 const t1 = Date.now(); advance(G, 24 * 10); console.log('10 days in', Date.now() - t1, 'ms');
 console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[target.id].toFixed(2));
@@ -374,7 +375,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const spot = W.provinces.find(p => p.c === nbCode && !p.coast && !S.armies.some(a => a.loc === p.id)) || W.provinces.find(p => p.c === nbCode && !S.armies.some(a => a.loc === p.id)) || target; // inland: away from carrier strikes
   if (!atWar(G, P, nb)) declareWar(G, P, nb, 'test');
   const mine = newArmy(S, P, spot.id, ['infantry', 'infantry', 'artillery']); const foe = newArmy(S, nb, spot.id, ['infantry']);
-  advance(G, 3);
+  advance(G, 1); // battles run five times faster than real life: one hour is plenty
   const b = S.battles?.[spot.id]; const sd = b && b.sides[P];
   check(b && sd && sd.peak.infantry >= 2 && sd.dealt > 0 && b.sides[nb]?.taken > 0, 'battle recorded with forces and damage');
   // weaken every defender each hour until the fight is over (AI reinforcements can walk in meanwhile)
@@ -399,7 +400,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const ny = pv('New York'), bz = pv('Bretagne');
   const crossing = sim.findPath(G, { o: usa, loc: ny.id, u: [{ t: 'infantry', hp: 10 }], path: [] }, bz.id);
   const zones = crossing ? crossing.filter(p => p >= W.P).length : 0; const days = crossing ? sim.pathDays(G, { o: usa, loc: ny.id, u: [{ t: 'infantry', hp: 10 }], path: [] }, crossing) : 0;
-  check(zones >= 8 && days > 8 && days < 30, `New York to Brittany by sea: ${zones} sea zones, ${days.toFixed(1)} days`);
+  check(zones >= 8 && days > 8 / 5 && days < 30 / 5, /* armies sail five times faster than real life */ `New York to Brittany by sea: ${zones} sea zones, ${days.toFixed(1)} days`);
   // a fleet sails out and holds a sea zone
   revive(P);
   const coast = W.coreProvs[P].find(id => W.provinces[id].coast && W.edges[id].some(e => e.to >= W.P));

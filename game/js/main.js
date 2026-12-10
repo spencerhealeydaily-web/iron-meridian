@@ -1,6 +1,6 @@
 import './web.js'; // website mode: accounts, cloud saves and Claude via /api (does nothing elsewhere)
 // Bootstrap: load world, storage, game loop, real-time catch-up.
-import { buildWorld, createGame, packState, unpackState, migrateState, setStart } from './state.js';
+import { buildWorld, createGame, packState, unpackState, migrateState, fmtDate, lockClock, alignClock, realTarget, realHour, HOUR } from './state.js';
 import { makeG, tick, nm, fmtB } from './sim.js';
 import { MapView } from './map.js';
 import { UI, startScreen } from './ui.js';
@@ -12,14 +12,13 @@ import { applyFeed, realState } from './realnews.js';
 import { sfx } from './sound.js';
 
 const $ = s => document.querySelector(s);
-// real milliseconds per game hour at a speed. 1x = 1 game day per real hour; Real (1/24x) = the real world's own pace
-export const REAL_SPEED = 1 / 24;
-const tickMs = sp => 150000 / (sp > 0 ? sp : 1);
-// time away runs at 1x, or at your speed if that is slower, so a real-time world stays in step with the real one
-const awayMs = S => tickMs(Math.min(1, S.speed || 1));
+// Time is locked to the real clock (US Eastern): one game hour per real hour, and the game date is today's date.
+// There is no speed control or pause. Armies march and fight faster instead (sim.js), so wars still move.
+// Automated test browsers may fast-forward by setting S.speed above 1 (a test hook; real browsers ignore it).
+const testWarp = S => navigator.webdriver && S.speed > 1 ? S.speed * 24 : 0;
 const MAX_CATCHUP_H = 24 * 400;        // up to 400 game days
 const CHUNK = 190000;                  // chars per db document (limit 256 KiB)
-let catchingUp = false, W, G, map, ui, last = performance.now(), acc = 0, lastUi = 0, lastSave = Date.now(), saving = false, savedAt = null;
+let catchingUp = false, W, G, map, ui, last = performance.now(), lastUi = 0, lastSave = Date.now(), saving = false, savedAt = null;
 const store = { db: null, uid: null, mode: 'browser' };
 
 function loadMsg(t) { $('#loadMsg').textContent = t; }
@@ -117,6 +116,7 @@ async function loadSlot(id) {
 }
 
 function attach(S) {
+  S.paused = false; lockClock(S); // no pausing: the world runs on the real clock
   G = makeG(W, S);
   G.listeners.push(ev => {
     const P = G.S.player;
@@ -126,7 +126,7 @@ function attach(S) {
     if (ev.type === 'chronicle' && !catchingUp) { ui?.toast(`The World Chronicle: ${ev.month} review is out (World tab)`); if (chronicleAuto()) { const e = chronicles(G).at(-1); chronicleClaude(G, e).then(() => { if (ui?.tab === 'news') { ui._dh = null; ui.renderDrawer(); } }); } }
     if (ev.type === 'nuke-launch' && ev.to === P) ui?.toast(`Incoming nuclear missiles from ${nm(G, ev.a)}!`, true);
     if (ev.type === 'nuke-impact') map?.invalidate();
-    if (ev.type === 'alarm') { sfx('siren'); hooks.setSpeed(0); ui?.alarmModal(); } // early-warning alert: the game pauses for the decision
+    if (ev.type === 'alarm') { sfx('siren'); ui?.alarmModal(); } // early-warning alert: decide before the deadline (time does not stop)
     if (ev.type === 'hits') map?.addHits(ev.hits);
     if (ev.type === 'supply' && ev.o === P && !catchingUp) { ui?.toast(ev.msg, true); sfx('alert'); }
     if (ev.type === 'works') { map?.invalidate(); if (!catchingUp) { if (ev.ev === 'built' && ev.c.o === P) { ui?.toast(`${ev.c.kind === 'rail' ? 'Railway' : ev.c.kind === 'tunnel' ? 'Tunnel' : ev.c.kind === 'bridge' ? 'Bridge' : 'Military road'} completed: ${G.W.provinces[ev.c.from].n} → ${G.W.provinces[ev.c.to].n}`); sfx('victory'); } else if ((ev.ev === 'struck' && ev.by !== P && [G.S.prov.o[ev.a], G.S.prov.o[ev.b]].includes(P)) || (ev.ev === 'sabotage' && ev.victim === P)) { ui?.toast(ev.msg, true); sfx('alert'); } } }
@@ -154,10 +154,11 @@ function attach(S) {
 
 function catchUp(S0) {
   return new Promise(resolve => {
-    const S = G.S; if (S.paused || S.over) { S.lastReal = Date.now(); return resolve(null); }
-    const away = Math.max(0, Date.now() - (S.lastReal || Date.now())) + (S.carry || 0);
-    const AWAY = awayMs(S); let hours = Math.floor(away / AWAY); S.carry = away - hours * AWAY; hours = Math.min(hours, MAX_CATCHUP_H);
-    if (hours < 1) { S.lastReal = Date.now(); return resolve(null); }
+    const S = G.S; lockClock(S); if (S.over) { S.lastReal = Date.now(); return resolve(null); }
+    const away = Math.max(0, Date.now() - (S.lastReal || Date.now()));
+    let hours = realTarget(S) - S.t;
+    if (hours > MAX_CATCHUP_H) { S.rt0 += (hours - MAX_CATCHUP_H) * HOUR; hours = MAX_CATCHUP_H; } // very long absences replay the last 400 days only
+    if (hours < 1) { S.lastReal = Date.now(); alignClock(S); return resolve(null); }
     const P = S.player; const before = { money: S.nations[P].money, rp: S.nations[P].rp, provs: S.prov.o.filter(o => o === P).length, t: S.t };
     let done = 0; $('#loading').classList.remove('hidden'); catchingUp = true;
     const step = () => {
@@ -165,7 +166,7 @@ function catchUp(S0) {
       while (done < hours && performance.now() - t0 < 60) { tick(G); done++; }
       loadMsg(`The world moved on while you were away… day ${Math.floor(done / 24)} of ${Math.floor(hours / 24)}`);
       if (done < hours) return setTimeout(step, 0);
-      $('#loading').classList.add('hidden'); S.lastReal = Date.now(); catchingUp = false;
+      $('#loading').classList.add('hidden'); S.lastReal = Date.now(); catchingUp = false; alignClock(S);
       const n = S.nations[P]; const ms = away;
       const realLabel = ms > 864e5 ? `${(ms / 864e5).toFixed(1)} days` : ms > 36e5 ? `${(ms / 36e5).toFixed(1)} hours` : `${Math.round(ms / 6e4)} minutes`;
       resolve({ fromT: before.t, days: Math.floor(hours / 24), realLabel, delta: { money: n.money - before.money, rp: n.rp - before.rp, provs: S.prov.o.filter(o => o === P).length - before.provs } });
@@ -175,11 +176,7 @@ function catchUp(S0) {
 }
 
 const hooks = {
-  setSpeed(s) { if (!G) return; if (s === 0) G.S.paused = true; else { G.S.paused = false; G.S.speed = s; } acc = 0; },
-  // real-time worlds can line their calendar up with today's date and hour (seasons follow)
   pullFeed: () => pullFeed(true),
-  syncCalendar() { if (!G) return; const local = Date.now() - new Date().getTimezoneOffset() * 60000; G.S.start = Math.floor(local / 3600000) * 3600000 - G.S.t * 3600000; setStart(G.S.start); map.invalidate(); }, // the player's local date and hour (game dates display as written)
-  togglePause() { if (G) G.S.paused = !G.S.paused; },
   save: f => save(f),
   saveInfo: () => `${store.mode === 'cloud' ? (aiIsSite() ? 'Saved to your account' : 'Saved to your Claude account') : 'Saved in this browser only'}${savedAt ? ' · last ' + new Date(savedAt).toLocaleTimeString() : ''}`,
   exportSave: () => packState(G.S),
@@ -197,7 +194,9 @@ async function begin(code, scn) {
   if (G || slots.length) active = claimSlot(); else active = 'main';
   if (!slots.length && !G) active = 'main';
   const S = createGame(W, code, undefined, scn); attach(S);
-  for (let i = 0; i < 24; i++) tick(G); // settle the first day so the economy has figures
+  catchingUp = true; for (let i = 0; i < 24; i++) tick(G); catchingUp = false; // settle the first day so the economy has figures
+  S.rt0 = realHour() - S.t * HOUR; alignClock(S); // the world starts now, on today's real date and hour
+  const first = S.log.find(l => l.kind === 'start'); if (first) first.msg = first.msg.replace(/^Game begins on [^.]*\./, `Game begins on ${fmtDate(S.t)}.`);
   G.S.lastReal = Date.now(); ui.deltas = G.S.flow?.[G.S.player]; ui.refresh();
   map.focus(G.S.nations[G.S.player].cap, code === 'USA' ? 1.2 : 3);
   save();
@@ -231,13 +230,15 @@ function frame(now) {
   const dt = Math.min(2000, now - last); last = now;
   if (G) {
     const S = G.S;
-    if (!S.paused && !S.over) {
-      acc += dt; const tl = tickMs(S.speed); let n = 0;
-      while (acc >= tl && n < 40) { acc -= tl; const day = Math.floor(S.t / 24); tick(G); n++; if (Math.floor(S.t / 24) !== day) ui.deltas = S.flow?.[S.player]; }
+    const warp = testWarp(S); if (warp && !S.paused) S.rt0 -= dt * (warp - 1);
+    if (!S.paused && !S.over && !catchingUp) {
+      const target = realTarget(S); let n = 0;
+      while (S.t < target && n < 40) { const day = Math.floor(S.t / 24); tick(G); n++; if (Math.floor(S.t / 24) !== day) ui.deltas = S.flow?.[S.player]; }
       if (n && S.over) ui.gameOver();
+      if (n || now - lastUi > 500) alignClock(S);
     }
     S.lastReal = Date.now();
-    map.frac = S.paused || S.over ? 0 : Math.min(1, acc / tickMs(S.speed));
+    map.frac = S.paused || S.over ? 0 : Math.max(0, Math.min(1, (Date.now() - S.rt0) / HOUR - S.t)); // how far into the current hour
     if (ui.front?.on) ui.front.draw(now); else map.draw(now);
     if (now - lastUi > 500) { lastUi = now; ui.refresh(); ui.front?.refresh(); }
     if (Date.now() - lastSave > 90000) save();
