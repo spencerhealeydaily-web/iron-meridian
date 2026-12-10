@@ -11,7 +11,7 @@ async def main():
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto('http://localhost:8765/'); await pg.wait_for_selector('[data-act=start]', timeout=60000)
         await pg.click('[data-c=USA]'); await pg.click('[data-act=start]'); await pg.wait_for_timeout(1000)
-        await pg.evaluate("async () => { const {G} = window.__im; const sim = await import('./js/sim.js'); sim.advance(G, 24 * 62); }")
+        await pg.evaluate("async () => { const {G} = window.__im; const sim = await import('./js/sim.js'); const st = await import('./js/state.js'); st.setCal({ rt0: Date.now() - G.S.t * 3600000, rate: 1, yoff: 0 }); /* a game day per real day here, so 62 days cross two month ends */ sim.advance(G, 24 * 62); }")
         await pg.evaluate("() => { const m = document.querySelector('#modal'); if (m) m.className = 'hidden'; }")
         await pg.click('[data-tab=news]'); await pg.wait_for_timeout(300)
         head = await pg.evaluate("() => document.querySelector('#drawer .chron .chh')?.textContent")

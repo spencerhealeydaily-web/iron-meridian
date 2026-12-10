@@ -4,9 +4,9 @@
 //  - mud stops vehicles: the spring thaw and autumn rains of the continental steppe and forest belt
 //    (rasputitsa), and the monsoon / wet season of the tropics
 //  - cold and heat wear armies down without Cold-Weather or Desert equipment
-import { START_DATE } from './state.js';
+import { calMs } from './state.js';
 
-export function dayOfYear(t) { const d = new Date(START_DATE + Math.floor(t / 24) * 86400000); return Math.floor((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86400000); }
+export function dayOfYear(t) { const d = new Date(calMs(t)); return Math.floor((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86400000); }
 const TAU = Math.PI * 2;
 // 0..1: how deep into winter a latitude is today (peaks mid-January north, mid-July south)
 export function winter(lat, doy) { const peak = lat >= 0 ? 15 : 196; return Math.max(0, Math.cos(TAU * (doy - peak) / 365)); }

@@ -1,6 +1,6 @@
 // DOM UI: top bar, dossier panels, drawer tabs, modals.
 import { UNITS, UNIT_ORDER, BUILDINGS, BLD_ORDER, TECHS, BRANCHES, TECH_BY_ID, RES_LABEL } from './data.js';
-import { getB, fmtDate } from './state.js';
+import { getB, fmtDate, fmtCal, nowCal, hourFrac, RATE } from './state.js';
 import {
   op, atWar, allied, hasTreaty, enemiesOf, treatiesOf, nationStrength, armyDomain, armySpeed, moveArmy, extendMove, pathDays, build, recruit, canBuild, canRecruit,
   bCost, uCost, rush, rushCost, buyTech, splitArmy, splitCounts, splitByType, canMerge, mergeInto, mergeAt, declareWar, makePeace, addTreaty, cancelTreaty, gift, sanction, launchNukes,
@@ -30,7 +30,8 @@ import { maxLevel, armyUpgrade, upgradeProblem, upgradeArmy } from './upgrade.js
 import { refugeesIn, refugeesFrom, nationPop, refugeeStrain } from './pop.js';
 import { rating, rate, interestDaily, borrowLimit, borrowProblem, borrow, repay, imfOffer, acceptIMF, underIMF, annualGDP } from './debt.js';
 import { GOODS, price, buyPrice, sellPrice, BASE, capacity, trade, tradeProblem } from './market.js';
-import { nukeCtx } from './sim.js';
+import { nukeCtx, secCtx } from './sim.js';
+import * as SEC from './security.js';
 import { unSanctionLoss } from './un.js';
 import { ATTACKS, attackProblem, cyberAttack, chance as cyChance, fundDefense, defense as cyDefense, effectsOn } from './cyber.js';
 import { intelEstimate } from './spy.js';
@@ -120,6 +121,7 @@ const RES_ICON = {
   Troops: svgURL("<path d='M4 13a8 7 0 0 1 16 0z' fill='#7d8a4e' stroke='#2c3118'/><rect x='3' y='12.5' width='18' height='2.2' rx='1' fill='#5f6a37' stroke='#2c3118'/><path d='M7 15h10l-1 5H8z' fill='#d9b48a'/><path d='M8 6.5q4-2 8 0' stroke='#a8b47a' fill='none'/>"),
   Steel: svgURL("<path d='M3 9l4-3h14l-4 3z' fill='#c9ced3'/><path d='M3 9h14v9H3z' fill='#8d949b'/><path d='M17 9l4-3v9l-4 3z' fill='#6b7178'/><path d='M3 9h14v9H3z' fill='none' stroke='#2a2e33'/>"),
   Oil: svgURL("<rect x='5' y='4' width='14' height='17' rx='2' fill='#2f3a2c' stroke='#0d110c'/><rect x='5' y='8' width='14' height='1.6' fill='#a8b47a'/><rect x='5' y='15' width='14' height='1.6' fill='#a8b47a'/><path d='M12 10.5c-1.6 2-2.2 3-2.2 3.9a2.2 2.2 0 0 0 4.4 0c0-.9-.6-1.9-2.2-3.9z' fill='#e2b24a'/>"),
+  Munitions: svgURL("<path d='M5 20V10l2-5 2 5v10z' fill='#c9a24a' stroke='#3a2c0c'/><path d='M10 20V9l2-5 2 5v11z' fill='#d8b25a' stroke='#3a2c0c'/><path d='M15 20V10l2-5 2 5v10z' fill='#c9a24a' stroke='#3a2c0c'/><rect x='4' y='17' width='16' height='3' fill='#7a6a3a' stroke='#3a2c0c'/>"),
   Uranium: svgURL("<circle cx='12' cy='12' r='10' fill='#f2c230' stroke='#3a2f05'/><circle cx='12' cy='12' r='2' fill='#1a1606'/><path d='M12 10L9 4.8a8 8 0 0 1 6 0zM13.7 13l6 .1a8 8 0 0 1-3 5.2zM10.3 13l-3 5.3a8 8 0 0 1-3-5.2z' fill='#1a1606'/>"),
   Research: svgURL("<path d='M9 3h6M10 3v6l-5 10a2 2 0 0 0 1.8 2.8h10.4A2 2 0 0 0 19 19l-5-10V3' fill='#cfe3ea' stroke='#24343a' stroke-width='1.3'/><path d='M7.2 16h9.6l1.6 3.3a1 1 0 0 1-.9 1.4H6.5a1 1 0 0 1-.9-1.4z' fill='#5fb7c9'/><circle cx='11' cy='13' r='1' fill='#5fb7c9'/>"),
   Stability: svgURL("<path d='M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z' fill='#3b78d8' stroke='#0d1f3d'/><path d='M12 4.3l5.8 2.2v4.6c0 3.7-2.4 6.8-5.8 8.5z' fill='#6fa0ec'/><path d='M8 12l3 3 5-6' stroke='#fff' stroke-width='1.8' fill='none' stroke-linecap='round'/>"),
@@ -244,12 +246,11 @@ export class UI {
     $('#natName').textContent = W.countries[W.codes[this.P]].name; $('#natChip').style.background = PLAYER_COLOR;
     const dl = (k, f = fmtN) => d[k] == null ? '' : `<em class="${d[k] < 0 ? 'neg' : ''}">${d[k] >= 0 ? '+' : ''}${f(d[k])}/day</em>`;
     const chips = [
-      ['Treasury', '$' + fmtB(n.money), dl('money', fmtB)], ['Troops', fmtPop(n.manpower * 1000), dl('manpower', v => fmtPop(v * 1000))], ['Steel', fmtN(n.steel), dl('steel')], ['Oil', fmtN(n.oil), dl('oil')],
+      ['Treasury', '$' + fmtB(n.money), dl('money', fmtB)], ['Troops', fmtPop(n.manpower * 1000), dl('manpower', v => fmtPop(v * 1000))], ['Steel', fmtN(n.steel), dl('steel')], ['Oil', fmtN(n.oil), dl('oil')], ['Munitions', fmtN(n.ammo ?? 0), dl('ammo')],
       ['Uranium', fmtN(n.uranium), ''], ['Research', fmtN(n.rp) + ' RP', dl('rp')], ['Stability', Math.round(n.stab) + '%', ''], ...(n.warheads ? [['Warheads', String(n.warheads), '']] : []),
     ];
     $('#res').innerHTML = chips.map(([l, v, x]) => `<div class="rc" style='--ic:${RES_ICON[l] || 'none'}' title="${l}"><b>${v}</b><small>${l} ${x}</small></div>`).join('');
-    const mm = String(new Date().getMinutes()).padStart(2, '0'); // the real minute (Eastern time is a whole number of hours from UTC)
-    $('#date').textContent = fmtDate(S.t).replace(/:00$/, ':' + mm) + ' ET · ' + provSeason(this.G.W, S.nations[this.P].cap, S.t).name;
+    $('#date').textContent = fmtCal(nowCal(S)) + ' ET · ' + provSeason(this.G.W, S.nations[this.P].cap, S.t).name;
   }
   renderTicker() {
     const S = this.G.S; const P = this.P;
@@ -258,7 +259,7 @@ export class UI {
     $('#ticker').innerHTML = rel.map(l => `<div class="${l.kind}">${esc(l.msg)}</div>`).join('');
   }
   renderBadges() {
-    const S = this.G.S; const unread = Object.values(S.unread || {}).reduce((a, b) => a + b, 0) + (S.offers || []).length + (S.demands || []).length;
+    const S = this.G.S; const unread = Object.values(S.unread || {}).reduce((a, b) => a + b, 0) + (S.offers || []).length + (S.demands || []).length + (S.ult || []).length;
     { const bb = $('.dock [data-tab=brief] .badge'); const br = S.brief; if (this.tab === 'brief' && br) br.read = true; const un = br && !br.read ? br.items.length : 0; if (bb) { bb.textContent = un; bb.classList.toggle('hidden', !un); } }
     const b = $('.dock [data-tab=diplo] .badge'); b.textContent = unread; b.classList.toggle('hidden', !unread);
     const uv = (S.un?.res || []).filter(r => r.status === 'voting' && r.pv == null && (UNK[r.kind].body === 'GA' || (S.un.sc || []).includes(this.P))).length; const ub = $('.dock [data-tab=un] .badge'); if (ub) { ub.textContent = uv; ub.classList.toggle('hidden', !uv); }
@@ -1215,9 +1216,10 @@ export class UI {
     let h = `<div class="kick">Diplomacy</div><h2 class="ttl">Foreign affairs</h2>`;
     h += `<div class="actions"><button class="btn-blue" data-act="consult" ${this.busy ? 'disabled' : ''}>${this.busy ? 'Leaders are deliberating…' : 'Consult world leaders'}</button></div><p class="note">${claudeState() === 'ready' ? `Asks ${aiIsSite() ? 'the AI' : 'Claude'} to play the governments most engaged with you right now. Each may message you, make offers, protest, sanction, or act.` : 'No AI model in this view: leaders respond with simple rules.'}</p>`;
     h += this.aiLeadersHTML();
-    const offers = S.offers || [], demands = S.demands || [];
-    if (offers.length || demands.length) {
+    const offers = S.offers || [], demands = S.demands || [], ults = SEC.ultimatums(this.G);
+    if (offers.length || demands.length || ults.length) {
       h += `<div class="sec"><h3>Inbox</h3>`;
+      for (const u of ults) h += `<div class="offer"><b style="color:var(--red)">Ultimatum: ${esc(nm(this.G, u.from))}</b> demands $${fmtB(u.amt)} · ${this.realLeft(u.due)} to answer<div class="actions"><button data-act="ultOpen" data-id="${u.id}">Decide</button></div></div>`;
       for (const o of offers) h += `<div class="offer"><b>${esc(nm(this.G, o.from))}</b> proposes a ${esc(PROPOSAL_LABEL[o.type] || SW.OFFER_LABEL[o.type] || o.type)}.${o.sid != null ? ' ' + esc(o.text) : ''}<div class="actions"><button class="btn-green" data-act="offerYes" data-id="${o.id}">Accept</button><button data-act="offerNo" data-id="${o.id}">Decline</button><button data-act="nat" data-n="${o.from}">Open</button></div></div>`;
       demands.forEach((d, k) => { h += `<div class="offer"><b>${esc(nm(this.G, d.from))}</b> demands $${fmtB(d.amt)}.<div class="actions"><button data-act="payDemand" data-k="${k}">Pay</button><button class="btn-red" data-act="refuseDemand" data-k="${k}">Refuse</button></div></div>`; });
       h += `</div>`;
@@ -1335,6 +1337,7 @@ export class UI {
     const { S, W } = this.G; const mine = S.armies.filter(a => a.o === this.P);
     const all = mine.flatMap(a => a.u); const landU = all.filter(u => !['air', 'naval'].includes(UNITS[u.t].cls));
     let h = `<div class="kick">Military</div><h2 class="ttl">${fmtK(personnel(landU))} troops, ${fmtK(aircraftOf(all))} aircraft, ${shipsOf(all)} ships</h2><p class="note">${all.length} formations in ${mine.length} armies, wings and fleets. A formation is a brigade group of thousands of troops, an air wing or a naval group: each lists what it holds.</p>`;
+    h += this.securityHTML();
     const en = enemiesOf(this.G, this.P);
     h += `<div class="row"><span>Your strength</span><span>${Math.round(nationStrength(this.G, this.P))}</span></div>`;
     for (const e of en) h += `<div class="row"><span>vs ${esc(nm(this.G, e))}</span><span style="color:var(--red)">${Math.round(nationStrength(this.G, e))}</span></div>`;
@@ -1534,6 +1537,10 @@ export class UI {
         else S.op[o.from * G.W.N + P] -= 3;
         this.map.ownersChanged(); break;
       }
+      case 'secOn': { const x = SEC.secOf(G); x.on = !x.on; this.toast(x.on ? 'Security commander on' : 'Security commander off: deadlines you miss resolve on their own', !x.on); break; }
+      case 'secFall': { const x = SEC.secOf(G); x.fallback = x.fallback === 'cheap' ? 'refuse' : 'cheap'; break; }
+      case 'secAlarm': this.alarmModal(); return;
+      case 'ultOpen': { const u = SEC.ultimatums(G).find(x => x.id === +b.dataset.id); if (u) this.ultimatumModal(u); return; }
       case 'payDemand': { const d = S.demands[+b.dataset.k]; if (d) { gift(G, P, d.from, d.amt); S.demands.splice(+b.dataset.k, 1); } break; }
       case 'refuseDemand': { const d = S.demands[+b.dataset.k]; if (d) { S.op[d.from * G.W.N + P] -= 10; S.demands.splice(+b.dataset.k, 1); } break; }
       case 'send': case 'propose': {
@@ -1640,9 +1647,26 @@ export class UI {
     });
   }
   // early-warning alert: retaliate or wait (under launch on warning, silence means launch)
+  // real time left until game hour `due`, as text ("4 h 10 min")
+  realLeft(due) { const S = this.G.S; const m = Math.max(0, Math.round((due - S.t - Math.max(0, Math.min(1, hourFrac(S)))) / (S.rate || RATE) * 60)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; }
+  ultimatumModal(u) {
+    const G = this.G; if (!SEC.ultimatums(G).includes(u)) return; const who = esc(nm(G, u.from)); const sec = SEC.secOf(G);
+    const h = `<div class="kick" style="color:var(--red)">Ultimatum</div><h2 class="ttl">${who} demands $${fmtB(u.amt)}</h2><p>${who} is far stronger than us and hostile. It wants $${fmtB(u.amt)} or it may go to war. Time to answer: <b>${this.realLeft(u.due)}</b>.</p><p class="note">${sec.on ? `If you don't answer in time, your security commander opens talks to buy more time (up to ${SEC.MAX_TALKS} times), then ${sec.fallback === 'cheap' ? 'pays if the sum is under 10% of the treasury, otherwise refuses' : 'refuses'}.` : 'Your security commander is off: an unanswered ultimatum counts as refused.'}</p><div class="actions"><button class="btn-green" data-m="pay">Pay $${fmtB(u.amt)}</button><button data-m="talk" ${u.talks >= SEC.MAX_TALKS ? 'disabled' : ''}>Ask for more time</button><button class="btn-red" data-m="refuse">Refuse</button><button data-m="later">Decide later</button></div>`;
+    this.modal(h, k => { if (!['pay', 'talk', 'refuse'].includes(k)) { this.closeModal(); return; } const r = SEC.answerUltimatum(G, u.id, k, secCtx(G)); this.closeModal(); this.toast(r.msg, !r.ok || r.war); this.map.ownersChanged?.(); this.refresh(); });
+  }
+  securityHTML() {
+    const G = this.G; const S = G.S; const sec = SEC.secOf(G); const U = SEC.ultimatums(G);
+    let h = `<div class="sec"><h3>Security commander</h3><p class="note">Handles threats with a deadline when you don't answer in time: it holds fire on an early-warning alarm (never launches on warning) and opens talks to postpone an ultimatum, so the real decision waits for you.</p>`;
+    h += `<div class="row"><span>Commander</span><button data-act="secOn">${sec.on ? 'On' : 'Off'}</button></div>`;
+    h += `<div class="row"><span>When talks run out</span><button data-act="secFall" title="What the commander does with an ultimatum once the other side will not wait any longer">${sec.fallback === 'cheap' ? 'Pay if under 10% of treasury' : 'Always refuse'}</button></div>`;
+    if (S.alarm) h += `<div class="offer"><b style="color:var(--red)">Early warning: ${esc(nm(G, S.alarm.from))}</b> · ${S.alarm.held ? 'on hold by the commander' : 'answer within'} ${this.realLeft(S.alarm.due)}<div class="actions"><button data-act="secAlarm">Decide</button></div></div>`;
+    for (const u of U) h += `<div class="offer"><b>${esc(nm(G, u.from))}</b> demands $${fmtB(u.amt)} · ${this.realLeft(u.due)} left${u.talks ? ` · talks ${u.talks}/${SEC.MAX_TALKS}` : ''}<div class="actions"><button data-act="ultOpen" data-id="${u.id}">Decide</button></div></div>`;
+    if (sec.log.length) h += `<p class="note">Recent: ${sec.log.slice(-3).reverse().map(l => `${esc(fmtDate(l.t))}: ${esc(l.msg.replace(/^Security commander: /, ''))}`).join('<br>')}</p>`;
+    return h + `</div>`;
+  }
   alarmModal() {
     const G = this.G; const A = G.S.alarm; if (!A) return;
-    const h = `<div class="kick" style="color:var(--red)">Early warning</div><h2 class="ttl">Possible launch from ${esc(nm(G, A.from))}</h2><p>Radar reports ${A.n} missile${A.n > 1 ? 's' : ''} rising from ${esc(nm(G, A.from))}. ${A.sats ? 'Our satellites <b>see no launch plumes</b>.' : 'We have no satellites to confirm it.'}</p><p class="note">Your doctrine: ${esc(DOCTRINES[doctrineOf(G, this.P)].name)}.${doctrineOf(G, this.P) === 'low' ? ' Under launch on warning, your forces fire within two hours unless you order them to stand down.' : ''} Firing on a false alarm starts a nuclear war.</p><div class="actions"><button class="btn-red" data-m="fire">Retaliate now</button><button class="btn-blue" data-m="wait">Stand down and wait</button></div>`;
+    const h = `<div class="kick" style="color:var(--red)">Early warning</div><h2 class="ttl">Possible launch from ${esc(nm(G, A.from))}</h2><p>Radar reports ${A.n} missile${A.n > 1 ? 's' : ''} rising from ${esc(nm(G, A.from))}. ${A.sats ? 'Our satellites <b>see no launch plumes</b>.' : 'We have no satellites to confirm it.'}</p><p class="note">Your doctrine: ${esc(DOCTRINES[doctrineOf(G, this.P)].name)}.${doctrineOf(G, this.P) === 'low' ? ' Under launch on warning, your forces fire within two game hours unless you order them to stand down.' : ''} Firing on a false alarm starts a nuclear war. Time to answer: <b>${this.realLeft(A.due)}</b>${A.held ? ' (held by your security commander)' : SEC.secOf(G).on ? '. If you don\'t answer, your security commander holds fire and waits for you' : ''}.</p><div class="actions"><button class="btn-red" data-m="fire">Retaliate now</button><button class="btn-blue" data-m="wait">Stand down and wait</button></div>`;
     this.modal(h, k => { if (k !== 'fire' && k !== 'wait') return; const r = resolveAlarm(G, k, nukeCtx(G)); this.closeModal(); this.toast(r.msg, k === 'fire'); this.map.ownersChanged?.(); this.renderTop(); });
   }
   // ---------- modals ----------
@@ -1703,7 +1727,7 @@ export class UI {
   }
   menu() {
     const S = this.G.S;
-    this.modal(`<h2 class="ttl">Menu</h2><p class="note">Time is locked to the real clock (US Eastern): the game date is today's date and a game hour is a real hour. It can't be sped up or paused, and the world keeps running while you are away. Armies march and fight five times faster than in real life, so a 5-day march takes 1 day.</p>
+    this.modal(`<h2 class="ttl">Menu</h2><p class="note">The date is the real date and US Eastern time. It can't be sped up or paused, and the world keeps running while you are away. A game day (income, research, building) passes every 5 real hours; armies march and fight five times faster than in real life.</p>
       <div class="row"><span>Save</span><span>${esc(this.hooks.saveInfo())}</span></div>
       <div class="slider"><label for="aggr"><span>AI aggression</span><span id="aggrv">${Math.round((S.aggr ?? 1) * 100)}%</span></label><input type="range" id="aggr" min="0" max="200" value="${Math.round((S.aggr ?? 1) * 100)}"><small>How readily computer nations start wars.</small></div>
       <div class="row"><span>Sound</span><span><button data-m="snd">${sound.on ? 'On' : 'Off'}</button></span></div>
@@ -1712,8 +1736,10 @@ export class UI {
       <div class="row"><span>Terrain shading</span><button data-m="relief">${this.map.showRelief ? 'On' : 'Off'}</button></div>
       <div class="row"><span>Unit markers</span><button data-m="ustyle">${unitStyle() === 'nato' ? 'NATO symbols' : 'Illustrated'}</button></div>
       <div class="row"><span>World</span><span>${esc(scenarioLabel(S.scn))}</span></div>
+      ${S.scn?.creative ? `<div class="row"><span>Creative: instant building and training</span><button data-m="instant">${S.cre?.instant === false ? 'Off' : 'On'}</button></div><p class="note">Creative world: your treasury, troops, steel, oil, uranium, research points and munitions never run out. Achievements are off.</p>` : ''}
       <div class="actions"><button data-m="save">Save now</button><button data-m="slots">Saved worlds…</button><button data-m="tour">Guided tour</button><button data-m="export">Copy save code</button><button data-m="import">Load save code</button><button class="btn-red" data-m="new">New game…</button><button data-m="no">Close</button></div><textarea id="saveCode" class="hidden" aria-label="Save code"></textarea>`, async (k) => {
       if (k === 'snd') { sound.setOn(!sound.on); this.menu(); return; }
+      if (k === 'instant') { S.cre = { ...(S.cre || {}), instant: S.cre?.instant === false }; this.menu(); return; }
       if (k === 'clickmove') { this.clickMove = !this.clickMove; try { localStorage.setItem('im-clickmove', this.clickMove ? '1' : '0'); } catch { } this.menu(); return; }
       if (k === 'relief') { const m = this.map; m.showRelief = !m.showRelief; try { localStorage.setItem('im-relief', m.showRelief ? '1' : '0'); } catch { } m.invalidate(); this.menu(); return; }
       if (k === 'save') { await this.hooks.save(true); this.toast('Saved'); this.closeModal(); }
@@ -1778,6 +1804,7 @@ export function startScreen(W, opts, onPick, onContinue) {
       <div class="sec"><h3>Or lead any nation</h3><input type="search" id="nq" placeholder="Search 186 nations" value="${esc(q)}" aria-label="Search nations"><div class="anylist">${all.filter(c => !q || W.countries[c].name.toLowerCase().includes(q.toLowerCase())).map(c => `<button data-c="${c}" class="${pick === c ? 'on' : ''}"><span>${esc(W.countries[c].name)}</span><small>${tier(c)} · $${fmtB(W.countries[c].gdp / 1000)}</small></button>`).join('')}</div></div>
       <div class="sec scn"><h3>Scenario</h3>
         <div class="row"><label for="scy">Start year</label><select id="scy">${[2026, 2028, 2030, 2033, 2036, 2040].map(y => `<option value="${y}" ${scn.year === y ? 'selected' : ''}>${y}${y === 2026 ? ' (today)' : ' (projected)'}</option>`).join('')}</select></div>
+        <div class="row"><label for="scm">Mode</label><select id="scm"><option value="">Normal</option><option value="1" ${scn.creative ? 'selected' : ''}>Creative: unlimited resources</option></select></div>
         <div class="row"><label for="sca">AI aggression</label><select id="sca">${AGGR.map(([v, l]) => `<option value="${v}" ${scn.aggr === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="tens">${Object.entries(TENSION).map(([k, t]) => `<button data-ten="${k}" class="${scn.tension === k ? 'on' : ''}"><b>${esc(t.name)}</b><small>${esc(t.desc)}</small></button>`).join('')}</div>
         <p class="note">${scn.year > 2026 ? `A projected ${scn.year}: every economy and population has grown at its own pace for ${scn.year - 2026} years, and every nation has kept researching (no one is handed nuclear weapons). ` : ''}${scn.tension === 'brink' ? 'Wars are already under way between the bitterest rivals.' : ''}</p></div>
@@ -1785,6 +1812,7 @@ export function startScreen(W, opts, onPick, onContinue) {
     const inp = card.querySelector('#nq'); inp.oninput = () => { q = inp.value; const pos = inp.selectionStart; draw(); const n = card.querySelector('#nq'); n.focus(); n.setSelectionRange(pos, pos); };
     card.querySelector('#scy').onchange = e => { scn.year = +e.target.value; redraw(); };
     card.querySelector('#sca').onchange = e => { scn.aggr = +e.target.value; redraw(); };
+    card.querySelector('#scm').onchange = e => { if (e.target.value) scn.creative = true; else delete scn.creative; redraw(); };
   };
   const redraw = () => { const sc = card.querySelector('.anylist')?.scrollTop; const st = card.scrollTop; draw(); const l = card.querySelector('.anylist'); if (l) l.scrollTop = sc; card.scrollTop = st; };
   card.onclick = e => {

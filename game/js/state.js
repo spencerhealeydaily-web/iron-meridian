@@ -7,27 +7,37 @@ import { VERSION, UNITS, MIL_PCT, PPP, TECH_TIER, TECH_EXTRA, TECH_TERRAIN, TECH
 export let START_DATE = Date.UTC(2026, 11, 3); // game day 0 = 3 Dec of the scenario's start year (2026 by default)
 export function setStart(ms) { START_DATE = ms || Date.UTC(2026, 11, 3); }
 // ---- The real clock ----
-// Game time is locked to real US Eastern time: one game hour per real hour, and the game date is today's date
-// (in the scenario's year). S.rt0 is the real moment (ms) of game hour 0; S.yoff shifts the year for scenarios.
+// The calendar is the real US Eastern date and time (in the scenario's year). The simulation runs RATE game hours
+// per real hour, so a game day (income, research, building, diplomacy) passes every 5 real hours; armies move and
+// fight at PACE on top of that (data.js), five times the real pace. S.rt0 is the real moment (ms) of game hour 0,
+// S.rate the rate it was set with, S.yoff the year shift of a scenario.
 export const HOUR = 3600000;
-const etFmt = typeof Intl !== 'undefined' ? new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric' }) : null;
+export const RATE = 24 / 5;
+const etFmt = typeof Intl !== 'undefined' ? new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }) : null;
 export function etParts(ms = Date.now()) {
   const p = {}; for (const x of etFmt.formatToParts(new Date(ms))) p[x.type] = +x.value;
-  return { y: p.year, mo: p.month - 1, d: p.day, h: p.hour % 24 };
+  return { y: p.year, mo: p.month - 1, d: p.day, h: p.hour % 24, mi: p.minute };
 }
-export const realHour = (ms = Date.now()) => Math.floor(ms / HOUR) * HOUR; // Eastern time is a whole number of hours from UTC
-export const realTarget = (S, ms = Date.now()) => Math.floor((ms - S.rt0) / HOUR); // the game hour the real clock is at
-// tie a world to the real clock (new worlds and saves from before the lock); returns true when the date moved
-export function lockClock(S) {
-  if (S.rt0 == null) { S.yoff ??= (S.scn?.year || 2026) - etParts().y; S.rt0 = realHour() - S.t * HOUR; }
-  return alignClock(S);
+export const realTarget = (S, ms = Date.now()) => Math.floor((ms - S.rt0) * (S.rate || 1) / HOUR); // the game hour the real clock is at
+export const hourFrac = (S, ms = Date.now()) => (ms - S.rt0) * (S.rate || 1) / HOUR - S.t; // how far into the current game hour
+// tie a world to the real clock: new worlds, saves from before the lock, and saves made at another rate
+export function lockClock(S, ms = Date.now()) {
+  if (S.rt0 == null) S.yoff ??= (S.scn?.year || 2026) - etParts(ms).y;
+  if (S.rt0 == null || S.rate !== RATE) { S.rate = RATE; S.rt0 = ms - S.t * HOUR / RATE; }
+  setCal(S);
 }
-// the calendar shows the real Eastern date and hour (this also follows daylight saving changes)
-export function alignClock(S, ms = Date.now()) {
-  const q = etParts(ms); const at = Math.floor((ms - S.rt0) / HOUR);
-  const s = Date.UTC(q.y + (S.yoff || 0), q.mo, q.d, q.h) - at * HOUR;
-  if (s === S.start) return false; S.start = s; setStart(s); return true;
+// the calendar of the open world: game hour t -> a time whose UTC fields read as the Eastern date and hour
+let CAL = null; const calCache = new Map();
+export function setCal(S) { CAL = S && S.rt0 != null ? { rt0: S.rt0, rate: S.rate || 1, yoff: S.yoff || 0 } : null; calCache.clear(); }
+export function calMs(t) {
+  if (!CAL || !etFmt) return START_DATE + t * HOUR; // no clock (tests, tools): the scenario's own calendar
+  const k = Math.floor(t); let v = calCache.get(k); if (v != null) return v;
+  const q = etParts(CAL.rt0 + k * HOUR / CAL.rate); v = Date.UTC(q.y + CAL.yoff, q.mo, q.d, q.h, q.mi);
+  if (calCache.size > 5000) calCache.clear(); calCache.set(k, v); return v;
 }
+// now, on the calendar of a world (the real minute)
+export function nowCal(S, ms = Date.now()) { const q = etParts(ms); return Date.UTC(q.y + (S?.yoff || 0), q.mo, q.d, q.h, q.mi); }
+export const fmtCal = ms => { const d = new Date(ms); return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }) + ` ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
 
 // Deterministic RNG (mulberry32)
 export function rng(state) {
@@ -191,10 +201,7 @@ export function createGame(W, playerCode, seed = Date.now() % 1e9, scn = null) {
 export function getB(S, p, k) { return S.prov.b[p * BLD_ORDER.length + BLD_ORDER.indexOf(k)]; }
 export function setB(S, p, k, v) { S.prov.b[p * BLD_ORDER.length + BLD_ORDER.indexOf(k)] = v; }
 
-export function fmtDate(t) {
-  const d = new Date(START_DATE + t * 3600000); // START_DATE is midnight unless the calendar was matched to a real date and hour
-  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }) + ` ${String(d.getUTCHours()).padStart(2, '0')}:00`;
-}
+export function fmtDate(t) { return fmtCal(calMs(t)); }
 export function addNews(S, item) { (S.news ||= []).push({ t: S.t, ...item, id: (S.newsN = (S.newsN || 0) + 1) }); /* id: the unread badge counts by id, since the feed is capped */ if (S.news.length > 300) S.news.splice(0, S.news.length - 300); }
 export function addLog(S, kind, msg, extra) { S.log.push({ t: S.t, kind, msg, ...(extra || {}) }); if (S.log.length > 400) S.log.splice(0, S.log.length - 400); }
 

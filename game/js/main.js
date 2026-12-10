@@ -1,6 +1,6 @@
 import './web.js'; // website mode: accounts, cloud saves and Claude via /api (does nothing elsewhere)
 // Bootstrap: load world, storage, game loop, real-time catch-up.
-import { buildWorld, createGame, packState, unpackState, migrateState, fmtDate, lockClock, alignClock, realTarget, realHour, HOUR } from './state.js';
+import { buildWorld, createGame, packState, unpackState, migrateState, fmtDate, lockClock, setCal, realTarget, hourFrac, HOUR, RATE } from './state.js';
 import { makeG, tick, nm, fmtB } from './sim.js';
 import { MapView } from './map.js';
 import { UI, startScreen } from './ui.js';
@@ -12,10 +12,11 @@ import { applyFeed, realState } from './realnews.js';
 import { sfx } from './sound.js';
 
 const $ = s => document.querySelector(s);
-// Time is locked to the real clock (US Eastern): one game hour per real hour, and the game date is today's date.
-// There is no speed control or pause. Armies march and fight faster instead (sim.js), so wars still move.
-// Automated test browsers may fast-forward by setting S.speed above 1 (a test hook; real browsers ignore it).
-const testWarp = S => navigator.webdriver && S.speed > 1 ? S.speed * 24 : 0;
+// Time is locked to the real clock (US Eastern): the date shown is today's, and the simulation runs at RATE game
+// hours per real hour (a game day every 5 real hours). There is no speed control or pause.
+// Automated test browsers may fast-forward by setting S.speed above 1 (a test hook; real browsers ignore it):
+// S.speed keeps its old meaning, game days per real hour.
+const testWarp = S => navigator.webdriver && S.speed > 1 ? S.speed * 24 / (S.rate || RATE) : 0;
 const MAX_CATCHUP_H = 24 * 400;        // up to 400 game days
 const CHUNK = 190000;                  // chars per db document (limit 256 KiB)
 let catchingUp = false, W, G, map, ui, last = performance.now(), lastUi = 0, lastSave = Date.now(), saving = false, savedAt = null;
@@ -127,6 +128,8 @@ function attach(S) {
     if (ev.type === 'nuke-launch' && ev.to === P) ui?.toast(`Incoming nuclear missiles from ${nm(G, ev.a)}!`, true);
     if (ev.type === 'nuke-impact') map?.invalidate();
     if (ev.type === 'alarm') { sfx('siren'); ui?.alarmModal(); } // early-warning alert: decide before the deadline (time does not stop)
+    if (ev.type === 'ultimatum' && !catchingUp) { sfx('alert'); ui?.ultimatumModal(ev.u); } // a deadline to answer (security.js)
+    if (ev.type === 'security' && !catchingUp) { ui?.toast(ev.msg.replace(/^Security commander: /, 'Security commander: '), ev.ev === 'refused'); sfx('alert'); }
     if (ev.type === 'hits') map?.addHits(ev.hits);
     if (ev.type === 'supply' && ev.o === P && !catchingUp) { ui?.toast(ev.msg, true); sfx('alert'); }
     if (ev.type === 'works') { map?.invalidate(); if (!catchingUp) { if (ev.ev === 'built' && ev.c.o === P) { ui?.toast(`${ev.c.kind === 'rail' ? 'Railway' : ev.c.kind === 'tunnel' ? 'Tunnel' : ev.c.kind === 'bridge' ? 'Bridge' : 'Military road'} completed: ${G.W.provinces[ev.c.from].n} → ${G.W.provinces[ev.c.to].n}`); sfx('victory'); } else if ((ev.ev === 'struck' && ev.by !== P && [G.S.prov.o[ev.a], G.S.prov.o[ev.b]].includes(P)) || (ev.ev === 'sabotage' && ev.victim === P)) { ui?.toast(ev.msg, true); sfx('alert'); } } }
@@ -152,13 +155,15 @@ function attach(S) {
   window.__im = { G, map, ui }; // handy for debugging from the console
 }
 
+// after time away: point to threats still waiting for an answer
+function threatsWaiting() { const S = G?.S; const n = (S?.alarm ? 1 : 0) + (S?.ult?.length || 0); if (n) setTimeout(() => ui?.toast(`${n} threat${n > 1 ? 's' : ''} waiting for your answer: Military → Security commander`, true, () => ui.openTab('military')), 1500); }
 function catchUp(S0) {
   return new Promise(resolve => {
     const S = G.S; lockClock(S); if (S.over) { S.lastReal = Date.now(); return resolve(null); }
     const away = Math.max(0, Date.now() - (S.lastReal || Date.now()));
     let hours = realTarget(S) - S.t;
     if (hours > MAX_CATCHUP_H) { S.rt0 += (hours - MAX_CATCHUP_H) * HOUR; hours = MAX_CATCHUP_H; } // very long absences replay the last 400 days only
-    if (hours < 1) { S.lastReal = Date.now(); alignClock(S); return resolve(null); }
+    if (hours < 1) { S.lastReal = Date.now(); return resolve(null); }
     const P = S.player; const before = { money: S.nations[P].money, rp: S.nations[P].rp, provs: S.prov.o.filter(o => o === P).length, t: S.t };
     let done = 0; $('#loading').classList.remove('hidden'); catchingUp = true;
     const step = () => {
@@ -166,7 +171,7 @@ function catchUp(S0) {
       while (done < hours && performance.now() - t0 < 60) { tick(G); done++; }
       loadMsg(`The world moved on while you were away… day ${Math.floor(done / 24)} of ${Math.floor(hours / 24)}`);
       if (done < hours) return setTimeout(step, 0);
-      $('#loading').classList.add('hidden'); S.lastReal = Date.now(); catchingUp = false; alignClock(S);
+      $('#loading').classList.add('hidden'); S.lastReal = Date.now(); catchingUp = false;
       const n = S.nations[P]; const ms = away;
       const realLabel = ms > 864e5 ? `${(ms / 864e5).toFixed(1)} days` : ms > 36e5 ? `${(ms / 36e5).toFixed(1)} hours` : `${Math.round(ms / 6e4)} minutes`;
       resolve({ fromT: before.t, days: Math.floor(hours / 24), realLabel, delta: { money: n.money - before.money, rp: n.rp - before.rp, provs: S.prov.o.filter(o => o === P).length - before.provs } });
@@ -195,7 +200,7 @@ async function begin(code, scn) {
   if (!slots.length && !G) active = 'main';
   const S = createGame(W, code, undefined, scn); attach(S);
   catchingUp = true; for (let i = 0; i < 24; i++) tick(G); catchingUp = false; // settle the first day so the economy has figures
-  S.rt0 = realHour() - S.t * HOUR; alignClock(S); // the world starts now, on today's real date and hour
+  S.rt0 = Date.now() - S.t * HOUR / RATE; S.rate = RATE; setCal(S); // the world starts now, on today's real date and time
   const first = S.log.find(l => l.kind === 'start'); if (first) first.msg = first.msg.replace(/^Game begins on [^.]*\./, `Game begins on ${fmtDate(S.t)}.`);
   G.S.lastReal = Date.now(); ui.deltas = G.S.flow?.[G.S.player]; ui.refresh();
   map.focus(G.S.nations[G.S.player].cap, code === 'USA' ? 1.2 : 3);
@@ -222,7 +227,7 @@ async function pullFeed(force) {
 function showStart(note) {
   startScreen(W, { slots: slots.slice().sort((a, b) => b.t - a.t), active, inGame: !!G && !!active, note, onDelete: async id => { await deleteSlot(id); if (!(G && !active)) showStart('Deleted.'); } }, (code, scn) => begin(code, scn), async id => {
     if (G && id === active) return; const r = await loadSlot(id); if (!r.ok) { showStart(r.reason); return; }
-    if (r.info && r.info.days >= 1) ui.briefing(r.info); else ui.toast(`Welcome back. ${nm(G, G.S.player)} awaits your orders.`);
+    if (r.info && r.info.days >= 1) ui.briefing(r.info); else ui.toast(`Welcome back. ${nm(G, G.S.player)} awaits your orders.`); threatsWaiting();
   });
 }
 
@@ -235,10 +240,9 @@ function frame(now) {
       const target = realTarget(S); let n = 0;
       while (S.t < target && n < 40) { const day = Math.floor(S.t / 24); tick(G); n++; if (Math.floor(S.t / 24) !== day) ui.deltas = S.flow?.[S.player]; }
       if (n && S.over) ui.gameOver();
-      if (n || now - lastUi > 500) alignClock(S);
     }
     S.lastReal = Date.now();
-    map.frac = S.paused || S.over ? 0 : Math.max(0, Math.min(1, (Date.now() - S.rt0) / HOUR - S.t)); // how far into the current hour
+    map.frac = S.paused || S.over ? 0 : Math.max(0, Math.min(1, hourFrac(S))); // how far into the current hour
     if (ui.front?.on) ui.front.draw(now); else map.draw(now);
     if (now - lastUi > 500) { lastUi = now; ui.refresh(); ui.front?.refresh(); }
     if (Date.now() - lastSave > 90000) save();
@@ -251,7 +255,7 @@ function frame(now) {
 document.addEventListener('visibilitychange', async () => {
   if (!G) return;
   if (document.hidden) { save(); return; }
-  const info = await catchUp(); if (info && info.days >= 1) ui.briefing(info); map.invalidate();
+  const info = await catchUp(); if (info && info.days >= 1) ui.briefing(info); map.invalidate(); threatsWaiting();
 });
 
 (async function boot() {

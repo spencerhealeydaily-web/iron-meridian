@@ -77,7 +77,7 @@ export function raise(G, i, sid, t, n = 1) {
   for (let k = 0; k < n; k++) a.u.push({ t, hp: U.hp }); return { ok: true, msg: `${n} × ${U.name} ready at ${s.name}.` };
 }
 // ---- moving ----
-export const tspeed = a => Math.min(...a.u.map(u => FUNITS[u.t].speed)) * PACE; // troops move PACE times faster than real life
+export const tspeed = a => Math.min(...a.u.map(u => FUNITS[u.t].speed)) * PACE; // PACE: see data.js
 function route(G, a, to) { const M = surface(a.b); const prev = new Map([[a.loc, -1]]); const q = [a.loc]; while (q.length) { const x = q.shift(); if (x === to) break; for (const y of M.regions[x].adj) if (!prev.has(y) && passable(G, a.o, a.b, y)) { prev.set(y, x); q.push(y); } } if (!prev.has(to)) return null; const p = []; for (let x = to; x !== a.loc; x = prev.get(x)) p.unshift(x); return p; }
 function passable(G, i, b, k) { const s = site(G, b, k); const o = s?.o ?? -1; return o < 0 || o === i || G.atWar(i, o) || G.allied(i, o); }
 export function moveProblem(G, i, id, to) { const a = C(G).troops.find(x => x.id === id && x.o === i); if (!a) return 'No such force'; if (to === a.loc) return 'Already there'; const s = site(G, a.b, to); if (s && s.o >= 0 && s.o !== i && !G.atWar(i, s.o) && !G.allied(i, s.o)) return 'not-at-war'; if (!route(G, a, to)) return 'No route'; return null; }

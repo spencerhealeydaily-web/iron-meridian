@@ -3,11 +3,11 @@
 // wars begun and ended, land won and lost, fallen nations, revolutions, disasters and crises.
 // A rule-based writer turns those facts into a short newspaper-style review at once;
 // the UI can ask Claude to rewrite it (claude.js chronicleClaude), keeping the facts.
-import { START_DATE } from './state.js';
+import { calMs } from './state.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const nm = (G, i) => G.W.countries[G.W.codes[i]]?.name || '?';
-export const dateOf = t => new Date(START_DATE + Math.floor(t / 24) * 86400000);
+export const dateOf = t => new Date(calMs(t));
 export const monthLabel = t => { const d = dateOf(t); return `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 // the dateline of a news item: the capital city of the nation it is about, in capitals
 export function dateline(G, item) {

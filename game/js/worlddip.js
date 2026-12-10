@@ -85,9 +85,10 @@ export function weeklyDiplomacy(G) {
   for (let i = 0; i < N; i++) {
     if (i === P || !alive(i) || G.rnd() > 0.05) continue;
     for (const j of neighborsOf(G, i)) {
-      if (j === P || atWar(G, i, j) || op(G, i, j) > -40 || allied(G, i, j)) continue;
+      if (atWar(G, i, j) || op(G, i, j) > -40 || allied(G, i, j)) continue;
       const ratio = nationStrength(G, i) / (nationStrength(G, j) + 1); if (ratio < 3) continue;
       const amt = Math.max(0.1, (dailyIncome(G, j) || 0.05) * 20);
+      if (j === P) { G.ultimatum?.(i, amt); break; } // the player gets a deadline to answer (security.js)
       if (op(G, j, i) > -80 && ratio > 4 && S.nations[j].money > amt) { gift(G, j, i, amt); addNews(S, { kind: 'demand', a: i, b: j, head: `${nm(G, j)} gives in to ${nm(G, i)}`, text: `Facing a far stronger neighbour, ${nm(G, j)} has paid $${fmtB(amt)} to ${nm(G, i)} to ease tensions.` }); }
       else { addOp(G, j, i, -8); addNews(S, { kind: 'demand', a: i, b: j, head: `${nm(G, j)} rejects ${nm(G, i)}'s ultimatum`, text: `${nm(G, i)} demanded $${fmtB(amt)} from ${nm(G, j)}, which refused. Tensions are rising.`, quote: cable(G, j, i, 'defiant') }); }
       break;

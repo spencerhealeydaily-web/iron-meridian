@@ -1,5 +1,5 @@
 // Pure simulation: hourly ticks, daily economy, player/AI actions. No DOM.
-import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL, techFx, PACE } from './data.js';
+import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL, techFx, PACE, AMMO, FUEL } from './data.js';
 import { rng, getB, setB, addLog, addNews, newArmy, fmtDate, migrateState, setStart } from './state.js';
 import { weeklyDiplomacy, initBlocs } from './worlddip.js';
 import { initLeaders, weeklyPolitics, onAttacked, isDemocracy } from './personality.js';
@@ -49,6 +49,8 @@ import { updateSeasons, wearToday } from './seasons.js';
 import { dailySupply, tickDepots, supplyFire, supplySpeed, setMaxHP, setSupplyEmitter } from './supply.js';
 import { airMissions, airFire, interdicted, setAirEmitter } from './airwar.js';
 import { tickMissiles, setMissileEmitter } from './missiles.js';
+import { secTick, issueUltimatum } from './security.js';
+import { CREATIVE } from './scenario.js';
 import { carrierStrikes, navalFire, navalTaken, updateBlockades, blockadeLoss, hiddenSubs, setNavalEmitter } from './naval.js';
 
 export const PRICE_T = [0, 1, 0.9, 0.6, 0.4, 0.25];
@@ -62,9 +64,12 @@ export function makeG(W, S) {
   const G = { W, S, rnd: rng(S), warSet: new Set(), listeners: [], btl: new Set(), btlT: new Map() };
   if (!S.op0) S.op0 = S.op.slice();
   { const K = BLD_ORDER.length, P = W.P, k0 = S.prov.b.length / P; if (k0 !== K && Number.isInteger(k0)) { const b = new Array(P * K).fill(0); for (let p = 0; p < P; p++) for (let j = 0; j < Math.min(k0, K); j++) b[p * K + j] = S.prov.b[p * k0 + j]; S.prov.b = b; } } // saves from before new building kinds
-  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.startProtest = (x, riot) => startProtest(G, x, riot); G.atWar = (x, y) => atWar(G, x, y); G.unRegime = i => unSanctionLoss(G, i) > 0; G.hasT = (o, t) => hasT(S.nations[o], t); setNavalEmitter(emit); setAirEmitter(emit); setMissileEmitter(emit); initBlocs(G); initLeaders(G); initGov(G, isDemocracy); G.op = (a, b) => op(G, a, b); G.addOp = (a, b, d) => addOp(G, a, b, d); G.declareWar = (a, b, r) => declareWar(G, a, b, r); G.makePeace = (a, b) => makePeace(G, a, b); G.sanction = (a, b) => sanction(G, a, b); G.cancelTreaty = (a, b, t) => cancelTreaty(G, a, b, t); G.coup = i => coup(G, i); G.revolution = i => revolution(G, i); G.neighbors = i => neighborsOf(G, i); G.enemies = i => enemiesOf(G, i); G.protest = (i, riot) => startProtest(G, i, riot); initCrime(G); if (initMigration(G) || !S.migr.flows || !Object.keys(S.migr.flows).length) migrationWeekly(G, { neighbors: i => neighborsOf(G, i) }, true); initSociety(G); initMedia(G); initTerror(G); initLiving(G); initFrontier(G); initCosmos(G); initDoctrine(G); initNPT(G); setSpyEmitter(emit); setCyberEmitter(emit); setPoliticsEmitter(emit); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
+  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.ultimatum = (i, amt) => issueUltimatum(G, i, amt, secCtx(G)); G.startProtest = (x, riot) => startProtest(G, x, riot); G.atWar = (x, y) => atWar(G, x, y); G.unRegime = i => unSanctionLoss(G, i) > 0; G.hasT = (o, t) => hasT(S.nations[o], t); setNavalEmitter(emit); setAirEmitter(emit); setMissileEmitter(emit); initBlocs(G); initLeaders(G); initGov(G, isDemocracy); G.op = (a, b) => op(G, a, b); G.addOp = (a, b, d) => addOp(G, a, b, d); G.declareWar = (a, b, r) => declareWar(G, a, b, r); G.makePeace = (a, b) => makePeace(G, a, b); G.sanction = (a, b) => sanction(G, a, b); G.cancelTreaty = (a, b, t) => cancelTreaty(G, a, b, t); G.coup = i => coup(G, i); G.revolution = i => revolution(G, i); G.neighbors = i => neighborsOf(G, i); G.enemies = i => enemiesOf(G, i); G.protest = (i, riot) => startProtest(G, i, riot); initCrime(G); if (initMigration(G) || !S.migr.flows || !Object.keys(S.migr.flows).length) migrationWeekly(G, { neighbors: i => neighborsOf(G, i) }, true); initSociety(G); initMedia(G); initTerror(G); initLiving(G); initFrontier(G); initCosmos(G); initDoctrine(G); initNPT(G); setSpyEmitter(emit); setCyberEmitter(emit); setPoliticsEmitter(emit); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
   return G;
 }
+export const secCtx = G => ({ op: (a, b) => op(G, a, b), addOp: (a, b, d) => addOp(G, a, b, d), gift: (a, b, x) => gift(G, a, b, x), declareWar: (a, b, why) => declareWar(G, a, b, why), strength: i => nationStrength(G, i), atWar: (a, b) => atWar(G, a, b), emit: ev => emit(G, ev) });
+// creative mode (scenario.js): the player's stocks are kept full
+export function creativeTopUp(G) { const n = G.S.nations[G.S.player]; if (!n?.alive) return; for (const [k, v] of Object.entries(CREATIVE)) if (!(n[k] >= v)) n[k] = v; }
 export function emit(G, ev) { for (const f of G.listeners) try { f(ev); } catch (e) { console.error(e); } }
 
 // ---------- relations ----------
@@ -103,7 +108,7 @@ export function armySpeed(G, a, sea, loc = a.loc) {
       s *= cyberSpeed(G, a.o); // logistics systems hacked
       if (G.S.prov.o[loc] === a.o || allied(G, a.o, G.S.prov.o[loc])) s *= 1 + 0.2 * getB(G.S, loc, 'infra'); if (hasT(n, 'logi1')) s *= 1.15; if (a.u.some(u => UNITS[u.t].cls === 'hard')) s *= supplySpeed(a); } // no fuel, no speed
   }
-  return s * PACE; // km per game day (armies move PACE times faster than real life)
+  return s * PACE; // km per game day (PACE: see data.js)
 }
 export function armyStrength(a) { return a.u.reduce((s, x) => s + x.hp / UNITS[x.t].hp * (UNITS[x.t].atk[0] + UNITS[x.t].atk[1]) * 0.5 + x.hp / 40, 0); }
 export function nationStrength(G, i) { return G.S.armies.reduce((s, a) => s + (a.o === i ? armyStrength(a) : 0), 0); }
@@ -435,13 +440,15 @@ function nukeImpact(G, m, fxDelay = 0) {
 export function tick(G) {
   const { S } = G; S.t++;
   moveArmies(G); combat(G); airMissions(G); carrierStrikes(G); occupation(G); tickOps(G); tickWorks(G);
-  for (let p = 0; p < G.W.P; p++) if (S.prov.q[p].length) processQueue(G, p, 1);
+  const cre = S.scn?.creative; if (cre) creativeTopUp(G);
+  for (let p = 0; p < G.W.P; p++) if (S.prov.q[p].length) processQueue(G, p, cre && S.cre?.instant !== false && S.prov.o[p] === S.player ? 1e9 : 1); // creative: instant building and training
   for (const m of S.missiles.filter(m => m.t1 <= S.t)) nukeImpact(G, m);
   tickMissiles(G);
   if (S.un) closeVotes(G);
+  if (S.alarm || S.ult?.length) secTick(G, secCtx(G)); // the security commander: deadlines nobody answered
   if (S.alarm) alarmTick(G, nukeCtx(G));
   S.missiles = S.missiles.filter(m => m.t1 > S.t);
-  if (S.t % 24 === 0) { daily(G); chronicleDaily(G, { emit: ev => emit(G, ev) }); checkAchievements(G, { emit: ev => emit(G, ev) }); }
+  if (S.t % 24 === 0) { daily(G); chronicleDaily(G, { emit: ev => emit(G, ev) }); if (!S.scn?.creative) checkAchievements(G, { emit: ev => emit(G, ev) }); }
   const h = S.t % 24;
   for (let i = h; i < G.W.N; i += 24) if (S.nations[i].alive && i !== S.player) aiDaily(G, i);
   hourlyFront(G); hourlyStar(G); // the Frontier's surfaces: forces move, fight and take ground
@@ -471,6 +478,7 @@ function moveArmies(G) {
     // hold to finish capturing an enemy province (land armies)
     const dom = armyDomain(a);
     if (armyHolds(G, a)) continue; // capturing, or AI holding while fighting
+    { const n = S.nations[a.o]; let f = 0; for (const u of a.u) f += FUEL[UNITS[u.t].cls] || 0; if (dom === 'land' && a.loc >= W.P) f = 0; /* carried on transports: the fleet's fuel */ if (f) n.oil = Math.max(0, n.oil - f * PACE); }
     const next = a.path[0]; const e = W.edges[a.loc].find(e => e.to === next);
     if (!e) { a.path = []; a.prog = 0; continue; }
     const mob = dom === 'land' ? armyMobility(a) : null; const tm = mob ? moveMul(e, mob, S.nations[a.o], a) : 1;
@@ -513,7 +521,9 @@ function combat(G) {
       const foes = list.filter(B => atWar(G, A.o, B.o)); if (!foes.length) continue; any = true;
       if (atSea && armyDomain(A) === 'land') continue; // troops on transports can't fight ships
       const targets = foes.flatMap(B => B.u.map(u => [B, u]));
-      const nA = S.nations[A.o]; const r = (0.85 + G.rnd() * 0.3) * (assaulting(G, A) ? 0.6 : 1) * supplyFire(A) * airFire(G, A.o, loc) * cyberFire(G, A.o); // and who holds the sky, and whether its comms work // caught on the river bank; short of ammunition
+      const nA = S.nations[A.o]; const shells = (nA.ammo ?? 1) > 0 ? 1 : AMMO.out; // out of munitions: half fire
+      { let use = 0; for (const u of A.u) use += AMMO.use[UNITS[u.t].cls] * (u.t === 'artillery' ? AMMO.arty : 1); if (nA.ammo != null) { const was = nA.ammo; nA.ammo = Math.max(0, nA.ammo - use / 24 * PACE); nA._ammoUsed = (nA._ammoUsed || 0) + Math.min(was, use / 24 * PACE); if (was > 0 && nA.ammo <= 0 && A.o === S.player) addLog(S, 'supply', 'OUT OF MUNITIONS: our forces are firing at half strength until the arms industry catches up. Keep steel and money flowing.'); } }
+      const r = shells * (0.85 + G.rnd() * 0.3) * (assaulting(G, A) ? 0.6 : 1) * supplyFire(A) * airFire(G, A.o, loc) * cyberFire(G, A.o); // and who holds the sky, and whether its comms work // caught on the river bank; short of ammunition
       // fire per class
       const fire = [0, 0, 0, 0];
       const t0 = G.btlT.get(loc) ?? S.t; const ships = A.u.some(u => UNITS[u.t].cls === 'naval');
@@ -528,7 +538,7 @@ function combat(G) {
         else if (B.o === owner || allied(G, B.o, owner)) d /= (1.1 + 0.15 * getB(S, loc, 'fort')) * (W.provinces[loc].c === W.codes[B.o] ? 1.15 : 1); // defending your own homeland (balance pass)
         if (UNITS[u.t].cls === 'air' && hasT(S.nations[B.o], 'jet2')) d *= 0.8;
         if (assaulting(G, B) && UNITS[u.t].cls !== 'air') d *= 1.5;
-        d *= PACE; // battles run PACE times faster than real life
+        d *= PACE; // PACE: see data.js
         dmg.set(u, (dmg.get(u) || 0) + d); const key = loc + '|' + A.o; dealt.set(key, (dealt.get(key) || 0) + d);
       }
     }
@@ -704,7 +714,7 @@ function daily(G) {
     let mult = 1 + (hasT(n, 'econ1') ? 0.1 : 0) + (hasT(n, 'econ2') ? 0.1 : 0) + (hasT(n, 'econ3') ? 0.15 : 0);
     const trades = G.S.treaties.filter(t => t.type === 'trade' && (t.a === i || t.b === i)).length;
     mult += Math.min(0.3, trades * 0.03) * (hasT(n, 'dip2') ? 1.5 : 1) * (1 - (S.blk?.[i] || 0)); // blockaded ports carry less trade
-    mult -= blockadeLoss(G, i) + unSanctionLoss(G, i) + cyberIncomeLoss(G, i); mult += DV.income + techFx(n, 'inc'); mult -= eventLoss(G, i); // pandemics, financial crises mult -= shortageLoss(G, i); // energy shortage
+    mult -= blockadeLoss(G, i) + unSanctionLoss(G, i) + cyberIncomeLoss(G, i); mult += DV.income + techFx(n, 'inc'); mult -= eventLoss(G, i); /* pandemics, financial crises */ mult -= shortageLoss(G, i); // energy shortage
     const sanc = (S.sanctions || []).filter(s => s[1] === i).length; mult -= Math.min(0.4, sanc * 0.04); mult -= strangleLoss(G, i); // cut off from the banks
     for (const e of enemiesOf(G, i)) if (hasT(S.nations[e], 'cyber2')) mult -= 0.1;
     mult *= incomeMult(G, i) * crimeIncome(G, i) * livingMult(G, i) * aiIncomeMult(G, i); // inflation, rates, strikes, lockdowns; automation: // a capable finance minister; corruption
@@ -714,13 +724,19 @@ function daily(G) {
     if (n.gov) n.money -= gross * agencyShare(n.gov); // the security agencies: 0.5% of output per agency per funding level
     if (n.gov) { n._gdpWk ??= A.gdp; n._gdpNow = A.gdp; }
     n.steel += A.steel * wf; n.oil += A.oil * wf - oilUse[i] * (hasT(n, 'energy1') ? 0.7 : 1); n.uranium += A.uranium;
+    { // the arms industry keeps the munitions stock up to a reserve, from steel and money (a fifth of steel output at most)
+      let units = 0; for (const a of S.armies) if (a.o === i) units += a.u.length; const want = Math.max(20, units * AMMO.reserve);
+      n.ammo ??= want; const cap = 1 + A.steel * wf * 0.2; const make = Math.max(0, Math.min(cap, want - n.ammo, n.steel / AMMO.perSteel, Math.max(0, n.money) / AMMO.cost));
+      const imp = enemiesOf(G, i).length ? Math.max(0, Math.min(cap - make, want - n.ammo - make, Math.max(0, n.money - make * AMMO.cost) / AMMO.buy)) : 0; // at war, short of steel: buy shells abroad, dearly
+      n.ammo += make + imp; n.steel -= make * AMMO.perSteel; n.money -= make * AMMO.cost + imp * AMMO.buy; n._ammoFlow = make + imp - (n._ammoUsed || 0); n._ammoUsed = 0;
+    }
     burn(G, i, gross); use.oil += n._oilCiv || 0; // the civilian economy runs on oil (less with renewables)
     const invaded = enemiesOf(G, i).length > 0 && W.coreProvs[i].some(p => S.prov.o[p] !== i && atWar(G, S.prov.o[p], i)); // the homeland is under occupation: national mobilization
     n.manpower = Math.min(Math.max(n.manpower, A.mpCap), n.manpower + A.mp * (invaded ? 4 : 1));
     const rpMult = (1 + (hasT(n, 'econ2') ? 0.1 : 0) + (hasT(n, 'econ3') ? 0.2 : 0)) * (n.lameDuck > S.t ? 0.9 : 1); // a hostile parliament
     const rpGain = (8 * Math.sqrt(gross * b.res) + A.labs * 1.5 + 0.3) * rpMult * DV.rp * (1 + techFx(n, 'rp')) * aiResearchMult(G, i); // general and superintelligence multiply research
     n.rp += rpGain;
-    (S.flow ||= [])[i] = { money: gross * free - upk[i], manpower: A.mp, steel: A.steel, oil: A.oil - oilUse[i] * (hasT(n, 'energy1') ? 0.7 : 1), uranium: A.uranium, rp: rpGain };
+    (S.flow ||= [])[i] = { money: gross * free - upk[i], manpower: A.mp, steel: A.steel, oil: A.oil - oilUse[i] * (hasT(n, 'energy1') ? 0.7 : 1), uranium: A.uranium, rp: rpGain, ammo: n._ammoFlow };
     // development: convergence growth for poorer nations
     const perCap = A.pop ? A.gdp * 1e6 / A.pop : 0;
     const conv = 1 + 2.5 * Math.max(0, 1 - perCap / 25000);

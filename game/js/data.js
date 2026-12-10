@@ -1,5 +1,11 @@
-// Armies march, fight and take ground this many times faster than real life, because game time runs on the real clock.
-export const PACE = 5;
+// The simulation runs 4.8 game hours per real hour (state.js RATE: a game day every 5 real hours). Armies march,
+// fight and take ground PACE times faster than that, so they move exactly five times the real pace.
+export const PACE = 25 / 24;
+// Munitions (shells, missiles, small-arms rounds): a stock each nation keeps, made by its arms industry from steel
+// and money, and used up in battle. Per formation per game day of fighting, by class; artillery fires twice as much.
+export const AMMO = { use: { soft: 3, hard: 4, air: 3, naval: 4 }, arty: 2, reserve: 8, perSteel: 1, cost: 0.01, buy: 0.06, out: 0.5 }; // buy: $B per unit imported when steel runs short (at war)
+// Fuel: oil burned per game hour on the move, per formation (vehicles, aircraft, ships); foot troops burn none.
+export const FUEL = { hard: 0.012, air: 0.03, naval: 0.02 };
 // Static game tables. Pure data — no DOM.
 
 export const VERSION = 2; // save format version: bump it and add a step to MIGRATIONS (state.js) whenever saved state changes shape
