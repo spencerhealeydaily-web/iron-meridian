@@ -1,6 +1,7 @@
 import './web.js'; // website mode: accounts, cloud saves and Claude via /api (does nothing elsewhere)
 // Bootstrap: load world, storage, game loop, real-time catch-up.
 import { startChallenge } from './challenges.js';
+import { showHome } from './home.js';
 import { buildWorld, createGame, packState, unpackState, migrateState, fmtDate, lockClock, setCal, realTarget, hourFrac, HOUR, RATE } from './state.js';
 import { makeG, tick, nm, fmtB } from './sim.js';
 import { MapView } from './map.js';
@@ -199,6 +200,8 @@ const hooks = {
   exportSave: () => packState(G.S),
   async importSave(code) { try { const S = await unpackState(code); if (!S?.nations || !migrateState(S).ok) return false; S.lastReal = Date.now(); await save(); active = claimSlot(); attach(S); await save(); return true; } catch { return false; } },
   newGame() { showStart(); },
+  home() { if (G) save(); showHome({ W, G, slots, active, onBack: () => { }, onNew: () => showStart(), onDelete: async id => { await deleteSlot(id); return slots; },
+    onContinue: async id => { if (G && id === active) return; const r = await loadSlot(id); if (!r.ok) { showStart(r.reason); return; } if (r.info && r.info.days >= 1) ui.briefing(r.info); else ui.toast(`Welcome back. ${nm(G, G.S.player)} awaits your orders.`); threatsWaiting(); } }); },
   slots: () => ({ list: slots.slice().sort((a, b) => b.t - a.t), active, max: MAX_SLOTS }),
   async saveAs(name) { if (!G) return false; await save(); const id = claimSlot(); active = id; slots.push({ ...slotEntry(id, name || `Slot ${slots.length + 1}`) }); await save(true); return id; },
   async renameSlot(id, name) { const e = slots.find(x => x.id === id); if (!e || !name) return; e.name = String(name).slice(0, 40); await writeIndex(); },

@@ -189,11 +189,11 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   const eXZ = W.edges[xj.id].find(e => e.to === xz.id); const nC = cn;
   S.prov.o[xj.id] = chn; S.prov.o[xz.id] = chn; for (const a of S.armies) if (a.loc === xj.id) a.u = []; S.armies = S.armies.filter(a => a.u.length); // no leftover crews
   check(moveMul(eXZ, 'vehicle', nC, { u: [{ t: 'armor' }] }) === 0, 'Kunlun border starts closed to vehicles');
-  check(/Engineers/.test(wk.workProblem(G, chn, xj.id, xz.id, 'road') || ''), 'building needs Engineers on site');
+  check(!wk.workProblem(G, chn, xj.id, xz.id, 'road'), 'works can be built without Engineers (Call of War style)');
   const crew = newArmy(S, chn, xj.id, ['engineer', 'engineer', 'infantry']);
-  const r = wk.startWork(G, chn, xj.id, xz.id, 'road'); check(r.ok && r.c.total >= 24 * 30, `military road over the Kunlun: ${Math.round(r.c.total / 24)} days`);
-  advance(G, 24); check(r.c.left < r.c.total && !r.c.done, 'construction advances while engineers hold');
-  crew.path = [W.provinces[xj.id].nb.find(q => q !== xz.id)]; advance(G, 2); check(/Engineers/.test(r.c.wait || ''), 'work halts when the engineers leave'); crew.path = []; crew.loc = xj.id; crew.prog = 0;
+  const r = wk.startWork(G, chn, xj.id, xz.id, 'road'); check(r.ok && r.c.total >= 24 * 6, `military road over the Kunlun: ${Math.round(r.c.total / 24)} days`);
+  const l0 = r.c.left; advance(G, 1); const fast = l0 - r.c.left; check(fast > 1.5 && !r.c.done, `Engineers on site speed the work (${fast.toFixed(1)}x)`);
+  crew.loc = W.provinces[xj.id].nb.find(q => q !== xz.id); const l1 = r.c.left; advance(G, 1); check(Math.abs(l1 - r.c.left - 1) < 1e-9, 'without Engineers, crews work at the normal pace'); crew.path = []; crew.loc = xj.id; crew.prog = 0;
   r.c.left = 1; advance(G, 2); check(r.c.done && r.c.res === 'built' && eXZ.wk?.road, 'the road is finished');
   const { updateSeasons } = await import('../game/js/seasons.js');
   const atSeason = (day, f) => { const t0 = S.t; S.t = (day - 337 + 365) % 365 * 24 + 24 * 365 * Math.ceil(t0 / (24 * 365)); G._doy = null; updateSeasons(G); try { return f(); } finally { S.t = t0; G._doy = null; updateSeasons(G); } }; // day of year

@@ -2,6 +2,8 @@
 import { globe as getGlobe, project as gProject, invert as gInvert, earthToLL, llToEarth, NE, discR } from './globe.js';
 import { UNITS } from './data.js';
 import { getB } from './state.js';
+import { BICON } from './icons.js';
+import { BLD_ORDER } from './data.js';
 import { drawSymbol, drawToken, unitStyle, stackType, echelon } from './symbols.js';
 import { badge } from './forces.js';
 import { supplyMapCached } from './supply.js';
@@ -297,7 +299,7 @@ export class MapView {
     for (const a of S.armies) { if (!a.mis) continue; const mine = a.o === S.player; if (!mine && S.prov.o[a.mis.p] !== S.player && !this.isSel(a)) continue; const b = W.provinces[a.loc], t = W.provinces[a.mis.p]; ctx.beginPath(); this.gLine(ctx, [[b.x, b.y], [(b.x * 2 + t.x) / 3, (b.y * 2 + t.y) / 3], [(b.x + t.x * 2) / 3, (b.y + t.y * 2) / 3], [t.x, t.y]]); ctx.strokeStyle = mine ? 'rgba(255,190,90,.7)' : 'rgba(255,90,80,.7)'; ctx.lineWidth = 1.4; ctx.setLineDash([2, 4]); ctx.stroke(); ctx.setLineDash([]); }
     // everything else is drawn in screen space and lands on the globe through toScreen
     this.armyRects = []; this.battleRects = []; this.ghostRects = []; this._wrapI = 0;
-    this.drawLabels(ctx); this.drawSnow(ctx); this.drawWorks(ctx, now); this.drawBlown(ctx); this.drawOps(ctx, now); this.drawFront(ctx, now); this.drawArmies(ctx); this.drawBattles(ctx, now); this.drawFloats(ctx, now); this.drawPreview(ctx);
+    this.drawLabels(ctx); this.drawSnow(ctx); this.drawWorks(ctx, now); this.drawBuildings(ctx, now); this.drawBlown(ctx); this.drawOps(ctx, now); this.drawFront(ctx, now); this.drawArmies(ctx); this.drawBattles(ctx, now); this.drawFloats(ctx, now); this.drawPreview(ctx);
     if (this.mode === 'crime') this.drawDrugRoutes(ctx); if (this.mode === 'migration') this.drawMigrationFlows(ctx);
     ctx.setTransform(d, 0, 0, d, 0, 0); this.drawFx(ctx);
     ctx.font = '600 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(230,240,245,.55)'; ctx.fillText('DRAG OR ARROW KEYS TO TURN THE GLOBE · WHEEL TO ZOOM', 72, this.vh - 50);
@@ -576,7 +578,7 @@ export class MapView {
       ctx.setTransform(d, 0, 0, d, 0, 0);
       this.drawLabels(ctx);
       this.drawSnow(ctx);
-      this.drawWorks(ctx, now);
+      this.drawWorks(ctx, now); this.drawBuildings(ctx, now);
       this.drawBlown(ctx);
       this.drawOps(ctx, now);
       this.drawArmies(ctx);
@@ -727,6 +729,29 @@ export class MapView {
     ctx.restore();
   }
   // military works: railways (sleepers), military roads (brown), tunnels (portal arch), construction (dashed, with %)
+  // buildings on the map, as in Call of War: a row of small icons under each province's centre when zoomed in,
+  // and a crane with a progress ring while something is being built there
+  drawBuildings(ctx, now) {
+    const { S, W } = this.G; const k = this.cam.k; if (k < 2.6) return; const P = S.player; const s = 19;
+    if (!this._bicon) this._bicon = Object.fromEntries(Object.entries(BICON).map(([a, d]) => [a, new Path2D(d)]));
+    ctx.save(); ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (let p = 0; p < W.P; p++) {
+      const o = S.prov.o[p]; const pr = W.provinces[p]; const [x, y] = this.toScreen(pr.x, pr.y); if (x < -60 || y < -60 || x > this.vw + 60 || y > this.vh + 60) continue;
+      const list = BLD_ORDER.filter(b => getB(S, p, b) > 0); const b0 = o === P ? S.prov.q[p].find(x => x.k === 'b') : null;
+      if (!list.length && !b0) continue; if (o !== P && !inSight(this.G, P, p)) continue;
+      const n = list.length + (b0 ? 1 : 0); let cx = x - (n * (s + 3) - 3) / 2; const cy = y - 46; // above the unit stack, which sits on the centre
+      const icon = (key, lv, ring) => {
+        ctx.fillStyle = 'rgba(28,27,20,.86)'; ctx.beginPath(); ctx.roundRect(cx, cy, s, s, 3); ctx.fill(); ctx.strokeStyle = o === P ? '#e7c76a' : '#a9a28a'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.save(); ctx.translate(cx + 2, cy + 2); ctx.scale((s - 4) / 24, (s - 4) / 24); ctx.lineWidth = 2.4; ctx.strokeStyle = o === P ? '#f0d98a' : '#d8d2bd'; ctx.stroke(this._bicon[key] || this._bicon.industry); ctx.restore();
+        if (lv > 1) { ctx.fillStyle = '#e7c76a'; ctx.font = '700 10px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lv, cx + s - 1, cy + s - 1); }
+        if (ring != null) { ctx.beginPath(); ctx.arc(cx + s / 2, cy + s / 2, s / 2 + 2.5, -Math.PI / 2, -Math.PI / 2 + ring * Math.PI * 2); ctx.strokeStyle = '#7fe08a'; ctx.lineWidth = 2; ctx.stroke(); }
+        cx += s + 3;
+      };
+      for (const b of list) icon(b, getB(S, p, b));
+      if (b0) icon(b0.id, 0, 1 - b0.left / b0.tot);
+    }
+    ctx.restore();
+  }
   drawWorks(ctx, now) {
     const { S, W } = this.G; if (this.cam.k < 0.9) return; const seg = (a, b) => { const pa = W.provinces[a], pb = W.provinces[b]; return [this.toScreen(pa.x, pa.y), this.toScreen(pb.x, pb.y)]; };
     const off = ([x0, y0], [x1, y1]) => x0 < -40 && x1 < -40 || y0 < -40 && y1 < -40 || x0 > this.vw + 40 && x1 > this.vw + 40 || y0 > this.vh + 40 && y1 > this.vh + 40;
