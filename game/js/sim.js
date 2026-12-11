@@ -660,6 +660,13 @@ function eliminate(G, i, by) {
 }
 
 // ---------- daily economy ----------
+// what one province makes in a day before national policies (the province panel shows it)
+export function provOutput(G, p) {
+  const { S, W } = G; const o = S.prov.o[p]; const n = S.nations[o]; if (!n) return {}; const code = W.codes[o]; const core = W.provinces[p].c === code;
+  const f = (core ? 1 : 0.35) * (1 - S.prov.fall[p] * 0.009) * (0.6 + 0.4 * n.stab / 100) * protestFactor(S, p) * (n.fair || 1);
+  const ind = getB(S, p, 'industry'); const gdp = S.prov.gdp[p]; const sg = Math.sqrt(Math.max(0, gdp)) * (f / (n.fair || 1));
+  return { money: gdp / 1000 * 0.3 / 365 * (1 + 0.25 * ind) * f, manpower: S.prov.pop[p] * 4.5e-5 / 1000 * f, steel: 0.004 * sg * (STEEL[code] || 1) * (1 + 0.5 * ind) * (n.fair || 1), oil: 0.004 * sg * (OIL[code] || 0.4) * (n.fair || 1), uranium: URANIUM[code] ? 0.0015 * sg * URANIUM[code] : 0 };
+}
 export function dailyIncome(G, i) { return G._inc ? G._inc[i] : 0; }
 
 // what the government model needs to know about a nation this week

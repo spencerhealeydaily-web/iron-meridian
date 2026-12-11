@@ -90,6 +90,23 @@ body.frontier #newsband,body.frontier #bpanel,body.frontier #dispatch{display:no
 .hmw.on{border-color:#7fc4ff}.hmw b{font-family:"Barlow Condensed";font-size:20px}.hmw small{opacity:.72;font-size:12px}.hmw .actions{margin-top:6px}
 .hmw.new{border-style:dashed}
 @media (max-width:700px){#home .hm{padding:22px}#home h1{font-size:44px}.hmclock b{font-size:40px}}
+
+/* illustrated art */
+.bcard{grid-template-columns:84px 1fr}
+.bart{position:relative;width:84px;height:63px;border-radius:8px;background:radial-gradient(ellipse at 50% 70%,#4b5236,#22231a);border:1px solid #5d5841;overflow:visible}
+.bart svg{width:100%;height:100%;display:block}
+.bart.sm{width:46px;height:35px}.qcard{grid-template-columns:46px 1fr}
+.bart .lv{position:absolute;right:-6px;bottom:-6px;background:#e7c76a;color:#1c1a10;font:700 12px "Barlow Condensed";border-radius:10px;min-width:19px;height:19px;display:grid;place-items:center;border:1px solid #1c1a10}
+.bart .new{position:absolute;left:4px;top:3px;font:700 9px "Barlow Condensed";letter-spacing:.1em;text-transform:uppercase;color:#bfe3a0}
+.uart{display:block;width:72px;height:45px;border-radius:6px;background:linear-gradient(180deg,#3a4a5a 0%,#5a6a4a 62%,#4b5236 63%,#3c4130 100%);margin-bottom:3px;overflow:hidden}
+.uart svg{width:100%;height:100%;display:block}
+.uart.big{width:100%;height:70px;margin-bottom:6px}.uart.sm{width:52px;height:32px;flex:none;margin:0 6px 0 0}
+.unitbtn{align-items:stretch}.unitbtn .uart{width:100%;height:50px}
+
+.morale{display:inline-grid;grid-template-columns:110px auto;align-items:center;gap:6px}.morale .mt{height:7px;border-radius:4px;background:rgba(127,127,127,.25);overflow:hidden}.morale i{display:block;height:100%}
+
+.ptabs{position:sticky;top:-12px;z-index:3;display:flex;flex-wrap:wrap;gap:4px;margin:8px -4px 6px;padding:6px 4px;background:inherit;background:rgba(28,27,20,.96);border-bottom:1px solid var(--rule)}
+#side .ptabs button{font-size:11.5px;padding:2px 9px;border-radius:12px;min-height:0;line-height:1.5}
 </style>
 </head>
 <body>

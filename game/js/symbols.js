@@ -1,3 +1,4 @@
+import { embPath, EMB } from './emblems.js';
 // NATO-style (APP-6 inspired) unit symbols drawn on a 2D canvas context. No DOM access
 // except symbolURL(), which renders to an offscreen canvas for HTML panels.
 import { UNITS } from './data.js';
@@ -98,9 +99,10 @@ export function symbolURL(type, aff = 'friend', s = 8) {
 // ---- Illustrated unit tokens (default look since v0.58) ----
 // A plate in the owner's colour, rimmed by affiliation (gold: you, green: ally, red: enemy, dark: others),
 // with a cream silhouette of the unit: soldier, tank, gun, plane, ship. NATO frames stay available (setUnitStyle).
-let STYLE = (() => { try { return localStorage.getItem('im-units') || 'token'; } catch { return 'token'; } })();
+// 'figures' (default): little soldiers, tanks, planes and ships on the map with a strength badge, as in Call of War
+let STYLE = (() => { try { return localStorage.getItem('im-units2') || 'figures'; } catch { return 'figures'; } })();
 export const unitStyle = () => STYLE;
-export function setUnitStyle(s) { STYLE = s === 'nato' ? 'nato' : 'token'; cache.clear(); try { localStorage.setItem('im-units', STYLE); } catch { } }
+export function setUnitStyle(s) { STYLE = ['nato', 'token', 'figures'].includes(s) ? s : 'figures'; cache.clear(); try { localStorage.setItem('im-units2', STYLE); } catch { } }
 const RIM = { you: '#2f63c4', friend: '#2f63c4', ally: '#3f9e4a', hostile: '#d23a2c', neutral: '#55534c', other: '#55534c' }; // with white plates, the rim says whose it is
 const CREAM = '#f6eed6', INK = '#16140e';
 // token look: a white plate with a black emblem (details cut out in white); the rim colour says whose it is
@@ -198,7 +200,7 @@ export function drawToken(ctx, cx, cy, o) {
   const u = s; const K = dom === 'land' ? 1.55 : 1.45; const P = (x, y) => [cx - (dom === 'air' ? s * 0.14 : 0) + x * u * K, cy + y * u * K - (dom === 'sea' ? s * 0.12 : 0)];
   platePath(ctx, dom, x0 + 1, y0 + 1, w - 2, h - 2, s); ctx.clip(); // keep the silhouette inside the plate
   FG = INK; DETAIL = '#f4f3ef';
-  ctx.fillStyle = FG; ctx.strokeStyle = FG; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; silhouette(ctx, o.type, P, u);
+  ctx.fillStyle = FG; { const isz = h * 0.84; ctx.translate(cx - isz / 2, cy - isz / 2); ctx.scale(isz / 512, isz / 512); ctx.fill(embPath(EMB[o.type] ? o.type : 'unknown')); } // game-icons emblem (emblems.js)
   ctx.restore();
   return { w, h };
 }
