@@ -30,7 +30,7 @@ import { maxLevel, armyUpgrade, upgradeProblem, upgradeArmy } from './upgrade.js
 import { refugeesIn, refugeesFrom, nationPop, refugeeStrain } from './pop.js';
 import { rating, rate, interestDaily, borrowLimit, borrowProblem, borrow, repay, imfOffer, acceptIMF, underIMF, annualGDP } from './debt.js';
 import { GOODS, price, buyPrice, sellPrice, BASE, capacity, trade, tradeProblem } from './market.js';
-import { nukeCtx, secCtx } from './sim.js';
+import { nukeCtx, secCtx, atkMult } from './sim.js';
 import * as SEC from './security.js';
 import { CHALLENGES, chalProgress } from './challenges.js';
 import * as MIS from './missions.js';
@@ -121,6 +121,7 @@ function techLayout() {
 }
 // resource icons for the top bar (inline SVG, drawn for the v0.58 command-post look)
 const svgURL = b => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'>${b}</svg>`).replace(/'/g, '%27')}")`;
+const UNIT_VS = [['vs Infantry', 'INF'], ['vs Armor', 'ARM'], ['vs Air', 'AIR'], ['vs Ships', 'SEA']]; const ATK_MAX = 16, TOUGH_MAX = 420; // unit infographics
 const RES_ICON = {
   Treasury: svgURL("<ellipse cx='12' cy='18' rx='8' ry='3' fill='#a8802f'/><rect x='4' y='14' width='16' height='4' fill='#c99a3e'/><ellipse cx='12' cy='14' rx='8' ry='3' fill='#f0c35a' stroke='#6d5520'/><rect x='4' y='9' width='16' height='5' fill='#c99a3e'/><ellipse cx='12' cy='9' rx='8' ry='3' fill='#ffd977' stroke='#6d5520'/><text x='12' y='11' font-size='5' text-anchor='middle' fill='#6d5520' font-family='sans-serif' font-weight='700'>$</text>"),
   Troops: svgURL("<path d='M4 13a8 7 0 0 1 16 0z' fill='#7d8a4e' stroke='#2c3118'/><rect x='3' y='12.5' width='18' height='2.2' rx='1' fill='#5f6a37' stroke='#2c3118'/><path d='M7 15h10l-1 5H8z' fill='#d9b48a'/><path d='M8 6.5q4-2 8 0' stroke='#a8b47a' fill='none'/>"),
@@ -256,8 +257,8 @@ export class UI {
       ['Uranium', fmtN(n.uranium), ''], ['Research', fmtN(n.rp) + ' RP', dl('rp')], ['Stability', Math.round(n.stab) + '%', ''], ...(n.warheads ? [['Warheads', String(n.warheads), '']] : []),
     ];
     $('#res').innerHTML = chips.map(([l, v, x]) => `<div class="rc" style='--ic:${RES_ICON[l] || 'none'}' title="${l}"><b>${v}</b><small>${l} ${x}</small></div>`).join('');
-    const sess = S.scn?.pace === 'session'; const rb = $('#rtclock'); if (rb) { rb.textContent = sess ? 'SESSION' : 'LIVE'; rb.title = sess ? 'Session pace: a game day every 5 real minutes while you play. The world pauses when you leave.' : 'Live pace: the date is the real date and US Eastern time. A game day of income and research passes every 5 real hours; armies march and fight five times faster than real life.'; }
-    $('#date').textContent = (sess ? fmtCal(calMs(S.t) + Math.floor(Math.max(0, Math.min(1, hourFrac(S))) * 60) * 60000) : fmtCal(nowCal(S)) + ' ET') + ' · ' + provSeason(this.G.W, S.nations[this.P].cap, S.t).name;
+    const sess = S.scn?.pace === 'session'; const rb = $('#rtclock'); if (rb) { rb.textContent = sess ? 'SESSION' : 'LIVE'; rb.title = sess ? 'Session pace: the clock is real Eastern time, but a game day of income, research and fighting passes every 5 real minutes while you play. The world pauses when you leave.' : 'Live pace: the date is the real date and US Eastern time. A game day of income and research passes every 5 real hours; armies march and fight five times faster than real life.'; }
+    $('#date').textContent = fmtCal(nowCal(S)) + ' ET · ' + provSeason(this.G.W, S.nations[this.P].cap, S.t).name;
   }
   renderTicker() {
     const S = this.G.S; const P = this.P;
@@ -465,7 +466,7 @@ export class UI {
         const U = UNITS[t]; const err = canRecruit(this.G, this.P, p, t); if (err && /^Needs/.test(err) && U.tech && !hasT(this.me, U.tech)) continue;
         const c = uCost(this.G, this.P, t); const miss = missing(this.me, c);
         const why = err || (miss.length ? 'Not enough ' + miss.map(m => RES_LABEL[m] || m).join(', ') : '');
-        h += `<button class="unitbtn" data-act="recruit" data-t="${t}" ${why ? `disabled title="${esc(why)}"` : `title="${esc((U.desc ? U.desc + '. ' : '') + costStr(c))} · ${U.days} days"`}><b>${esc(U.name)}</b><small>${esc(why || costStr(c))}</small></button>`;
+        h += `<button class="unitbtn" data-act="recruit" data-t="${t}" ${why ? `disabled title="${esc(why)}"` : `title="${esc((U.desc ? U.desc + '. ' : '') + costStr(c))} · ${U.days} days"`}><b>${esc(U.name)}</b>${this.miniBars(t)}<small>${esc(why || costStr(c))}</small></button>`;
       }
       h += `</div></div>`;
     } else {
@@ -581,6 +582,7 @@ export class UI {
     if (mine) { const g = CMD.genOf(this.G, a); const r = CMD.rankOf(g.xp); const nx = CMD.RANKS[r + 1]; h += `<p class="note">Commander: <b>${esc(CMD.genTitle(g))}</b> · ${g.xp} xp${nx ? ` (${nx[0]} at ${nx[1]})` : ''} · +${r * 5}% fire</p>`; }
     h += `<div>${this.relPill(a.o)} <span class="pill">${this.G.btl.has(a.loc) ? 'In battle' : dest != null ? `Moving to ${esc(pn(this.G, dest))} · ${eta}` : 'Holding'}</span></div>`;
     if (mine) h += this.ordersHTML([a]);
+    h += this.armyProfileHTML(a);
     if (dom === 'land') { // supply line
       const sp = a.sup ?? 1; const pct = Math.round(sp * 100); const col = sp >= 0.5 ? 'var(--green)' : sp >= 0.25 ? 'var(--amber)' : 'var(--red)';
       const route = sp === 1 && !a.supKm ? 'home ground' : a.supKm == null ? 'cut off: no route home through ground you hold' : `${a.supKm.toLocaleString()} km of supply line${a.supHow ? ' by ' + a.supHow : ''}`;
@@ -1354,7 +1356,7 @@ export class UI {
     h += `<div class="sec"><h3>Formations</h3>`;
     for (const a of mine) h += `<div class="nl" data-act="armyF" data-id="${a.id}"><i style="background:${PLAYER_COLOR}"></i><span>${esc(this.sizeLabel(a.u))} · ${esc(pn(this.G, a.loc))}</span><span class="note">${this.G.btl.has(a.loc) ? 'battle' : a.path.length ? '→ ' + esc(pn(this.G, a.path[a.path.length - 1])) : 'idle'}</span></div>`;
     if (!mine.length) h += `<p class="note">No forces. Open one of your provinces to recruit.</p>`;
-    return h + `</div>`;
+    return h + `</div>` + this.unitGuideHTML();
   }
   nuclearHTML() {
     const { S, W } = this.G; const n = this.me;
@@ -1546,6 +1548,7 @@ export class UI {
         else S.op[o.from * G.W.N + P] -= 3;
         this.map.ownersChanged(); break;
       }
+      case 'ugAll': this._ugAll = !this._ugAll; break;
       case 'opsTake': { const r = MIS.accept(G, +b.dataset.id); this.toast(r.msg, !r.ok); break; }
       case 'opsDrop': { MIS.abandon(G, +b.dataset.id); this.toast('Mission abandoned', true); break; }
       case 'cvGo': { const r = MIS.launchCovert(G, +(this._cvT ?? b.dataset.j), b.dataset.k); this.toast(r.msg, !r.ok); break; }
@@ -1661,6 +1664,34 @@ export class UI {
     });
   }
   // early-warning alert: retaliate or wait (under launch on warning, silence means launch)
+  // ---- unit infographics: what each unit hits and how much it takes ----
+  unitStats(t, n = this.me) { const U = UNITS[t]; const m = atkMult(n, t); return { atk: U.atk.map(x => x * m), tough: maxHP(n, t) / U.def, spd: U.spd, U }; }
+  // four small columns (damage vs infantry, armor, air, ships) and a toughness column, for buttons and rows
+  miniBars(t) {
+    const st = this.unitStats(t); const col = (v, max, cls, lbl, short) => `<span class="ub ${cls}" title="${lbl}: ${v.toFixed(1)}"><i style="--h:${Math.max(4, Math.min(100, v / max * 100)).toFixed(0)}%"></i><em>${short}</em></span>`;
+    return `<span class="ubars" aria-label="Damage vs infantry ${st.atk[0].toFixed(1)}, armor ${st.atk[1].toFixed(1)}, air ${st.atk[2].toFixed(1)}, ships ${st.atk[3].toFixed(1)}; toughness ${Math.round(st.tough)}">${UNIT_VS.map(([lbl, short], i) => col(st.atk[i], ATK_MAX, 'c' + i, 'Damage ' + lbl.toLowerCase(), short)).join('')}${col(st.tough, TOUGH_MAX, 'ct', 'Toughness (health ÷ damage taken)', 'HP')}</span>`;
+  }
+  // a horizontal bar row: label, bar, number
+  hbar(label, v, max, cls, txt) { return `<div class="hb"><span>${label}</span><div class="hbt"><i class="${cls}" style="width:${Math.max(2, Math.min(100, v / max * 100)).toFixed(0)}%"></i></div><b>${txt ?? v.toFixed(1)}</b></div>`; }
+  unitGuideHTML() {
+    const all = this._ugAll; const n = this.me;
+    const list = UNIT_ORDER.filter(t => all || !UNITS[t].tech || hasT(n, UNITS[t].tech)).filter(t => UNITS[t].atk.some(x => x > 0) || all);
+    let h = `<div class="sec"><h3>Unit guide</h3><p class="note">Damage each unit deals per hour to each kind of target (with your technology), and how much punishment it can take. Bigger bars are better.</p><div class="actions"><button data-act="ugAll">${all ? 'Show only units you can build' : 'Show all units'}</button></div><div class="ugrid">`;
+    for (const t of list) {
+      const st = this.unitStats(t); const best = st.atk.indexOf(Math.max(...st.atk)); const own = !UNITS[t].tech || hasT(n, UNITS[t].tech);
+      h += `<div class="ug${own ? '' : ' locked'}"><div class="ugh"><b>${esc(st.U.name)}</b><small>${esc({ soft: 'Infantry-type', hard: 'Armored', air: 'Aircraft', naval: 'Ship' }[st.U.cls])}${own ? '' : ' · not researched'}</small></div>
+        ${UNIT_VS.map(([lbl], i) => this.hbar(lbl, st.atk[i], ATK_MAX, 'c' + i)).join('')}${this.hbar('Toughness', st.tough, TOUGH_MAX, 'ct', Math.round(st.tough))}
+        <small class="note">${st.atk[best] > 0 ? `Best against ${UNIT_VS[best][0].replace('vs ', '').toLowerCase()} · ` : ''}speed ${st.spd} km/day</small></div>`;
+    }
+    return h + `</div></div>`;
+  }
+  // what an army as a whole hits, given its current health
+  armyProfileHTML(a) {
+    const n = this.G.S.nations[a.o]; const tot = [0, 0, 0, 0]; let tough = 0;
+    for (const u of a.u) { const st = this.unitStats(u.t, n); const f = 0.5 + 0.5 * u.hp / maxHP(n, u.t); for (let i = 0; i < 4; i++) tot[i] += st.atk[i] * f; tough += u.hp / UNITS[u.t].def; }
+    const mx = Math.max(10, ...tot); const best = tot.indexOf(Math.max(...tot));
+    return `<div class="sec"><h3>Firepower</h3>${UNIT_VS.map(([lbl], i) => this.hbar(lbl, tot[i], mx, 'c' + i)).join('')}${this.hbar('Toughness', tough, Math.max(tough, 600), 'ct', Math.round(tough))}<p class="note">Strongest ${UNIT_VS[best][0].toLowerCase()}${tot[2] < 1 ? ' · almost no defense against aircraft' : ''}.</p></div>`;
+  }
   opsHTML() {
     const G = this.G; const S = G.S; const o = MIS.opsOf(G); MIS.refreshOffers(G); const C = CARDS.cardsOf(G); const st = S.stats || {};
     let h = `<div class="kick">Operations</div><h2 class="ttl">Missions and decisions</h2>`;

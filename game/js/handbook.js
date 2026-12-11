@@ -39,7 +39,7 @@ export const CHAPTERS = [
       'Time-critical threats (a possible missile launch, a war about to start) go to your security commander if you are away or don\'t answer in time: it takes the cautious holding action and leaves the real decision to you. See Military → Security commander.'])}` },
   { id: 'modes', title: 'Play modes: pace, balance, challenges', body: () => `
     <p>Three choices on the New world screen decide how a world plays.</p>
-    ${ul(['<b>Pace: Live</b> runs on the real clock, day and night, whether you are there or not (a game day every 5 real hours). <b>Pace: Session</b> is for sitting down to play: a game day every 5 real minutes while you play, and the world pauses when you leave. Its calendar starts at the real date and time the world began.',
+    ${ul(['<b>Pace: Live</b> runs on the real clock, day and night, whether you are there or not (a game day every 5 real hours). <b>Pace: Session</b> is for sitting down to play: a game day every 5 real minutes while you play, and the world pauses when you leave. The clock still shows real Eastern time; only the game runs faster.',
       '<b>Balance: Fair</b> pulls every nation toward a typical mid-sized power: small nations get more income, stocks and forces, giants get less, and the order of nations is kept. Ireland, say, starts level with Germany and Britain.',
       '<b>Challenges</b> are short scenarios with a goal and a deadline, made for a session: Hold the Strait (Taiwan), The 38th Parallel (South Korea), Baltic Shield (Lithuania), Unify the Balkans (Serbia), Liberate Kuwait (USA), Celtic Tiger (Ireland).'])}
     <p><b>Operations</b> (World → Operations) is the board for a session:</p>

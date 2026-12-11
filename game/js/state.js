@@ -14,8 +14,8 @@ export function setStart(ms) { START_DATE = ms || Date.UTC(2026, 11, 3); }
 // S.rate the rate it was set with, S.yoff the year shift of a scenario.
 export const HOUR = 3600000;
 export const RATE = 24 / 5;
-// Session pace (new game → Pace): a game day every 5 real minutes while you play; the world pauses when you leave
-// and its calendar starts at the real date and time the world was made.
+// Session pace (new game → Pace): a game day every 5 real minutes while you play; the world pauses when you leave.
+// The clock still shows real Eastern time (calMs maps game hours to real moments with the current anchor).
 export const SESSION_RATE = 24 * 12;
 export const rateOf = S => S?.scn?.pace === 'session' ? SESSION_RATE : RATE;
 const etFmt = typeof Intl !== 'undefined' ? new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }) : null;
@@ -29,16 +29,15 @@ export const hourFrac = (S, ms = Date.now()) => (ms - S.rt0) * (S.rate || 1) / H
 export function lockClock(S, ms = Date.now()) {
   if (S.rt0 == null) S.yoff ??= (S.scn?.year || 2026) - etParts(ms).y;
   const rate = rateOf(S);
-  if (rate === SESSION_RATE) { S.cal0 ??= nowCal(S, ms) - S.t * HOUR; S.rate = rate; S.rt0 = ms - S.t * HOUR / rate; } // a session world: no time passed while away
+  if (rate === SESSION_RATE) { S.rate = rate; S.rt0 = ms - S.t * HOUR / rate; } // a session world: no time passed while away
   else if (S.rt0 == null || S.rate !== rate) { S.rate = rate; S.rt0 = ms - S.t * HOUR / rate; }
   setCal(S);
 }
 // the calendar of the open world: game hour t -> a time whose UTC fields read as the Eastern date and hour
 let CAL = null; const calCache = new Map();
-export function setCal(S) { CAL = S && S.rt0 != null ? { rt0: S.rt0, rate: S.rate || 1, yoff: S.yoff || 0, cal0: S.scn?.pace === 'session' ? S.cal0 : null } : null; calCache.clear(); }
+export function setCal(S) { CAL = S && S.rt0 != null ? { rt0: S.rt0, rate: S.rate || 1, yoff: S.yoff || 0 } : null; calCache.clear(); }
 export function calMs(t) {
   if (!CAL || !etFmt) return START_DATE + t * HOUR; // no clock (tests, tools): the scenario's own calendar
-  if (CAL.cal0 != null) return CAL.cal0 + t * HOUR; // a session world: its own calendar, from the real date it began
   const k = Math.floor(t); let v = calCache.get(k); if (v != null) return v;
   const q = etParts(CAL.rt0 + k * HOUR / CAL.rate); v = Date.UTC(q.y + CAL.yoff, q.mo, q.d, q.h, q.mi);
   if (calCache.size > 5000) calCache.clear(); calCache.set(k, v); return v;
