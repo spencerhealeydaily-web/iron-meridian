@@ -92,7 +92,7 @@ export const pn = (G, p) => G.W.provinces[p].n;
 
 // ---------- unit helpers ----------
 export function maxHP(n, t) { const u = UNITS[t]; return u.hp * (u.cls === 'soft' && hasT(n, 'land2') ? 1.15 : 1) * (1 + techFx(n, 'hp.' + u.cls) + techFx(n, 'hp.' + t)); }
-function atkMult(n, t) {
+export function atkMult(n, t) {
   const u = UNITS[t]; let m = 1;
   if ((u.cls === 'soft' || u.cls === 'hard') && hasT(n, 'land3')) m *= 1.15;
   if (t === 'armor' && hasT(n, 'armor2')) m *= 1.2;

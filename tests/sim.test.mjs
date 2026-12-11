@@ -1623,7 +1623,7 @@ if (pn.warheads) {
   const st = await import('../game/js/state.js'); const MIS = await import('../game/js/missions.js'); const CARDS = await import('../game/js/cards.js'); const CMD = await import('../game/js/command.js'); const CH = await import('../game/js/challenges.js');
   const F = createGame(W, 'IRL', 5, { fair: true }); const fi = F.nations[W.cidx.IRL].fair, fu = F.nations[W.cidx.USA].fair;
   check(fi > 1 && fu < 0.5 && F.scn.fair, `fair balance lifts Ireland (x${fi}) and trims the USA (x${fu})`);
-  const SS = createGame(W, 'TWN', 6, { pace: 'session', challenge: 'taiwan' }); st.lockClock(SS, 1e12); check(SS.rate === st.SESSION_RATE && SS.cal0 != null, 'session pace: a game day every 5 real minutes, own calendar');
+  const SS = createGame(W, 'TWN', 6, { pace: 'session', challenge: 'taiwan' }); st.lockClock(SS, 1e12); check(SS.rate === st.SESSION_RATE && SS.rt0 != null, 'session pace: a game day every 5 real minutes, on the real clock');
   st.lockClock(SS, 1e12 + 3600000 * 5); check(st.realTarget(SS, 1e12 + 3600000 * 5) === SS.t, 'session pace: time away does not pass (re-anchored on return)');
   st.setCal(null);
   const GS = makeG(W, SS); CH.startChallenge(GS); check(SS.chal?.id === 'taiwan' && atWar(GS, W.cidx.CHN, W.cidx.TWN), 'the Taiwan challenge starts the war');
