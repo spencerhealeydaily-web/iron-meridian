@@ -1,5 +1,6 @@
 // Persistent military infrastructure (no DOM; runs in Node). DESIGN.md "Terrain and environment".
-// Engineers build roads, tunnels, bridges and railways on borders. What they build stays on the map
+// Roads, tunnels, bridges and railways are built on borders from a province you hold, as in Call of War:
+// construction crews need no units; Engineers holding position there speed the work up (up to 2.5x). What they build stays on the map
 // for whoever holds the ground, speeds later moves (and, for rail, trade), and can be bombed by
 // aircraft or cut by special forces.
 import { UNITS } from './data.js';
@@ -8,10 +9,10 @@ import { bkey, isRiver, clearBlown } from './bridges.js';
 
 // kinds of works. days: base build time; mountain severity 3 takes 1.5x. cost per project.
 export const WORKS = {
-  road:   { name: 'Military road', days: 30, cost: { steel: 40, oil: 10, money: 2 }, tech: null, desc: 'Graded road with switchbacks: vehicles can cross a roadless mountain border for good; elsewhere +15% speed' },
-  tunnel: { name: 'Tunnel', days: 120, cost: { steel: 120, oil: 20, money: 8 }, tech: 'tunnel1', desc: 'Through the range, not over it: fast for everyone, no exposure, open in any weather' },
-  bridge: { name: 'Bridge', days: 12, cost: { steel: 15, oil: 2, money: 0.5 }, tech: null, desc: 'Rebuild blown bridges, or bridge a river that never had one' },
-  rail:   { name: 'Railway', days: 45, cost: { steel: 60, oil: 4, money: 3 }, tech: null, desc: 'Vehicles move 25% faster along it; links between your own provinces add trade income' },
+  road:   { name: 'Military road', days: 6, cost: { steel: 40, oil: 10, money: 2 }, tech: null, desc: 'Graded road with switchbacks: vehicles can cross a roadless mountain border for good; elsewhere +15% speed' },
+  tunnel: { name: 'Tunnel', days: 20, cost: { steel: 120, oil: 20, money: 8 }, tech: 'tunnel1', desc: 'Through the range, not over it: fast for everyone, no exposure, open in any weather' },
+  bridge: { name: 'Bridge', days: 2, cost: { steel: 15, oil: 2, money: 0.5 }, tech: null, desc: 'Rebuild blown bridges, or bridge a river that never had one' },
+  rail:   { name: 'Railway', days: 8, cost: { steel: 60, oil: 4, money: 3 }, tech: null, desc: 'Vehicles move 25% faster along it; links between your own provinces add trade income' },
 };
 export const WORK_ORDER = ['road', 'tunnel', 'bridge', 'rail'];
 const W_ = G => (G.S.works ||= {});
@@ -59,7 +60,6 @@ export function workProblem(G, nation, from, to, kind) {
   if (far !== nation && !allied) return `The far side is held by ${nm(G, far)}: take it, or build from an ally`;
   if (K.tech && !has(n, K.tech)) return `Needs ${K.tech === 'tunnel1' ? 'Rapid Tunneling' : K.tech} research`;
   if (kind === 'road' && e.mv.mountain && !e.mv.road && !has(n, 'mtn1')) return 'Needs Mountain Engineering research';
-  if (!S.armies.some(a => a.o === nation && a.loc === from && !a.path.length && a.u.some(u => u.t === 'engineer'))) return 'Needs Engineers holding position in this province';
   for (const [r, v] of Object.entries(K.cost)) if ((n[r] || 0) < v) return `Not enough ${r}`;
   return null;
 }
@@ -81,10 +81,9 @@ export function tickWorks(G) {
     for (const c of list) {
       if (c.done) continue;
       if (S.prov.o[c.from] !== c.o) { c.done = true; c.res = 'lost'; addLog(S, 'build', `Construction between ${pn(G, c.from)} and ${pn(G, c.to)} was overrun.`, { p: c.from, a: c.o }); continue; }
-      const crew = S.armies.find(a => a.o === c.o && a.loc === c.from && !a.path.length && a.u.some(u => u.t === 'engineer'));
-      if (!crew) { c.wait = 'No Engineers holding position here'; continue; }
-      const eng = crew.u.filter(u => u.t === 'engineer').length; c.wait = null;
-      c.left -= Math.min(2, 1 + 0.25 * (eng - 1)); // more engineers, faster, up to double
+      if (G.btl?.has(c.from)) { c.wait = 'Fighting in the province: work stops'; continue; }
+      const eng = S.armies.filter(a => a.o === c.o && a.loc === c.from && !a.path.length).reduce((t, a) => t + a.u.filter(u => u.t === 'engineer').length, 0); c.wait = null;
+      c.left -= Math.min(2.5, 1 + 0.5 * eng); // civilian crews; Engineers on site speed it up, up to 2.5x
       if (c.left > 0) continue;
       c.done = true; c.res = 'built';
       if (c.kind === 'bridge') { clearBlown(G, c.from, c.to); const e = edge(G, c.from, c.to); if (e?.mv.br === 'none') setWork(G, c.from, c.to, 'bridge', { o: c.o, t: S.t }); }

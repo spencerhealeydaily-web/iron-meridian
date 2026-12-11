@@ -3,7 +3,7 @@ import { UNITS, UNIT_ORDER, BUILDINGS, BLD_ORDER, TECHS, BRANCHES, TECH_BY_ID, R
 import { getB, fmtDate, fmtCal, nowCal, hourFrac, RATE, calMs } from './state.js';
 import {
   op, atWar, allied, hasTreaty, enemiesOf, treatiesOf, nationStrength, armyDomain, armySpeed, moveArmy, extendMove, pathDays, build, recruit, canBuild, canRecruit,
-  bCost, uCost, rush, rushCost, buyTech, splitArmy, splitCounts, splitByType, canMerge, mergeInto, mergeAt, declareWar, makePeace, addTreaty, cancelTreaty, gift, sanction, launchNukes,
+  bCost, uCost, rush, rushCost, cancelItem, buyTech, splitArmy, splitCounts, splitByType, canMerge, mergeInto, mergeAt, declareWar, makePeace, addTreaty, cancelTreaty, gift, sanction, launchNukes,
   nukeDelivery, mdLevel, dailyIncome, hasT, nm, pn, fmtB, fmtPop, maxHP, TREATY_NAME, missing, findPath,
 } from './sim.js';
 import { neighborsOf } from './ai.js';
@@ -45,6 +45,7 @@ import { RES, PRICE, itemLabel, dealProblem, valueDeal, acceptCounter, dealText 
 import { symbolURL, stackType, echelon, unitStyle, setUnitStyle } from './symbols.js';
 import { sfx, sound, ambience } from './sound.js';
 import { isRiver, hasBridge, demolishProblem, demolish, strikeProblem, strike, strikersFor } from './bridges.js';
+import { BICON } from './icons.js';
 import { WORKS, WORK_ORDER, workProblem, startWork, cancelWork, strikeWork, buildTime } from './works.js';
 import { provSeason } from './seasons.js';
 import { depotProblem, buildDepot, DEPOT } from './supply.js';
@@ -121,6 +122,8 @@ function techLayout() {
 }
 // resource icons for the top bar (inline SVG, drawn for the v0.58 command-post look)
 const svgURL = b => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'>${b}</svg>`).replace(/'/g, '%27')}")`;
+const BICON_SVG = k => `<path d="${BICON[k] || BICON.industry}"/>`;
+const RES_NAME = { money: 'Treasury', manpower: 'Troops', steel: 'Steel', oil: 'Oil', uranium: 'Uranium', ammo: 'Munitions' };
 const UNIT_VS = [['vs Infantry', 'INF'], ['vs Armor', 'ARM'], ['vs Air', 'AIR'], ['vs Ships', 'SEA']]; const ATK_MAX = 16, TOUGH_MAX = 420; // unit infographics
 const RES_ICON = {
   Treasury: svgURL("<ellipse cx='12' cy='18' rx='8' ry='3' fill='#a8802f'/><rect x='4' y='14' width='16' height='4' fill='#c99a3e'/><ellipse cx='12' cy='14' rx='8' ry='3' fill='#f0c35a' stroke='#6d5520'/><rect x='4' y='9' width='16' height='5' fill='#c99a3e'/><ellipse cx='12' cy='9' rx='8' ry='3' fill='#ffd977' stroke='#6d5520'/><text x='12' y='11' font-size='5' text-anchor='middle' fill='#6d5520' font-family='sans-serif' font-weight='700'>$</text>"),
@@ -431,36 +434,10 @@ export class UI {
     if (!mine && o != null) h += `<div class="actions" style="margin:2px 0 6px"><button class="mini" data-act="diplo" data-n="${o}">Intelligence on ${esc(nm(this.G, o))}'s forces</button></div>`;
     h += `<div>${this.relPill(o)} ${occ ? `<span class="pill">Part of ${esc(nm(this.G, o))} · taken from ${esc(nm(this.G, core))}</span>` : ''} ${n.cap === p ? '<span class="pill">Capital</span>' : ''} ${S.blkP?.includes(p) ? '<span class="pill war">Port blockaded</span>' : ''}</div>`;
     const bt = S.battles?.[p]; if (bt) h += `<div class="actions"><button class="btn-red" data-act="breport" data-id="${bt.id}">Battle under way — report</button></div>`;
-    h += `<div class="sec"><div class="row"><span>Population</span><span>${fmtPop(S.prov.pop[p])}</span></div><div class="row"><span>GDP</span><span>$${fmtB(S.prov.gdp[p] / 1000)}/yr</span></div>`;
-    if (pr.city) h += `<div class="row"><span>Main city</span><span>${esc(pr.city)}</span></div>`;
-    h += this.terrainHTML(p);
-    h += this.bridgesHTML(p);
-    h += this.worksHTML(p);
-    if (this.G.S.prov.o[p] === this.P && this.G.W.cidx[this.G.W.provinces[p].c] !== this.P) { // conquered ground: forward depot
-      const d = this.G.S.depots?.[p]; const why = d ? null : depotProblem(this.G, this.P, p);
-      h += `<div class="sec"><h3>Forward supply</h3>${d ? `<p class="note">${d.ready > this.G.S.t ? `Supply depot going up: ready in ${Math.ceil((d.ready - this.G.S.t) / 24)} day(s).` : 'Supply depot: supply is stocked here and sent on to the front.'}</p>` : `<div class="actions"><button data-act="depot" ${why ? `disabled title="${esc(why)}"` : ''}>Build supply depot (${DEPOT.steel} steel, $${DEPOT.money}B)</button></div><p class="note">Conquered ground carries supply but doesn't make it. A depot here restarts the supply line for armies further on.</p>`}</div>`;
-    }
-    h += `<div class="row"><span>Sea access</span><span>${pr.coast ? 'Coastal' : 'Inland'}</span></div>`;
-    if (S.prov.fall[p] > 1) h += `<div class="row"><span>Fallout</span><span style="color:var(--red)">${Math.round(S.prov.fall[p])}% — output reduced</span></div>`;
-    if (S.prov.occ[p] > 0) h += `<div class="row"><span>Being captured</span><span style="color:var(--red)">${Math.round(S.prov.occ[p] * 100)}% by ${esc(nm(this.G, S.prov.occBy[p]))}</span></div>`;
-    h += `</div>`;
-    // buildings
-    h += `<div class="sec"><h3>Buildings</h3>`;
-    for (const k of BLD_ORDER) {
-      const lvl = getB(S, p, k); const B = BUILDINGS[k];
-      if (!mine && !lvl) continue;
-      const err = mine ? canBuild(this.G, this.P, p, k) : 'x'; const c = bCost(this.G, this.P, p, k);
-      const btn = mine ? (err ? `<button disabled title="${esc(err)}">${esc(err === 'Max level' ? 'Max' : '—')}</button>` : `<button data-act="build" data-k="${k}" title="${esc(B.desc)} · ${esc(costStr(c))}">+ $${fmtB(c.money)}</button>`) : '';
-      h += `<div class="bld"><span title="${esc(B.desc)}">${esc(B.name)}${mine && !lvl && err && err !== 'Max level' ? ` <small class="note">(${esc(err)})</small>` : ''}</span><span class="dots">${[1, 2, 3].map(i => `<i class="${lvl >= i ? 'on' : ''}"></i>`).join('')}</span>${btn}</div>`;
-    }
-    h += `</div>`;
+    // construction (Call of War style): a card per building with its next level, effect, cost and time
+    if (mine && S.prov.q[p].length) h += this.queueHTML(p); // what is being built and trained here, first
+    h += this.constructionHTML(p, mine);
     if (mine) {
-      const q = S.prov.q[p];
-      if (q.length) {
-        h += `<div class="sec"><h3>In production <button data-act="rush" title="Finish the first item now">Rush $${fmtB(rushCost(this.G, this.P, p))}</button></h3>`;
-        for (const it of q) { const name = it.k === 'b' ? BUILDINGS[it.id].name + ' (building)' : UNITS[it.id].name; h += `<div class="q"><span>${esc(name)}</span><span class="note">${Math.ceil(it.left)}h</span><div class="bar"><i style="width:${Math.round((1 - it.left / it.tot) * 100)}%"></i></div></div>`; }
-        h += `</div>`;
-      }
       h += `<div class="sec"><h3>Recruit</h3><div class="grid2">`;
       for (const t of UNIT_ORDER) {
         const U = UNITS[t]; const err = canRecruit(this.G, this.P, p, t); if (err && /^Needs/.test(err) && U.tech && !hasT(this.me, U.tech)) continue;
@@ -473,6 +450,19 @@ export class UI {
       h += `<div class="actions"><button data-act="diplo" data-n="${o}">Diplomacy with ${esc(nm(this.G, o))}</button>`;
       if (atWar(this.G, this.P, o) && this.me.warheads > 0) h += `<button class="btn-red" data-act="nuke" data-p="${p}">Nuclear strike…</button>`;
       h += `</div>`;
+    }
+    h += this.worksHTML(p); // roads, bridges, railways and tunnels
+    h += `<div class="sec"><div class="row"><span>Population</span><span>${fmtPop(S.prov.pop[p])}</span></div><div class="row"><span>GDP</span><span>$${fmtB(S.prov.gdp[p] / 1000)}/yr</span></div>`;
+    if (pr.city) h += `<div class="row"><span>Main city</span><span>${esc(pr.city)}</span></div>`;
+    h += `<div class="row"><span>Sea access</span><span>${pr.coast ? 'Coastal' : 'Inland'}</span></div>`;
+    if (S.prov.fall[p] > 1) h += `<div class="row"><span>Fallout</span><span style="color:var(--red)">${Math.round(S.prov.fall[p])}% — output reduced</span></div>`;
+    if (S.prov.occ[p] > 0) h += `<div class="row"><span>Being captured</span><span style="color:var(--red)">${Math.round(S.prov.occ[p] * 100)}% by ${esc(nm(this.G, S.prov.occBy[p]))}</span></div>`;
+    h += `</div>`;
+    h += this.terrainHTML(p);
+    h += this.bridgesHTML(p);
+    if (this.G.S.prov.o[p] === this.P && this.G.W.cidx[this.G.W.provinces[p].c] !== this.P) { // conquered ground: forward depot
+      const d = this.G.S.depots?.[p]; const why = d ? null : depotProblem(this.G, this.P, p);
+      h += `<div class="sec"><h3>Forward supply</h3>${d ? `<p class="note">${d.ready > this.G.S.t ? `Supply depot going up: ready in ${Math.ceil((d.ready - this.G.S.t) / 24)} day(s).` : 'Supply depot: supply is stocked here and sent on to the front.'}</p>` : `<div class="actions"><button data-act="depot" ${why ? `disabled title="${esc(why)}"` : ''}>Build supply depot (${DEPOT.steel} steel, $${DEPOT.money}B)</button></div><p class="note">Conquered ground carries supply but doesn't make it. A depot here restarts the supply line for armies further on.</p>`}</div>`;
     }
     h += this.missileHTML(p);
     const here = S.armies.filter(a => a.loc === p && seen(this.G, this.P, a)); // fog of war
@@ -548,31 +538,33 @@ export class UI {
     const es = W.edges[p].filter(e => !e.sea && e.mv);
     const builds = (S.builds || []).filter(c => !c.done && (c.from === p || c.to === p));
     const built = es.filter(e => e.wk && WORK_ORDER.some(k => e.wk[k]));
-    const crew = S.armies.some(a => a.o === P && a.loc === p && !a.path.length && a.u.some(u => u.t === 'engineer'));
+    const eng = S.armies.filter(a => a.o === P && a.loc === p && !a.path.length).reduce((t, a) => t + a.u.filter(u => u.t === 'engineer').length, 0);
     if (!built.length && !builds.length && !mine) return '';
-    let h = `<div class="sec"><h3>Military works</h3>`;
+    let h = `<div class="sec"><h3>Roads, bridges, railways and tunnels</h3>`;
+    for (const c of builds) {
+      const pct = Math.round((1 - c.left / c.total) * 100); const rate = Math.min(2.5, 1 + 0.5 * eng);
+      h += `<div class="qcard on"><div class="bci sm"><svg viewBox="0 0 24 24">${BICON_SVG(c.kind)}</svg></div><div class="qb"><div class="row"><span><b>${esc(WORKS[c.kind].name)}</b> <small class="note">${esc(W.provinces[c.from].n)} → ${esc(W.provinces[c.to].n)}</small></span><span>${c.wait ? `<b style="color:var(--red)">${esc(c.wait)}</b>` : `${this.realDur(c.left / (c.from === p ? rate : 1))} left`}</span></div><div class="bar"><i style="width:${pct}%"></i></div>${c.o === P ? `<div class="actions"><button class="mini" data-act="wcancel" data-id="${c.id}">Cancel</button></div>` : ''}</div></div>`;
+    }
     for (const e of built) {
-      const w = e.wk; const tags = WORK_ORDER.filter(k => w[k]).map(k => `${WORKS[k].name}${w.cut && w.cutKind === k ? ' <b style="color:var(--red)">(cut)</b>' : ''}`).join(' · ');
+      const w = e.wk; const tags = WORK_ORDER.filter(k => w[k]).map(k => `<span class="wtag"><svg viewBox="0 0 24 24">${BICON_SVG(k)}</svg>${WORKS[k].name}${w.cut && w.cutKind === k ? ' <b style="color:var(--red)">(cut)</b>' : ''}</span>`).join('');
       const enemy = atWar(this.G, P, S.prov.o[p]) || atWar(this.G, P, S.prov.o[e.to]);
       const btns = enemy ? WORK_ORDER.filter(k => w[k] && k !== 'bridge').map(k => `<button class="mini" data-act="wstrike" data-to="${e.to}" data-k="${k}">Strike ${WORKS[k].name.toLowerCase()}</button>`).join('') : '';
       h += `<div class="row"><span>→ ${esc(W.provinces[e.to].n)}</span><span>${tags}${btns}</span></div>`;
-    }
-    for (const c of builds) {
-      const pct = Math.round((1 - c.left / c.total) * 100);
-      h += `<div class="opcard"><div class="row"><span><b>${esc(WORKS[c.kind].name)}</b> ${esc(W.provinces[c.from].n)} → ${esc(W.provinces[c.to].n)}</span><span>${pct}%</span></div><div class="opbar"><i style="width:${pct}%"></i></div><p class="note">${c.wait ? `<b style="color:var(--red)">Halted: ${esc(c.wait)}.</b> ` : ''}about ${Math.ceil(c.left / 24)} days left${c.o === P ? '' : ` · ${esc(nm(this.G, c.o))}`}</p>${c.o === P ? `<div class="actions"><button data-act="wcancel" data-id="${c.id}">Stop work</button></div>` : ''}</div>`;
     }
     if (mine) {
       const n = S.nations[P]; let rows = '';
       for (const e of es) {
         const opts = WORK_ORDER.map(k => [k, workProblem(this.G, P, p, e.to, k)]).filter(([k, why]) => !/Already|No bridge needed|Tunnels are for|Needs a road or tunnel/.test(why || ''));
         if (!opts.length) continue;
-        const kind = e.mv.mountain ? (e.mv.road ? 'mountain road' : 'no road') : e.mv.hill ? 'hills' : e.blown ? 'bridges blown' : 'open';
-        rows += `<div class="row wrow"><span>→ ${esc(W.provinces[e.to].n)} <small>(${kind})</small></span><span>${opts.map(([k, why]) => `<button class="mini" data-act="wbuild" data-to="${e.to}" data-k="${k}" ${why ? `disabled title="${esc(why)}"` : `title="${esc(WORKS[k].desc)} · ${Math.round(buildTime(this.G, n, e, k) / 24)} days · ${Object.entries(WORKS[k].cost).map(([r, v]) => `${v} ${r}`).join(', ')}"`}>${esc(WORKS[k].name)}</button>`).join('')}</span></div>`;
+        const kind = e.mv.mountain ? (e.mv.road ? 'mountain road' : 'mountains, no road') : e.mv.hill ? 'hills' : e.blown ? 'bridges blown' : 'open ground';
+        rows += `<div class="wborder"><div class="wbh">→ <b>${esc(W.provinces[e.to].n)}</b> <small class="note">${kind}</small></div><div class="bgrid">${opts.map(([k, why]) => { const hrs = buildTime(this.G, n, e, k) / Math.min(2.5, 1 + 0.5 * eng);
+          return `<div class="bcard"><div class="bci"><svg viewBox="0 0 24 24">${BICON_SVG(k)}</svg></div><div class="bcb"><div class="bct"><b>${esc(WORKS[k].name)}</b></div><small>${esc(WORKS[k].desc)}</small><div class="bcc">${this.costChips(WORKS[k].cost)}<span class="cc">⏱ ${this.realDur(hrs)}</span></div><button class="${why ? '' : 'btn-green'}" data-act="wbuild" data-to="${e.to}" data-k="${k}" ${why ? `disabled title="${esc(why)}"` : ''}>${why ? esc(why) : 'Build'}</button></div></div>`; }).join('')}</div></div>`;
       }
-      if (rows) h += `<details class="ulist" ${crew ? 'open' : ''}><summary>Build on a border${crew ? '' : ' (bring Engineers here)'}</summary>${rows}</details>`;
+      if (rows) h += `<details class="ulist" ${eng || builds.length ? 'open' : ''}><summary>Build toward a neighbour${eng ? ` · ${eng} Engineer unit${eng > 1 ? 's' : ''} here: ${Math.min(2.5, 1 + 0.5 * eng)}× faster` : ''}</summary>${rows}</details>`;
     }
-    return h + `<p class="note">Works stay with the ground: whoever holds the province uses them. Aircraft can destroy roads, railways and bridges (tunnel portals close for a month); enemy special forces can cut roads and railways for days. Hover a button for time and cost.</p></div>`;
+    return h + `<p class="note">Works stay with the ground: whoever holds the province uses them. Crews need no units; Engineers holding position here make the work up to 2.5× faster. Aircraft can destroy roads, railways and bridges (tunnel portals close for a month); enemy special forces can cut roads and railways for days.</p></div>`;
   }
+
   armyHTML(a) {
     const { S, W } = this.G; const mine = a.o === this.P; const n = S.nations[a.o];
     if (!seen(this.G, this.P, a)) return `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">Unidentified force · ${esc(nm(this.G, a.o))}</div><h2 class="ttl">Forces in ${esc(pn(this.G, a.loc))}</h2><div>${this.relPill(a.o)}</div><p class="note">Size and make-up unknown. You see foreign forces in detail only near your own ground and armies, with Recon Satellites, or with a spy network of 40+ in ${esc(nm(this.G, a.o))} (Diplomacy → Intelligence).</p><div class="actions"><button data-act="prov" data-p="${a.loc}">Open ${a.loc >= W.P ? 'sea zone' : 'province'}</button></div>`;
@@ -704,6 +696,8 @@ export class UI {
       case 'build': r = build(G, this.P, v.p, b.dataset.k); break;
       case 'recruit': r = recruit(G, this.P, v.p, b.dataset.t); break;
       case 'rush': r = rush(G, this.P, v.p); break;
+      case 'rushI': r = rush(G, this.P, v.p, +b.dataset.i); break;
+      case 'cancelI': r = cancelItem(G, this.P, v.p, +b.dataset.i); if (r.ok) this.toast(r.msg); break;
       case 'diplo': this.openDiplo(+b.dataset.n); return;
       case 'nuke': this.nukeModal(+b.dataset.p); return;
       case 'army': { const a = G.S.armies.find(x => x.id === +b.dataset.id); if (a) this.openArmy(a); return; }
@@ -1664,6 +1658,33 @@ export class UI {
     });
   }
   // early-warning alert: retaliate or wait (under launch on warning, silence means launch)
+  // game hours as real time at this world's pace ("25 min", "3 h 20 min", "2 days")
+  realDur(h) { const m = Math.max(1, Math.round(h / (this.G.S.rate || RATE) * 60)); return m < 60 ? `${m} min` : m < 48 * 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${Math.round(m / 1440)} days`; }
+  costChips(c) { return Object.entries(c).filter(([, v]) => v > 0).map(([r, v]) => `<span class="cc" title="${esc(RES_LABEL[r] || r)}">${RES_ICON[RES_NAME[r]] ? `<i class="ri" style='background-image:${RES_ICON[RES_NAME[r]]}'></i>` : ''}${r === 'money' ? '$' + fmtB(v) : fmtN(v)}</span>`).join(''); }
+  constructionHTML(p, mine) {
+    const { S } = this.G; const busy = S.prov.q[p].find(x => x.k === 'b');
+    let h = `<div class="sec"><h3>Construction</h3>${busy ? '<p class="note">One building at a time here; more wait their turn.</p>' : ''}<div class="bgrid">`;
+    for (const k of BLD_ORDER) {
+      const lvl = getB(S, p, k); const B = BUILDINGS[k]; if (!mine && !lvl) continue;
+      const err = mine ? canBuild(this.G, this.P, p, k) : 'x'; const c = bCost(this.G, this.P, p, k); const queued = S.prov.q[p].filter(x => x.k === 'b' && x.id === k).length;
+      if (mine && err && err !== 'Max level' && !lvl && /^Needs/.test(err)) continue; // not available here yet (coastline, research)
+      const max = lvl >= 3; const next = Math.min(3, lvl + 1 + queued);
+      h += `<div class="bcard${max ? ' max' : ''}"><div class="bci"><svg viewBox="0 0 24 24">${BICON_SVG(k)}</svg><span class="lv">${lvl}</span></div><div class="bcb"><div class="bct"><b>${esc(B.name)}</b><span class="pips">${[1, 2, 3].map(i => `<i class="${lvl >= i ? 'on' : i <= lvl + queued ? 'q' : ''}"></i>`).join('')}</span></div><small>${esc(B.desc)}</small>`;
+      if (mine) h += max ? `<small class="note">Fully built</small>` : `<div class="bcc">${this.costChips(c)}<span class="cc">⏱ ${this.realDur(B.days * 24)}</span></div><button class="${err ? '' : 'btn-green'}" data-act="build" data-k="${k}" ${err ? `disabled title="${esc(err)}"` : ''}>${err && err !== 'Max level' ? esc(err) : `Build level ${next}`}</button>`;
+      h += `</div></div>`;
+    }
+    return h + `</div></div>`;
+  }
+  queueHTML(p) {
+    const { S } = this.G; const q = S.prov.q[p]; const lineOf = x => x.k === 'b' ? 'Construction' : 'Production';
+    let h = `<div class="sec"><h3>Under way</h3><p class="note">Construction and production run side by side.</p>`;
+    q.forEach((it, i) => {
+      const head = q.find(x => (x.k === 'b') === (it.k === 'b')) === it; const pct = Math.round((1 - it.left / it.tot) * 100);
+      const name = it.k === 'b' ? `${BUILDINGS[it.id].name} → level ${getB(S, p, it.id) + 1 + q.slice(0, i).filter(x => x.k === 'b' && x.id === it.id).length}` : UNITS[it.id].name;
+      h += `<div class="qcard${head ? ' on' : ''}"><div class="bci sm"><svg viewBox="0 0 24 24">${it.k === 'b' ? BICON_SVG(it.id) : '<path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/>'}</svg></div><div class="qb"><div class="row"><span><b>${esc(name)}</b> <small class="note">${lineOf(it)}${head ? '' : ' · waiting'}</small></span><span>${head ? this.realDur(it.left) + ' left' : ''}</span></div><div class="bar"><i style="width:${pct}%"></i></div><div class="actions"><button class="mini" data-act="rushI" data-i="${i}">Rush $${fmtB(rushCost(this.G, this.P, p, i))}</button><button class="mini" data-act="cancelI" data-i="${i}" title="${pct > 0 ? 'Half refund: work has started' : 'Full refund'}">Cancel</button></div></div></div>`;
+    });
+    return h + `</div>`;
+  }
   // ---- unit infographics: what each unit hits and how much it takes ----
   unitStats(t, n = this.me) { const U = UNITS[t]; const m = atkMult(n, t); return { atk: U.atk.map(x => x * m), tough: maxHP(n, t) / U.def, spd: U.spd, U }; }
   // four small columns (damage vs infantry, armor, air, ships) and a toughness column, for buttons and rows
@@ -1839,8 +1860,9 @@ export class UI {
       <div class="row"><span>Unit markers</span><button data-m="ustyle">${unitStyle() === 'nato' ? 'NATO symbols' : 'Illustrated'}</button></div>
       <div class="row"><span>World</span><span>${esc(scenarioLabel(S.scn))}</span></div>
       ${S.scn?.creative ? `<div class="row"><span>Creative: instant building and training</span><button data-m="instant">${S.cre?.instant === false ? 'Off' : 'On'}</button></div><p class="note">Creative world: your treasury, troops, steel, oil, uranium, research points and munitions never run out. Achievements are off.</p>` : ''}
-      <div class="actions"><button data-m="save">Save now</button><button data-m="slots">Saved worlds…</button><button data-m="tour">Guided tour</button><button data-m="export">Copy save code</button><button data-m="import">Load save code</button><button class="btn-red" data-m="new">New game…</button><button data-m="no">Close</button></div><textarea id="saveCode" class="hidden" aria-label="Save code"></textarea>`, async (k) => {
+      <div class="actions"><button class="btn-blue" data-m="home">Home</button><button data-m="save">Save now</button><button data-m="slots">Saved worlds…</button><button data-m="tour">Guided tour</button><button data-m="export">Copy save code</button><button data-m="import">Load save code</button><button class="btn-red" data-m="new">New game…</button><button data-m="no">Close</button></div><textarea id="saveCode" class="hidden" aria-label="Save code"></textarea>`, async (k) => {
       if (k === 'snd') { sound.setOn(!sound.on); this.menu(); return; }
+      if (k === 'home') { this.closeModal(); this.hooks.home(); return; }
       if (k === 'amb') { ambience.set(!ambience.on); this.menu(); return; }
       if (k === 'endsess') { this.closeModal(); this.endSession(); return; }
       if (k === 'mapview') { this.map.setFlat(!this.map.forceFlat); this.menu(); return; }

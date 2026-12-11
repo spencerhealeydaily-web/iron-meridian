@@ -245,7 +245,7 @@ export function build(G, nat, p, k) {
   const err = canBuild(G, nat, p, k); if (err) return { ok: false, msg: err };
   const n = G.S.nations[nat]; const c = bCost(G, nat, p, k);
   if (!canPay(n, c)) return { ok: false, msg: 'Not enough ' + missing(n, c).join(', ') };
-  pay(n, c); G.S.prov.q[p].push({ k: 'b', id: k, left: BUILDINGS[k].days * 24, tot: BUILDINGS[k].days * 24 });
+  pay(n, c); G.S.prov.q[p].push({ k: 'b', id: k, left: BUILDINGS[k].days * 24, tot: BUILDINGS[k].days * 24, c });
   return { ok: true };
 }
 export function canRecruit(G, nat, p, t) {
@@ -263,11 +263,19 @@ export function recruit(G, nat, p, t) {
   const n = G.S.nations[nat]; const c = uCost(G, nat, t);
   if (!canPay(n, c)) return { ok: false, msg: 'Not enough ' + missing(n, c).join(', ') };
   pay(n, c); const h = UNITS[t].days * 24 / (1 + 0.15 * getB(G.S, p, 'industry'));
-  G.S.prov.q[p].push({ k: 'u', id: t, left: h, tot: h });
+  G.S.prov.q[p].push({ k: 'u', id: t, left: h, tot: h, c });
   return { ok: true };
 }
-export function rushCost(G, nat, p) { const q = G.S.prov.q[p][0]; if (!q) return 0; return Math.max(0.01, (q.k === 'b' ? bCost(G, nat, p, q.id).money : uCost(G, nat, q.id).money) * 0.6 * q.left / q.tot); }
-export function rush(G, nat, p) { const c = rushCost(G, nat, p); const n = G.S.nations[nat]; if (!c || n.money < c) return { ok: false, msg: 'Not enough money' }; n.money -= c; G.S.prov.q[p][0].left = 0; processQueue(G, p); return { ok: true }; }
+// cancel a queued item: a full refund if work had not started, half once under way
+export function cancelItem(G, nat, p, i) {
+  const { S } = G; const q = S.prov.q[p]?.[i]; if (!q || S.prov.o[p] !== nat) return { ok: false, msg: 'Nothing to cancel' };
+  const started = q.left < q.tot; const f = started ? 0.5 : 1; const n = S.nations[nat];
+  for (const [r, v] of Object.entries(q.c || {})) n[r] = (n[r] || 0) + v * f;
+  S.prov.q[p].splice(i, 1);
+  return { ok: true, msg: `Cancelled: ${q.k === 'b' ? BUILDINGS[q.id].name : UNITS[q.id].name} (${started ? 'half' : 'full'} refund).` };
+}
+export function rushCost(G, nat, p, i = 0) { const q = G.S.prov.q[p][i]; if (!q) return 0; return Math.max(0.01, (q.k === 'b' ? bCost(G, nat, p, q.id).money : uCost(G, nat, q.id).money) * 0.6 * q.left / q.tot); }
+export function rush(G, nat, p, i = 0) { const c = rushCost(G, nat, p, i); const n = G.S.nations[nat]; if (!c || n.money < c) return { ok: false, msg: 'Not enough money' }; n.money -= c; const q = G.S.prov.q[p][i]; q.left = 0; finishItem(G, p, q); return { ok: true }; }
 
 export function buyTech(G, nat, id) {
   const n = G.S.nations[nat]; const t = TECH_BY_ID[id];
@@ -461,10 +469,14 @@ export function tick(G) {
   if (h === 12) dailyCorrespondence(G); // leaders write to the player on their own (voice.js; quiet while the AI writes)
 }
 
+// Two lines work at once in every province, as in Call of War: construction (one building at a time) and
+// production (one unit at a time); each line takes its own queue in order.
 function processQueue(G, p, dt = 0) {
-  const { S } = G; const q = S.prov.q[p][0]; if (!q) return;
-  q.left -= dt; if (q.left > 0) return;
-  S.prov.q[p].shift(); const o = S.prov.o[p];
+  const Q = G.S.prov.q[p]; const b = Q.find(x => x.k === 'b'), u = Q.find(x => x.k !== 'b');
+  for (const q of [b, u]) if (q) { q.left -= dt; if (q.left <= 0) finishItem(G, p, q); }
+}
+function finishItem(G, p, q) {
+  const { S } = G; S.prov.q[p].splice(S.prov.q[p].indexOf(q), 1); const o = S.prov.o[p];
   if (q.k === 'b') { setB(S, p, q.id, Math.min(3, getB(S, p, q.id) + 1)); if (o === S.player) addLog(S, 'build', `${BUILDINGS[q.id].name} level ${getB(S, p, q.id)} completed in ${pn(G, p)}.`, { p }); }
   else {
     const dom = UNITS[q.id].cls === 'air' ? 'air' : UNITS[q.id].cls === 'naval' ? 'naval' : 'land';
