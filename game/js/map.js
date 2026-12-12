@@ -981,10 +981,10 @@ export class MapView {
       // 3D model cut-outs are square renders; keep them square instead of stretching into the old flat sprite ratio.
       if (type === 'infantry' || type === 'militia' || type === 'sof') {
         // A formation reads as a squad, not a lone oversized character: stagger three rendered soldiers.
-        const q = w * 0.68;
-        ctx.globalAlpha *= 0.82; ctx.drawImage(img, cx - w * 0.49, cy - w * 0.42, q, q);
+        const q = w * 0.68, alpha = ctx.globalAlpha;
+        ctx.globalAlpha = alpha * 0.82; ctx.drawImage(img, cx - w * 0.49, cy - w * 0.42, q, q);
         ctx.drawImage(img, cx + w * 0.02, cy - w * 0.43, q, q);
-        ctx.globalAlpha = 1; ctx.drawImage(img, cx - q * 0.5, cy - w * 0.58, q, q);
+        ctx.globalAlpha = alpha; ctx.drawImage(img, cx - q * 0.5, cy - w * 0.58, q, q);
       } else ctx.drawImage(img, cx - w / 2, cy - w * 0.58, w, w);
       ctx.restore();
     }
