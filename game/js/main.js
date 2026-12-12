@@ -2,6 +2,7 @@ import './web.js'; // website mode: accounts, cloud saves and Claude via /api (d
 // Bootstrap: load world, storage, game loop, real-time catch-up.
 import { startChallenge } from './challenges.js';
 import { showHome } from './home.js';
+import { loadArt } from './art.js';
 import { buildWorld, createGame, packState, unpackState, migrateState, fmtDate, lockClock, setCal, realTarget, hourFrac, HOUR, RATE } from './state.js';
 import { makeG, tick, nm, fmtB } from './sim.js';
 import { MapView } from './map.js';
@@ -278,7 +279,7 @@ document.addEventListener('visibilitychange', async () => {
 
 (async function boot() {
   try {
-    const [world] = await Promise.all([fetchWorld(), initStore(), initClaude()]);
+    const [world] = await Promise.all([fetchWorld(), initStore(), initClaude(), loadArt()]);
     loadMsg('Building the map…'); W = buildWorld(world);
     loadMsg('Looking for your saved world…');
     await readIndex();

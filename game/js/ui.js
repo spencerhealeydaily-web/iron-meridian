@@ -3,7 +3,7 @@ import { UNITS, UNIT_ORDER, BUILDINGS, BLD_ORDER, TECHS, BRANCHES, TECH_BY_ID, R
 import { getB, fmtDate, fmtCal, nowCal, hourFrac, RATE, calMs } from './state.js';
 import {
   op, atWar, allied, hasTreaty, enemiesOf, treatiesOf, nationStrength, armyDomain, armySpeed, moveArmy, extendMove, pathDays, build, recruit, canBuild, canRecruit,
-  bCost, uCost, rush, rushCost, cancelItem, buyTech, splitArmy, splitCounts, splitByType, canMerge, mergeInto, mergeAt, declareWar, makePeace, addTreaty, cancelTreaty, gift, sanction, launchNukes,
+  bCost, uCost, rush, rushCost, cancelItem, provOutput, buyTech, splitArmy, splitCounts, splitByType, canMerge, mergeInto, mergeAt, declareWar, makePeace, addTreaty, cancelTreaty, gift, sanction, launchNukes,
   nukeDelivery, mdLevel, dailyIncome, hasT, nm, pn, fmtB, fmtPop, maxHP, TREATY_NAME, missing, findPath,
 } from './sim.js';
 import { neighborsOf } from './ai.js';
@@ -38,7 +38,7 @@ import * as CARDS from './cards.js';
 import * as CMD from './command.js';
 import { unSanctionLoss } from './un.js';
 import { ATTACKS, attackProblem, cyberAttack, chance as cyChance, fundDefense, defense as cyDefense, effectsOn } from './cyber.js';
-import { intelEstimate } from './spy.js';
+import { intelEstimate, inSight } from './spy.js';
 import { OPS, level as spyLevel, ci as ciLevel, seen, knowsArsenal, fundNetwork, fundProblem, fundCI, opChance, opProblem as spyProblem, runOp } from './spy.js';
 import { KINDS as UNK, P5, council, propose as unPropose, problem as unProblem, liveTally, regime, keepers } from './un.js';
 import { RES, PRICE, itemLabel, dealProblem, valueDeal, acceptCounter, dealText } from './negotiate.js';
@@ -46,6 +46,7 @@ import { symbolURL, stackType, echelon, unitStyle, setUnitStyle } from './symbol
 import { sfx, sound, ambience } from './sound.js';
 import { isRiver, hasBridge, demolishProblem, demolish, strikeProblem, strike, strikersFor } from './bridges.js';
 import { BICON } from './icons.js';
+import { buildingArt, unitArt } from './art.js';
 import { WORKS, WORK_ORDER, workProblem, startWork, cancelWork, strikeWork, buildTime } from './works.js';
 import { provSeason } from './seasons.js';
 import { depotProblem, buildDepot, DEPOT } from './supply.js';
@@ -435,15 +436,17 @@ export class UI {
     h += `<div>${this.relPill(o)} ${occ ? `<span class="pill">Part of ${esc(nm(this.G, o))} · taken from ${esc(nm(this.G, core))}</span>` : ''} ${n.cap === p ? '<span class="pill">Capital</span>' : ''} ${S.blkP?.includes(p) ? '<span class="pill war">Port blockaded</span>' : ''}</div>`;
     const bt = S.battles?.[p]; if (bt) h += `<div class="actions"><button class="btn-red" data-act="breport" data-id="${bt.id}">Battle under way — report</button></div>`;
     // construction (Call of War style): a card per building with its next level, effect, cost and time
-    if (mine && S.prov.q[p].length) h += this.queueHTML(p); // what is being built and trained here, first
-    h += this.constructionHTML(p, mine);
+    if (mine) h += `<div class="ptabs">${[['pq', 'Under way', S.prov.q[p].length], ['pc', 'Build', 1], ['pr', 'Recruit', 1], ['pw', 'Roads & bridges', 1], ['pi', 'Province', 1]].filter(x => x[2]).map(([id, l]) => `<button data-act="pjump" data-s="${id}">${l}</button>`).join('')}</div>`; // quick jumps, like Call of War's province tabs
+    if (mine && S.prov.q[p].length) h += `<span id="pq"></span>` + this.queueHTML(p); // what is being built and trained here, first
+    h += `<span id="pc"></span>` + this.constructionHTML(p, mine);
     if (mine) {
+      h += `<span id="pr"></span>`;
       h += `<div class="sec"><h3>Recruit</h3><div class="grid2">`;
       for (const t of UNIT_ORDER) {
         const U = UNITS[t]; const err = canRecruit(this.G, this.P, p, t); if (err && /^Needs/.test(err) && U.tech && !hasT(this.me, U.tech)) continue;
         const c = uCost(this.G, this.P, t); const miss = missing(this.me, c);
         const why = err || (miss.length ? 'Not enough ' + miss.map(m => RES_LABEL[m] || m).join(', ') : '');
-        h += `<button class="unitbtn" data-act="recruit" data-t="${t}" ${why ? `disabled title="${esc(why)}"` : `title="${esc((U.desc ? U.desc + '. ' : '') + costStr(c))} · ${U.days} days"`}><b>${esc(U.name)}</b>${this.miniBars(t)}<small>${esc(why || costStr(c))}</small></button>`;
+        h += `<button class="unitbtn" data-act="recruit" data-t="${t}" ${why ? `disabled title="${esc(why)}"` : `title="${esc((U.desc ? U.desc + '. ' : '') + costStr(c))} · ${U.days} days"`}><span class="uart">${unitArt(t)}</span><b>${esc(U.name)}</b>${this.miniBars(t)}<small>${esc(why || costStr(c))}</small></button>`;
       }
       h += `</div></div>`;
     } else {
@@ -451,9 +454,11 @@ export class UI {
       if (atWar(this.G, this.P, o) && this.me.warheads > 0) h += `<button class="btn-red" data-act="nuke" data-p="${p}">Nuclear strike…</button>`;
       h += `</div>`;
     }
-    h += this.worksHTML(p); // roads, bridges, railways and tunnels
+    h += `<span id="pw"></span>` + this.worksHTML(p); // roads, bridges, railways and tunnels
+    h += `<span id="pi"></span>`;
     h += `<div class="sec"><div class="row"><span>Population</span><span>${fmtPop(S.prov.pop[p])}</span></div><div class="row"><span>GDP</span><span>$${fmtB(S.prov.gdp[p] / 1000)}/yr</span></div>`;
     if (pr.city) h += `<div class="row"><span>Main city</span><span>${esc(pr.city)}</span></div>`;
+    if (o != null && (mine || inSight(this.G, this.P, p))) { const out = provOutput(this.G, p); const st = Math.round(S.nations[o].stab ?? 50); h += `<div class="row"><span>Makes each game day</span><span class="bcc">${this.costChips(Object.fromEntries(Object.entries(out).filter(([, v]) => v >= 0.005)))}</span></div><div class="row"><span>Morale</span><span class="morale"><span class="mt"><i style="width:${st}%;background:${st >= 60 ? '#6fbf73' : st >= 35 ? '#e0b44a' : '#d2473b'}"></i></span><b>${st}%</b></span></div>`; }
     h += `<div class="row"><span>Sea access</span><span>${pr.coast ? 'Coastal' : 'Inland'}</span></div>`;
     if (S.prov.fall[p] > 1) h += `<div class="row"><span>Fallout</span><span style="color:var(--red)">${Math.round(S.prov.fall[p])}% — output reduced</span></div>`;
     if (S.prov.occ[p] > 0) h += `<div class="row"><span>Being captured</span><span style="color:var(--red)">${Math.round(S.prov.occ[p] * 100)}% by ${esc(nm(this.G, S.prov.occBy[p]))}</span></div>`;
@@ -543,7 +548,7 @@ export class UI {
     let h = `<div class="sec"><h3>Roads, bridges, railways and tunnels</h3>`;
     for (const c of builds) {
       const pct = Math.round((1 - c.left / c.total) * 100); const rate = Math.min(2.5, 1 + 0.5 * eng);
-      h += `<div class="qcard on"><div class="bci sm"><svg viewBox="0 0 24 24">${BICON_SVG(c.kind)}</svg></div><div class="qb"><div class="row"><span><b>${esc(WORKS[c.kind].name)}</b> <small class="note">${esc(W.provinces[c.from].n)} → ${esc(W.provinces[c.to].n)}</small></span><span>${c.wait ? `<b style="color:var(--red)">${esc(c.wait)}</b>` : `${this.realDur(c.left / (c.from === p ? rate : 1))} left`}</span></div><div class="bar"><i style="width:${pct}%"></i></div>${c.o === P ? `<div class="actions"><button class="mini" data-act="wcancel" data-id="${c.id}">Cancel</button></div>` : ''}</div></div>`;
+      h += `<div class="qcard on"><div class="bart sm">${buildingArt(c.kind)}</div><div class="qb"><div class="row"><span><b>${esc(WORKS[c.kind].name)}</b> <small class="note">${esc(W.provinces[c.from].n)} → ${esc(W.provinces[c.to].n)}</small></span><span>${c.wait ? `<b style="color:var(--red)">${esc(c.wait)}</b>` : `${this.realDur(c.left / (c.from === p ? rate : 1))} left`}</span></div><div class="bar"><i style="width:${pct}%"></i></div>${c.o === P ? `<div class="actions"><button class="mini" data-act="wcancel" data-id="${c.id}">Cancel</button></div>` : ''}</div></div>`;
     }
     for (const e of built) {
       const w = e.wk; const tags = WORK_ORDER.filter(k => w[k]).map(k => `<span class="wtag"><svg viewBox="0 0 24 24">${BICON_SVG(k)}</svg>${WORKS[k].name}${w.cut && w.cutKind === k ? ' <b style="color:var(--red)">(cut)</b>' : ''}</span>`).join('');
@@ -558,7 +563,7 @@ export class UI {
         if (!opts.length) continue;
         const kind = e.mv.mountain ? (e.mv.road ? 'mountain road' : 'mountains, no road') : e.mv.hill ? 'hills' : e.blown ? 'bridges blown' : 'open ground';
         rows += `<div class="wborder"><div class="wbh">→ <b>${esc(W.provinces[e.to].n)}</b> <small class="note">${kind}</small></div><div class="bgrid">${opts.map(([k, why]) => { const hrs = buildTime(this.G, n, e, k) / Math.min(2.5, 1 + 0.5 * eng);
-          return `<div class="bcard"><div class="bci"><svg viewBox="0 0 24 24">${BICON_SVG(k)}</svg></div><div class="bcb"><div class="bct"><b>${esc(WORKS[k].name)}</b></div><small>${esc(WORKS[k].desc)}</small><div class="bcc">${this.costChips(WORKS[k].cost)}<span class="cc">⏱ ${this.realDur(hrs)}</span></div><button class="${why ? '' : 'btn-green'}" data-act="wbuild" data-to="${e.to}" data-k="${k}" ${why ? `disabled title="${esc(why)}"` : ''}>${why ? esc(why) : 'Build'}</button></div></div>`; }).join('')}</div></div>`;
+          return `<div class="bcard"><div class="bart">${buildingArt(k)}</div><div class="bcb"><div class="bct"><b>${esc(WORKS[k].name)}</b></div><small>${esc(WORKS[k].desc)}</small><div class="bcc">${this.costChips(WORKS[k].cost)}<span class="cc">⏱ ${this.realDur(hrs)}</span></div><button class="${why ? '' : 'btn-green'}" data-act="wbuild" data-to="${e.to}" data-k="${k}" ${why ? `disabled title="${esc(why)}"` : ''}>${why ? esc(why) : 'Build'}</button></div></div>`; }).join('')}</div></div>`;
       }
       if (rows) h += `<details class="ulist" ${eng || builds.length ? 'open' : ''}><summary>Build toward a neighbour${eng ? ` · ${eng} Engineer unit${eng > 1 ? 's' : ''} here: ${Math.min(2.5, 1 + 0.5 * eng)}× faster` : ''}</summary>${rows}</details>`;
     }
@@ -585,7 +590,7 @@ export class UI {
     h += `<div class="sec"><h3><span><img class="sym" src="${symbolURL(stackType(a.u), aff, 9)}" alt=""> Composition · ${echelon(a.u.length)}</span></h3>`;
     for (const t of types) {
       const us = a.u.filter(u => u.t === t); const f = us.reduce((q, u) => q + u.hp, 0) / us.reduce((q, u) => q + maxHP(n, u.t), 0); const k = Math.min(take[t] || 0, us.length);
-      h += `<div class="urow" title="Each: ${esc(KIT[t] || '')}${UNITS[t].desc ? `. ${esc(UNITS[t].desc)}` : ''}"><img class="sym" src="${symbolURL(t, aff)}" alt=""><div><b>${us.length} × ${esc(UNITS[t].name)}</b> <small class="note">${esc(this.sizeLabel(us))}</small><div class="hp"><i style="width:${Math.round(f * 100)}%;background:${f > 0.6 ? 'var(--green)' : f > 0.3 ? 'var(--amber)' : 'var(--red)'}"></i></div></div>`;
+      h += `<div class="urow" title="Each: ${esc(KIT[t] || '')}${UNITS[t].desc ? `. ${esc(UNITS[t].desc)}` : ''}"><span class="uart sm">${unitArt(t)}</span><div><b>${us.length} × ${esc(UNITS[t].name)}</b> <small class="note">${esc(this.sizeLabel(us))}</small><div class="hp"><i style="width:${Math.round(f * 100)}%;background:${f > 0.6 ? 'var(--green)' : f > 0.3 ? 'var(--amber)' : 'var(--red)'}"></i></div></div>`;
       h += mine && a.u.length > 1 ? `<span class="step" title="Units of this type to split off"><button data-act="take" data-t="${t}" data-d="-1" ${k ? '' : 'disabled'} aria-label="Fewer">−</button><b>${k}</b><button data-act="take" data-t="${t}" data-d="1" ${k < us.length ? '' : 'disabled'} aria-label="More">+</button></span>` : `<span class="note">${Math.round(f * 100)}%</span>`;
       h += `</div>`;
     }
@@ -692,6 +697,7 @@ export class UI {
     switch (act) {
       case 'upgrade': r = upgradeArmy(G, v.a); sfx(r.ok ? 'build' : 'error'); this.toast(r.msg, !r.ok); this.renderSide(); this.renderTop(); return;
       case 'close': this.close(); return;
+      case 'pjump': { const t = $('#' + b.dataset.s); const side = $('#side'); if (t && side) side.scrollTo({ top: t.offsetTop - 60, behavior: 'smooth' }); return; }
       case 'breport': this.battleReport(+b.dataset.id); return;
       case 'build': r = build(G, this.P, v.p, b.dataset.k); break;
       case 'recruit': r = recruit(G, this.P, v.p, b.dataset.t); break;
@@ -1669,7 +1675,7 @@ export class UI {
       const err = mine ? canBuild(this.G, this.P, p, k) : 'x'; const c = bCost(this.G, this.P, p, k); const queued = S.prov.q[p].filter(x => x.k === 'b' && x.id === k).length;
       if (mine && err && err !== 'Max level' && !lvl && /^Needs/.test(err)) continue; // not available here yet (coastline, research)
       const max = lvl >= 3; const next = Math.min(3, lvl + 1 + queued);
-      h += `<div class="bcard${max ? ' max' : ''}"><div class="bci"><svg viewBox="0 0 24 24">${BICON_SVG(k)}</svg><span class="lv">${lvl}</span></div><div class="bcb"><div class="bct"><b>${esc(B.name)}</b><span class="pips">${[1, 2, 3].map(i => `<i class="${lvl >= i ? 'on' : i <= lvl + queued ? 'q' : ''}"></i>`).join('')}</span></div><small>${esc(B.desc)}</small>`;
+      h += `<div class="bcard${max ? ' max' : ''}"><div class="bart">${buildingArt(k, Math.max(1, lvl))}<span class="lv">${lvl}</span>${lvl ? '' : '<span class="new">new</span>'}</div><div class="bcb"><div class="bct"><b>${esc(B.name)}</b><span class="pips">${[1, 2, 3].map(i => `<i class="${lvl >= i ? 'on' : i <= lvl + queued ? 'q' : ''}"></i>`).join('')}</span></div><small>${esc(B.desc)}</small>`;
       if (mine) h += max ? `<small class="note">Fully built</small>` : `<div class="bcc">${this.costChips(c)}<span class="cc">⏱ ${this.realDur(B.days * 24)}</span></div><button class="${err ? '' : 'btn-green'}" data-act="build" data-k="${k}" ${err ? `disabled title="${esc(err)}"` : ''}>${err && err !== 'Max level' ? esc(err) : `Build level ${next}`}</button>`;
       h += `</div></div>`;
     }
@@ -1681,7 +1687,7 @@ export class UI {
     q.forEach((it, i) => {
       const head = q.find(x => (x.k === 'b') === (it.k === 'b')) === it; const pct = Math.round((1 - it.left / it.tot) * 100);
       const name = it.k === 'b' ? `${BUILDINGS[it.id].name} → level ${getB(S, p, it.id) + 1 + q.slice(0, i).filter(x => x.k === 'b' && x.id === it.id).length}` : UNITS[it.id].name;
-      h += `<div class="qcard${head ? ' on' : ''}"><div class="bci sm"><svg viewBox="0 0 24 24">${it.k === 'b' ? BICON_SVG(it.id) : '<path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/>'}</svg></div><div class="qb"><div class="row"><span><b>${esc(name)}</b> <small class="note">${lineOf(it)}${head ? '' : ' · waiting'}</small></span><span>${head ? this.realDur(it.left) + ' left' : ''}</span></div><div class="bar"><i style="width:${pct}%"></i></div><div class="actions"><button class="mini" data-act="rushI" data-i="${i}">Rush $${fmtB(rushCost(this.G, this.P, p, i))}</button><button class="mini" data-act="cancelI" data-i="${i}" title="${pct > 0 ? 'Half refund: work has started' : 'Full refund'}">Cancel</button></div></div></div>`;
+      h += `<div class="qcard${head ? ' on' : ''}"><div class="bart sm">${it.k === 'b' ? buildingArt(it.id, getB(S, p, it.id) + 1) : unitArt(it.id)}</div><div class="qb"><div class="row"><span><b>${esc(name)}</b> <small class="note">${lineOf(it)}${head ? '' : ' · waiting'}</small></span><span>${head ? this.realDur(it.left) + ' left' : ''}</span></div><div class="bar"><i style="width:${pct}%"></i></div><div class="actions"><button class="mini" data-act="rushI" data-i="${i}">Rush $${fmtB(rushCost(this.G, this.P, p, i))}</button><button class="mini" data-act="cancelI" data-i="${i}" title="${pct > 0 ? 'Half refund: work has started' : 'Full refund'}">Cancel</button></div></div></div>`;
     });
     return h + `</div>`;
   }
@@ -1700,9 +1706,9 @@ export class UI {
     let h = `<div class="sec"><h3>Unit guide</h3><p class="note">Damage each unit deals per hour to each kind of target (with your technology), and how much punishment it can take. Bigger bars are better.</p><div class="actions"><button data-act="ugAll">${all ? 'Show only units you can build' : 'Show all units'}</button></div><div class="ugrid">`;
     for (const t of list) {
       const st = this.unitStats(t); const best = st.atk.indexOf(Math.max(...st.atk)); const own = !UNITS[t].tech || hasT(n, UNITS[t].tech);
-      h += `<div class="ug${own ? '' : ' locked'}"><div class="ugh"><b>${esc(st.U.name)}</b><small>${esc({ soft: 'Infantry-type', hard: 'Armored', air: 'Aircraft', naval: 'Ship' }[st.U.cls])}${own ? '' : ' · not researched'}</small></div>
+      h += `<div class="ug${own ? '' : ' locked'}"><span class="uart big">${unitArt(t)}</span><div class="ugh"><b>${esc(st.U.name)}</b><small>${esc({ soft: 'Infantry-type', hard: 'Armored', air: 'Aircraft', naval: 'Ship' }[st.U.cls])}${own ? '' : ' · not researched'}</small></div>
         ${UNIT_VS.map(([lbl], i) => this.hbar(lbl, st.atk[i], ATK_MAX, 'c' + i)).join('')}${this.hbar('Toughness', st.tough, TOUGH_MAX, 'ct', Math.round(st.tough))}
-        <small class="note">${st.atk[best] > 0 ? `Best against ${UNIT_VS[best][0].replace('vs ', '').toLowerCase()} · ` : ''}speed ${st.spd} km/day</small></div>`;
+        <small class="note">${st.atk[best] > 0 ? `Best against ${UNIT_VS[best][0].replace('vs ', '').toLowerCase()} · ` : ''}speed ${st.spd} km/day</small><div class="bcc">${this.costChips(uCost(this.G, this.P, t))}<span class="cc">⏱ ${this.realDur(st.U.days * 24)}</span></div></div>`;
     }
     return h + `</div></div>`;
   }
@@ -1857,7 +1863,7 @@ export class UI {
       <div class="row"><span>Click to move</span><button data-m="clickmove" title="On: with an army selected, a click on the map sends it there, as in Call of War. Off: left click only selects; right click or the Move button sends.">${this.clickMove ? 'On' : 'Off'}</button></div>
       <div class="row"><span>Map</span><button data-m="mapview" title="The globe, or a flat map centred on your country that wraps round east–west">${this.map.forceFlat ? 'Flat, centred on you' : 'Globe'}</button></div>
       <div class="row"><span>Terrain shading</span><button data-m="relief">${this.map.showRelief ? 'On' : 'Off'}</button></div>
-      <div class="row"><span>Unit markers</span><button data-m="ustyle">${unitStyle() === 'nato' ? 'NATO symbols' : 'Illustrated'}</button></div>
+      <div class="row"><span>Unit markers</span><button data-m="ustyle">${({ figures: 'Figures', token: 'Plates', nato: 'NATO symbols' })[unitStyle()]}</button></div>
       <div class="row"><span>World</span><span>${esc(scenarioLabel(S.scn))}</span></div>
       ${S.scn?.creative ? `<div class="row"><span>Creative: instant building and training</span><button data-m="instant">${S.cre?.instant === false ? 'Off' : 'On'}</button></div><p class="note">Creative world: your treasury, troops, steel, oil, uranium, research points and munitions never run out. Achievements are off.</p>` : ''}
       <div class="actions"><button class="btn-blue" data-m="home">Home</button><button data-m="save">Save now</button><button data-m="slots">Saved worlds…</button><button data-m="tour">Guided tour</button><button data-m="export">Copy save code</button><button data-m="import">Load save code</button><button class="btn-red" data-m="new">New game…</button><button data-m="no">Close</button></div><textarea id="saveCode" class="hidden" aria-label="Save code"></textarea>`, async (k) => {
@@ -1872,7 +1878,7 @@ export class UI {
       if (k === 'save') { await this.hooks.save(true); this.toast('Saved'); this.closeModal(); }
       if (k === 'slots') { this.slotsModal(); return; }
       if (k === 'tour') { this.closeModal(); this.tour(); return; }
-      if (k === 'ustyle') { setUnitStyle(unitStyle() === 'nato' ? 'token' : 'nato'); this.map.dirty = true; this.menu(); this.refresh?.(); return; }
+      if (k === 'ustyle') { setUnitStyle({ figures: 'token', token: 'nato', nato: 'figures' }[unitStyle()]); this.map.dirty = true; this.menu(); this.refresh?.(); return; }
       if (k === 'export') { const t = $('#saveCode'); t.classList.remove('hidden'); t.value = await this.hooks.exportSave(); t.select(); try { await navigator.clipboard.writeText(t.value); this.toast('Save code copied'); } catch { this.toast('Select the code and copy it'); } }
       if (k === 'import') { const t = $('#saveCode'); if (t.classList.contains('hidden') || !t.value.trim()) { t.classList.remove('hidden'); t.value = ''; t.placeholder = 'Paste a save code, then press Load save code again'; t.focus(); return; } const ok = await this.hooks.importSave(t.value.trim()); if (!ok) this.toast('That save code could not be read', true); else this.closeModal(); }
       if (k === 'new') { this.closeModal(); this.confirm('Start a new game?', 'Your current world stays in its save slot; you can return to it from Menu → Saved worlds.', 'Choose a new world', () => this.hooks.newGame()); }
