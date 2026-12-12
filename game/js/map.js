@@ -680,7 +680,7 @@ export class MapView {
       const label = n.toUpperCase(); const w = ctx.measureText(label).width; const ly = sy + Math.max(6, rp * 0.45); const r = [sx - w / 2 - 10, ly - fs / 2 - 3, sx + w / 2 + 10, ly + fs / 2 + 3];
       if (placed.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) { ctx.letterSpacing = '0px'; continue; } placed.push(r);
       if (rp >= 7 && k >= 1.7 && (big || pop >= minPop * 3)) { // a restrained city perimeter: one fine ownership circle around the actual urban footprint, not a filled target disc
-        const R = rp * 1.12 + 4; const owner = pid == null ? -1 : S.prov.o[pid]; const ownCol = cap ? '#c6a05a' : owner >= 0 ? this.colors[owner] : '#8a806a';
+        const R = rp * 1.12 + 4; const owner = pid == null ? -1 : S.prov.o[pid]; const ownCol = owner >= 0 ? this.colors[owner] : '#8a806a';
         ctx.save(); ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU);
         ctx.fillStyle = ownCol; ctx.globalAlpha = cap ? 0.075 : 0.045; ctx.fill();
         ctx.globalAlpha = 1; ctx.lineWidth = 2.2; ctx.strokeStyle = 'rgba(22,21,17,.68)'; ctx.stroke();
