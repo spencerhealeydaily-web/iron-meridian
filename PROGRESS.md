@@ -2041,3 +2041,12 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - Polished troop figures in `game/js/map.js`: stronger shadowed unit bases, double-rim faction discs, clearer selected-state gold, and framed strength/identity plates.
 - Preserved the existing illustrated infantry, armor, artillery, aircraft and naval silhouettes, city sprites, map relief, ownership colours, fog of war, and gameplay interactions.
 - Validation: source files and insertion points were reviewed, but browser visual regression, gameplay tests, and live Cloudflare deployment were not available to verify in this session.
+
+
+## 2026-12-12: v0.91 campaign-map realism pass
+
+- Strengthened city markers toward the supplied reference: a heavier dark perimeter, larger territory halo, faction-colour ring, inset cream highlight, and clearer brass capital halo.
+- Enlarged the illustrated battlefield miniatures and refined their ground bases and cast shadows so troops and vehicles read more like physical pieces on the terrain.
+- Preserved existing unit artwork, city sprites, selection, ownership, health and strength indicators, fog of war, movement and combat mechanics.
+- Used the user-provided Call of War screenshot as visual direction; no proprietary screenshot assets were copied.
+- Browser visual regression and live Cloudflare deployment have not been verified.
