@@ -3,7 +3,7 @@ import { globe as getGlobe, project as gProject, invert as gInvert, earthToLL, l
 import { UNITS } from './data.js';
 import { getB } from './state.js';
 import { BICON } from './icons.js';
-import { buildingArt, unitArt } from './art.js';
+import { buildingArtSVG, unitArtSVG, unitImgSrc, buildingImgSrc } from './art.js';
 import { embPath } from './emblems.js';
 import { BLD_ORDER, OIL, STEEL, URANIUM } from './data.js';
 import { drawSymbol, drawToken, unitStyle, stackType, echelon } from './symbols.js';
@@ -762,7 +762,7 @@ export class MapView {
   // in (one per building, its level on a badge), and a faded picture with a progress bar while one goes up
   bImg(k, lv) {
     const key = k + lv; const c = (this._bimg ||= {}); if (c[key]) return c[key];
-    const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(buildingArt(k, lv)); c[key] = img; return img;
+    const img = new Image(); img.src = buildingImgSrc(k, lv) || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(buildingArtSVG(k, lv)); c[key] = img; return img;
   }
   drawBuildings(ctx, now) {
     const { S, W } = this.G; const k = this.cam.k; if (k < 3.2) return; const P = S.player; const near = k >= 4.2; // other nations' buildings show only closer in
@@ -936,7 +936,7 @@ export class MapView {
   }
   // Call of War style: a little group of soldiers, a tank, a plane or a ship standing on a disc in the side's
   // colour, with a cream badge: the strength, the owner's colour strip and a health bar
-  figImg(t) { const c = (this._fig ||= {}); if (c[t]) return c[t]; const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(unitArt(t)); return (c[t] = img); }
+  figImg(t) { const c = (this._fig ||= {}); if (c[t]) return c[t]; const img = new Image(); img.src = unitImgSrc(t, 'fig') || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(unitArtSVG(t)); return (c[t] = img); }
   drawFigure(ctx, a, cx, cy, s, known, sel, aff) {
     const { S } = this.G; const P = S.player; const type = known ? stackType(a.u) : 'infantry'; const w = s * 4.6, h = w * 0.625;
     const ring = a.o === P ? '#3f8fe0' : aff === 'hostile' ? '#d2473b' : aff === 'friend' || aff === 'ally' ? '#4fa36a' : '#8f8c80';

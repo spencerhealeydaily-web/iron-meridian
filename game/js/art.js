@@ -54,7 +54,17 @@ const B = {
   bridge: () => '<ellipse cx="32" cy="42" rx="29" ry="5" fill="#000" opacity=".25"/><path d="M4 41l28-9 28 9-28 6z" fill="#3e6f93"/><path d="M4 32h56" stroke="#6b5c48" stroke-width="3"/><path d="M10 32v9M22 32v10M42 32v10M54 32v9" stroke="#6b5c48" stroke-width="2"/><path d="M10 32q12 -12 22 0q10 -12 22 0" fill="none" stroke="#8c7a60" stroke-width="1.4"/>',
   rail: () => ground + '<path d="M4 44l56-14" stroke="#3a2c20" stroke-width="5"/><path d="M8 41l50-12.5M10 45l50-12.5" stroke="#9aa0a6" stroke-width="1"/><g stroke="#6b5136" stroke-width="1.2">' + Array.from({ length: 10 }, (_, i) => `<path d="M${8 + i * 5} ${41.5 - i * 1.25}l1 3.6"/>`).join('') + '</g><path d="M30 33h10l2-5h-12z" fill="#8a2d23"/><rect x="31" y="26" width="6" height="3" fill="#5c1d18"/>',
 };
-export const buildingArt = (k, lv = 1) => S(64, 48, (B[k] || B.industry)(Math.max(1, Math.min(3, lv))));
+export const buildingArtSVG = (k, lv = 1) => S(64, 48, (B[k] || B.industry)(Math.max(1, Math.min(3, lv))));
+// Pictures from asset packs, when present (data/art/*/manifest.json, loaded at start by loadArt): the HTML helpers
+// return an <img> for them and the drawn SVG otherwise; the map asks for the image paths directly.
+export const ART = { units: null, buildings: null };
+export async function loadArt() {
+  const get = async u => { try { const r = await fetch(u, { cache: 'no-cache' }); return r.ok ? await r.json() : null; } catch { return null; } };
+  [ART.units, ART.buildings] = await Promise.all([get('data/art/units/manifest.json'), get('data/art/buildings/manifest.json')]);
+}
+export const unitImgSrc = (t, kind = 'fig') => ART.units?.[t] ? `data/art/units/${kind}_${t}.png` : null;
+export const buildingImgSrc = (k, lv = 1) => { const key = `${k}_${Math.max(1, Math.min(3, lv))}`; return ART.buildings?.[key] ? `data/art/buildings/${key}.png` : ART.buildings?.[`${k}_1`] ? `data/art/buildings/${k}_1.png` : null; };
+export const buildingArt = (k, lv = 1) => { const src = buildingImgSrc(k, lv); return src ? `<img src="${src}" alt="" style="width:100%;height:100%;object-fit:contain">` : buildingArtSVG(k, lv); };
 
 // ---- units: shaded side views, 64 x 40, outlined so they read on the map ----
 const OL = 'stroke="#15140f" stroke-width=".8" stroke-linejoin="round"';
@@ -106,5 +116,6 @@ const U = {
   ropeway: () => shadow(32, 24) + `<path d="M4 7l56 15" stroke="#333" stroke-width="1.1"/><path d="M10 36V9l3-2v29M52 36V21l3-1v16" fill="#7a5a36" ${OL}/><rect x="27" y="17" width="9" height="7" rx="1" fill="#c4962e" ${OL}/><path d="M31.5 13.6v3.4" stroke="#333"/>`,
   heli: () => `<path d="M4 9h44" stroke="#333" stroke-width="1.8" stroke-linecap="round"/><path d="M26 9v4" stroke="#333" stroke-width="2"/><path d="M12 15h26q8 0 10 7v4H16q-7 0-4-11z" fill="url(#gO)" ${OL}/><path d="M38 16q6 1 8 6h-8z" fill="url(#gGl)" ${OL}/><path d="M48 21h11l3-5" stroke="url(#gOd)" stroke-width="2.8" stroke-linecap="round"/><path d="M60 13v7" stroke="#333" stroke-width="1.2"/><path d="M15 31h28M20 26v5M38 26v5" stroke="#222" stroke-width="1.4"/>`,
 };
-export const unitArt = t => S(64, 40, DEFS + (U[t] || U.infantry)());
+export const unitArtSVG = t => S(64, 40, DEFS + (U[t] || U.infantry)());
+export const unitArt = (t, kind = 'card') => { const src = unitImgSrc(t, kind); return src ? `<img src="${src}" alt="" style="width:100%;height:100%;object-fit:cover">` : unitArtSVG(t); };
 export const hasUnitArt = t => !!U[t];
