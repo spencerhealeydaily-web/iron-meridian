@@ -62,8 +62,34 @@ export async function loadArt() {
   const get = async u => { try { const r = await fetch(u, { cache: 'no-cache' }); return r.ok ? await r.json() : null; } catch { return null; } };
   [ART.units, ART.buildings] = await Promise.all([get('data/art/units/manifest.json'), get('data/art/buildings/manifest.json')]);
 }
-export const unitImgSrc = (t, kind = 'fig') => ART.units?.[t] ? `data/art/units/${kind}_${t}.png` : null;
-export const buildingImgSrc = (k, lv = 1) => { const key = `${k}_${Math.max(1, Math.min(3, lv))}`; return ART.buildings?.[key] ? `data/art/buildings/${key}.png` : ART.buildings?.[`${k}_1`] ? `data/art/buildings/${k}_1.png` : null; };
+// Mint's realistic 3D-model cut-outs (each PNG is a fixed three-quarter render of its CC0 GLB).
+// Kept as source URLs so the map and roster use the same high-resolution rendered model artwork.
+const MODEL_PNG = 'https://mint.gg/free-3d-models/png/';
+const UNIT_3D = {
+  militia: 'world-war-ii-soldier', infantry: 'world-war-ii-soldier', sof: 'world-war-ii-soldier',
+  mech: 'armored-personnel-carrier', armor: 'vintage-world-war-tank',
+  artillery: 'towed-howitzer', airdef: 'military-utility-truck',
+  fighter: 'vintage-propeller-fighter-plane', bomber: 'vintage-four-engine-bomber',
+  drone: 'military-surveillance-drone', swarm: 'military-surveillance-drone', loiter: 'military-surveillance-drone',
+  navy: 'vintage-battleship', carrier: 'world-war-ii-aircraft-carrier', sub: 'black-military-submarine',
+  engineer: 'army-cargo-truck', bridging: 'military-utility-truck', crane: 'mobile-crane',
+  ropeway: 'army-cargo-truck', heli: 'attack-helicopter'
+};
+const BUILDING_3D = {
+  industry: 'abandoned-factory-building', infra: 'water-treatment-plant',
+  hospital: 'hospital-building', fort: 'concrete-bunker',
+  lab: 'military-barracks-building', airbase: 'airport-terminal-building',
+  port: 'brick-train-station', silo: 'concrete-bunker', renew: 'wind-turbine'
+};
+export const unitImgSrc = (t, kind = 'fig') => {
+  const slug = UNIT_3D[t]; if (slug) return `${MODEL_PNG}${slug}.png?v=2026-12-09`;
+  return ART.units?.[t] ? `data/art/units/${kind}_${t}.png` : null;
+};
+export const buildingImgSrc = (k, lv = 1) => {
+  const slug = BUILDING_3D[k]; if (slug) return `${MODEL_PNG}${slug}.png?v=2026-12-09`;
+  const key = `${k}_${Math.max(1, Math.min(3, lv))}`;
+  return ART.buildings?.[key] ? `data/art/buildings/${key}.png` : ART.buildings?.[`${k}_1`] ? `data/art/buildings/${k}_1.png` : null;
+};
 export const buildingArt = (k, lv = 1) => { const src = buildingImgSrc(k, lv); return src ? `<img src="${src}" alt="" style="width:100%;height:100%;object-fit:contain">` : buildingArtSVG(k, lv); };
 
 // ---- units: shaded side views, 64 x 40, outlined so they read on the map ----
