@@ -679,7 +679,14 @@ export class MapView {
       const big = cap || pop >= 5000; const fs = big ? 11 : 10; ctx.font = `600 ${fs}px Georgia, "Times New Roman", serif`; ctx.letterSpacing = '3px';
       const label = n.toUpperCase(); const w = ctx.measureText(label).width; const ly = sy + Math.max(6, rp * 0.45); const r = [sx - w / 2 - 10, ly - fs / 2 - 3, sx + w / 2 + 10, ly + fs / 2 + 3];
       if (placed.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) { ctx.letterSpacing = '0px'; continue; } placed.push(r);
-      if (rp >= 7 && k >= 1.7 && (big || pop >= minPop * 3)) { const R = rp * 1.28 + 9; const owner = pid == null ? -1 : S.prov.o[pid]; const ownCol = cap ? '#d9ad51' : owner >= 0 ? this.colors[owner] : '#8a806a'; ctx.save(); ctx.beginPath(); ctx.arc(sx, sy, R + 2.5, 0, TAU); ctx.fillStyle = 'rgba(16,19,17,.72)'; ctx.fill(); ctx.lineWidth = cap ? 5 : 4; ctx.strokeStyle = 'rgba(18,20,18,.92)'; ctx.stroke(); ctx.shadowColor = 'rgba(0,0,0,.58)'; ctx.shadowBlur = Math.max(4, k * 1.5); ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU); ctx.fillStyle = ownCol; ctx.globalAlpha = cap ? 0.32 : 0.24; ctx.fill(); ctx.globalAlpha = 1; ctx.lineWidth = cap ? 3.6 : 3; ctx.strokeStyle = ownCol; ctx.stroke(); ctx.shadowBlur = 0; ctx.globalAlpha = 0.92; ctx.lineWidth = 1.5; ctx.strokeStyle = '#f4e6c5'; ctx.beginPath(); ctx.arc(sx, sy, R - 4, 0, TAU); ctx.stroke(); ctx.globalAlpha = 0.42; ctx.lineWidth = 1; ctx.strokeStyle = '#25251f'; ctx.beginPath(); ctx.arc(sx, sy, R - 7, 0, TAU); ctx.stroke(); if (cap) { ctx.globalAlpha = 0.9; ctx.lineWidth = 1.25; ctx.setLineDash([3, 3]); ctx.strokeStyle = '#f3d27a'; ctx.beginPath(); ctx.arc(sx, sy, R + 6, 0, TAU); ctx.stroke(); ctx.setLineDash([]); } ctx.restore(); } // heavier inked city perimeter, faction rim and inset cream line; capitals get a brass command halo
+      if (rp >= 7 && k >= 1.7 && (big || pop >= minPop * 3)) { // a restrained city perimeter: one fine ownership circle around the actual urban footprint, not a filled target disc
+        const R = rp * 1.12 + 4; const owner = pid == null ? -1 : S.prov.o[pid]; const ownCol = cap ? '#c6a05a' : owner >= 0 ? this.colors[owner] : '#8a806a';
+        ctx.save(); ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU);
+        ctx.fillStyle = ownCol; ctx.globalAlpha = cap ? 0.075 : 0.045; ctx.fill();
+        ctx.globalAlpha = 1; ctx.lineWidth = 2.2; ctx.strokeStyle = 'rgba(22,21,17,.68)'; ctx.stroke();
+        ctx.lineWidth = cap ? 2 : 1.35; ctx.strokeStyle = ownCol; ctx.setLineDash(cap ? [] : [4, 3]); ctx.stroke(); ctx.setLineDash([]);
+        ctx.restore();
+      } // subtle owner boundary lets the city artwork remain the focal point
       if (rp >= 5) { const sp = citySprite((x * 7 + y * 13) | 0); ctx.globalAlpha = Math.min(1, (rp - 4) / 6); ctx.drawImage(sp, sx - rp, sy - rp, rp * 2, rp * 2); ctx.globalAlpha = 1; }
       if (rp >= 5 && pid != null && S.prov.q[pid]?.length && S.prov.o[pid] === S.player) { const cx = sx + rp * 0.55, cy = sy - rp * 0.55, h = Math.max(7, Math.min(16, rp * 0.4)); ctx.lineWidth = 1.6; ctx.strokeStyle = '#f0c040'; ctx.beginPath(); ctx.moveTo(cx, cy + h); ctx.lineTo(cx, cy - h); ctx.lineTo(cx + h * 1.1, cy - h); ctx.moveTo(cx + h * 0.9, cy - h); ctx.lineTo(cx + h * 0.9, cy - h * 0.3 + Math.sin(performance.now() / 400) * 2); ctx.stroke(); } // a crane: something is being built here
       if (rp < 5) { ctx.beginPath(); ctx.arc(sx, sy, 2.2, 0, TAU); ctx.fillStyle = '#c99289'; ctx.fill(); ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgba(30,25,20,.7)'; ctx.stroke(); }
@@ -938,21 +945,39 @@ export class MapView {
   // colour, with a cream badge: the strength, the owner's colour strip and a health bar
   figImg(t) { const c = (this._fig ||= {}); if (c[t]) return c[t]; const img = new Image(); img.src = unitImgSrc(t, 'fig') || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(unitArtSVG(t)); return (c[t] = img); }
   drawFigure(ctx, a, cx, cy, s, known, sel, aff) {
-    const { S } = this.G; const P = S.player; const type = known ? stackType(a.u) : 'infantry'; const w = s * 5.35, h = w * 0.625;
-    const ring = a.o === P ? '#3f8fe0' : aff === 'hostile' ? '#d2473b' : aff === 'friend' || aff === 'ally' ? '#4fa36a' : '#8f8c80';
+    const { S } = this.G; const P = S.player; const type = known ? stackType(a.u) : 'infantry';
+    // Let the illustrated vehicle/soldier sit directly on the terrain. No faction-coloured medal:
+    // the tiny ground shadow gives depth, while allegiance stays in the compact strength label.
+    const w = s * 5.9, h = w * 0.625;
     ctx.save();
-    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.72)'; ctx.shadowBlur = Math.max(4, s * 0.65); ctx.shadowOffsetY = Math.max(2, s * 0.22); ctx.beginPath(); ctx.ellipse(cx, cy + h * 0.34, w * 0.46, h * 0.2, 0, 0, TAU); ctx.fillStyle = 'rgba(10,14,13,.82)'; ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; ctx.beginPath(); ctx.ellipse(cx, cy + h * 0.31, w * 0.46, h * 0.19, 0, 0, TAU); ctx.fillStyle = 'rgba(30,34,27,.92)'; ctx.fill(); ctx.lineWidth = sel ? 2.8 : 1.7; ctx.strokeStyle = sel ? '#ffe08a' : 'rgba(22,25,20,.95)'; ctx.stroke(); ctx.beginPath(); ctx.ellipse(cx, cy + h * 0.29, w * 0.425, h * 0.16, 0, 0, TAU); ctx.fillStyle = ring + (sel ? 'b8' : '55'); ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(238,226,194,.72)'; ctx.stroke(); ctx.beginPath(); ctx.ellipse(cx, cy + h * 0.29, w * 0.39, h * 0.13, 0, 0, TAU); ctx.lineWidth = 0.7; ctx.strokeStyle = 'rgba(18,20,16,.55)'; ctx.stroke(); ctx.restore();
-    const img = this.figImg(type); if (img.complete) { ctx.save(); ctx.shadowColor = 'rgba(12,15,12,.8)'; ctx.shadowBlur = Math.max(3, s * 0.7); ctx.shadowOffsetY = Math.max(2, s * 0.28); if (!known) ctx.globalAlpha = 0.45; ctx.drawImage(img, cx - w / 2, cy - h / 2 - h * 0.12, w, h); ctx.restore(); }
+    ctx.beginPath(); ctx.ellipse(cx, cy + h * 0.34, w * 0.31, Math.max(1.5, h * 0.075), 0, 0, TAU);
+    ctx.fillStyle = 'rgba(12,15,12,.28)'; ctx.fill();
+    if (sel) { ctx.strokeStyle = 'rgba(244,207,111,.95)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(cx, cy + h * 0.36, w * 0.35, Math.max(2, h * 0.1), 0, 0, TAU); ctx.stroke(); }
+    const img = this.figImg(type);
+    if (img.complete) {
+      ctx.save(); ctx.shadowColor = 'rgba(12,15,12,.38)'; ctx.shadowBlur = Math.max(1.5, s * 0.22); ctx.shadowOffsetY = 1.2;
+      if (!known) ctx.globalAlpha = 0.45;
+      ctx.drawImage(img, cx - w / 2, cy - h / 2 - h * 0.12, w, h); ctx.restore();
+    }
     const lbl = known ? badge(a.u) : '?'; ctx.font = `700 ${s + 1}px "Barlow Condensed", sans-serif`; const tw = ctx.measureText(lbl).width;
-    const bh = s * 1.7, bw = tw + 16 + (bh - 3), bx = cx + w * 0.42, by = cy - bh / 2 - h * 0.05;
-    const oc = a.o === P ? PLAYER_COLOR : this.colors[a.o]; // the badge wears the owner's colour, so every side reads at a glance
-    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.72)'; ctx.shadowBlur = 5; ctx.shadowOffsetY = 2; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 4); ctx.fillStyle = oc; ctx.fill(); ctx.shadowColor = 'transparent'; ctx.fillStyle = 'rgba(8,10,10,.34)'; ctx.fill(); ctx.lineWidth = sel ? 2.4 : 1.25; ctx.strokeStyle = sel ? '#fff0b2' : aff === 'hostile' ? '#ff8a78' : 'rgba(242,220,170,.72)'; ctx.stroke(); ctx.beginPath(); ctx.roundRect(bx + 1.5, by + 1.5, bw - 3, bh - 3, 3); ctx.lineWidth = 0.65; ctx.strokeStyle = 'rgba(255,250,230,.2)'; ctx.stroke(); ctx.restore();
-    ctx.fillStyle = oc; ctx.fillRect(bx + 1.5, by + 1.5, 4, bh - 3);
-    { const isz = bh - 5; ctx.save(); ctx.translate(bx + 7, by + 2.5); ctx.scale(isz / 512, isz / 512); ctx.fillStyle = '#fff'; ctx.fill(embPath(known ? type : 'unknown')); ctx.restore(); } // the unit-type emblem
-    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 2; ctx.fillText(lbl, bx + 6 + (bh - 3) + tw / 2 + 1, by + bh / 2 + 0.5); ctx.shadowBlur = 0;
-    if (known) { const hp = a.u.reduce((t, u) => t + u.hp, 0) / a.u.reduce((t, u) => t + UNITS[u.t].hp, 0); const hx = bx + bw - 6; ctx.fillStyle = '#1d1b13'; ctx.fillRect(hx, by + 2, 4, bh - 4); ctx.fillStyle = hp > 0.6 ? '#57b947' : hp > 0.3 ? '#e2b24a' : '#e0473a'; const hh = (bh - 4) * Math.min(1, hp); ctx.fillRect(hx, by + 2 + (bh - 4 - hh), 4, hh); }
+    const bh = Math.max(12, s * 1.38), bw = tw + 12, bx = cx + w * 0.39, by = cy - bh / 2 - h * 0.04;
+    const oc = a.o === P ? PLAYER_COLOR : this.colors[a.o];
+    // Small field label: dark, nearly flat, with a narrow national-colour tab instead of a large plaque.
+    ctx.save(); ctx.fillStyle = 'rgba(20,22,19,.9)'; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 2.5); ctx.fill();
+    ctx.lineWidth = 0.85; ctx.strokeStyle = 'rgba(238,226,198,.62)'; ctx.stroke();
+    ctx.fillStyle = oc; ctx.fillRect(bx + 1, by + 1, 2.5, bh - 2);
+    ctx.fillStyle = '#f5eedb'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(lbl, bx + bw / 2 + 1, by + bh / 2 + 0.5);
+    ctx.restore();
+    if (known) {
+      const hp = a.u.reduce((t, u) => t + u.hp, 0) / a.u.reduce((t, u) => t + UNITS[u.t].hp, 0);
+      const hx = bx + bw - 2.5, hy = by + 2, hh = bh - 4;
+      ctx.fillStyle = '#1d1b13'; ctx.fillRect(hx, hy, 1.5, hh);
+      ctx.fillStyle = hp > 0.6 ? '#78b965' : hp > 0.3 ? '#d9ad4e' : '#d94b40';
+      ctx.fillRect(hx, hy + hh * (1 - Math.min(1, hp)), 1.5, hh * Math.min(1, hp));
+    }
     if (a.path.length && a.o === P) { ctx.beginPath(); ctx.moveTo(cx - w * 0.5, cy - 4); ctx.lineTo(cx - w * 0.5 + 5, cy); ctx.lineTo(cx - w * 0.5, cy + 4); ctx.fillStyle = '#fff'; ctx.fill(); }
-    if ((a.sup ?? 1) < 0.5 && (a.o === P || this.cam.k > 1.5)) { const sx = bx + bw + 6, sy = by + 3; ctx.beginPath(); ctx.moveTo(sx, sy - 5); ctx.lineTo(sx + 5, sy + 4); ctx.lineTo(sx - 5, sy + 4); ctx.closePath(); ctx.fillStyle = a.sup < 0.25 ? '#d2473b' : '#e2b24a'; ctx.fill(); }
+    if ((a.sup ?? 1) < 0.5 && (a.o === P || this.cam.k > 1.5)) { const sx = bx + bw + 5, sy = by + 3; ctx.beginPath(); ctx.moveTo(sx, sy - 5); ctx.lineTo(sx + 5, sy + 4); ctx.lineTo(sx - 5, sy + 4); ctx.closePath(); ctx.fillStyle = a.sup < 0.25 ? '#d2473b' : '#e2b24a'; ctx.fill(); }
     ctx.restore();
     this.armyRects.push({ x: cx - w / 2, y: cy - h / 2, w: w + bw + 4, h, a, cx, cy });
   }
