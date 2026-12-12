@@ -68,18 +68,18 @@ const MODEL_PNG = 'https://mint.gg/free-3d-models/png/';
 const UNIT_3D = {
   militia: 'world-war-ii-soldier', infantry: 'world-war-ii-soldier', sof: 'world-war-ii-soldier',
   mech: 'armored-personnel-carrier', armor: 'vintage-world-war-tank',
-  artillery: 'towed-howitzer', airdef: 'military-utility-truck',
+  airdef: 'military-utility-truck',
   fighter: 'vintage-propeller-fighter-plane', bomber: 'vintage-four-engine-bomber',
   drone: 'military-surveillance-drone', swarm: 'military-surveillance-drone', loiter: 'military-surveillance-drone',
   navy: 'vintage-battleship', carrier: 'world-war-ii-aircraft-carrier', sub: 'black-military-submarine',
-  engineer: 'army-cargo-truck', bridging: 'military-utility-truck', crane: 'mobile-crane',
+  engineer: 'army-cargo-truck', bridging: 'military-utility-truck', crane: 'military-utility-truck',
   ropeway: 'army-cargo-truck', heli: 'attack-helicopter'
 };
 const BUILDING_3D = {
   industry: 'abandoned-factory-building', infra: 'water-treatment-plant',
   hospital: 'hospital-building', fort: 'concrete-bunker',
-  lab: 'military-barracks-building', airbase: 'airport-terminal-building',
-  port: 'brick-train-station', silo: 'concrete-bunker', renew: 'wind-turbine'
+  lab: 'hospital-building', airbase: 'airport-terminal-building',
+  port: 'airport-terminal-building', silo: 'concrete-bunker', renew: 'wind-turbine'
 };
 export const unitImgSrc = (t, kind = 'fig') => {
   const slug = UNIT_3D[t]; if (slug) return `${MODEL_PNG}${slug}.png?v=2026-12-09`;
