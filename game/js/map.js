@@ -945,11 +945,12 @@ export class MapView {
     const img = this.figImg(type); if (img.complete) { if (!known) ctx.globalAlpha = 0.45; ctx.drawImage(img, cx - w / 2, cy - h / 2 - h * 0.08, w, h); ctx.globalAlpha = 1; }
     const lbl = known ? badge(a.u) : '?'; ctx.font = `700 ${s + 1}px "Barlow Condensed", sans-serif`; const tw = ctx.measureText(lbl).width;
     const bh = s * 1.7, bw = tw + 16 + (bh - 3), bx = cx + w * 0.42, by = cy - bh / 2 - h * 0.05;
-    ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 3); ctx.fillStyle = sel ? '#ffe9a6' : '#f3eedf'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = '#2a271c'; ctx.stroke();
-    ctx.fillStyle = a.o === P ? PLAYER_COLOR : this.colors[a.o]; ctx.fillRect(bx + 1, by + 1, 4, bh - 2);
-    { const isz = bh - 5; ctx.save(); ctx.translate(bx + 7, by + 2.5); ctx.scale(isz / 512, isz / 512); ctx.fillStyle = '#2a271c'; ctx.fill(embPath(known ? type : 'unknown')); ctx.restore(); } // the unit-type emblem
-    ctx.fillStyle = '#1d1b13'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lbl, bx + 6 + (bh - 3) + tw / 2 + 1, by + bh / 2 + 0.5);
-    if (known) { const hp = a.u.reduce((t, u) => t + u.hp, 0) / a.u.reduce((t, u) => t + UNITS[u.t].hp, 0); const hx = bx + bw - 5; ctx.fillStyle = '#2a271c'; ctx.fillRect(hx, by + 2, 3, bh - 4); ctx.fillStyle = hp > 0.6 ? '#57b947' : hp > 0.3 ? '#e2b24a' : '#e0473a'; const hh = (bh - 4) * Math.min(1, hp); ctx.fillRect(hx, by + 2 + (bh - 4 - hh), 3, hh); }
+    const oc = a.o === P ? PLAYER_COLOR : this.colors[a.o]; // the badge wears the owner's colour, so every side reads at a glance
+    ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 3); ctx.fillStyle = oc; ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fill(); ctx.lineWidth = sel ? 2.2 : 1.2; ctx.strokeStyle = sel ? '#ffd24a' : aff === 'hostile' ? '#ff6a55' : '#1d1b13'; ctx.stroke();
+    ctx.fillStyle = oc; ctx.fillRect(bx + 1.5, by + 1.5, 4, bh - 3);
+    { const isz = bh - 5; ctx.save(); ctx.translate(bx + 7, by + 2.5); ctx.scale(isz / 512, isz / 512); ctx.fillStyle = '#fff'; ctx.fill(embPath(known ? type : 'unknown')); ctx.restore(); } // the unit-type emblem
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 2; ctx.fillText(lbl, bx + 6 + (bh - 3) + tw / 2 + 1, by + bh / 2 + 0.5); ctx.shadowBlur = 0;
+    if (known) { const hp = a.u.reduce((t, u) => t + u.hp, 0) / a.u.reduce((t, u) => t + UNITS[u.t].hp, 0); const hx = bx + bw - 6; ctx.fillStyle = '#1d1b13'; ctx.fillRect(hx, by + 2, 4, bh - 4); ctx.fillStyle = hp > 0.6 ? '#57b947' : hp > 0.3 ? '#e2b24a' : '#e0473a'; const hh = (bh - 4) * Math.min(1, hp); ctx.fillRect(hx, by + 2 + (bh - 4 - hh), 4, hh); }
     if (a.path.length && a.o === P) { ctx.beginPath(); ctx.moveTo(cx - w * 0.5, cy - 4); ctx.lineTo(cx - w * 0.5 + 5, cy); ctx.lineTo(cx - w * 0.5, cy + 4); ctx.fillStyle = '#fff'; ctx.fill(); }
     if ((a.sup ?? 1) < 0.5 && (a.o === P || this.cam.k > 1.5)) { const sx = bx + bw + 6, sy = by + 3; ctx.beginPath(); ctx.moveTo(sx, sy - 5); ctx.lineTo(sx + 5, sy + 4); ctx.lineTo(sx - 5, sy + 4); ctx.closePath(); ctx.fillStyle = a.sup < 0.25 ? '#d2473b' : '#e2b24a'; ctx.fill(); }
     ctx.restore();
