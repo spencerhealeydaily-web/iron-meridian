@@ -935,7 +935,7 @@ export class MapView {
       list.sort((a, b) => (b.o === S.player) - (a.o === S.player) || b.u.length - a.u.length);
       const fig = unitStyle() === 'figures'; const ownGroup = list.some(a => a.o === S.player); const shown = list.slice(0, fig ? (ownGroup ? 12 : 3) : 4); const step = fig ? s * 3.3 : s * 2.2 + 10; const cols = fig ? Math.min(3, shown.length) : 1; const colStep = s * 6.1;
       shown.forEach((a, i) => {
-        const row = fig ? Math.floor(i / 3) : i; const col = fig ? i % 3 : 0; const rows = fig ? Math.ceil(shown.length / 2) : shown.length; const cy = y + (row - (rows - 1) / 2) * step; const cx = x + (fig ? (col - (cols - 1) / 2) * colStep : -6);
+        const row = fig ? Math.floor(i / 3) : i; const colIndex = fig ? i % 3 : 0; const rows = fig ? Math.ceil(shown.length / 3) : shown.length; const cy = y + (row - (rows - 1) / 2) * step; const cx = x + (fig ? (colIndex - (cols - 1) / 2) * colStep : -6);
         const aff = this.affOf(a.o); const sel = this.isSel(a);
         const known = seen(this.G, S.player, a); // beyond your sight and your spies, only the presence of a force is known
         const tok = unitStyle() === 'token'; const col = a.o === S.player ? PLAYER_COLOR : this.colors[a.o];
