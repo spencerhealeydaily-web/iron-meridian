@@ -69,7 +69,7 @@ const UNIT_3D = {
   militia: 'world-war-ii-soldier', infantry: 'world-war-ii-soldier', sof: 'world-war-ii-soldier',
   mech: 'armored-personnel-carrier', armor: 'vintage-world-war-tank',
   airdef: 'military-utility-truck',
-  fighter: 'vintage-propeller-fighter-plane', bomber: 'vintage-four-engine-bomber',
+  fighter: 'vintage-propeller-fighter-plane', bomber: 'military-cargo-plane',
   drone: 'military-surveillance-drone', swarm: 'military-surveillance-drone', loiter: 'military-surveillance-drone',
   navy: 'vintage-battleship', carrier: 'world-war-ii-aircraft-carrier', sub: 'black-military-submarine',
   engineer: 'army-cargo-truck', bridging: 'military-utility-truck', crane: 'military-utility-truck',
