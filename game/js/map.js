@@ -979,7 +979,14 @@ export class MapView {
       ctx.save(); ctx.shadowColor = 'rgba(12,15,12,.38)'; ctx.shadowBlur = Math.max(1.5, s * 0.22); ctx.shadowOffsetY = 1.2;
       if (!known) ctx.globalAlpha = 0.45;
       // 3D model cut-outs are square renders; keep them square instead of stretching into the old flat sprite ratio.
-      ctx.drawImage(img, cx - w / 2, cy - w * 0.58, w, w); ctx.restore();
+      if (type === 'infantry' || type === 'militia' || type === 'sof') {
+        // A formation reads as a squad, not a lone oversized character: stagger three rendered soldiers.
+        const q = w * 0.68;
+        ctx.globalAlpha *= 0.82; ctx.drawImage(img, cx - w * 0.49, cy - w * 0.42, q, q);
+        ctx.drawImage(img, cx + w * 0.02, cy - w * 0.43, q, q);
+        ctx.globalAlpha = 1; ctx.drawImage(img, cx - q * 0.5, cy - w * 0.58, q, q);
+      } else ctx.drawImage(img, cx - w / 2, cy - w * 0.58, w, w);
+      ctx.restore();
     }
     const lbl = known ? badge(a.u) : '?'; ctx.font = `700 ${s + 1}px "Barlow Condensed", sans-serif`; const tw = ctx.measureText(lbl).width;
     const bh = Math.max(12, s * 1.38), bw = tw + 12, bx = cx + w * 0.39, by = cy - bh / 2 - h * 0.04;
