@@ -55,6 +55,7 @@ import { MISSIONS, setMission, clearMission, missionProblem, airRange, isAir } f
 import { opProblem, opEstimate, startOp, cancelOp, opProgress, STAGES, opThreats, threatLevel, pushThrough } from './ops.js';
 import { PLAYER_COLOR } from './map.js';
 import { FrontView } from './frontview.js';
+import { UnitBar } from './unitbar.js';
 import { govCtx } from './sim.js';
 import * as SG from './strategist.js';
 import * as FR from './frontier.js';
@@ -170,7 +171,7 @@ export class UI {
     $('#dockL').innerHTML = '<div class="dockh">Home</div>' + TABS.filter(([k]) => HOME_TABS.has(k)).map(btn).join('');
     $('#dock').innerHTML = '<div class="dockh">World</div>' + TABS.filter(([k]) => !HOME_TABS.has(k)).map(btn).join('');
     for (const d of ['#dock', '#dockL']) $(d).onclick = e => { const b = e.target.closest('button[data-tab]'); if (b) this.openTab(this.tab === b.dataset.tab ? null : b.dataset.tab); };
-    this.front = new FrontView(this); $('#frontBtn').onclick = () => this.front.toggle();
+    this.front = new FrontView(this); this.ubar = new UnitBar(this); $('#frontBtn').onclick = () => this.front.toggle();
     $('#boxBtn').onclick = () => this.setBoxMode(!map.boxMode);
     { const L = { all: 'Troops: all', foes: 'Troops: ours + enemies', mine: 'Troops: ours' }; const order = ['all', 'foes', 'mine']; try { map.troops = localStorage.getItem('war.troops') || 'all'; } catch { map.troops = 'all'; } if (!L[map.troops]) map.troops = 'all';
       const show = () => { const b = $('#troopBtn'); b.textContent = L[map.troops]; b.classList.toggle('on', map.troops !== 'all'); b.setAttribute('aria-pressed', map.troops !== 'all'); }; show();
@@ -398,14 +399,14 @@ export class UI {
   // ---------- side dossier ----------
   openProvince(p) { this.view = { type: 'prov', p }; this.map.sel = p; this.map.selArmy = null; this.map.selArmies = new Set(); this.map.preview = null; this.setMove(false); this.renderSide(); this.keepVisible(p); }
   openArmy(a) { this.view = { type: 'army', a, take: {} }; this.map.selArmies = new Set(); this.map.selArmy = a; this.map.sel = a.loc; this.renderSide(); this.keepVisible(a.loc); }
-  close() { this.view = null; this.map.sel = null; this.map.selArmy = null; this.map.selArmies = new Set(); this.map.preview = null; $('#side').classList.add('hidden'); }
+  close() { this.view = null; this.map.sel = null; this.map.selArmy = null; this.map.selArmies = new Set(); this.map.preview = null; $('#side').classList.add('hidden'); this.ubar?.hide(); }
   renderSide() {
-    const el = $('#side'); if (!this.view) { el.classList.add('hidden'); return; }
+    const el = $('#side'); if (!this.view) { el.classList.add('hidden'); this.ubar?.hide(); return; }
     if (this.view.type === 'army' && !this.G.S.armies.includes(this.view.a)) { this.close(); return; }
     if (this.view.type === 'group' && this.groupList().length < 2) { const l = this.groupList(); l.length ? this.openArmy(l[0]) : this.close(); return; }
     el.classList.remove('hidden'); el.classList.toggle('unitpanel', this.view.type !== 'prov'); const st = el.scrollTop;
     el.innerHTML = this.view.type === 'prov' ? this.provHTML(this.view.p) : this.view.type === 'group' ? this.groupHTML(this.groupList()) : this.armyHTML(this.view.a);
-    el.scrollTop = st;
+    el.scrollTop = st; this.ubar?.update();
   }
   // a sea zone: who sails it, whose coasts it washes, and what it means for convoys and supply
   seaHTML(p) {
