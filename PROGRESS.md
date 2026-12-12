@@ -2034,3 +2034,10 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - Continued the v0.89 Call of War-inspired map pass. City rings now communicate territorial ownership at a glance: each city uses its province owner's colour, while active capitals use the campaign-map brass accent. The ring keeps a subtle cream inner edge so it remains legible over the relief and city art.
 - Existing figures/plates/NATO unit-marker options, unit-type art, city sprites, resource/size chips, parchment terrain palette, and inked borders were retained.
 - Validation: source change reviewed, but simulation/UI tests and browser screenshots could not be run in this environment because the GitHub host could not be reached from the local test container. Artifact publishing is pending because no artifact publisher is available in this session.
+
+## 2026-12-12: v0.90 campaign presentation pass
+- Updated the global visual language in `game/index.html`: dark olive command-room chrome, brass dividers and highlights, deeper ocean backdrop, dimensional buttons, stronger panel hierarchy, and coordinated home screen, unit bar, tabs, and mobile styling.
+- Polished city ownership rings in `game/js/map.js`: layered outlines, improved contrast and shadow, and a dashed brass outer halo for capitals.
+- Polished troop figures in `game/js/map.js`: stronger shadowed unit bases, double-rim faction discs, clearer selected-state gold, and framed strength/identity plates.
+- Preserved the existing illustrated infantry, armor, artillery, aircraft and naval silhouettes, city sprites, map relief, ownership colours, fog of war, and gameplay interactions.
+- Validation: source files and insertion points were reviewed, but browser visual regression, gameplay tests, and live Cloudflare deployment were not available to verify in this session.
