@@ -10,7 +10,7 @@ The map's unit, building and city artwork now uses transparent three-quarter ren
 - Artillery: [Towed Howitzer](https://tevy.dev/models/towed-howitzer) — Tevy CC0 1.0.
 - Air defense, bridging, engineering and crane support: [Military Utility Truck](https://mint.gg/free-3d-models/military-utility-truck) and [Army Cargo Truck](https://mint.gg/free-3d-models/army-cargo-truck) — Mint CC0 1.0.
 - Fighters: [Vintage Propeller Fighter Plane](https://mint.gg/free-3d-models/vintage-propeller-fighter-plane) — Mint CC0 1.0.
-- Bombers: [Vintage Four Engine Bomber](https://mint.gg/free-3d-models/vintage-four-engine-bomber) — Mint CC0 1.0.
+- Bombers: [Military Cargo Plane](https://mint.gg/free-3d-models/military-cargo-plane) — Mint CC0 1.0.
 - Drones and loitering munitions: [Military Surveillance Drone](https://mint.gg/free-3d-models/military-surveillance-drone) — Mint CC0 1.0.
 - Naval groups: [Vintage Battleship](https://mint.gg/free-3d-models/vintage-battleship) — Mint CC0 1.0.
 - Carrier groups: [World War II Aircraft Carrier](https://mint.gg/free-3d-models/world-war-ii-aircraft-carrier) — Mint CC0 1.0.
