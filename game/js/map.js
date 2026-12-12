@@ -39,11 +39,31 @@ const PAINT_COVER = { jungle: [70, 104, 58], forest: [92, 118, 72], farmland: [1
 
 // a sprawl of rooftops, made once per variant and reused: dense and taller in the middle, thinning out, with streets
 const SPRITES = [];
-// city art: miniature towns built from Kenney's isometric building tiles (CC0, kenney.nl), six variants
-const CITY_IMG = typeof Image !== 'undefined' ? Array.from({ length: 6 }, (_, i) => { const im = new Image(); im.src = `data/art/city${i}.png`; return im; }) : [];
+// City clusters are assembled from realistic 3D-rendered CC0 building cut-outs.
+const CITY_SLUGS = ['abandoned-city-block','abandoned-factory-building','abandoned-warehouse-building','brick-train-station','hospital-building','airport-terminal-building','military-barracks-building'];
+const CITY_IMG = typeof Image !== 'undefined' ? CITY_SLUGS.map(slug => { const im = new Image(); im.crossOrigin = 'anonymous'; im.src = `https://mint.gg/free-3d-models/png/${slug}.png?v=2026-12-09`; return im; }) : [];
+const MODEL_CITY_SPRITES = [];
 function citySprite(seed) {
-  { const im = CITY_IMG[Math.abs(seed) % 6]; if (im?.complete && im.naturalWidth) return im; }
-  const v = Math.abs(seed) % 8; if (SPRITES[v]) return SPRITES[v]; const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  const v = Math.abs(seed) % 8, S = 128;
+  const ready = CITY_IMG.filter(im => im.complete && im.naturalWidth);
+  if (ready.length >= 2) {
+    if (MODEL_CITY_SPRITES[v]) return MODEL_CITY_SPRITES[v];
+    const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+    let z = 7411 + v * 9283; const rnd = () => ((z = (z * 1664525 + 1013904223) >>> 0) / 4294967296);
+    // Grounding shadow and a compact, irregular town footprint.
+    g.fillStyle = 'rgba(35,29,22,.16)'; g.beginPath(); g.ellipse(64, 88, 48, 25, 0, 0, TAU); g.fill();
+    const picks = Array.from({length: 5}, () => ready[Math.floor(rnd() * ready.length)]);
+    const spots = [[27,57,55],[67,48,58],[46,79,48],[83,80,42],[16,84,38]];
+    for (let i=0;i<picks.length;i++) {
+      const [x,y,size] = spots[i]; const im = picks[i];
+      g.save(); g.translate(x + (rnd()-.5)*8, y + (rnd()-.5)*7); g.rotate((rnd()-.5)*.22);
+      g.shadowColor = 'rgba(20,17,12,.32)'; g.shadowBlur = 5; g.shadowOffsetY = 3;
+      g.drawImage(im, -size/2, -size/2, size, size); g.restore();
+    }
+    return (MODEL_CITY_SPRITES[v] = c);
+  }
+  if (SPRITES[v]) return SPRITES[v];
+  const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
   let s = 1234567 + v * 7919; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
   const ROOF = ['#c98f86', '#b9787a', '#d9aaa1', '#a86868', '#c7a29a', '#8f8d93', '#b4a8a4', '#e2c3bb', '#9e5f62'];
   g.strokeStyle = 'rgba(70,60,55,.35)'; g.lineWidth = 1; for (let i = 0; i < 6; i++) { const a = rnd() * TAU; g.beginPath(); g.moveTo(S / 2, S / 2); g.lineTo(S / 2 + Math.cos(a) * S * 0.48, S / 2 + Math.sin(a) * S * 0.48); g.stroke(); }
@@ -54,7 +74,8 @@ function citySprite(seed) {
     const w = 2.2 + rnd() * 3.6 * (1 - far * 0.45), h = 2.2 + rnd() * 3.6 * (1 - far * 0.45); const ang = Math.floor(rnd() * 4) * 0.4 - 0.6;
     g.save(); g.translate(x, y); g.rotate(ang); g.fillStyle = 'rgba(40,30,30,.45)'; g.fillRect(-w / 2 + 0.8, -h / 2 + 0.8, w, h); g.fillStyle = ROOF[Math.floor(rnd() * ROOF.length)]; g.fillRect(-w / 2, -h / 2, w, h); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(-w / 2, -h / 2, w, 0.8); g.restore();
   }
-  return (SPRITES[v] = c);
+  // Until the 3D cut-outs finish loading, return this procedural fallback without caching it.
+  return c;
 }
 export class MapView {
   constructor(canvas, G) {
@@ -769,11 +790,11 @@ export class MapView {
   // in (one per building, its level on a badge), and a faded picture with a progress bar while one goes up
   bImg(k, lv) {
     const key = k + lv; const c = (this._bimg ||= {}); if (c[key]) return c[key];
-    const img = new Image(); img.src = buildingImgSrc(k, lv) || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(buildingArtSVG(k, lv)); c[key] = img; return img;
+    const img = new Image(); img.crossOrigin = 'anonymous'; img.onerror = () => { img.onerror = null; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(buildingArtSVG(k, lv)); }; img.src = buildingImgSrc(k, lv) || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(buildingArtSVG(k, lv)); c[key] = img; return img;
   }
   drawBuildings(ctx, now) {
     const { S, W } = this.G; const k = this.cam.k; if (k < 3.2) return; const P = S.player; const near = k >= 4.2; // other nations' buildings show only closer in
-    const w = Math.min(68, 42 + (k - 2.6) * 4), h = w * 0.75;
+    const w = Math.min(70, 42 + (k - 2.6) * 4), h = w; // 3D cut-outs are square transparent renders; preserve their proportions
     ctx.save(); ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     for (let p = 0; p < W.P; p++) {
       const o = S.prov.o[p]; const pr = W.provinces[p]; const [x, y] = this.toScreen(pr.x, pr.y); if (x < -80 || y < -80 || x > this.vw + 80 || y > this.vh + 80) continue;
@@ -943,7 +964,7 @@ export class MapView {
   }
   // Call of War style: a little group of soldiers, a tank, a plane or a ship standing on a disc in the side's
   // colour, with a cream badge: the strength, the owner's colour strip and a health bar
-  figImg(t) { const c = (this._fig ||= {}); if (c[t]) return c[t]; const img = new Image(); img.src = unitImgSrc(t, 'fig') || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(unitArtSVG(t)); return (c[t] = img); }
+  figImg(t) { const c = (this._fig ||= {}); if (c[t]) return c[t]; const img = new Image(); img.crossOrigin = 'anonymous'; img.onerror = () => { img.onerror = null; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(unitArtSVG(t)); }; img.src = unitImgSrc(t, 'fig') || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(unitArtSVG(t)); return (c[t] = img); }
   drawFigure(ctx, a, cx, cy, s, known, sel, aff) {
     const { S } = this.G; const P = S.player; const type = known ? stackType(a.u) : 'infantry';
     // Let the illustrated vehicle/soldier sit directly on the terrain. No faction-coloured medal:
@@ -957,7 +978,8 @@ export class MapView {
     if (img.complete) {
       ctx.save(); ctx.shadowColor = 'rgba(12,15,12,.38)'; ctx.shadowBlur = Math.max(1.5, s * 0.22); ctx.shadowOffsetY = 1.2;
       if (!known) ctx.globalAlpha = 0.45;
-      ctx.drawImage(img, cx - w / 2, cy - h / 2 - h * 0.12, w, h); ctx.restore();
+      // 3D model cut-outs are square renders; keep them square instead of stretching into the old flat sprite ratio.
+      ctx.drawImage(img, cx - w / 2, cy - w * 0.58, w, w); ctx.restore();
     }
     const lbl = known ? badge(a.u) : '?'; ctx.font = `700 ${s + 1}px "Barlow Condensed", sans-serif`; const tw = ctx.measureText(lbl).width;
     const bh = Math.max(12, s * 1.38), bw = tw + 12, bx = cx + w * 0.39, by = cy - bh / 2 - h * 0.04;
