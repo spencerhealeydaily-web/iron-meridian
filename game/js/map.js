@@ -933,9 +933,9 @@ export class MapView {
       const [wx, wy] = this.armyPos(list[0]); const [x, y] = this.toScreen(wx, wy);
       if (x < -50 || y < -50 || x > this.vw + 50 || y > this.vh + 50) continue;
       list.sort((a, b) => (b.o === S.player) - (a.o === S.player) || b.u.length - a.u.length);
-      const fig = unitStyle() === 'figures'; const shown = list.slice(0, fig ? 3 : 4); const step = fig ? s * 3 + 6 : s * 2.2 + 10;
+      const fig = unitStyle() === 'figures'; const ownGroup = list.some(a => a.o === S.player); const shown = list.slice(0, fig ? (ownGroup ? 6 : 3) : 4); const step = fig ? s * 3.3 : s * 2.2 + 10; const cols = fig ? Math.min(2, shown.length) : 1; const colStep = s * 6.6;
       shown.forEach((a, i) => {
-        const cy = y + (i - (shown.length - 1) / 2) * step; const cx = x - (fig ? 14 : 6);
+        const row = fig ? Math.floor(i / 2) : i; const col = fig ? i % 2 : 0; const rows = fig ? Math.ceil(shown.length / 2) : shown.length; const cy = y + (row - (rows - 1) / 2) * step; const cx = x + (fig ? (col - (cols - 1) / 2) * colStep : -6);
         const aff = this.affOf(a.o); const sel = this.isSel(a);
         const known = seen(this.G, S.player, a); // beyond your sight and your spies, only the presence of a force is known
         const tok = unitStyle() === 'token'; const col = a.o === S.player ? PLAYER_COLOR : this.colors[a.o];
@@ -969,7 +969,7 @@ export class MapView {
     const { S } = this.G; const P = S.player; const type = known ? stackType(a.u) : 'infantry';
     // Let the illustrated vehicle/soldier sit directly on the terrain. No faction-coloured medal:
     // the tiny ground shadow gives depth, while allegiance stays in the compact strength label.
-    const w = s * 5.9, h = w * 0.625;
+    const w = s * 4.4, h = w;
     ctx.save();
     ctx.beginPath(); ctx.ellipse(cx, cy + h * 0.34, w * 0.31, Math.max(1.5, h * 0.075), 0, 0, TAU);
     ctx.fillStyle = 'rgba(12,15,12,.28)'; ctx.fill();
@@ -1008,7 +1008,7 @@ export class MapView {
     if (a.path.length && a.o === P) { ctx.beginPath(); ctx.moveTo(cx - w * 0.5, cy - 4); ctx.lineTo(cx - w * 0.5 + 5, cy); ctx.lineTo(cx - w * 0.5, cy + 4); ctx.fillStyle = '#fff'; ctx.fill(); }
     if ((a.sup ?? 1) < 0.5 && (a.o === P || this.cam.k > 1.5)) { const sx = bx + bw + 5, sy = by + 3; ctx.beginPath(); ctx.moveTo(sx, sy - 5); ctx.lineTo(sx + 5, sy + 4); ctx.lineTo(sx - 5, sy + 4); ctx.closePath(); ctx.fillStyle = a.sup < 0.25 ? '#d2473b' : '#e2b24a'; ctx.fill(); }
     ctx.restore();
-    this.armyRects.push({ x: cx - w / 2, y: cy - h / 2, w: w + bw + 4, h, a, cx, cy });
+    this.armyRects.push({ x: cx - w / 2 - 3, y: cy - w * 0.6 - 3, w: w + bw + 8, h: w + 8, a, cx, cy });
   }
   // fog of war: faded "last seen" markers from satellite passes and agents' reports, with their age
   drawGhosts(ctx, s) {
