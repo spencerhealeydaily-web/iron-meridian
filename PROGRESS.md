@@ -2050,3 +2050,12 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - Preserved existing unit artwork, city sprites, selection, ownership, health and strength indicators, fog of war, movement and combat mechanics.
 - Used the user-provided Call of War screenshot as visual direction; no proprietary screenshot assets were copied.
 - Browser visual regression and live Cloudflare deployment have not been verified.
+
+
+## 2026-12-12: Map art refinement
+
+- Reworked city perimeters to use a single fine ownership outline with a restrained translucent wash; removed the heavy stacked black/cream rings and oversized faction-colour fill that made cities read like target markers.
+- Reworked illustrated army markers to sit directly on the terrain with a small ground shadow. Removed the large faction-coloured oval bases and simplified the strength label to a compact dark field tag with a narrow owner-colour tab.
+- Kept the existing city artwork, illustrated unit artwork, ownership data, selection, health/supply indicators, fog of war, and movement behaviour. No external art pack was added; the existing in-repository artwork remains in use.
+- Scope intentionally limited to map city/unit rendering; the wider interface styling was not changed in this pass.
+- Browser screenshot/regression testing and live Cloudflare deployment were not verified.
