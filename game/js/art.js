@@ -82,6 +82,7 @@ const BUILDING_3D = {
   port: 'airport-terminal-building', silo: 'concrete-bunker', renew: 'wind-turbine'
 };
 export const unitImgSrc = (t, kind = 'fig') => {
+  if (t === 'artillery') return 'https://tevy.dev/models/towed-howitzer/v1/preview.webp';
   const slug = UNIT_3D[t]; if (slug) return `${MODEL_PNG}${slug}.png?v=2026-12-09`;
   return ART.units?.[t] ? `data/art/units/${kind}_${t}.png` : null;
 };
