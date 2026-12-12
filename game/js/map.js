@@ -40,8 +40,8 @@ const PAINT_COVER = { jungle: [70, 104, 58], forest: [92, 118, 72], farmland: [1
 // a sprawl of rooftops, made once per variant and reused: dense and taller in the middle, thinning out, with streets
 const SPRITES = [];
 // City clusters are assembled from realistic 3D-rendered CC0 building cut-outs.
-const CITY_SLUGS = ['abandoned-city-block','abandoned-factory-building','abandoned-warehouse-building','brick-train-station','hospital-building','airport-terminal-building','military-barracks-building'];
-const CITY_IMG = typeof Image !== 'undefined' ? CITY_SLUGS.map(slug => { const im = new Image(); im.crossOrigin = 'anonymous'; im.src = `https://mint.gg/free-3d-models/png/${slug}.png?v=2026-12-09`; return im; }) : [];
+const CITY_SLUGS = ['abandoned-city-block','abandoned-factory-building','abandoned-warehouse-building','brick-train-station','hospital-building','airport-terminal-building','concrete-bunker'];
+const CITY_IMG = typeof Image !== 'undefined' ? CITY_SLUGS.map(slug => { const im = new Image(); im.src = `https://mint.gg/free-3d-models/png/${slug}.png?v=2026-12-09`; return im; }) : [];
 const MODEL_CITY_SPRITES = [];
 function citySprite(seed) {
   const v = Math.abs(seed) % 8, S = 128;
@@ -790,7 +790,7 @@ export class MapView {
   // in (one per building, its level on a badge), and a faded picture with a progress bar while one goes up
   bImg(k, lv) {
     const key = k + lv; const c = (this._bimg ||= {}); if (c[key]) return c[key];
-    const img = new Image(); img.crossOrigin = 'anonymous'; img.onerror = () => { img.onerror = null; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(buildingArtSVG(k, lv)); }; img.src = buildingImgSrc(k, lv) || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(buildingArtSVG(k, lv)); c[key] = img; return img;
+    const img = new Image(); img.onerror = () => { img.onerror = null; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(buildingArtSVG(k, lv)); }; img.src = buildingImgSrc(k, lv) || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(buildingArtSVG(k, lv)); c[key] = img; return img;
   }
   drawBuildings(ctx, now) {
     const { S, W } = this.G; const k = this.cam.k; if (k < 3.2) return; const P = S.player; const near = k >= 4.2; // other nations' buildings show only closer in
@@ -964,7 +964,7 @@ export class MapView {
   }
   // Call of War style: a little group of soldiers, a tank, a plane or a ship standing on a disc in the side's
   // colour, with a cream badge: the strength, the owner's colour strip and a health bar
-  figImg(t) { const c = (this._fig ||= {}); if (c[t]) return c[t]; const img = new Image(); img.crossOrigin = 'anonymous'; img.onerror = () => { img.onerror = null; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(unitArtSVG(t)); }; img.src = unitImgSrc(t, 'fig') || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(unitArtSVG(t)); return (c[t] = img); }
+  figImg(t) { const c = (this._fig ||= {}); if (c[t]) return c[t]; const img = new Image(); img.onerror = () => { img.onerror = null; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(unitArtSVG(t)); }; img.src = unitImgSrc(t, 'fig') || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(unitArtSVG(t)); return (c[t] = img); }
   drawFigure(ctx, a, cx, cy, s, known, sel, aff) {
     const { S } = this.G; const P = S.player; const type = known ? stackType(a.u) : 'infantry';
     // Let the illustrated vehicle/soldier sit directly on the terrain. No faction-coloured medal:
