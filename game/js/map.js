@@ -75,7 +75,7 @@ function citySprite(seed) {
     g.save(); g.translate(x, y); g.rotate(ang); g.fillStyle = 'rgba(40,30,30,.45)'; g.fillRect(-w / 2 + 0.8, -h / 2 + 0.8, w, h); g.fillStyle = ROOF[Math.floor(rnd() * ROOF.length)]; g.fillRect(-w / 2, -h / 2, w, h); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(-w / 2, -h / 2, w, 0.8); g.restore();
   }
   // Until the 3D cut-outs finish loading, return this procedural fallback without caching it.
-  return c;
+  return (SPRITES[v] = c);
 }
 export class MapView {
   constructor(canvas, G) {
