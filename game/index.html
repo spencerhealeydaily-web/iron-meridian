@@ -450,49 +450,6 @@ input[type=range]{accent-color:var(--brass)}
 #movehint.atk{background:#e0533f;color:#fff}
 button.btn-red:disabled,button.btn-blue:disabled{opacity:.4;filter:grayscale(.6)}
 .sites{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin-top:6px}.site{display:flex;flex-direction:column;gap:4px;padding:7px 9px;border:1px solid var(--rule);border-radius:6px;background:rgba(0,0,0,.12)}.site .mini{margin-left:0;align-self:flex-start}
-
-/* v0.90 visual field overhaul: richer campaign-map presentation and command-post UI */
-:root{--paper:#25271f;--paper2:#303329;--ink:#f0e8d2;--mute:#b0a78e;--rule:#5b5542;--brass:#e0b85d;--brass2:#a98237;--ocean:#102b3a;--steel:#171a17}
-html,body{background:radial-gradient(ellipse at 48% 40%,#193849 0%,#0c202c 72%,#08141c 100%);letter-spacing:.005em}
-#top{height:58px;background:linear-gradient(180deg,#34352b 0%,#202119 100%);border-bottom:1px solid #897143;box-shadow:0 3px 16px rgba(0,0,0,.48),inset 0 1px rgba(255,238,190,.12)}
-#top .nat{font-size:22px;letter-spacing:.055em;text-shadow:0 2px 4px #000}
-#top .nat i{width:15px;height:15px;border:1px solid rgba(255,255,255,.45);box-shadow:0 0 0 2px rgba(0,0,0,.25),0 0 12px rgba(224,184,93,.22)}
-.rc{border-left-color:rgba(224,184,93,.22);padding:3px 10px}
-.rc b{font-size:18px;color:#f4ecd5;text-shadow:0 1px 2px #000}
-.rc small{letter-spacing:.035em}
-button{background:linear-gradient(180deg,#414236,#292b22);border-color:#716747;box-shadow:inset 0 1px rgba(255,255,255,.08),0 2px 4px rgba(0,0,0,.22);transition:filter .14s,border-color .14s,transform .14s}
-button:hover:not(:disabled){border-color:#e0b85d;filter:brightness(1.12)}
-button:active:not(:disabled){transform:translateY(1px)}
-.btn-red{background:linear-gradient(180deg,#d45b49,#96372d);border-color:#e07b65}
-.btn-blue{background:linear-gradient(180deg,#568fd0,#315b9b);border-color:#79a9dc}
-.btn-green{background:linear-gradient(180deg,#82b96a,#4c793e);border-color:#9acb7e}
-#side,#drawer,#modal .card,.panel,.sheet{background:linear-gradient(155deg,rgba(48,49,39,.98),rgba(25,27,22,.985));border-color:#746443;box-shadow:0 12px 34px rgba(0,0,0,.48),inset 0 1px rgba(255,238,190,.07)}
-#side h2,#drawer h2,#side h3,#drawer h3{color:#f2e6c5;text-shadow:0 1px 2px #000}
-#side .ptabs{background:linear-gradient(180deg,rgba(36,36,28,.98),rgba(29,30,23,.98));border-bottom-color:#77623b}
-#side .ptabs button{background:linear-gradient(180deg,#424235,#292a22);border-color:#5f5944}
-#side .ptabs button.on{background:linear-gradient(180deg,#e8c66f,#b78a35);border-color:#f1d68c;color:#241e10}
-#newsband{background:linear-gradient(90deg,rgba(17,20,18,.9),rgba(35,30,19,.9));border-color:rgba(214,171,78,.55);box-shadow:0 3px 12px rgba(0,0,0,.35)}
-#dispatch{background:linear-gradient(145deg,rgba(40,37,25,.97),rgba(19,20,16,.97));border-color:#9c7b40;box-shadow:0 9px 28px rgba(0,0,0,.55)}
-#bpanel{box-shadow:0 9px 28px rgba(0,0,0,.55)}
-#legend,.legend{filter:drop-shadow(0 2px 4px rgba(0,0,0,.65))}
-#map{filter:drop-shadow(0 0 1px rgba(0,0,0,.35))}
-#loading{background:radial-gradient(ellipse at 50% 42%,#344131,#101a19 72%);color:#f2e3bd;letter-spacing:.08em;text-transform:uppercase}
-#loading small{color:#c7b995;letter-spacing:.02em;text-transform:none}
-.tile,.slot,.tens button,.rcard,.ug,.site{box-shadow:inset 0 1px rgba(255,255,255,.045),0 3px 8px rgba(0,0,0,.16)}
-.bart,.uart{filter:drop-shadow(0 3px 4px rgba(0,0,0,.5))}
-.bart{border-color:#84734a;background:radial-gradient(ellipse at 50% 35%,#5a6041,#20231a 78%)}
-.uart{border:1px solid rgba(224,184,93,.28);background:linear-gradient(180deg,#465767 0%,#667650 65%,#343d2c 100%)}
-.ub{filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
-#unitbar{border-color:#9c8048;box-shadow:0 14px 38px rgba(0,0,0,.7),inset 0 1px rgba(255,236,190,.12)}
-#unitbar .ub-card{background:linear-gradient(180deg,#3b3a2c,#1b1b14);border-color:#766747}
-#unitbar .ub-card:hover{box-shadow:0 0 0 1px #e7c76a,0 3px 10px rgba(0,0,0,.3)}
-#home .hmw{background:linear-gradient(145deg,rgba(25,38,48,.84),rgba(10,17,25,.88));border-color:rgba(231,199,106,.42);box-shadow:0 10px 28px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.08)}
-#home h1{letter-spacing:.28em;text-shadow:0 3px 10px #000,0 0 32px rgba(231,199,106,.35)}
-#home .hmnews{border-left-color:#e7c76a;text-shadow:0 1px 3px #000}
-#tour{background:linear-gradient(155deg,#414133,#202119);border-color:#a98237;box-shadow:0 18px 55px rgba(0,0,0,.72)}
-/* crisp touch targets and clear hierarchy on narrow screens */
-@media(max-width:760px){#top{height:52px;gap:7px;padding:0 7px}.rc{padding:2px 6px}.rc b{font-size:16px}#side,#drawer{box-shadow:0 -12px 36px rgba(0,0,0,.58)}}
-
 </style>
 <div id="modal" class="hidden"><div class="card" id="modalCard"></div></div>
 <div id="loading">Loading the world<small id="loadMsg">Downloading map data…</small></div>

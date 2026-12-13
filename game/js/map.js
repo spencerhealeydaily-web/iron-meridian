@@ -39,31 +39,11 @@ const PAINT_COVER = { jungle: [70, 104, 58], forest: [92, 118, 72], farmland: [1
 
 // a sprawl of rooftops, made once per variant and reused: dense and taller in the middle, thinning out, with streets
 const SPRITES = [];
-// City clusters are assembled from realistic 3D-rendered CC0 building cut-outs.
-const CITY_SLUGS = ['abandoned-city-block','abandoned-factory-building','abandoned-warehouse-building','brick-train-station','hospital-building','airport-terminal-building','concrete-bunker'];
-const CITY_IMG = typeof Image !== 'undefined' ? CITY_SLUGS.map(slug => { const im = new Image(); im.src = `https://mint.gg/free-3d-models/png/${slug}.png?v=2026-12-09`; return im; }) : [];
-const MODEL_CITY_SPRITES = [];
+// city art: miniature towns built from Kenney's isometric building tiles (CC0, kenney.nl), six variants
+const CITY_IMG = typeof Image !== 'undefined' ? Array.from({ length: 6 }, (_, i) => { const im = new Image(); im.src = `data/art/city${i}.png`; return im; }) : [];
 function citySprite(seed) {
-  const v = Math.abs(seed) % 8, S = 128;
-  const ready = CITY_IMG.filter(im => im.complete && im.naturalWidth);
-  if (ready.length >= 2) {
-    if (MODEL_CITY_SPRITES[v]) return MODEL_CITY_SPRITES[v];
-    const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
-    let z = 7411 + v * 9283; const rnd = () => ((z = (z * 1664525 + 1013904223) >>> 0) / 4294967296);
-    // Grounding shadow and a compact, irregular town footprint.
-    g.fillStyle = 'rgba(35,29,22,.16)'; g.beginPath(); g.ellipse(64, 88, 48, 25, 0, 0, TAU); g.fill();
-    const picks = Array.from({length: 5}, () => ready[Math.floor(rnd() * ready.length)]);
-    const spots = [[27,57,55],[67,48,58],[46,79,48],[83,80,42],[16,84,38]];
-    for (let i=0;i<picks.length;i++) {
-      const [x,y,size] = spots[i]; const im = picks[i];
-      g.save(); g.translate(x + (rnd()-.5)*8, y + (rnd()-.5)*7); g.rotate((rnd()-.5)*.22);
-      g.shadowColor = 'rgba(20,17,12,.32)'; g.shadowBlur = 5; g.shadowOffsetY = 3;
-      g.drawImage(im, -size/2, -size/2, size, size); g.restore();
-    }
-    return (MODEL_CITY_SPRITES[v] = c);
-  }
-  if (SPRITES[v]) return SPRITES[v];
-  const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  { const im = CITY_IMG[Math.abs(seed) % 6]; if (im?.complete && im.naturalWidth) return im; }
+  const v = Math.abs(seed) % 8; if (SPRITES[v]) return SPRITES[v]; const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
   let s = 1234567 + v * 7919; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
   const ROOF = ['#c98f86', '#b9787a', '#d9aaa1', '#a86868', '#c7a29a', '#8f8d93', '#b4a8a4', '#e2c3bb', '#9e5f62'];
   g.strokeStyle = 'rgba(70,60,55,.35)'; g.lineWidth = 1; for (let i = 0; i < 6; i++) { const a = rnd() * TAU; g.beginPath(); g.moveTo(S / 2, S / 2); g.lineTo(S / 2 + Math.cos(a) * S * 0.48, S / 2 + Math.sin(a) * S * 0.48); g.stroke(); }
@@ -74,7 +54,6 @@ function citySprite(seed) {
     const w = 2.2 + rnd() * 3.6 * (1 - far * 0.45), h = 2.2 + rnd() * 3.6 * (1 - far * 0.45); const ang = Math.floor(rnd() * 4) * 0.4 - 0.6;
     g.save(); g.translate(x, y); g.rotate(ang); g.fillStyle = 'rgba(40,30,30,.45)'; g.fillRect(-w / 2 + 0.8, -h / 2 + 0.8, w, h); g.fillStyle = ROOF[Math.floor(rnd() * ROOF.length)]; g.fillRect(-w / 2, -h / 2, w, h); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(-w / 2, -h / 2, w, 0.8); g.restore();
   }
-  // Until the 3D cut-outs finish loading, return this procedural fallback without caching it.
   return (SPRITES[v] = c);
 }
 export class MapView {
@@ -700,14 +679,7 @@ export class MapView {
       const big = cap || pop >= 5000; const fs = big ? 11 : 10; ctx.font = `600 ${fs}px Georgia, "Times New Roman", serif`; ctx.letterSpacing = '3px';
       const label = n.toUpperCase(); const w = ctx.measureText(label).width; const ly = sy + Math.max(6, rp * 0.45); const r = [sx - w / 2 - 10, ly - fs / 2 - 3, sx + w / 2 + 10, ly + fs / 2 + 3];
       if (placed.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) { ctx.letterSpacing = '0px'; continue; } placed.push(r);
-      if (rp >= 7 && k >= 1.7 && (big || pop >= minPop * 3)) { // a restrained city perimeter: one fine ownership circle around the actual urban footprint, not a filled target disc
-        const R = rp * 1.12 + 4; const owner = pid == null ? -1 : S.prov.o[pid]; const ownCol = owner >= 0 ? this.colors[owner] : '#8a806a';
-        ctx.save(); ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU);
-        ctx.fillStyle = ownCol; ctx.globalAlpha = cap ? 0.075 : 0.045; ctx.fill();
-        ctx.globalAlpha = 1; ctx.lineWidth = 2.2; ctx.strokeStyle = 'rgba(22,21,17,.68)'; ctx.stroke();
-        ctx.lineWidth = cap ? 2 : 1.35; ctx.strokeStyle = ownCol; ctx.setLineDash(cap ? [] : [4, 3]); ctx.stroke(); ctx.setLineDash([]);
-        ctx.restore();
-      } // subtle owner boundary lets the city artwork remain the focal point
+      if (rp >= 7 && k >= 1.7 && (big || pop >= minPop * 3)) { const R = rp * 1.15 + 6; ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU); ctx.fillStyle = 'rgba(70,62,44,0.14)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(38,32,20,0.85)'; ctx.stroke(); ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgba(255,250,230,0.35)'; ctx.beginPath(); ctx.arc(sx, sy, R - 2, 0, TAU); ctx.stroke(); } // the city's ring, as on a Call of War map
       if (rp >= 5) { const sp = citySprite((x * 7 + y * 13) | 0); ctx.globalAlpha = Math.min(1, (rp - 4) / 6); ctx.drawImage(sp, sx - rp, sy - rp, rp * 2, rp * 2); ctx.globalAlpha = 1; }
       if (rp >= 5 && pid != null && S.prov.q[pid]?.length && S.prov.o[pid] === S.player) { const cx = sx + rp * 0.55, cy = sy - rp * 0.55, h = Math.max(7, Math.min(16, rp * 0.4)); ctx.lineWidth = 1.6; ctx.strokeStyle = '#f0c040'; ctx.beginPath(); ctx.moveTo(cx, cy + h); ctx.lineTo(cx, cy - h); ctx.lineTo(cx + h * 1.1, cy - h); ctx.moveTo(cx + h * 0.9, cy - h); ctx.lineTo(cx + h * 0.9, cy - h * 0.3 + Math.sin(performance.now() / 400) * 2); ctx.stroke(); } // a crane: something is being built here
       if (rp < 5) { ctx.beginPath(); ctx.arc(sx, sy, 2.2, 0, TAU); ctx.fillStyle = '#c99289'; ctx.fill(); ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgba(30,25,20,.7)'; ctx.stroke(); }
@@ -790,11 +762,11 @@ export class MapView {
   // in (one per building, its level on a badge), and a faded picture with a progress bar while one goes up
   bImg(k, lv) {
     const key = k + lv; const c = (this._bimg ||= {}); if (c[key]) return c[key];
-    const img = new Image(); img.onerror = () => { img.onerror = null; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(buildingArtSVG(k, lv)); }; img.src = buildingImgSrc(k, lv) || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(buildingArtSVG(k, lv)); c[key] = img; return img;
+    const img = new Image(); img.src = buildingImgSrc(k, lv) || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(buildingArtSVG(k, lv)); c[key] = img; return img;
   }
   drawBuildings(ctx, now) {
     const { S, W } = this.G; const k = this.cam.k; if (k < 3.2) return; const P = S.player; const near = k >= 4.2; // other nations' buildings show only closer in
-    const w = Math.min(70, 42 + (k - 2.6) * 4), h = w; // 3D cut-outs are square transparent renders; preserve their proportions
+    const w = Math.min(68, 42 + (k - 2.6) * 4), h = w * 0.75;
     ctx.save(); ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     for (let p = 0; p < W.P; p++) {
       const o = S.prov.o[p]; const pr = W.provinces[p]; const [x, y] = this.toScreen(pr.x, pr.y); if (x < -80 || y < -80 || x > this.vw + 80 || y > this.vh + 80) continue;
@@ -933,9 +905,9 @@ export class MapView {
       const [wx, wy] = this.armyPos(list[0]); const [x, y] = this.toScreen(wx, wy);
       if (x < -50 || y < -50 || x > this.vw + 50 || y > this.vh + 50) continue;
       list.sort((a, b) => (b.o === S.player) - (a.o === S.player) || b.u.length - a.u.length);
-      const fig = unitStyle() === 'figures'; const ownGroup = list.some(a => a.o === S.player); const shown = list.slice(0, fig ? (ownGroup ? 12 : 3) : 4); const step = fig ? s * 3.3 : s * 2.2 + 10; const cols = fig ? Math.min(3, shown.length) : 1; const colStep = s * 6.1;
+      const fig = unitStyle() === 'figures'; const shown = list.slice(0, fig ? 3 : 4); const step = fig ? s * 3 + 6 : s * 2.2 + 10;
       shown.forEach((a, i) => {
-        const row = fig ? Math.floor(i / 3) : i; const colIndex = fig ? i % 3 : 0; const rows = fig ? Math.ceil(shown.length / 3) : shown.length; const cy = y + (row - (rows - 1) / 2) * step; const cx = x + (fig ? (colIndex - (cols - 1) / 2) * colStep : -6);
+        const cy = y + (i - (shown.length - 1) / 2) * step; const cx = x - (fig ? 14 : 6);
         const aff = this.affOf(a.o); const sel = this.isSel(a);
         const known = seen(this.G, S.player, a); // beyond your sight and your spies, only the presence of a force is known
         const tok = unitStyle() === 'token'; const col = a.o === S.player ? PLAYER_COLOR : this.colors[a.o];
@@ -945,7 +917,7 @@ export class MapView {
         // unit count badge: a dark plate (brass when selected)
         const lbl = badge(a.u); ctx.font = `700 ${s + 2}px "Barlow Condensed", sans-serif`; // troops (48k), aircraft (216✈) or ships (12⚓)
         const bx = cx + s * (tok ? 1.55 : 1.5) + 1, by = cy - s * 0.8, bh = s * 1.6, bwid = Math.max(14, ctx.measureText(known ? lbl : '?').width + 8);
-        ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.75)'; ctx.shadowBlur = 5; ctx.shadowOffsetY = 2; ctx.beginPath(); ctx.roundRect(bx, by, bwid, bh, Math.max(3, s * 0.32)); ctx.fillStyle = sel ? '#f4d16c' : 'rgba(20,22,19,.96)'; ctx.fill(); ctx.shadowColor = 'transparent'; ctx.lineWidth = Math.max(1, s * 0.12); ctx.strokeStyle = sel ? '#fff0b2' : 'rgba(232,193,112,.82)'; ctx.stroke(); ctx.beginPath(); ctx.roundRect(bx + 1.5, by + 1.5, bwid - 3, bh - 3, 2); ctx.lineWidth = 0.6; ctx.strokeStyle = sel ? 'rgba(89,59,14,.45)' : 'rgba(255,245,218,.18)'; ctx.stroke(); ctx.restore();
+        ctx.beginPath(); ctx.roundRect(bx, by, bwid, bh, 3); ctx.fillStyle = sel ? '#ffd24a' : '#17160f'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = sel ? '#6d5520' : 'rgba(226,178,74,0.55)'; ctx.stroke();
         ctx.fillStyle = sel ? '#17160f' : '#f6eed6'; ctx.font = `700 ${s + 2}px "Barlow Condensed", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(known ? lbl : '?', bx + bwid / 2, cy + 0.5);
         // strength bar
         const hp = a.u.reduce((t, u) => t + u.hp, 0) / a.u.reduce((t, u) => t + UNITS[u.t].hp, 0); const bw = s * 3 + 16, bx0 = cx - s * 1.5;
@@ -964,51 +936,25 @@ export class MapView {
   }
   // Call of War style: a little group of soldiers, a tank, a plane or a ship standing on a disc in the side's
   // colour, with a cream badge: the strength, the owner's colour strip and a health bar
-  figImg(t) { const c = (this._fig ||= {}); if (c[t]) return c[t]; const img = new Image(); img.onerror = () => { img.onerror = null; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(unitArtSVG(t)); }; img.src = unitImgSrc(t, 'fig') || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(unitArtSVG(t)); return (c[t] = img); }
+  figImg(t) { const c = (this._fig ||= {}); if (c[t]) return c[t]; const img = new Image(); img.src = unitImgSrc(t, 'fig') || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(unitArtSVG(t)); return (c[t] = img); }
   drawFigure(ctx, a, cx, cy, s, known, sel, aff) {
-    const { S } = this.G; const P = S.player; const type = known ? stackType(a.u) : 'infantry';
-    // Let the illustrated vehicle/soldier sit directly on the terrain. No faction-coloured medal:
-    // the tiny ground shadow gives depth, while allegiance stays in the compact strength label.
-    const w = s * 4.4, h = w;
+    const { S } = this.G; const P = S.player; const type = known ? stackType(a.u) : 'infantry'; const w = s * 4.6, h = w * 0.625;
+    const ring = a.o === P ? '#3f8fe0' : aff === 'hostile' ? '#d2473b' : aff === 'friend' || aff === 'ally' ? '#4fa36a' : '#8f8c80';
     ctx.save();
-    ctx.beginPath(); ctx.ellipse(cx, cy + h * 0.34, w * 0.31, Math.max(1.5, h * 0.075), 0, 0, TAU);
-    ctx.fillStyle = 'rgba(12,15,12,.28)'; ctx.fill();
-    if (sel) { ctx.strokeStyle = 'rgba(244,207,111,.95)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(cx, cy + h * 0.36, w * 0.35, Math.max(2, h * 0.1), 0, 0, TAU); ctx.stroke(); }
-    const img = this.figImg(type);
-    if (img.complete) {
-      ctx.save(); ctx.shadowColor = 'rgba(12,15,12,.38)'; ctx.shadowBlur = Math.max(1.5, s * 0.22); ctx.shadowOffsetY = 1.2;
-      if (!known) ctx.globalAlpha = 0.45;
-      // 3D model cut-outs are square renders; keep them square instead of stretching into the old flat sprite ratio.
-      if (type === 'infantry' || type === 'militia' || type === 'sof') {
-        // A formation reads as a squad, not a lone oversized character: stagger three rendered soldiers.
-        const q = w * 0.68, alpha = ctx.globalAlpha;
-        ctx.globalAlpha = alpha * 0.82; ctx.drawImage(img, cx - w * 0.49, cy - w * 0.42, q, q);
-        ctx.drawImage(img, cx + w * 0.02, cy - w * 0.43, q, q);
-        ctx.globalAlpha = alpha; ctx.drawImage(img, cx - q * 0.5, cy - w * 0.58, q, q);
-      } else ctx.drawImage(img, cx - w / 2, cy - w * 0.58, w, w);
-      ctx.restore();
-    }
+    ctx.beginPath(); ctx.ellipse(cx, cy + h * 0.34, w * 0.42, h * 0.16, 0, 0, TAU); ctx.fillStyle = ring + (sel ? 'cc' : '66'); ctx.fill(); ctx.lineWidth = sel ? 2.4 : 1.2; ctx.strokeStyle = sel ? '#ffd24a' : ring; ctx.stroke();
+    const img = this.figImg(type); if (img.complete) { if (!known) ctx.globalAlpha = 0.45; ctx.drawImage(img, cx - w / 2, cy - h / 2 - h * 0.08, w, h); ctx.globalAlpha = 1; }
     const lbl = known ? badge(a.u) : '?'; ctx.font = `700 ${s + 1}px "Barlow Condensed", sans-serif`; const tw = ctx.measureText(lbl).width;
-    const bh = Math.max(12, s * 1.38), bw = tw + 12, bx = cx + w * 0.39, by = cy - bh / 2 - h * 0.04;
-    const oc = a.o === P ? PLAYER_COLOR : this.colors[a.o];
-    // Small field label: dark, nearly flat, with a narrow national-colour tab instead of a large plaque.
-    ctx.save(); ctx.fillStyle = 'rgba(20,22,19,.9)'; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 2.5); ctx.fill();
-    ctx.lineWidth = 0.85; ctx.strokeStyle = 'rgba(238,226,198,.62)'; ctx.stroke();
-    ctx.fillStyle = oc; ctx.fillRect(bx + 1, by + 1, 2.5, bh - 2);
-    ctx.fillStyle = '#f5eedb'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(lbl, bx + bw / 2 + 1, by + bh / 2 + 0.5);
-    ctx.restore();
-    if (known) {
-      const hp = a.u.reduce((t, u) => t + u.hp, 0) / a.u.reduce((t, u) => t + UNITS[u.t].hp, 0);
-      const hx = bx + bw - 2.5, hy = by + 2, hh = bh - 4;
-      ctx.fillStyle = '#1d1b13'; ctx.fillRect(hx, hy, 1.5, hh);
-      ctx.fillStyle = hp > 0.6 ? '#78b965' : hp > 0.3 ? '#d9ad4e' : '#d94b40';
-      ctx.fillRect(hx, hy + hh * (1 - Math.min(1, hp)), 1.5, hh * Math.min(1, hp));
-    }
+    const bh = s * 1.7, bw = tw + 16 + (bh - 3), bx = cx + w * 0.42, by = cy - bh / 2 - h * 0.05;
+    const oc = a.o === P ? PLAYER_COLOR : this.colors[a.o]; // the badge wears the owner's colour, so every side reads at a glance
+    ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 3); ctx.fillStyle = oc; ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fill(); ctx.lineWidth = sel ? 2.2 : 1.2; ctx.strokeStyle = sel ? '#ffd24a' : aff === 'hostile' ? '#ff6a55' : '#1d1b13'; ctx.stroke();
+    ctx.fillStyle = oc; ctx.fillRect(bx + 1.5, by + 1.5, 4, bh - 3);
+    { const isz = bh - 5; ctx.save(); ctx.translate(bx + 7, by + 2.5); ctx.scale(isz / 512, isz / 512); ctx.fillStyle = '#fff'; ctx.fill(embPath(known ? type : 'unknown')); ctx.restore(); } // the unit-type emblem
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 2; ctx.fillText(lbl, bx + 6 + (bh - 3) + tw / 2 + 1, by + bh / 2 + 0.5); ctx.shadowBlur = 0;
+    if (known) { const hp = a.u.reduce((t, u) => t + u.hp, 0) / a.u.reduce((t, u) => t + UNITS[u.t].hp, 0); const hx = bx + bw - 6; ctx.fillStyle = '#1d1b13'; ctx.fillRect(hx, by + 2, 4, bh - 4); ctx.fillStyle = hp > 0.6 ? '#57b947' : hp > 0.3 ? '#e2b24a' : '#e0473a'; const hh = (bh - 4) * Math.min(1, hp); ctx.fillRect(hx, by + 2 + (bh - 4 - hh), 4, hh); }
     if (a.path.length && a.o === P) { ctx.beginPath(); ctx.moveTo(cx - w * 0.5, cy - 4); ctx.lineTo(cx - w * 0.5 + 5, cy); ctx.lineTo(cx - w * 0.5, cy + 4); ctx.fillStyle = '#fff'; ctx.fill(); }
-    if ((a.sup ?? 1) < 0.5 && (a.o === P || this.cam.k > 1.5)) { const sx = bx + bw + 5, sy = by + 3; ctx.beginPath(); ctx.moveTo(sx, sy - 5); ctx.lineTo(sx + 5, sy + 4); ctx.lineTo(sx - 5, sy + 4); ctx.closePath(); ctx.fillStyle = a.sup < 0.25 ? '#d2473b' : '#e2b24a'; ctx.fill(); }
+    if ((a.sup ?? 1) < 0.5 && (a.o === P || this.cam.k > 1.5)) { const sx = bx + bw + 6, sy = by + 3; ctx.beginPath(); ctx.moveTo(sx, sy - 5); ctx.lineTo(sx + 5, sy + 4); ctx.lineTo(sx - 5, sy + 4); ctx.closePath(); ctx.fillStyle = a.sup < 0.25 ? '#d2473b' : '#e2b24a'; ctx.fill(); }
     ctx.restore();
-    this.armyRects.push({ x: cx - w / 2 - 3, y: cy - w * 0.6 - 3, w: w + bw + 8, h: w + 8, a, cx, cy });
+    this.armyRects.push({ x: cx - w / 2, y: cy - h / 2, w: w + bw + 4, h, a, cx, cy });
   }
   // fog of war: faded "last seen" markers from satellite passes and agents' reports, with their age
   drawGhosts(ctx, s) {
