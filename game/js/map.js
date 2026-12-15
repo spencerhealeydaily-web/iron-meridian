@@ -928,6 +928,13 @@ export class MapView {
       const pt=[l+(r-l)*(i+.5)/12,t+(b-t)*(j+.5)/12];
       if(inside(pt)) candidates.push(pt);
     }
+    // Thin islands and fragmented coastlines can miss a coarse grid.
+    if(candidates.length<16) {
+      for(let i=0;i<48;i++) for(let j=0;j<48;j++) {
+        const pt=[l+(r-l)*(i+.5)/48,t+(b-t)*(j+.5)/48];
+        if(inside(pt)) candidates.push(pt);
+      }
+    }
     if(!this._townsByProvince) {
       this._townsByProvince={};
       for(const [name,x,y,,,pid] of this.G.W.towns||[]) if(pid!=null && name===this.G.W.provinces[pid]?.city) this._townsByProvince[pid]=[x,y];
@@ -935,7 +942,7 @@ export class MapView {
     const town=this._townsByProvince[p] || [q.x,q.y], pts=inside(town)?[town]:[];
     const gap=Math.min(r-l,b-t)*.10;
     const interior=candidates.filter(([x,y])=>inside([x+gap,y])&&inside([x-gap,y])&&inside([x,y-gap])&&inside([x,y+gap]));
-    if(interior.length>=10) candidates.splice(0,candidates.length,...interior);
+    if(interior.length>=16) candidates.splice(0,candidates.length,...interior);
     const coast=[];
     if(q.coast) for(const poly of q.g) for(const id of poly[0]) {
       const index=id<0?~id:id;

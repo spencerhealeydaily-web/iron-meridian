@@ -54,13 +54,13 @@ function link(ctx,a,b,rail=false,order=false) {
 function paint(map,ctx,h) {
   const {p,i,s,x,y,size:w}=h, {S,W}=map.G, k=map.cam.k;
   const color=s.owner===S.player?'#2766ad':map.colors[s.owner];
-  const selected=p===map.sel || map.targetSites || S.fronts[p];
+  const selected=p===map.sel || p===map.hover || S.fronts[p];
   ctx.save(); ctx.translate(x,y);
   if(w>=34) {
     const tier=siteTier(map.G,p,s);
     const building=S.prov.o[p]===S.player && S.prov.q[p].find(b=>b.k==='b' && b.id===s.art);
     const ready=drawDistrict(ctx,map,s,p,0,0,w,building?getB(S,p,s.art)+1:tier);
-    if(ready && (selected || w>=74)) {
+    if(ready && (selected || (map.sel==null && w>=90))) {
       const fx=w*.23, fy=-w*.64;
       ctx.fillStyle='#291e12'; ctx.fillRect(fx-1,fy-6,2,26);
       ctx.fillStyle=color; ctx.strokeStyle='#f3d592'; ctx.lineWidth=1;
@@ -80,7 +80,7 @@ function paint(map,ctx,h) {
     ctx.fillStyle='#160f0c'; ctx.fillRect(-30,-5,60,9);
     ctx.fillStyle=s.contested?'#ff684a':'#ffdb78'; ctx.fillRect(-28,-3,56*s.progress,5);
   }
-  if(selected && k>=5 || s.progress || s.contested || k>=14 && w>72) {
+  if(selected && k>=5 || s.progress || s.contested || map.sel==null && k>=14 && w>85) {
     const label=(s.contested?'Battle · ':'')+s.name+' · '+(s.progress?Math.floor(s.progress*100)+'% taken':s.weight+'%');
     ctx.font='600 12px Barlow, sans-serif';
     const half=ctx.measureText(label).width/2+7;
@@ -113,8 +113,24 @@ export function drawSites(map,ctx) {
     if(k<3) continue;
     const list=map.siteList(p);
     const points=list.map((s,i)=>sitePoint(map,p,i)).map(pt=>pt && map.toScreen(...pt));
-    const important=p===map.sel || f || map.targetSites;
-    if((k>=10 || important && k>=6) && points[1]) points.forEach((pt,i)=>{
+    const important=p===map.sel || f || p===map.hover;
+    // Unfinished work appears as a translucent construction site. Only
+    // finished facilities enter the target list and affect control weights.
+    const build=S.prov.o[p]===S.player && k>=7 && S.prov.q[p].find(b=>b.k==='b');
+    if(build && !list.some(s=>s.art===build.id)) {
+      const anchors=map.districtPoints(p);
+      const footprint=(build.id==='port' && anchors.shore) || anchors[list.length];
+      if(footprint) {
+        const [x,y]=map.toScreen(...footprint);
+        const width=Math.min(104,5*k);
+        ctx.save(); ctx.globalAlpha=.56;
+        drawDistrict(ctx,map,{kind:build.id,art:build.id},p,x,y,width,1);
+        ctx.globalAlpha=1; ctx.fillStyle='#191e1c'; ctx.fillRect(x-22,y,44,5);
+        ctx.fillStyle='#9ada91'; ctx.fillRect(x-22,y,44*(1-build.left/build.tot),5);
+        ctx.restore();
+      }
+    }
+    if((map.sel==null && k>=10 || important && k>=6) && points[1]) points.forEach((pt,i)=>{
       if(!pt || i===1 || pt[0]<-5e4 || points[1][0]<-5e4) return;
       if(Math.hypot(pt[0]-points[1][0],pt[1]-points[1][1])>52)
         link(ctx,points[1],pt,list[1].art==='infra' && (i===0 || list[i].kind==='economy'));
@@ -126,7 +142,8 @@ export function drawSites(map,ctx) {
       let space=Math.min(132,12+k*5);
       for(const other of points) if(other && other!==pt) space=Math.min(space,.86*Math.hypot(x-other[0],y-other[1]));
       if(!important && visible.some(h=>Math.hypot(h.x-x,h.y-y)<Math.max(25,h.size*.6))) return;
-      const size=(k>=9 || important && k>=6)?Math.max(16,space):16;
+      const size=(k>=9 || important && k>=6)
+        ? Math.max(16,important || map.sel==null?space:space*.64) : 16;
       map._shownProvinces.add(p);
       visible.push({x,y,p,i,size,s:list[i]});
     });
