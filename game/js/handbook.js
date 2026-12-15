@@ -71,7 +71,7 @@ export const CHAPTERS = [
     <p>Armies are stacks of units. Recruit units in a province you own (its panel, on the left). They join the province's queue and appear when trained. Aircraft need an Air Base, and ships need a Naval Port.</p>
     ${unitTable()}
     ${ul(['<b>Selecting:</b> left-click an army to select it. Shift-click adds or removes armies. Hold the <b>right</b> mouse button and draw round several armies to lasso them (Shift + left drag, or the Lasso button at the bottom right, does the same). Left-drag pans the map. Esc clears the selection.',
-      '<b>Orders:</b> with armies selected, right-click a province to move there, or an enemy province or army to attack it. Hovering shows the route and arrival time: green to move, red to attack. Shift adds a waypoint. The order bar in the army panel (Move, Attack, Split, Merge, Stop) works on touch screens too; on touch you can also drag an army\'s marker.',
+      '<b>Orders</b> · Select Move or Attack, then hover to preview a route and arrival time. Click or tap to confirm. Escape or Cancel leaves the current orders intact. Hold stops movement. Right-click orders directly. Shift adds a waypoint.',
       '<b>Map tokens:</b> the plate\'s shape gives the domain: square for land forces, a pointed nose for aircraft, a rounded hull for ships. The picture on it is the main unit type, and the number is troops, aircraft (✈) or ships (⚓).',
       '<b>Routes:</b> zoom in to see the links between provinces: a pale road where vehicles can go, a red dotted track where only foot troops can (mountains with no road).',
       '<b>Split and merge</b> from the army panel. Armies in the same province can be merged.',
@@ -83,7 +83,9 @@ export const CHAPTERS = [
       'Defenders get +10% in their own or allied land, +15% per level of fortifications, and +15% more on home soil.',
       'Air superiority over a battle gives +15% to the side that has it and −10% to the other.',
       'Attacking across a river with no standing bridge is an assault crossing: heavy losses on the first day.',
-      'Taking an enemy province needs an army there and no defenders. The province is occupied: its output falls, and it is striped on the map until peace settles it.',
+      'Open a province and choose <b>View buildings on map</b>. Tap a building to choose a land army or use a selected group. Attack and hold keeps troops there. Send a second army to the same building to reinforce it, or to a different site to take both at once.',
+      'Choose <b>Capture province</b> to let troops move between buildings automatically. Each flag shows the current holder. The percentage beside an idle site is its control weight. A capture bar tracks the current attempt. Supply shortages, forts and urban terrain slow capture.',
+      'Stripes show an invasion. Entry starts at 30%. Holding sites and keeping troops present builds control toward 70%. After consolidation reaches five hours of progress, ownership transfers at 100%. Fighting pauses capture at that site and delays consolidation across the province. Counterattacks can reclaim buildings and undo progress.',
       'Capturing every province of a nation ends it. Take its capital and the rest of the world takes notice.'])}` },
   { id: 'terrain', title: 'Terrain, seasons and supply', body: () => `
     <p>Terrain is an obstacle to engineer through, not just a slowdown.</p>

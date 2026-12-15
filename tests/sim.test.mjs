@@ -1680,7 +1680,14 @@ if (pn.warheads) {
     check(sim.moraleOf(G, far) < sim.moraleOf(G, cp), `morale drifts lower in the occupied far province (${sim.moraleOf(G, far)} vs ${sim.moraleOf(G, cp)} at the capital)`);
     const m = S.prov.mor[far]; S.prov.mor[far] = 90; const hi = sim.provOutput(G, far).money; S.prov.mor[far] = 10; const lo = sim.provOutput(G, far).money; S.prov.mor[far] = m;
     check(lo < hi * 0.7, `low morale cuts a province's output (${(lo * 1000).toFixed(3)}M vs ${(hi * 1000).toFixed(3)}M)`);
+    // Earlier nuclear scenarios may leave heavy fallout in the capital.
+    // Isolate occupation and morale in this comparison, then restore both sites.
+    const fallout = [S.prov.fall[cp], S.prov.fall[far]];
+    const damaged = sim.provOutput(G, cp).money;
+    S.prov.fall[cp] = S.prov.fall[far] = 0;
+    if (fallout[0] > 0) check(damaged < sim.provOutput(G, cp).money, 'fallout depresses capital output');
     const per = p => sim.provOutput(G, p).money / Math.max(1e-9, S.prov.gdp[p]); check(per(far) < per(cp) * 0.4, 'occupied land far away produces much less per dollar of GDP than the capital');
+    [S.prov.fall[cp], S.prov.fall[far]] = fallout;
   } else check(false, 'the handed-over province stayed ours');
   S.prov.o[far] = o0; me.stab = stab0;
   // score and ranking

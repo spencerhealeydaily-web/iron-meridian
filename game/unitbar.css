@@ -78,3 +78,36 @@ body.ubar #dispatch,body.ubar #legend{bottom:202px}
 /* no bottom panel in the Frontier view or on phones (the dossier sheet serves there) */
 body.frontier #unitbar{display:none!important}
 @media (max-width:760px){#unitbar{display:none!important}body.ubar #side.unitpanel{bottom:0;max-height:58vh}body.ubar #modes{bottom:12px}body.ubar #ticker{bottom:60px}body.ubar #movehint{bottom:auto}body.ubar #dispatch{bottom:120px}body.ubar #legend{bottom:64px}}
+
+/* Field reports */
+#side .territory,#side .readiness{
+  margin:10px 0;padding:10px 12px;border:1px solid #a78d5959;border-left:3px solid #c69c54;
+  background:linear-gradient(115deg,#233133,#151d20);color:#dedbd0;font:500 14px/1.45 Barlow,system-ui,sans-serif;
+  border-radius:4px;font-variant-numeric:tabular-nums
+}
+.territory header,.territory .control-site{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between}
+.territory header{color:#f7d48b;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
+.territory .control-site{border-top:1px solid #fff2;margin-top:6px;padding-top:6px}
+.territory .control-site small{color:#bccec8;flex-basis:100%}
+.territory progress{display:block;width:100%;height:6px;accent-color:#fbbe66;margin:8px 0}
+.territory button[aria-pressed=true],#side .orders .ord:hover{background:#e5c37f;color:#141b1f}
+#side .orders{display:flex;flex-wrap:wrap;gap:5px}
+#side .orders .ord{flex:1 0 48px;min-height:46px}
+#side .hintline{font-size:13px;line-height:1.4}
+#side .bcard{border-color:#b9986059}
+button:focus-visible,select:focus-visible{outline:2px solid #ffda89;outline-offset:2px}
+@media(max-width:760px){.territory .mini,#moveCancel{min-height:42px!important}#side .orders .ord{min-width:44px}}
+/* A decision remains available after closing the drawer. */
+body:has(#drawer:not(.hidden)) #dispatch{visibility:hidden}
+.territory .control-site{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:1px 8px}
+.territory .control-site img{grid-row:span 2;object-fit:contain}
+.territory .control-site small{grid-column:2/-1}
+.territory .control-site button{white-space:normal;line-height:1.25}
+.fire-report summary{cursor:pointer;color:#e4c88c;padding:10px 0;font-weight:600}
+.bart picture{display:block;inline-size:100%;block-size:100%}
+.territory .control-site progress{grid-column:2/-1;margin:2px 0}
+.district-order img {float:right;width:min(32%,138px);margin:-8px 0 8px 15px}
+.district-order label {display:block;clear:both;color:#efd7a7}
+.district-order select {display:block;width:100%;padding:10px;margin:8px 0 16px;background:#142327;color:#fff4db;border:1px solid #94784d;border-radius:4px}
+.district-order .actions {clear:both}
+#side .district-focus {display:block;width:100%;padding:9px;margin:8px 0;color:#ffdf9e;background:#203436;border:1px solid #8b754e;border-radius:4px}
