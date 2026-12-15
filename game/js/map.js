@@ -34,7 +34,26 @@ const rgbOf = c => { const m = /^hsl\((\d+)\s+([\d.]+)%\s+([\d.]+)%\)/.exec(c); 
 // Geographic map (the default, as in Call of War): provinces painted by what the land is, in a muted
 // atlas palette, with no national colours at all. Nations show through bold inked borders and their names.
 // Call of War–style campaign map: parchment land with muted forests, shaded by the relief
-const GEO_COVER = { jungle: [150, 166, 112], forest: [164, 174, 124], farmland: [212, 204, 168], steppe: [218, 206, 170], desert: [226, 210, 170], tundra: [206, 204, 188], ice: [238, 238, 234], rock: [200, 190, 168], wetland: [182, 186, 150], urban: [206, 196, 172] };
+const GEO_COVER = { jungle: [146, 160, 110], forest: [158, 168, 122], farmland: [220, 212, 184], steppe: [224, 212, 178], desert: [230, 212, 170], tundra: [214, 213, 200], ice: [240, 241, 238], rock: [206, 198, 180], wetland: [190, 194, 164], urban: [214, 206, 186] };
+const GEO_TREE = [82, 100, 62]; // the ink of the little trees stippled over forest
+const GEO_SEA = ['#7f9ba4', '#6f8c96']; // calm grey-blue: centre, edges
+// pattern tiles: [size, draw(ctx, size)]; drawn once, deterministic
+const prng = seed => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+const PAT = {
+  wave: [96, (x) => { x.strokeStyle = 'rgba(214,228,232,0.30)'; x.lineWidth = 1; x.lineCap = 'round';
+    for (const [a, b] of [[10, 14], [58, 8], [34, 40], [80, 52], [14, 70], [52, 82], [88, 90]]) { x.beginPath(); x.arc(a, b, 5, Math.PI * 1.15, Math.PI * 1.85); x.stroke(); x.beginPath(); x.arc(a + 9, b, 5, Math.PI * 1.15, Math.PI * 1.85); x.stroke(); } }],
+  // little round-crowned trees, each with a shadow side and a stub of trunk, scattered loosely
+  tree: [64, (x, S) => { const r = prng(97); const [R, G, B] = GEO_TREE;
+    for (let i = 0; i < 34; i++) { const cx = r() * S, cy = r() * S, s = 1.5 + r() * 1.0;
+      for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { const X = cx + ox, Y = cy + oy; if (X < -4 || X > S + 4 || Y < -4 || Y > S + 4) continue;
+        x.fillStyle = `rgba(${R - 30},${G - 30},${B - 25},0.45)`; x.fillRect(X - 0.4, Y + s * 0.5, 0.9, s * 0.9);
+        x.beginPath(); x.arc(X, Y, s, 0, TAU); x.fillStyle = `rgba(${R},${G},${B},0.75)`; x.fill();
+        x.beginPath(); x.arc(X - s * 0.3, Y - s * 0.3, s * 0.45, 0, TAU); x.fillStyle = 'rgba(200,210,160,0.35)'; x.fill(); } } }],
+  // paper grain: fine speckle and a few faint fibres, near white, for a multiply pass
+  paper: [256, (x, S) => { const r = prng(4242); const im = x.createImageData(S, S); const d = im.data;
+    for (let i = 0; i < d.length; i += 4) { const v = 240 + r() * 15; d[i] = v; d[i + 1] = v - 1; d[i + 2] = v - 3; d[i + 3] = 255; } x.putImageData(im, 0, 0);
+    x.strokeStyle = 'rgba(150,130,100,0.10)'; x.lineWidth = 0.7; for (let i = 0; i < 40; i++) { const a = r() * S, b = r() * S, an = r() * TAU, l = 6 + r() * 16; x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo(a + Math.cos(an + 0.4) * l / 2, b + Math.sin(an + 0.4) * l / 2, a + Math.cos(an) * l, b + Math.sin(an) * l); x.stroke(); } }],
+};
 const PAINT_COVER = { jungle: [70, 104, 58], forest: [92, 118, 72], farmland: [168, 172, 112], steppe: [178, 160, 110], desert: [206, 182, 132], tundra: [160, 166, 150], ice: [232, 234, 236], rock: [140, 128, 112], wetland: [102, 128, 104], urban: [150, 130, 112] };
 
 // a sprawl of rooftops, made once per variant and reused: dense and taller in the middle, thinning out, with streets
@@ -93,7 +112,7 @@ export class MapView {
     // terrain hillshade (neutral gray = flat), blended over province colors; loads in the background
     this.forceFlat = (() => { try { return localStorage.getItem('im-mapview') === 'flat'; } catch { return false; } })(); // Menu: the flat map instead of the globe
     this.relief = null; this.showRelief = (() => { try { return localStorage.getItem('im-relief') !== '0'; } catch { return true; } })();
-    const img = new Image(); img.onload = () => { this.relief = img; this.invalidate(); }; img.onerror = () => {}; img.src = 'data/relief.jpg';
+    const img = new Image(); img.onload = () => { this.relief = img; this.invalidate(); setTimeout(() => { this.reliefLayers(); this.invalidate(); }, 30); }; img.onerror = () => {}; img.src = 'data/relief.jpg';
     this.bindInput(); this.resize();
     new ResizeObserver(() => this.resize()).observe(canvas);
   }
@@ -377,52 +396,87 @@ export class MapView {
     return (this.tb = { mtn, hill, riv });
   }
 
-  wavePattern(ctx) {
-    if (this._wave === undefined) {
-      try { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); x.strokeStyle = 'rgba(190,225,235,0.22)'; x.lineWidth = 1; x.lineCap = 'round';
-        for (const [a, b] of [[10, 14], [58, 8], [34, 40], [80, 52], [14, 70], [52, 82], [88, 90]]) { x.beginPath(); x.arc(a, b, 5, Math.PI * 1.15, Math.PI * 1.85); x.stroke(); x.beginPath(); x.arc(a + 9, b, 5, Math.PI * 1.15, Math.PI * 1.85); x.stroke(); }
-        this._waveC = c; this._wave = true; } catch { this._wave = false; }
-    }
-    return this._wave ? ctx.createPattern(this._waveC, 'repeat') : null;
+  // cached pattern tiles for the campaign-map look, made once (screen-sized: scaled by 1/k when used)
+  patTile(key, S, draw) {
+    const c = this._pt || (this._pt = {}); if (c[key] === undefined) { try { const cv = document.createElement('canvas'); cv.width = cv.height = S; draw(cv.getContext('2d'), S); c[key] = cv; } catch { c[key] = null; } }
+    return c[key];
+  }
+  pattern(ctx, key, k) { const t = this.patTile(key, ...PAT[key]); if (!t) return null; const p = ctx.createPattern(t, 'repeat'); p.setTransform(new DOMMatrix().scale(1 / k)); return p; }
+  wavePattern(ctx) { const t = this.patTile('wave', ...PAT.wave); return t ? ctx.createPattern(t, 'repeat') : null; }
+  // the share of each province under forest or jungle (0..1), for the tree stipple
+  forestShare() {
+    if (this._fs) return this._fs; const W = this.G.W; const f = new Float32Array(W.P); const fi = W.terrain.cover.indexOf('forest'), ji = W.terrain.cover.indexOf('jungle');
+    for (let p = 0; p < W.P; p++) { const t = W.provinces[p].t; if (!t) continue; let n = 0; t.lc.forEach(v => n += v || 0); if (n) f[p] = ((t.lc[fi] || 0) + (t.lc[ji] || 0)) / n; }
+    return (this._fs = f);
+  }
+  // the hillshade split into a shadow layer and a light layer (alpha from how far each pixel is from flat grey),
+  // so the relief darkens and lightens the parchment without pushing its colour about as 'overlay' does
+  reliefLayers() {
+    if (this._rl !== undefined) return this._rl; this._rl = null; const im = this.relief; if (!im) return null;
+    try { const t0 = performance.now(); const w = im.naturalWidth, h = im.naturalHeight; const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+      // the shading is a mix of a blurred relief (soft, broad slopes that read from afar) and the sharp one (the ridges)
+      const src = mk(); const sg = src.getContext('2d', { willReadFrequently: true }); sg.drawImage(im, 0, 0); const d = sg.getImageData(0, 0, w, h).data;
+      sg.filter = 'blur(3px)'; sg.drawImage(im, 0, 0); sg.filter = 'none'; const db = sg.getImageData(0, 0, w, h).data;
+      const sh = mk(), li = mk(); const sd = sh.getContext('2d').createImageData(w, h), ld = li.getContext('2d').createImageData(w, h); const S = sd.data, L = ld.data;
+      for (let i = 0; i < d.length; i += 4) { const v = (db[i] - 128) * 0.65 + (d[i] - 128) * 0.45;
+        if (v < 0) { S[i] = 70; S[i + 1] = 62; S[i + 2] = 54; S[i + 3] = Math.min(215, -v * 3.2); }
+        else if (v > 0) { L[i] = 255; L[i + 1] = 252; L[i + 2] = 240; L[i + 3] = Math.min(190, v * 2.6); } }
+      sh.getContext('2d').putImageData(sd, 0, 0); li.getContext('2d').putImageData(ld, 0, 0); this._rl = { sh, li }; this.stats.reliefMs = Math.round(performance.now() - t0);
+    } catch { this._rl = null; }
+    return this._rl;
   }
   drawLand(ctx) {
     const { S, W } = this.G; const M = this.M; const c = { x: this.cam.x + M, y: this.cam.y + M, k: this.cam.k }, d = this.dpr; const k = c.k;
     const VW = this.vw + 2 * M, VH = this.vh + 2 * M; this.cacheCam = { ...this.cam };
     ctx.setTransform(d, 0, 0, d, 0, 0);
-    const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, '#3e5a64'); g.addColorStop(1, '#324b54');
+    const geo = this.mode === 'geo';
+    const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, '#5f7c86'); g.addColorStop(1, '#55717b');
     ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+    const fs = geo ? this.forestShare() : null; const rl = this.relief && this.showRelief ? this._rl : null; // built off the first frame, once the relief image loads
     // the world wraps east–west like a globe: draw every copy that shows
     for (const off of this.wrapOffs(c.x, VW)) { const cx = c.x + off;
       ctx.setTransform(d * k, 0, 0, d * k, d * cx, d * c.y);
-      const og = ctx.createRadialGradient(W.w / 2, W.h / 2, W.h * 0.1, W.w / 2, W.h / 2, W.w * 0.62); og.addColorStop(0, '#6f8f99'); og.addColorStop(1, '#5c7c87');
+      const og = ctx.createRadialGradient(W.w / 2, W.h / 2, W.h * 0.1, W.w / 2, W.h / 2, W.w * 0.62); og.addColorStop(0, GEO_SEA[0]); og.addColorStop(1, GEO_SEA[1]);
       ctx.fillStyle = og; ctx.fillRect(0, 0, W.w, W.h); // the ocean fills the whole strip so the copies meet without a seam
-      { const pat = this.wavePattern(ctx); if (pat) { pat.setTransform(new DOMMatrix().scale(1 / k)); ctx.save(); ctx.fillStyle = pat; ctx.globalAlpha = 0.5; ctx.fillRect(0, 0, W.w, W.h); ctx.restore(); } } // a light ripple texture, screen-sized
-      ctx.strokeStyle = 'rgba(200,230,240,0.07)'; ctx.lineWidth = 1 / k; ctx.stroke(this.grat);
-      // shallow water along the coasts, then a bright shoreline
-      ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(70,140,150,0.14)'; ctx.lineWidth = 14 / k; ctx.stroke(this.bCoast);
-      ctx.strokeStyle = 'rgba(90,160,165,0.18)'; ctx.lineWidth = 7 / k; ctx.stroke(this.bCoast);
-      ctx.strokeStyle = 'rgba(140,195,195,0.22)'; ctx.lineWidth = 3 / k; ctx.stroke(this.bCoast);
+      { const pat = this.pattern(ctx, 'wave', k); if (pat) { ctx.save(); ctx.fillStyle = pat; ctx.globalAlpha = 0.55; ctx.fillRect(0, 0, W.w, W.h); ctx.restore(); } } // gentle wave strokes, screen-sized
+      ctx.strokeStyle = 'rgba(220,232,236,0.08)'; ctx.lineWidth = 1 / k; ctx.stroke(this.grat);
+      // lighter shallows along the coasts (the land covers the inner half), then a pale shoreline
+      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(150,180,188,0.16)'; ctx.lineWidth = 26 / k; ctx.stroke(this.bCoast);
+      ctx.strokeStyle = 'rgba(160,190,196,0.20)'; ctx.lineWidth = 13 / k; ctx.stroke(this.bCoast);
+      ctx.strokeStyle = 'rgba(184,208,210,0.30)'; ctx.lineWidth = 5 / k; ctx.stroke(this.bCoast);
       const x0 = -cx / k, y0 = -c.y / k, x1 = (VW - cx) / k, y1 = (VH - c.y) / k;
+      const vis = [];
       for (let i = 0; i < this.paths.length; i++) {
-        const b = this.paths[i].bb; if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) continue;
-        ctx.fillStyle = this.fillColor(i); ctx.fill(this.paths[i].path, 'evenodd');
+        const b = this.paths[i].bb; if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) continue; vis.push(i);
+        const fc = this.fillColor(i); ctx.fillStyle = fc; ctx.fill(this.paths[i].path, 'evenodd');
+        if (geo) { ctx.strokeStyle = fc; ctx.lineWidth = 1 / k; ctx.stroke(this.paths[i].path); } // a hairline in the same colour closes the seams between fills
         if (S.prov.fall[i] > 1) { ctx.fillStyle = `rgba(180,200,40,${Math.min(0.55, S.prov.fall[i] / 140)})`; ctx.fill(this.paths[i].path, 'evenodd'); }
         const occ = W.cidx[W.provinces[i].c] !== S.prov.o[i] && this.mode === 'diplomatic'; // captured land is simply the captor's (only the diplomatic map marks former owners)
         if (occ) { ctx.save(); ctx.clip(this.paths[i].path, 'evenodd'); ctx.strokeStyle = this.colors[W.cidx[W.provinces[i].c]]; ctx.globalAlpha = 0.55; ctx.lineWidth = 3 / k; ctx.beginPath(); for (let x = b[0] - (b[3] - b[1]); x < b[2]; x += 9 / k) { ctx.moveTo(x, b[3]); ctx.lineTo(x + (b[3] - b[1]), b[1]); } ctx.stroke(); ctx.restore(); }
       }
-      if (this.relief && this.showRelief) {
-        ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = k <= 3 ? 0.62 + 0.12 * Math.log2(Math.max(1, k)) : Math.max(0.3, 0.81 - 0.22 * Math.log2(k / 3)); // fade past 3x: the 4000px relief has no more detail
-        ctx.imageSmoothingQuality = 'high'; ctx.drawImage(this.relief, 0, 0, W.w, W.h); ctx.restore();
+      // forests: a stipple of little trees, as thick as the province is wooded
+      if (geo) { const tp = this.pattern(ctx, 'tree', k); if (tp) { ctx.save(); ctx.fillStyle = tp;
+        for (const i of vis) { const f = fs[i]; if (f < 0.1) continue; ctx.globalAlpha = Math.min(0.95, 0.25 + (f - 0.1) * 1.2); ctx.fill(this.paths[i].path, 'evenodd'); }
+        ctx.restore(); } }
+      if (rl) { // the hillshade: a soft shadow pass and a light pass, strongest at the zooms the 4000px relief suits
+        const a = k <= 3 ? 0.82 + 0.06 * Math.log2(Math.max(1, k)) : Math.max(0.38, 0.92 - 0.3 * Math.log2(k / 3));
+        ctx.save(); ctx.imageSmoothingQuality = 'high'; ctx.globalAlpha = a; ctx.drawImage(rl.sh, 0, 0, W.w, W.h); ctx.globalAlpha = a * 0.7; ctx.drawImage(rl.li, 0, 0, W.w, W.h); ctx.restore();
+      } else if (this.relief && this.showRelief) {
+        ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.6; ctx.drawImage(this.relief, 0, 0, W.w, W.h); ctx.restore();
       }
-      if (k > 1.2) { ctx.strokeStyle = `rgba(40,32,20,${Math.min(0.55, 0.2 + (k - 1.2) * 0.12)})`; ctx.lineWidth = 0.9 / k; ctx.stroke(this.bProv); } // thin inked province lines, as on a campaign map
+      if (geo) { const pp = this.pattern(ctx, 'paper', k); if (pp) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = pp; ctx.fillRect(0, 0, W.w, W.h); ctx.restore(); } } // a faint paper grain over it all
+      if (k > 1.2) { ctx.strokeStyle = `rgba(52,40,26,${Math.min(0.5, 0.18 + (k - 1.2) * 0.12)})`; ctx.lineWidth = 0.8 / k; ctx.stroke(this.bProv); } // thin inked province lines, as on a campaign map
       if (k > 2 && this.mode !== 'terrain') this.drawLinks(ctx, k);
       if (this.mode === 'terrain') { const tb = this.terrainBorders();
         ctx.strokeStyle = 'rgba(160,130,90,0.75)'; ctx.lineWidth = 1.1 / k; ctx.stroke(tb.hill);
         ctx.strokeStyle = 'rgba(122,32,24,0.9)'; ctx.lineWidth = 2.2 / k; ctx.stroke(tb.mtn);
         ctx.strokeStyle = 'rgba(40,110,210,0.9)'; ctx.lineWidth = 2 / k; ctx.stroke(tb.riv); }
-      if (this.mode !== 'terrain') { ctx.strokeStyle = 'rgba(24,18,10,0.28)'; ctx.lineWidth = 5 / k; ctx.stroke(this.bNat); } // a soft inked band, then the line
-      ctx.strokeStyle = 'rgba(22,17,10,0.88)'; ctx.lineWidth = (this.mode === 'terrain' ? 0.8 : this.mode === 'geo' ? 2.4 : 1.5) / k; ctx.stroke(this.bNat);
-      ctx.strokeStyle = 'rgba(12,22,26,0.85)'; ctx.lineWidth = 1.3 / k; ctx.stroke(this.bCoast);
+      if (this.mode !== 'terrain') { // national borders: a soft halo, then a thick dark-brown inked line
+        ctx.strokeStyle = 'rgba(60,36,20,0.13)'; ctx.lineWidth = 9 / k; ctx.stroke(this.bNat);
+        ctx.strokeStyle = 'rgba(60,36,20,0.22)'; ctx.lineWidth = 5 / k; ctx.stroke(this.bNat); }
+      ctx.strokeStyle = geo ? 'rgba(58,36,20,0.92)' : 'rgba(22,17,10,0.88)'; ctx.lineWidth = (this.mode === 'terrain' ? 0.8 : geo ? 2.6 : 1.5) / k; ctx.stroke(this.bNat);
+      ctx.strokeStyle = geo ? 'rgba(40,46,46,0.8)' : 'rgba(12,22,26,0.85)'; ctx.lineWidth = 1.2 / k; ctx.stroke(this.bCoast);
       ctx.strokeStyle = 'rgba(226,71,58,.45)'; ctx.lineWidth = 2 / k; ctx.stroke(this.bFront); // the animated front line is drawn over this (drawFront)
     }
   }
@@ -468,16 +522,15 @@ export class MapView {
       this._links = { road, foot };
     }
     const f = Math.min(1, (k - 2) / 1.5); ctx.save(); ctx.lineCap = 'round';
-    // soft, thin and pale like Call of War's: easy to follow without shouting over the map
-    // Call of War's road lines: a pale dashed line with a faint dark edge, long dashes so they read at a glance
-    ctx.strokeStyle = `rgba(30,26,18,${0.26 * f})`; ctx.lineWidth = 2.4 / k; ctx.stroke(this._links.road);
-    ctx.strokeStyle = `rgba(250,240,208,${0.9 * f})`; ctx.lineWidth = 1.35 / k; ctx.setLineDash([9 / k, 3.5 / k]); ctx.stroke(this._links.road);
-    ctx.strokeStyle = `rgba(250,236,214,${0.6 * f})`; ctx.lineWidth = 1.1 / k; ctx.setLineDash([2.5 / k, 3.5 / k]); ctx.stroke(this._links.foot);
+    // Call of War's roads: dashed tan lines on a faint pale bed; a finer dotted track where only foot troops pass
+    ctx.strokeStyle = `rgba(250,242,220,${0.45 * f})`; ctx.lineWidth = 2.6 / k; ctx.stroke(this._links.road);
+    ctx.strokeStyle = `rgba(132,100,62,${0.85 * f})`; ctx.lineWidth = 1.3 / k; ctx.setLineDash([6 / k, 3.5 / k]); ctx.stroke(this._links.road);
+    ctx.strokeStyle = `rgba(132,100,62,${0.55 * f})`; ctx.lineWidth = 1 / k; ctx.setLineDash([1.6 / k, 3.2 / k]); ctx.stroke(this._links.foot);
     ctx.setLineDash([]);
     // a small node at each province centre, where routes meet
     if (k > 2.6) { const x0 = -this.cam.x / k, y0 = -this.cam.y / k, x1 = (this.vw + 2 * this.M - this.cam.x) / k, y1 = (this.vh + 2 * this.M - this.cam.y) / k; ctx.beginPath();
       for (let p = 0; p < W.P; p++) { const q = W.provinces[p]; if (q.x < x0 - 50 || q.x > x1 + 50 || q.y < y0 - 50 || q.y > y1 + 50) continue; ctx.moveTo(q.x + 1.6 / k, q.y); ctx.arc(q.x, q.y, 1.6 / k, 0, TAU); }
-      ctx.fillStyle = `rgba(150,150,140,${0.55 * f})`; ctx.fill(); ctx.strokeStyle = `rgba(40,40,35,${0.35 * f})`; ctx.lineWidth = 0.7 / k; ctx.stroke(); }
+      ctx.fillStyle = `rgba(214,196,160,${0.7 * f})`; ctx.fill(); ctx.strokeStyle = `rgba(90,66,40,${0.5 * f})`; ctx.lineWidth = 0.7 / k; ctx.stroke(); }
     ctx.restore();
   }
   // works that change a link (a new road or tunnel, one blown up) need the links redrawn
