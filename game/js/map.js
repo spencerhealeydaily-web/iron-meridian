@@ -35,7 +35,6 @@ const rgbOf = c => { const m = /^hsl\((\d+)\s+([\d.]+)%\s+([\d.]+)%\)/.exec(c); 
 // Geographic map (the default, as in Call of War): provinces painted by what the land is, in a muted
 // atlas palette, with no national colours at all. Nations show through bold inked borders and their names.
 // Call of War–style campaign map: parchment land with muted forests, shaded by the relief
-const GEO_COVER = { jungle: [146, 160, 110], forest: [158, 168, 122], farmland: [220, 212, 184], steppe: [224, 212, 178], desert: [230, 212, 170], tundra: [214, 213, 200], ice: [240, 241, 238], rock: [206, 198, 180], wetland: [190, 194, 164], urban: [214, 206, 186] };
 const GEO_TREE = [82, 100, 62]; // the ink of the little trees stippled over forest
 const GEO_SEA = ['#255e75', '#123549']; // calm grey-blue: centre, edges
 // pattern tiles: [size, draw(ctx, size)]; drawn once, deterministic
@@ -300,16 +299,21 @@ export class MapView {
     const o = this.gview(); const cx0 = earthToLL(...this.toWorldC()); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const midX = llToEarth(cx0[0], cx0[1])[0];
     for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) { const ll = gInvert(o, this.vw * i / 8, this.vh * j / 8); if (!ll) continue; let [x, y] = llToEarth(ll[0], ll[1]); if (x - midX > W.w / 2) x -= W.w; else if (midX - x > W.w / 2) x += W.w; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     if (!isFinite(x0) || x1 - x0 > W.w * 0.6) { if (this._det) { this._det = null; gl.setDetail(null, null); } return; }
-    const D = this._det; const inside = D && x0 >= D.x0 && x1 <= D.x1 && y0 >= D.y0 && y1 <= D.y1 && k / D.k < 1.5 && k / D.k > 0.6;
+    // Compare camera scale with the previous camera scale. The baked detail
+    // texture may have been downsampled to fit the WebGL size limit.
+    const D=this._det, ratio=D?k/D.cameraScale:1;
+    const moving=now-(this.camT||0)<150;
+    const inside=D && x0>=D.x0 && x1<=D.x1 && y0>=D.y0 && y1<=D.y1
+      && (moving ? ratio<2 && ratio>.5 : ratio<1.5 && ratio>.66);
     if (!inside || (this._detDirty && now - (D?.t || 0) > 800)) {
       const mx = (x1 - x0) * 0.3, my = (y1 - y0) * 0.3; x0 -= mx; x1 += mx; y0 = Math.max(0, y0 - my); y1 = Math.min(W.h, y1 + my); const kd = Math.min(k * 1.15, 3600 / (x1 - x0), 3600 / (y1 - y0));
-      const base = this.renderRegion(D?.base || document.createElement('canvas'), x0, y0, kd, (x1 - x0) * kd, (y1 - y0) * kd); this._det = { base, x0, y0, x1, y1, k: kd, t: now, cv: D?.cv || document.createElement('canvas') }; this._detDirty = false; this._detKey = null;
+      const base = this.renderRegion(D?.base || document.createElement('canvas'), x0, y0, kd, (x1 - x0) * kd, (y1 - y0) * kd); this._det = { base, x0, y0, x1, y1, cameraScale:k, k: kd, t: now, cv: D?.cv || document.createElement('canvas') }; this._detDirty = false; this._detKey = null;
     }
     // the selection and the province under the pointer, drawn onto the detail
-    const Dt = this._det; const key = this.sel + ':' + this.hover + ':' + Dt.t; if (this._detKey !== key) { this._detKey = key; const c = Dt.cv; c.width = Dt.base.width; c.height = Dt.base.height; const g = c.getContext('2d'); g.drawImage(Dt.base, 0, 0);
+    const Dt = this._det; const key = this.sel + ':' + (moving?-1:this.hover) + ':' + Dt.t; if (this._detKey !== key) { this._detKey = key; const c = Dt.cv; c.width = Dt.base.width; c.height = Dt.base.height; const g = c.getContext('2d'); g.drawImage(Dt.base, 0, 0);
       for (const off of [-W.w, 0, W.w]) { g.setTransform(Dt.k, 0, 0, Dt.k, (off - Dt.x0) * Dt.k, -Dt.y0 * Dt.k);
         if (this.sel != null && this.sel >= 0 && this.sel < W.P) { g.fillStyle = 'rgba(248,203,114,0.09)'; g.fill(this.paths[this.sel].path, 'evenodd'); this.highlight(g,Dt.k); }
-        if (this.hover >= 0 && this.hover < W.P && this.hover !== this.sel) { g.strokeStyle = 'rgba(255,255,255,0.65)'; g.lineWidth = 1.4 / Dt.k; g.stroke(this.paths[this.hover].path); } }
+        if (!moving && this.hover >= 0 && this.hover < W.P && this.hover !== this.sel) { g.strokeStyle = 'rgba(255,255,255,0.65)'; g.lineWidth = 1.4 / Dt.k; g.stroke(this.paths[this.hover].path); } }
       gl.setDetail(c, [Dt.x0, Dt.y0, Dt.x1, Dt.y1]); }
   }
   toWorldC() { const ll = gInvert(this.gview(), this.vw / 2, this.vh / 2) || [this.gv.lon0, this.gv.lat0]; return llToEarth(ll[0], ll[1]); }

@@ -1,16 +1,21 @@
-"""Run with game/ served at localhost:8765."""
+"""Standalone desktop, touch and occupation regression checks."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import os
 out = Path(__file__).parent / 'out'
 out.mkdir(exist_ok=True)
-with sync_playwright() as pw:
+handler = partial(SimpleHTTPRequestHandler, directory=Path(__file__).resolve().parents[2] / 'game')
+with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
+    Thread(target=server.serve_forever, daemon=True).start()
     browser = pw.chromium.launch(executable_path=os.getenv('CHROME'))
     page = browser.new_page(viewport=dict(width=1400,height=850),has_touch=True)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.on('response', lambda r: errors.append(r.url) if r.status >= 400 and 'localhost' in r.url else None)
-    page.goto('http://localhost:8765/')
+    page.on('response', lambda r: errors.append(r.url) if r.status >= 400 and '127.0.0.1' in r.url else None)
+    page.goto(f'http://127.0.0.1:{server.server_port}/')
     page.click('[data-c=USA]')
     page.click('[data-act=start]')
     page.wait_for_function('!!window.__im?.G?.S')
@@ -49,6 +54,12 @@ with sync_playwright() as pw:
         await Promise.all(urls.map(src=>{const im=new Image();im.src=src;return im.decode()}));
       } return true; }""")
     page.screenshot(path=out/'province.png')
+    assert js("""() => {
+        const {map}=__im, points=map.districtPoints(p);
+        const c=document.createElement('canvas').getContext('2d');
+        return points.every(([x,y])=>c.isPointInPath(map.paths[p].path,x,y,'evenodd'))
+            && points===map.districtPoints(p);
+    }""")
     js('() => { const {ui,map}=__im; ui.close(); map.cam.k=1; map.focus(p,1.35); map.invalidate(); }')
     page.wait_for_timeout(500)
     assert js('!__im.map.siteHits.length')
@@ -91,3 +102,4 @@ with sync_playwright() as pw:
     print('ERRORS',errors)
     assert not errors
     browser.close()
+    server.shutdown()

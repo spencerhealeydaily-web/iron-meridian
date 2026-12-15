@@ -402,13 +402,16 @@ export class UI {
   // ---------- side dossier ----------
   openProvince(p) { this.view = { type: 'prov', p }; this.map.sel = p; this.map.selArmy = null; this.map.selArmies = new Set(); this.map.preview = null; this.setMove(false); this.renderSide(); this.keepVisible(p); }
   openArmy(a) { this.setMove(false); this.view = { type: 'army', a, take: {} }; this.map.selArmies = new Set(); this.map.selArmy = a; this.map.sel = a.loc; this.renderSide(); this.keepVisible(a.loc); }
-  close() { this.setMove(false); this.view = null; this.map.sel = null; this.map.selArmy = null; this.map.selArmies = new Set(); this.map.preview = null; $('#side').classList.add('hidden'); this.ubar?.hide(); }
+  close() { this.setMove(false); this._sideView=null; this._sideHTML=null; this.view = null; this.map.sel = null; this.map.selArmy = null; this.map.selArmies = new Set(); this.map.preview = null; $('#side').classList.add('hidden'); this.ubar?.hide(); }
   renderSide() {
     const el = $('#side'); if (!this.view) { el.classList.add('hidden'); this.ubar?.hide(); return; }
     if (this.view.type === 'army' && !this.G.S.armies.includes(this.view.a)) { this.close(); return; }
     if (this.view.type === 'group' && this.groupList().length < 2) { const l = this.groupList(); l.length ? this.openArmy(l[0]) : this.close(); return; }
     el.classList.remove('hidden'); el.classList.toggle('unitpanel', this.view.type !== 'prov'); const st = el.scrollTop;
-    el.innerHTML = this.view.type === 'prov' ? this.provHTML(this.view.p) : this.view.type === 'group' ? this.groupHTML(this.groupList()) : this.armyHTML(this.view.a);
+    const html = this.view.type === 'prov' ? this.provHTML(this.view.p) : this.view.type === 'group' ? this.groupHTML(this.groupList()) : this.armyHTML(this.view.a);
+    // Keep focused controls and touch targets mounted through idle refreshes.
+    if(this._sideHTML===html && this._sideView===this.view) { this.ubar?.update(); return; }
+    this._sideHTML=html; this._sideView=this.view; el.innerHTML=html;
     const fire=el.querySelector('.fire-report');
     if(fire) fire.ontoggle=()=>{ if(this.view && fire.isConnected) this.view.fire=fire.open; };
     el.scrollTop = st; this.ubar?.update();
