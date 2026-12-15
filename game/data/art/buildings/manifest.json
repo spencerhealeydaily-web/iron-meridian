@@ -1,0 +1,157 @@
+{
+ "industry_1": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors"
+ },
+ "industry_2": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian; vehicles from Kenney Car Kit 1.4 (kenney.nl)",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors / Kenney (vehicle models)"
+ },
+ "industry_3": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian; vehicles from Kenney Car Kit 1.4 (kenney.nl)",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors / Kenney (vehicle models)"
+ },
+ "infra_1": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian; vehicles from Kenney Car Kit 1.4 (kenney.nl)",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors / Kenney (vehicle models)"
+ },
+ "infra_2": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian; vehicles from Kenney Car Kit 1.4 (kenney.nl)",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors / Kenney (vehicle models)"
+ },
+ "infra_3": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian; vehicles from Kenney Car Kit 1.4 (kenney.nl)",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors / Kenney (vehicle models)"
+ },
+ "hospital_1": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian; vehicles from Kenney Car Kit 1.4 (kenney.nl)",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors / Kenney (vehicle models)"
+ },
+ "hospital_2": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian; vehicles from Kenney Car Kit 1.4 (kenney.nl)",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors / Kenney (vehicle models)"
+ },
+ "hospital_3": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian; vehicles from Kenney Car Kit 1.4 (kenney.nl)",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors / Kenney (vehicle models)"
+ },
+ "fort_1": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors"
+ },
+ "fort_2": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors"
+ },
+ "fort_3": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors"
+ },
+ "lab_1": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors"
+ },
+ "lab_2": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors"
+ },
+ "lab_3": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors"
+ },
+ "airbase_1": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors"
+ },
+ "airbase_2": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors"
+ },
+ "airbase_3": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors"
+ },
+ "port_1": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors"
+ },
+ "port_2": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors"
+ },
+ "port_3": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors"
+ },
+ "silo_1": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors"
+ },
+ "silo_2": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors"
+ },
+ "silo_3": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors"
+ },
+ "renew_1": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors"
+ },
+ "renew_2": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors"
+ },
+ "renew_3": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors"
+ },
+ "road_1": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian; vehicles from Kenney Car Kit 1.4 (kenney.nl)",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors / Kenney (vehicle models)"
+ },
+ "tunnel_1": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian; vehicles from Kenney Car Kit 1.4 (kenney.nl)",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors / Kenney (vehicle models)"
+ },
+ "bridge_1": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors"
+ },
+ "rail_1": {
+  "source": "Procedural 3D scene modelled in Blender (bpy) and rendered for Iron Meridian",
+  "license": "CC0 1.0",
+  "author": "Iron Meridian contributors"
+ }
+}
