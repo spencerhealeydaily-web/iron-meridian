@@ -12,6 +12,7 @@ import { chronicles, dateline } from './chronicle.js';
 import { SCENARIO_DEFAULT, TENSION, AGGR, scenarioLabel } from './scenario.js';
 import { METRICS, nationStats, ranking, history, growth } from './stats.js';
 import { achProgress } from './achievements.js';
+import { scoreRanking, papers, numbersLine } from './empire.js';
 import { KIT, personnel, aircraftOf, shipsOf, fmtK, troopsOf } from './forces.js';
 import { handbookHTML } from './handbook.js';
 import { Tour, tourSeen } from './tutorial.js';
@@ -264,6 +265,12 @@ export class UI {
     $('#res').innerHTML = chips.map(([l, v, x]) => `<div class="rc" style='--ic:${RES_ICON[l] || 'none'}' title="${l}"><b>${v}</b><small>${l} ${x}</small></div>`).join('');
     const sess = S.scn?.pace === 'session'; const rb = $('#rtclock'); if (rb) { rb.textContent = sess ? 'SESSION' : 'LIVE'; rb.title = sess ? 'Session pace: the clock is real Eastern time, but a game day of income, research and fighting passes every 5 real minutes while you play. The world pauses when you leave.' : 'Live pace: the date is the real date and US Eastern time. A game day of income and research passes every 5 real hours; armies march and fight five times faster than real life.'; }
     $('#date').textContent = fmtCal(nowCal(S)) + ' ET · ' + provSeason(this.G.W, S.nations[this.P].cap, S.t).name;
+    this.renderRank();
+  }
+  // the score rank badge (#rank) beside the nation's name; opens the Statistics tab
+  renderRank() {
+    let r = $('#rank'); if (!r) { const host = $('#top .nat'); if (!host) return; r = document.createElement('button'); r.id = 'rank'; r.className = 'mini'; r.style.cssText = 'margin-left:6px;padding:1px 6px;font-weight:700'; r.onclick = () => this.openTab('stats'); host.append(r); }
+    const rk = scoreRanking(this.G); const k = rk.find(x => x.i === this.P)?.rank; const t = k ? '#' + k : '—'; if (r.textContent !== t) { r.textContent = t; r.title = k ? `Score rank #${k} of ${rk.length} (Statistics)` : 'Score rank'; }
   }
   renderTicker() {
     const S = this.G.S; const P = this.P;
@@ -1284,6 +1291,8 @@ export class UI {
   newsHTML() {
     const { S, W } = this.G; const G = this.G; const f = this._nf || 'all';
     let h = `<div class="kick">World news</div><h2 class="ttl">The world this month</h2>`;
+    h += `<div class="actions"><button class="mini" data-act="paper">📰 Today's paper</button></div>`;
+    if (this._paperOpen !== false) h += this.paperHTML();
     h += `<div class="sec"><h3>Intelligence briefing <span class="ai-tag">${claudeState() === 'ready' ? (aiIsSite() ? 'Written by the AI' : 'Written by Claude') : 'Top stories'}</span></h3>`;
     if (S.brief) h += `<p class="note">${esc(fmtDate(S.brief.t))}</p>` + S.brief.items.map(x => `<div class="brief"><b>${esc(x.head)}</b>${x.text ? `<p>${esc(x.text)}</p>` : ''}</div>`).join('');
     h += `<div class="actions"><button class="btn-blue" data-act="brief" ${this.busy ? 'disabled' : ''}>${this.busy ? 'Briefing…' : S.brief ? 'New briefing' : 'Brief me'}</button></div></div>`;
@@ -1380,6 +1389,36 @@ export class UI {
     return h + `</div>`;
   }
   // statistics: where you rank on GDP, military power, territory and population, with history graphs
+  // the score ranking (empire.js): victory points from provinces, population, GDP, cities and military strength
+  scoreHTML() {
+    const G = this.G; const { S } = G; const P = this.P; const rk = scoreRanking(G); if (!rk.length || !S.score) return '';
+    const top = rk.slice(0, 20); const mine = rk.find(x => x.i === P); if (mine && !top.includes(mine)) top.push(mine);
+    const hs = (S.scoreH || []).filter(x => x.r); const was = hs.length > 1 ? hs[0] : null;
+    let h = `<div class="sec" id="scoreRank"><h3>Score ranking${mine ? ` <small>you are #${mine.rank} of ${rk.length}</small>` : ''}</h3><table class="stab"><tr><th>#</th><th>Nation</th><th>Score</th><th>Share</th></tr>`;
+    const tot = rk.reduce((t, x) => t + x.v, 0) || 1;
+    h += top.map(x => `<tr class="${x.i === P ? 'me' : ''}"><td>${x.rank}</td><td>${esc(nm(G, x.i))}</td><td>${Math.round(x.v).toLocaleString()}</td><td>${(x.v / tot * 100).toFixed(1)}%</td></tr>`).join('');
+    h += `</table><p class="note">Victory points, updated daily: every province counts, more for its population, GDP and city size (★), plus military strength.${was && mine ? ` Since ${esc(fmtDate(was.t).replace(/ \d\d:\d\d$/, ''))}: #${was.r} → #${mine.rank}, ${was.s.toLocaleString()} → ${Math.round(mine.v).toLocaleString()} points.` : ''}</p></div>`;
+    return h;
+  }
+  // the daily newspaper (empire.js): one front page per game day, the last seven kept
+  paperHTML() {
+    const G = this.G; const { W } = G; const ps = papers(G);
+    let h = `<style>.paper{background:#f4efe2;color:#1b1d20;border:1px solid #b9ab86;border-radius:6px;padding:10px 12px;font-family:Georgia,'Times New Roman',serif}.paper .pmast{font:700 24px/1 Georgia,serif;text-align:center;letter-spacing:1px;text-transform:uppercase;border-bottom:3px double #333;padding-bottom:5px}.paper .pnav{display:flex;justify-content:space-between;align-items:center;font:12px system-ui,sans-serif;color:#6b6150;margin:4px 0;border-bottom:1px solid #333;padding-bottom:3px}.paper button{color:#1b1d20;background:#e2d6b6;border-color:#a8996f;box-shadow:none}.paper .phead{font:700 22px/1.12 Georgia,serif;margin:8px 0 3px;text-align:center}.paper .pdek{font-style:italic;text-align:center;margin:0 0 8px;color:#4a4335}.paper .pcols{column-count:2;column-gap:14px;column-rule:1px solid #c9bc98;font-size:13px}.paper .pcol{break-inside:avoid;margin:0 0 8px}.paper h5{font:700 11px system-ui,sans-serif;text-transform:uppercase;letter-spacing:.6px;margin:0 0 3px;border-bottom:1px solid #b9ab86}.paper ul{margin:0;padding-left:16px}.paper .pnum{border-top:3px double #333;margin-top:6px;padding-top:4px;font:12px system-ui,sans-serif;color:#4a4335}#drawer .paper h4,#drawer .paper h5,#drawer .paper li,#drawer .paper p,#drawer .paper b,#drawer .paper .pmast{color:#1b1d20}#drawer .paper .pdek{color:#4a4335}</style>`;
+    h += `<div class="sec paper" id="paper"><div class="pmast">The Daily Dispatch</div>`;
+    if (!ps.length) return h + `<p class="note">The first edition goes to press at the end of the first game day.</p></div>`;
+    const k = Math.max(0, Math.min(ps.length - 1, this._pap ?? ps.length - 1)); const x = ps[k];
+    h += `<div class="pnav"><button class="mini" data-act="papi" data-k="${k - 1}" ${k ? '' : 'disabled'} aria-label="Previous edition">‹ Prev</button><span>No. ${x.n} · ${esc(fmtDate(x.t))}</span><button class="mini" data-act="papi" data-k="${k + 1}" ${k < ps.length - 1 ? '' : 'disabled'} aria-label="Next edition">Next ›</button></div>`;
+    h += `<h4 class="phead">${esc(x.head)}</h4>${x.dek ? `<p class="pdek">${esc(x.dek)}</p>` : ''}<div class="pcols">`;
+    const col = (t, items) => items.length ? `<div class="pcol"><h5>${t}</h5><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul></div>` : '';
+    h += col('Changed hands', x.changes.map(c => `${esc(W.provinces[c.p]?.n || '?')}: ${esc(nm(G, c.from))} → <b>${esc(nm(G, c.to))}</b>`).concat(x.moreChanges ? [`and ${x.moreChanges} more`] : []));
+    h += col('Battles', x.battles.map(b => `${esc(W.provinces[b.p]?.n || '?')}: ${b.sides.map(s => `${esc(nm(G, s.o))} lost ${s.k}`).join(', ')}`));
+    h += col('War and peace', [...x.wars, ...x.peace].map(esc));
+    h += col('Around the world', (x.world || []).map(esc));
+    h += col('At home', x.mine.map(esc));
+    if (!x.changes.length && !x.battles.length && !x.wars.length && !x.peace.length && !(x.world || []).length && !x.mine.length) h += `<div class="pcol"><p>Nothing of note was reported.</p></div>`;
+    h += `</div><div class="pnum"><b>The world in numbers:</b> ${esc(numbersLine(G, x))}</div></div>`;
+    return h;
+  }
   statsHTML() {
     const G = this.G; const { S } = G; const P = this.P; const st = nationStats(G); const key = this._sk || 'gdp'; const M = METRICS[key];
     const COL = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17'];
@@ -1411,6 +1450,7 @@ export class UI {
     h += `<div class="sec"><h3>${esc(M.name)} ranking</h3><table class="stab"><tr><th>#</th><th>Nation</th><th>${esc(M.name)}</th><th>Change</th></tr>`;
     h += top.map(x => { const gr = growth(G, key, x.i); return `<tr class="${x.i === P ? 'me' : ''}"><td>${x.rank}</td><td>${esc(nm(G, x.i))}</td><td>${esc(M.fmt(x.v))}</td><td class="${gr == null ? '' : gr >= 0 ? 'up' : 'dn'}">${gr == null ? '—' : `${gr >= 0 ? '+' : ''}${(gr * 100).toFixed(1)}%`}</td></tr>`; }).join('');
     h += `</table><p class="note">Change is since records began${hs.t.length ? ` (${esc(fmtDate(hs.t[0]).replace(/ \d\d:\d\d$/, ''))})` : ''}. Military power counts every unit's strength, scaled by its health.</p></div>`;
+    h += this.scoreHTML(); // the score ranking (empire.js)
     { const pr = achProgress(G); const got = pr.filter(x => x.done).length;
       h += `<div class="sec"><h3>Achievements <small>${got} of ${pr.length}</small></h3><p class="note">There is no victory screen in War. These are goals measured against where your nation began.</p>`;
       for (const cat of [...new Set(pr.map(x => x.a.cat))]) {
@@ -1586,6 +1626,8 @@ export class UI {
       case 'rwapply': { const out = applyRealItem(this.G, this._rwItem); this._rwItem = null; this._rwText = ''; if (out) this.toast(out.pending.length ? 'In the news. It involves your nation: decide above.' : out.applied.length ? `In this world now: ${out.applied.length} change${out.applied.length > 1 ? 's' : ''}` : 'In the news. Nothing changes in this world.'); this._dh = null; this.renderDrawer(); return; }
       case 'tour': this.tour(); return;
       case 'chi': this._chi = +b.dataset.k; this._dh = null; this.renderDrawer(); return;
+      case 'papi': this._pap = +b.dataset.k; this._paperOpen = true; this._dh = null; this.renderDrawer(); return;
+      case 'paper': this._pap = null; this._paperOpen = true; this._dh = null; this.renderDrawer(); $('#paper')?.scrollIntoView?.({ block: 'start' }); return;
       case 'chronai': { const e = chronicles(G)[+b.dataset.k]; this.busy = true; this._dh = null; this.renderDrawer(); let r = null; try { r = await chronicleClaude(G, e); } finally { this.busy = false; } if (!r) this.toast('The AI could not write the review just now'); this._dh = null; this.renderDrawer(); return; }
       case 'brief': { this.busy = true; this._dh = null; this.renderDrawer(); try { await briefing(G); } finally { this.busy = false; } this._dh = null; this.renderDrawer(); return; }
       case 'claudeon': { const st2 = await enableClaude(); this.toast(st2 === 'ready' ? 'Claude is on in this view: leaders decide and write with it.' : 'Claude access was not granted.', st2 !== 'ready'); break; }

@@ -36,6 +36,8 @@ import { techCost, weeklyTechTrade } from './techtrade.js';
 import { weeklyEvents, eventLoss, revolution } from './events.js';
 import { chronicleDaily } from './chronicle.js';
 import { recordStats } from './stats.js';
+import { moraleDaily, moraleOf, moraleFactor, scoreDaily, buildPaper, noteTransfer, noteBattleLoss } from './empire.js';
+export { moraleOf } from './empire.js';
 import { checkAchievements } from './achievements.js';
 import { maxLevel, lvlAtk, lvlDef, upgradeArmy, upgradeProblem } from './upgrade.js';
 import { devEffects, aiPaths, industryDiscount } from './devpath.js';
@@ -570,7 +572,7 @@ function combat(G) {
   }
   trackBattles(G, byLoc, newBtl, dealt, dmg);
   let lost = 0;
-  for (const a of S.armies) { const before = a.u.length; a.u = a.u.filter(u => u.hp > 0.5); if (before > a.u.length) noteLosses(S, a.o, before - a.u.length); if (a.o === S.player) lost += before - a.u.length; }
+  for (const a of S.armies) { const before = a.u.length; a.u = a.u.filter(u => u.hp > 0.5); if (before > a.u.length) { noteLosses(S, a.o, before - a.u.length); noteBattleLoss(S, a.loc, a.o, before - a.u.length); } if (a.o === S.player) lost += before - a.u.length; }
   if (lost) addLog(S, 'loss', `${lost} of your unit${lost > 1 ? 's were' : ' was'} destroyed.`);
   S.armies = S.armies.filter(a => a.u.length);
   for (const loc of newBtl) if (!G.btl.has(loc)) G.btlT.set(loc, S.t); for (const loc of G.btlT.keys()) if (!newBtl.has(loc)) G.btlT.delete(loc);
@@ -639,7 +641,7 @@ export function transfer(G, p, to) {
   // liberation: if the core owner is fighting the occupier, return it to them
   const core = G.W.cidx[W.provinces[p].c];
   if (core !== to && S.nations[core].alive && from !== core && (allied(G, to, core)) && atWar(G, core, from)) to = core;
-  S.prov.o[p] = to; S.prov.occ[p] = 0; S.prov.occBy[p] = -1; S.prov.q[p] = [];
+  noteTransfer(S, p, from, to); S.prov.o[p] = to; S.prov.occ[p] = 0; S.prov.occBy[p] = -1; S.prov.q[p] = [];
   S.prov.gdp[p] *= 0.95;
   const fn = S.nations[from];
   if (from === S.player || to === S.player) addLog(S, from === S.player ? 'loss' : 'capture', `${nm(G, to)} captured ${pn(G, p)} from ${nm(G, from)}.`, { p, a: to, b: from });
@@ -663,7 +665,7 @@ function eliminate(G, i, by) {
 // what one province makes in a day before national policies (the province panel shows it)
 export function provOutput(G, p) {
   const { S, W } = G; const o = S.prov.o[p]; const n = S.nations[o]; if (!n) return {}; const code = W.codes[o]; const core = W.provinces[p].c === code;
-  const f = (core ? 1 : 0.35) * (1 - S.prov.fall[p] * 0.009) * (0.6 + 0.4 * n.stab / 100) * protestFactor(S, p) * (n.fair || 1);
+  const f = (core ? 1 : 0.35) * (1 - S.prov.fall[p] * 0.009) * moraleFactor(moraleOf(G, p)) * protestFactor(S, p) * (n.fair || 1); // province morale (empire.js), not national stability
   const ind = getB(S, p, 'industry'); const gdp = S.prov.gdp[p]; const sg = Math.sqrt(Math.max(0, gdp)) * (f / (n.fair || 1));
   return { money: gdp / 1000 * 0.3 / 365 * (1 + 0.25 * ind) * f, manpower: S.prov.pop[p] * 4.5e-5 / 1000 * f, steel: 0.004 * sg * (STEEL[code] || 1) * (1 + 0.5 * ind) * (n.fair || 1), oil: 0.004 * sg * (OIL[code] || 0.4) * (n.fair || 1), uranium: URANIUM[code] ? 0.0015 * sg * URANIUM[code] : 0 };
 }
@@ -691,10 +693,11 @@ export function govCtx(G) {
 function daily(G) {
   const { S, W } = G; const N = W.N;
   const agg = Array.from({ length: N }, () => ({ money: 0, steel: 0, oil: 0, uranium: 0, mp: 0, labs: 0, pop: 0, provs: 0, gdp: 0, mpCap: 0 }));
+  moraleDaily(G); // per-province morale drifts toward its target (empire.js)
   for (let p = 0; p < W.P; p++) {
     const o = S.prov.o[p]; const A = agg[o]; const n = S.nations[o];
     const code = W.codes[o]; const core = W.provinces[p].c === code;
-    const occF = core ? 1 : 0.35; const fallF = 1 - S.prov.fall[p] * 0.009; const stabF = 0.6 + 0.4 * n.stab / 100;
+    const occF = core ? 1 : 0.35; const fallF = 1 - S.prov.fall[p] * 0.009; const stabF = moraleFactor(moraleOf(G, p)); // province morale (empire.js)
     const ind = getB(S, p, 'industry'); const gdp = S.prov.gdp[p];
     const f = occF * fallF * stabF * protestFactor(S, p); // protests and riots cut output
     A.money += gdp / 1000 * 0.3 / 365 * (1 + 0.25 * ind) * f;
@@ -802,6 +805,7 @@ function daily(G) {
   for (let k = 0; k < S.op.length; k++) { const d = op0[k] - S.op[k]; if (d) S.op[k] += Math.abs(d) < 1 ? d : Math.round(d * 0.02) || Math.sign(d); }
   if (hasT(S.nations[S.player], 'dip1')) for (let j = 0; j < N; j++) if (j !== S.player && S.op[j * N + S.player] < 50 && !atWar(G, j, S.player) && G.rnd() < 0.3) S.op[j * N + S.player]++;
   S.lastDaily = agg.map(A => ({ money: A.money, pop: A.pop, gdp: A.gdp, provs: A.provs }));
+  scoreDaily(G, i => nationStrength(G, i)); buildPaper(G); // score and ranking; the daily newspaper (empire.js)
 }
 
 // Run `hours` of simulation. Returns ticks run.

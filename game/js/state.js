@@ -3,6 +3,7 @@ import { edgeRule } from './terrain.js';
 import { applyScenario, scenarioLabel } from './scenario.js';
 import { startingForces, deployWeights, allocate } from './forces.js';
 import { applyFair } from './balance.js';
+import { initMorale } from './empire.js';
 import { VERSION, UNITS, MIL_PCT, PPP, TECH_TIER, TECH_EXTRA, TECH_TERRAIN, TECH_BY_ID, NUKES, NATO, CSTO, EU, EXTRA_ALLIANCES, EXTRA_TRADE, TENSIONS, BLD_ORDER, PERSONA } from './data.js';
 
 export let START_DATE = Date.UTC(2026, 11, 3); // game day 0 = 3 Dec of the scenario's start year (2026 by default)
@@ -201,6 +202,8 @@ export function createGame(W, playerCode, seed = Date.now() % 1e9, scn = null) {
 
   applyScenario(W, S, scn, rnd); setStart(S.start);
   if (S.scn.fair) applyFair(W, S); // fair balance: pull every nation toward a mid-sized power (balance.js)
+  initMorale(W, S); // per-province morale (empire.js)
+  S.score = new Array(N).fill(0); S.papers = [];
   S.lastReal = Date.now();
   addLog(S, 'start', `Game begins on ${fmtDate(0)}. You lead ${W.countries[playerCode].name}.${S.scn.year !== 2026 || S.scn.tension !== 'normal' ? ` Scenario: ${scenarioLabel(S.scn)}.` : ''}`);
   return S;
@@ -220,6 +223,9 @@ export const MIGRATIONS = {
   // v1 → v2 (v0.55): scenarios, achievements, statistics, chronicle
   1: S => { S.scn ||= { year: 2026, tension: 'normal' }; S.start ||= Date.UTC(2026, 11, 3); S.tally ||= {}; S.ach ||= {}; S.stats ||= { battles: 0 };
     if (S.mkt?.p) { const f = { steel: 0.0015 / 0.03, oil: 0.003 / 0.04, uranium: 0.04 / 0.6 }; for (const k of Object.keys(f)) { if (S.mkt.p[k] != null) S.mkt.p[k] *= f[k]; if (S.mkt.h?.[k]) S.mkt.h[k] = S.mkt.h[k].map(x => +(x * f[k]).toFixed(5)); } } }, // world prices were rescaled in the balance pass
+  // v2 → v3: per-province morale, score and ranking, the daily newspaper (empire.js). Morale starts at national stability;
+  // the first game day moves it toward its proper target.
+  2: S => { if (!Array.isArray(S.prov.mor)) S.prov.mor = S.prov.o.map(o => Math.round(S.nations[o]?.stab ?? 50)); S.score ||= S.nations.map(() => 0); S.scoreH ||= []; S.papers ||= []; },
 };
 export function migrateState(S) {
   if (!S || !Array.isArray(S.nations) || !S.prov) return { ok: false, reason: 'not a saved world' };

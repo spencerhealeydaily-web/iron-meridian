@@ -813,7 +813,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const v = ng.valueDeal(G, a, deal); const r = await ng.proposeDeal(G, a, deal, '', null);
   check(r.decision === 'accept' && pc.masterOf(G, a) === P && !atWar(G, P, a), `a routed nation accepts puppet status and reparations to end the war (${r.decision}, ${v.days.toFixed(0)} days)`);
   const m0 = S.nations[P].money; while (S.t % 24 !== 23) advance(G, 1); const ma = S.nations[P].money; advance(G, 1);
-  check(pc.reparationsOf(G, a).length === 1, 'reparations are in force for a year');
+  check(pc.reparationsOf(G, a).filter(r => r.to === P).length === 1, 'reparations are in force for a year');
   // the puppet follows its master into war
   const x = W.codes.map((c, i) => i).find(i => i !== P && i !== a && S.nations[i].alive && !atWar(G, P, i) && !sim.allied(G, P, i) && !sim.allied(G, a, i));
   S.peace.puppets[a] = P; declareWar(G, P, x, 'test'); check(atWar(G, a, x), `the puppet joins its master's war on ${W.countries[W.codes[x]].name}`); sim.makePeace(G, P, x); sim.makePeace(G, a, x);
@@ -1665,6 +1665,41 @@ if (pn.warheads) {
   check(S.alarm?.held && S.missiles.length === mis0, 'the commander holds fire on an unanswered early-warning alarm');
   advance(G, 24); check(!S.alarm && S.missiles.length === mis0, 'with no attack, the held alarm stands down without a launch');
   me.doc = d0; me.warheads = w0; sec.log = [];
+}
+// Call of War empire features: province morale, score and ranking, the daily newspaper (empire.js)
+{
+  const E = await import('../game/js/empire.js'); const sim = await import('../game/js/sim.js');
+  revive(P); const me = S.nations[P]; const cp = me.cap; const stab0 = me.stab; me.stab = 70; for (const p of W.coreProvs[P]) S.prov.mor[p] = Math.max(S.prov.mor[p], 60); // a calm home front, whatever earlier blocks did
+  check(Array.isArray(S.prov.mor) && S.prov.mor.length === W.P && S.prov.mor.every(m => m >= 0 && m <= 100), 'every province has a morale of 0..100');
+  // a far, foreign (non-core) province handed to the player
+  const C = W.provinces[cp]; const far = W.provinces.slice(0, W.P).filter(q => q.c !== W.codes[P] && S.nations[S.prov.o[q.id]]?.alive && !S.armies.some(a => a.loc === q.id)).sort((x, y) => Math.hypot(y.x - C.x, y.y - C.y) - Math.hypot(x.x - C.x, x.y - C.y))[0].id;
+  const o0 = S.prov.o[far]; S.prov.o[far] = P;
+  check(E.moraleTarget(W, S, far) < E.moraleTarget(W, S, cp) - 20, `morale target in occupied far ${W.provinces[far].n} (${E.moraleTarget(W, S, far).toFixed(0)}) is well below the capital's (${E.moraleTarget(W, S, cp).toFixed(0)})`);
+  advance(G, 24 * 5);
+  if (S.prov.o[far] === P) {
+    check(sim.moraleOf(G, far) < sim.moraleOf(G, cp), `morale drifts lower in the occupied far province (${sim.moraleOf(G, far)} vs ${sim.moraleOf(G, cp)} at the capital)`);
+    const m = S.prov.mor[far]; S.prov.mor[far] = 90; const hi = sim.provOutput(G, far).money; S.prov.mor[far] = 10; const lo = sim.provOutput(G, far).money; S.prov.mor[far] = m;
+    check(lo < hi * 0.7, `low morale cuts a province's output (${(lo * 1000).toFixed(3)}M vs ${(hi * 1000).toFixed(3)}M)`);
+    const per = p => sim.provOutput(G, p).money / Math.max(1e-9, S.prov.gdp[p]); check(per(far) < per(cp) * 0.4, 'occupied land far away produces much less per dollar of GDP than the capital');
+  } else check(false, 'the handed-over province stayed ours');
+  S.prov.o[far] = o0; me.stab = stab0;
+  // score and ranking
+  const rk = E.scoreRanking(G);
+  check(S.score.length === W.N && S.score[P] > 0 && rk.length === S.nations.filter(n => n.alive).length && rk.every((x, k) => !k || rk[k - 1].v >= x.v), `scores computed and ranked (you: #${E.rankOfNation(G, P)} with ${S.score[P]}; leader ${nm(G, rk[0].i)} ${rk[0].v})`);
+  check(S.scoreH.length > 0 && S.scoreH.at(-1).t === S.t - (S.t % 24) && S.scoreH.length <= 30, 'the player keeps a short score history');
+  check(E.cityLevel(W, W.towns[0][5]) >= 1 && E.provScore(G, W.towns[0][5]) > E.provScore(G, W.provinces.slice(0, W.P).sort((a, b) => a.pop - b.pop)[0].id), 'big cities are worth more than empty land');
+  // the daily newspaper
+  while (S.t % 24 !== 23) advance(G, 1); const n0 = S.paperN || 0;
+  const foe = W.codes.map((c, i) => i).find(i => i !== P && S.nations[i].alive && !sim.allied(G, i, P) && W.coreProvs[i].length > 3);
+  const tp = W.coreProvs[foe].find(p => S.prov.o[p] === foe && p !== S.nations[foe].cap); sim.transfer(G, tp, P);
+  advance(G, 1); const pp = E.papers(G); const pa = pp.at(-1);
+  check(S.paperN === n0 + 1 && pa.t === S.t && pa.head && pa.numbers, `a paper goes to press each game day: "${pa.head}"`);
+  check(pa.changes.some(c => c.p === tp && c.to === P), 'the paper lists provinces that changed hands');
+  advance(G, 24 * 8); check(E.papers(G).length === 7 && S.paperN >= n0 + 9, 'the last 7 editions are kept');
+  check(E.numbersLine(G, E.papers(G).at(-1)).includes('nations standing'), 'the world in numbers');
+  // an old save gets the new fields
+  const st = await import('../game/js/state.js'); const old = JSON.parse(JSON.stringify(S)); old.v = 2; delete old.prov.mor; delete old.score; delete old.papers;
+  const mg = st.migrateState(old); check(mg.ok && old.prov.mor.length === W.P && Array.isArray(old.papers) && old.score.length === W.N, 'a v2 save gains morale, scores and papers');
 }
 const json = JSON.stringify(S); console.log('save json size', (json.length / 1024).toFixed(0), 'KB');
 console.log(fails ? `${fails} FAILURES` : 'ALL OK'); process.exit(fails ? 1 : 0);
