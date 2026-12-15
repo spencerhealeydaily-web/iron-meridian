@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {family,districtURL} from '../game/js/architecture.js';
+import {family,districtURL,districtName,siteTier,districtLayers,drawDistrict} from '../game/js/architecture.js';
 import {BLD_ORDER} from '../game/js/data.js';
 import {unitArtSVG,buildingArtSVG} from '../game/js/art.js';
 const W=JSON.parse(fs.readFileSync(new URL('../game/data/world.json',import.meta.url)));
@@ -8,7 +8,7 @@ const files=new Set();
 for(const q of W.provinces) {
   assert.ok(family(q),q.c);
   for(const k of [...BLD_ORDER,'farm','town','capital','hall','road','tunnel','rail','bridge','mine','oil']) {
-    for(let i=1;i<=(BLD_ORDER.includes(k)?3:1);i++) files.add(districtURL(k,i,q));
+    for(let i=1;i<=3;i++) files.add(districtURL(k,i,q));
   }
 }
 for(const file of files) assert.ok(fs.existsSync(new URL('../game/'+file,import.meta.url)),file);
@@ -37,3 +37,36 @@ for (const [code,name,expected] of [
   assert.equal(districtURL('industry',3,q),'assets/districts/industry_3.webp');
 }
 console.log('Architecture OK',files.size,'sprites across',W.provinces.length,'provinces');
+
+const G={S:{prov:{pop:[50000],b:BLD_ORDER.map(()=>0)}},W:{provinces:[{c:'JPN'}]}};
+const market={kind:'town',art:'town'},city={kind:'city',art:'town',name:'Tokyo'};
+for (const level of [1,2,3]) {
+  G.S.prov.b.fill(level);
+  assert.equal(siteTier(G,0,market),level);
+  assert.equal(districtName(G,0,market),['Market village','Market town','Regional city'][level-1]);
+  assert.equal(districtName(G,0,city),'Tokyo');
+  assert.equal(districtName(G,0,{kind:'economy',art:'industry'}),['Workshop','Factory','Industrial complex'][level-1]);
+  for (const site of [market,city,...BLD_ORDER.map(art=>({art,kind:art}))]) {
+    const layers=districtLayers(site,level);
+    assert.equal(siteTier(G,0,site),level);
+    if (BLD_ORDER.includes(site.art)) assert.ok(layers.some(([k,n])=>k===site.art && n===level));
+    // The architecture must remain regional through upgrades and occupation.
+    for (const q of [{c:'JPN'},{c:'MAR'},{c:'PER'}]) {
+      const paths=layers.map(([k,n])=>districtURL(k,n,q));
+      assert.ok(paths.every(path=>files.has(path)));
+      assert.ok(paths.some(path=>path.includes('/'+family(q)+'_')));
+    }
+    let drawn=0;
+    const ctx={save(){},restore(){},beginPath(){},ellipse(){},fill(){},drawImage(img,x,y,w,h){
+      assert.ok(x>=0 && y>=-.001 && x+w<=100.001 && y+h<=78.001);
+      drawn++;
+    }};
+    assert.ok(drawDistrict(ctx,{G,bImg:()=>({naturalWidth:210,naturalHeight:234})},site,0,50,78,100));
+    assert.equal(drawn,layers.length);
+  }
+}
+G.S.prov.b.fill(0);
+G.S.prov.pop[0]=5500000;
+assert.equal(siteTier(G,0,city),3);
+assert.equal(siteTier(G,0,{...city,tier:2}),2);
+console.log('District progression and regional layers OK');
