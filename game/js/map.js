@@ -3,7 +3,7 @@ import { globe as getGlobe, project as gProject, invert as gInvert, earthToLL, l
 import { UNITS } from './data.js';
 import { getB } from './state.js';
 import { BICON } from './icons.js';
-import { buildingArtSVG, unitArtSVG, unitImgSrc, buildingImgSrc } from './art.js';
+import { buildingArtSVG, unitArtSVG, unitImgSrc, buildingImgSrc, unitSprite } from './art.js';
 import { embPath } from './emblems.js';
 import { BLD_ORDER, OIL, STEEL, URANIUM } from './data.js';
 import { drawSymbol, drawToken, unitStyle, stackType, echelon } from './symbols.js';
@@ -995,7 +995,17 @@ export class MapView {
     const ring = a.o === P ? '#3f8fe0' : aff === 'hostile' ? '#d2473b' : aff === 'friend' || aff === 'ally' ? '#4fa36a' : '#8f8c80';
     ctx.save();
     ctx.beginPath(); ctx.ellipse(cx, cy + h * 0.34, w * 0.42, h * 0.16, 0, 0, TAU); ctx.fillStyle = ring + (sel ? 'cc' : '66'); ctx.fill(); ctx.lineWidth = sel ? 2.4 : 1.2; ctx.strokeStyle = sel ? '#ffd24a' : ring; ctx.stroke();
-    const img = this.figImg(type); if (img.complete) { if (!known) ctx.globalAlpha = 0.45; ctx.drawImage(img, cx - w / 2, cy - h / 2 - h * 0.08, w, h); ctx.globalAlpha = 1; }
+    const img = this.figImg(type); if (img.complete && img.naturalWidth) {
+      if (!known) ctx.globalAlpha = 0.45; const sp = unitSprite(type);
+      if (sp) { // a roster sprite: fit it in the box without stretching, feet on the disc; infantry stand three together
+        const n = sp.formation || 1, ar = img.naturalWidth / img.naturalHeight, gy = cy + h * 0.34;
+        let fh = n > 1 ? h * 1.05 : Math.min(h * 1.1, w * 0.92 / ar), fw = fh * ar; if (n === 1 && fw > w * 0.92) { fw = w * 0.92; fh = fw / ar; }
+        const sp0 = n > 1 ? fw * 0.62 : 0, x0 = cx - sp0 * (n - 1) / 2;
+        const order = [...Array(n).keys()].sort((p, q) => (p === n >> 1) - (q === n >> 1)); // back figures first, the middle one in front
+        for (const i of order) { const back = n > 1 && i !== (n >> 1), k = back ? 0.86 : 1; const ww = fw * k, hh = fh * k, x = x0 + i * sp0;
+          ctx.drawImage(img, x - ww / 2, gy - hh * sp.anchor[1] - (back ? h * 0.06 : 0), ww, hh); }
+      } else ctx.drawImage(img, cx - w / 2, cy - h / 2 - h * 0.08, w, h);
+      ctx.globalAlpha = 1; }
     const lbl = known ? badge(a.u) : '?'; ctx.font = `700 ${s + 1}px "Barlow Condensed", sans-serif`; const tw = ctx.measureText(lbl).width;
     const bh = s * 1.7, bw = tw + 16 + (bh - 3), bx = cx + w * 0.42, by = cy - bh / 2 - h * 0.05;
     const oc = a.o === P ? PLAYER_COLOR : this.colors[a.o]; // the badge wears the owner's colour, so every side reads at a glance

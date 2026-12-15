@@ -2059,3 +2059,10 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - Kept the existing city artwork, illustrated unit artwork, ownership data, selection, health/supply indicators, fog of war, and movement behaviour. No external art pack was added; the existing in-repository artwork remains in use.
 - Scope intentionally limited to map city/unit rendering; the wider interface styling was not changed in this pass.
 - Browser screenshot/regression testing and live Cloudflare deployment were not verified.
+
+## 2026-12-15: v0.90 unit roster from the owner's reference sheet
+- The owner's unit sheet (made with Astra) is cut into 46 named unit sprites plus 23 spares: transparent PNGs in `game/assets/units/<category>/` (ground 10, infantry 9, air 8, naval 7, artillery 6, special 6, extra 23).
+- `game/data/units.json`: id, name, category, image, size, ground anchor, movement, domain, role, the game unit type it belongs to and its map formation; `gameTypes` maps each existing unit type to its design (infantry → standard infantry, armor → main battle tank, mech → IFV, artillery → self-propelled artillery, airdef → SAM launcher, fighter → fighter jet, bomber → bomber, heli → transport helicopter, navy → destroyer, carrier, sub, drone/swarm → drone, loiter → cruise missile, militia → advancing rifleman, sof → recon soldier, engineer → engineer).
+- art.js loads the roster (`unitSprite`, `rosterUnits`); panels show the sprites uncropped; the map draws them without stretching, feet on the disc, infantry as a group of three. The earlier 3D unit renders are gone except the bridging, crane and ropeway rigs, which the sheet doesn't cover.
+- Placeholders (need their own pictures): anti-aircraft infantry (reuses the anti-tank soldier), mortar (reuses the field gun), amphibious assault ship (reuses a warship). Not on the sheet: bridging unit, crane rig, ropeway rig, drone swarm.
+- New UI test roster.py.
