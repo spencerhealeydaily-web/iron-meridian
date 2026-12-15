@@ -57,12 +57,17 @@ const B = {
 export const buildingArtSVG = (k, lv = 1) => S(64, 48, (B[k] || B.industry)(Math.max(1, Math.min(3, lv))));
 // Pictures from asset packs, when present (data/art/*/manifest.json, loaded at start by loadArt): the HTML helpers
 // return an <img> for them and the drawn SVG otherwise; the map asks for the image paths directly.
-export const ART = { units: null, buildings: null };
+export const ART = { units: null, buildings: null, roster: null };
 export async function loadArt() {
   const get = async u => { try { const r = await fetch(u, { cache: 'no-cache' }); return r.ok ? await r.json() : null; } catch { return null; } };
-  [ART.units, ART.buildings] = await Promise.all([get('data/art/units/manifest.json'), get('data/art/buildings/manifest.json')]);
+  [ART.units, ART.buildings, ART.roster] = await Promise.all([get('data/art/units/manifest.json'), get('data/art/buildings/manifest.json'), get('data/units.json')]);
 }
-export const unitImgSrc = (t, kind = 'fig') => ART.units?.[t] ? `data/art/units/${kind}_${t}.png` : null;
+// The unit roster (data/units.json): one cut-out sprite per unit design, grouped by category under assets/units/.
+// Each game unit type shows the design named in roster.gameTypes; unitSprite gives its picture, size, ground
+// anchor and how many figures stand together on the map (infantry as a group of three).
+export const unitSprite = t => { const R = ART.roster; const id = R?.gameTypes?.[t] || (R?.units?.[t] ? t : null); return id ? R.units[id] : null; };
+export const rosterUnits = (cat = null) => Object.values(ART.roster?.units || {}).filter(u => !cat || u.category === cat);
+export const unitImgSrc = (t, kind = 'fig') => unitSprite(t)?.image || (ART.units?.[t] ? `data/art/units/${kind}_${t}.png` : null);
 export const buildingImgSrc = (k, lv = 1) => { const key = `${k}_${Math.max(1, Math.min(3, lv))}`; return ART.buildings?.[key] ? `data/art/buildings/${key}.png` : ART.buildings?.[`${k}_1`] ? `data/art/buildings/${k}_1.png` : null; };
 export const buildingArt = (k, lv = 1) => { const src = buildingImgSrc(k, lv); return src ? `<img src="${src}" alt="" style="width:100%;height:100%;object-fit:contain">` : buildingArtSVG(k, lv); };
 
@@ -117,5 +122,5 @@ const U = {
   heli: () => `<path d="M4 9h44" stroke="#333" stroke-width="1.8" stroke-linecap="round"/><path d="M26 9v4" stroke="#333" stroke-width="2"/><path d="M12 15h26q8 0 10 7v4H16q-7 0-4-11z" fill="url(#gO)" ${OL}/><path d="M38 16q6 1 8 6h-8z" fill="url(#gGl)" ${OL}/><path d="M48 21h11l3-5" stroke="url(#gOd)" stroke-width="2.8" stroke-linecap="round"/><path d="M60 13v7" stroke="#333" stroke-width="1.2"/><path d="M15 31h28M20 26v5M38 26v5" stroke="#222" stroke-width="1.4"/>`,
 };
 export const unitArtSVG = t => S(64, 40, DEFS + (U[t] || U.infantry)());
-export const unitArt = (t, kind = 'card') => { const src = unitImgSrc(t, kind); return src ? `<img src="${src}" alt="" style="width:100%;height:100%;object-fit:cover">` : unitArtSVG(t); };
+export const unitArt = (t, kind = 'card') => { const sp = unitSprite(t); if (sp) return `<img src="${sp.image}" alt="" class="usprite" style="width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45))">`; const src = unitImgSrc(t, kind); return src ? `<img src="${src}" alt="" style="width:100%;height:100%;object-fit:cover">` : unitArtSVG(t); };
 export const hasUnitArt = t => !!U[t];

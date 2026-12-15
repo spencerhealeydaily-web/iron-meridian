@@ -1,0 +1,1210 @@
+{
+ "version": 1,
+ "source": "Unit reference sheet supplied by the game owner (generated with Astra), cut into sprites",
+ "categories": [
+  "ground",
+  "infantry",
+  "air",
+  "naval",
+  "artillery",
+  "special",
+  "extra"
+ ],
+ "gameTypes": {
+  "infantry": "standard_infantry",
+  "militia": "rifleman_advancing",
+  "sof": "recon_soldier",
+  "engineer": "engineer",
+  "mech": "ifv",
+  "armor": "main_battle_tank",
+  "artillery": "self_propelled_artillery",
+  "airdef": "sam_launcher",
+  "fighter": "fighter_jet",
+  "drone": "drone",
+  "swarm": "drone",
+  "loiter": "cruise_missile",
+  "bomber": "bomber",
+  "heli": "transport_helicopter",
+  "navy": "destroyer",
+  "carrier": "aircraft_carrier",
+  "sub": "submarine"
+ },
+ "units": {
+  "light_tank": {
+   "id": "light_tank",
+   "name": "Light Tank",
+   "category": "ground",
+   "image": "assets/units/ground/light_tank.png",
+   "width": 147,
+   "height": 106,
+   "anchor": [
+    0.5,
+    0.953
+   ],
+   "movement": "tracked",
+   "domain": "land",
+   "role": "Fast scout tank, light armour",
+   "gameType": "armor",
+   "formation": 1
+  },
+  "medium_tank": {
+   "id": "medium_tank",
+   "name": "Medium Tank",
+   "category": "ground",
+   "image": "assets/units/ground/medium_tank.png",
+   "width": 154,
+   "height": 87,
+   "anchor": [
+    0.5,
+    0.966
+   ],
+   "movement": "tracked",
+   "domain": "land",
+   "role": "All-round tank",
+   "gameType": "armor",
+   "formation": 1
+  },
+  "heavy_tank": {
+   "id": "heavy_tank",
+   "name": "Heavy Tank",
+   "category": "ground",
+   "image": "assets/units/ground/heavy_tank.png",
+   "width": 166,
+   "height": 115,
+   "anchor": [
+    0.5,
+    0.974
+   ],
+   "movement": "tracked",
+   "domain": "land",
+   "role": "Slow, heavily armoured breakthrough tank",
+   "gameType": "armor",
+   "formation": 1
+  },
+  "main_battle_tank": {
+   "id": "main_battle_tank",
+   "name": "Main Battle Tank",
+   "category": "ground",
+   "image": "assets/units/ground/main_battle_tank.png",
+   "width": 168,
+   "height": 116,
+   "anchor": [
+    0.5,
+    0.966
+   ],
+   "movement": "tracked",
+   "domain": "land",
+   "role": "Modern frontline tank",
+   "gameType": "armor",
+   "formation": 1
+  },
+  "apc": {
+   "id": "apc",
+   "name": "Armored Personnel Carrier",
+   "category": "ground",
+   "image": "assets/units/ground/apc.png",
+   "width": 196,
+   "height": 116,
+   "anchor": [
+    0.5,
+    0.966
+   ],
+   "movement": "wheeled",
+   "domain": "land",
+   "role": "Carries infantry under armour",
+   "gameType": "mech",
+   "formation": 1
+  },
+  "ifv": {
+   "id": "ifv",
+   "name": "Infantry Fighting Vehicle",
+   "category": "ground",
+   "image": "assets/units/ground/ifv.png",
+   "width": 173,
+   "height": 113,
+   "anchor": [
+    0.5,
+    0.973
+   ],
+   "movement": "tracked",
+   "domain": "land",
+   "role": "Carries and supports infantry with a cannon",
+   "gameType": "mech",
+   "formation": 1
+  },
+  "armored_car": {
+   "id": "armored_car",
+   "name": "Armored Car",
+   "category": "ground",
+   "image": "assets/units/ground/armored_car.png",
+   "width": 143,
+   "height": 95,
+   "anchor": [
+    0.5,
+    0.958
+   ],
+   "movement": "wheeled",
+   "domain": "land",
+   "role": "Fast wheeled patrol vehicle",
+   "gameType": "mech",
+   "formation": 1
+  },
+  "recon_vehicle": {
+   "id": "recon_vehicle",
+   "name": "Reconnaissance Vehicle",
+   "category": "ground",
+   "image": "assets/units/ground/recon_vehicle.png",
+   "width": 167,
+   "height": 119,
+   "anchor": [
+    0.5,
+    0.975
+   ],
+   "movement": "wheeled",
+   "domain": "land",
+   "role": "Spots enemy units at long range",
+   "gameType": "mech",
+   "formation": 1
+  },
+  "aa_vehicle": {
+   "id": "aa_vehicle",
+   "name": "Anti-Aircraft Vehicle",
+   "category": "ground",
+   "image": "assets/units/ground/aa_vehicle.png",
+   "width": 168,
+   "height": 123,
+   "anchor": [
+    0.5,
+    0.976
+   ],
+   "movement": "wheeled",
+   "domain": "land",
+   "role": "Self-propelled air defence",
+   "gameType": "airdef",
+   "formation": 1
+  },
+  "mobile_rocket_launcher": {
+   "id": "mobile_rocket_launcher",
+   "name": "Mobile Rocket Launcher",
+   "category": "ground",
+   "image": "assets/units/ground/mobile_rocket_launcher.png",
+   "width": 160,
+   "height": 112,
+   "anchor": [
+    0.5,
+    0.973
+   ],
+   "movement": "wheeled",
+   "domain": "land",
+   "role": "Truck-mounted rocket salvoes",
+   "gameType": "artillery",
+   "formation": 1
+  },
+  "standard_infantry": {
+   "id": "standard_infantry",
+   "name": "Standard Infantry",
+   "category": "infantry",
+   "image": "assets/units/infantry/standard_infantry.png",
+   "width": 91,
+   "height": 126,
+   "anchor": [
+    0.5,
+    0.976
+   ],
+   "movement": "foot",
+   "domain": "land",
+   "role": "Riflemen, the backbone of every army",
+   "gameType": "infantry",
+   "formation": 3
+  },
+  "heavy_infantry": {
+   "id": "heavy_infantry",
+   "name": "Heavy Infantry",
+   "category": "infantry",
+   "image": "assets/units/infantry/heavy_infantry.png",
+   "width": 69,
+   "height": 116,
+   "anchor": [
+    0.5,
+    0.983
+   ],
+   "movement": "foot",
+   "domain": "land",
+   "role": "Armoured assault troops with shields",
+   "gameType": "infantry",
+   "formation": 3
+  },
+  "anti_tank_infantry": {
+   "id": "anti_tank_infantry",
+   "name": "Anti-Tank Infantry",
+   "category": "infantry",
+   "image": "assets/units/infantry/anti_tank_infantry.png",
+   "width": 87,
+   "height": 119,
+   "anchor": [
+    0.5,
+    0.975
+   ],
+   "movement": "foot",
+   "domain": "land",
+   "role": "Shoulder-fired anti-tank weapons",
+   "gameType": "infantry",
+   "formation": 3
+  },
+  "anti_aircraft_infantry": {
+   "id": "anti_aircraft_infantry",
+   "name": "Anti-Aircraft Infantry",
+   "category": "infantry",
+   "image": "assets/units/infantry/anti_aircraft_infantry.png",
+   "width": 87,
+   "height": 119,
+   "anchor": [
+    0.5,
+    0.975
+   ],
+   "movement": "foot",
+   "domain": "land",
+   "role": "Shoulder-fired air-defence missiles",
+   "gameType": "airdef",
+   "formation": 3,
+   "placeholder": "reuses the anti-tank launcher soldier; the sheet has no dedicated MANPADS soldier"
+  },
+  "sniper": {
+   "id": "sniper",
+   "name": "Sniper",
+   "category": "infantry",
+   "image": "assets/units/infantry/sniper.png",
+   "width": 164,
+   "height": 115,
+   "anchor": [
+    0.5,
+    0.974
+   ],
+   "movement": "foot",
+   "domain": "land",
+   "role": "Camouflaged long-range marksman",
+   "gameType": "sof",
+   "formation": 3
+  },
+  "machine_gunner": {
+   "id": "machine_gunner",
+   "name": "Machine Gunner",
+   "category": "infantry",
+   "image": "assets/units/infantry/machine_gunner.png",
+   "width": 66,
+   "height": 119,
+   "anchor": [
+    0.5,
+    0.975
+   ],
+   "movement": "foot",
+   "domain": "land",
+   "role": "Suppressive fire support",
+   "gameType": "infantry",
+   "formation": 3
+  },
+  "medic": {
+   "id": "medic",
+   "name": "Medic",
+   "category": "infantry",
+   "image": "assets/units/infantry/medic.png",
+   "width": 96,
+   "height": 121,
+   "anchor": [
+    0.5,
+    0.975
+   ],
+   "movement": "foot",
+   "domain": "land",
+   "role": "Heals nearby troops",
+   "gameType": "infantry",
+   "formation": 3
+  },
+  "engineer": {
+   "id": "engineer",
+   "name": "Engineer",
+   "category": "infantry",
+   "image": "assets/units/infantry/engineer.png",
+   "width": 84,
+   "height": 115,
+   "anchor": [
+    0.5,
+    0.974
+   ],
+   "movement": "foot",
+   "domain": "land",
+   "role": "Builds, repairs and clears obstacles",
+   "gameType": "engineer",
+   "formation": 3
+  },
+  "recon_soldier": {
+   "id": "recon_soldier",
+   "name": "Reconnaissance Soldier",
+   "category": "infantry",
+   "image": "assets/units/infantry/recon_soldier.png",
+   "width": 94,
+   "height": 93,
+   "anchor": [
+    0.5,
+    0.968
+   ],
+   "movement": "foot",
+   "domain": "land",
+   "role": "Scout with sensors and radio",
+   "gameType": "sof",
+   "formation": 3
+  },
+  "fighter_jet": {
+   "id": "fighter_jet",
+   "name": "Fighter Jet",
+   "category": "air",
+   "image": "assets/units/air/fighter_jet.png",
+   "width": 168,
+   "height": 84,
+   "anchor": [
+    0.5,
+    0.964
+   ],
+   "movement": "air",
+   "domain": "air",
+   "role": "Air superiority",
+   "gameType": "fighter",
+   "formation": 1
+  },
+  "heavy_fighter": {
+   "id": "heavy_fighter",
+   "name": "Heavy Fighter",
+   "category": "air",
+   "image": "assets/units/air/heavy_fighter.png",
+   "width": 143,
+   "height": 88,
+   "anchor": [
+    0.5,
+    0.955
+   ],
+   "movement": "air",
+   "domain": "air",
+   "role": "Long-range twin-engine fighter",
+   "gameType": "fighter",
+   "formation": 1
+  },
+  "bomber": {
+   "id": "bomber",
+   "name": "Bomber",
+   "category": "air",
+   "image": "assets/units/air/bomber.png",
+   "width": 196,
+   "height": 96,
+   "anchor": [
+    0.5,
+    0.969
+   ],
+   "movement": "air",
+   "domain": "air",
+   "role": "Strategic bombing",
+   "gameType": "bomber",
+   "formation": 1
+  },
+  "stealth_aircraft": {
+   "id": "stealth_aircraft",
+   "name": "Stealth Aircraft",
+   "category": "air",
+   "image": "assets/units/air/stealth_aircraft.png",
+   "width": 155,
+   "height": 74,
+   "anchor": [
+    0.5,
+    0.959
+   ],
+   "movement": "air",
+   "domain": "air",
+   "role": "Hard to detect strike aircraft",
+   "gameType": "bomber",
+   "formation": 1
+  },
+  "attack_helicopter": {
+   "id": "attack_helicopter",
+   "name": "Attack Helicopter",
+   "category": "air",
+   "image": "assets/units/air/attack_helicopter.png",
+   "width": 175,
+   "height": 92,
+   "anchor": [
+    0.5,
+    0.967
+   ],
+   "movement": "rotor",
+   "domain": "air",
+   "role": "Tank hunter",
+   "gameType": "heli",
+   "formation": 1
+  },
+  "transport_helicopter": {
+   "id": "transport_helicopter",
+   "name": "Transport Helicopter",
+   "category": "air",
+   "image": "assets/units/air/transport_helicopter.png",
+   "width": 174,
+   "height": 116,
+   "anchor": [
+    0.5,
+    0.974
+   ],
+   "movement": "rotor",
+   "domain": "air",
+   "role": "Moves troops and vehicles",
+   "gameType": "heli",
+   "formation": 1
+  },
+  "recon_aircraft": {
+   "id": "recon_aircraft",
+   "name": "Reconnaissance Aircraft",
+   "category": "air",
+   "image": "assets/units/air/recon_aircraft.png",
+   "width": 185,
+   "height": 82,
+   "anchor": [
+    0.5,
+    0.951
+   ],
+   "movement": "air",
+   "domain": "air",
+   "role": "Long-range patrol and surveillance",
+   "gameType": "fighter",
+   "formation": 1
+  },
+  "drone": {
+   "id": "drone",
+   "name": "Drone",
+   "category": "air",
+   "image": "assets/units/air/drone.png",
+   "width": 224,
+   "height": 127,
+   "anchor": [
+    0.5,
+    0.976
+   ],
+   "movement": "air",
+   "domain": "air",
+   "role": "Unmanned strike and surveillance",
+   "gameType": "drone",
+   "formation": 1
+  },
+  "aircraft_carrier": {
+   "id": "aircraft_carrier",
+   "name": "Aircraft Carrier",
+   "category": "naval",
+   "image": "assets/units/naval/aircraft_carrier.png",
+   "width": 216,
+   "height": 95,
+   "anchor": [
+    0.5,
+    0.947
+   ],
+   "movement": "naval",
+   "domain": "sea",
+   "role": "Floating airbase",
+   "gameType": "carrier",
+   "formation": 1
+  },
+  "battleship": {
+   "id": "battleship",
+   "name": "Battleship",
+   "category": "naval",
+   "image": "assets/units/naval/battleship.png",
+   "width": 174,
+   "height": 123,
+   "anchor": [
+    0.5,
+    0.959
+   ],
+   "movement": "naval",
+   "domain": "sea",
+   "role": "Heavy guns, heavy armour",
+   "gameType": "navy",
+   "formation": 1
+  },
+  "destroyer": {
+   "id": "destroyer",
+   "name": "Destroyer",
+   "category": "naval",
+   "image": "assets/units/naval/destroyer.png",
+   "width": 196,
+   "height": 119,
+   "anchor": [
+    0.5,
+    0.966
+   ],
+   "movement": "naval",
+   "domain": "sea",
+   "role": "Fast escort and submarine hunter",
+   "gameType": "navy",
+   "formation": 1
+  },
+  "frigate": {
+   "id": "frigate",
+   "name": "Frigate",
+   "category": "naval",
+   "image": "assets/units/naval/frigate.png",
+   "width": 172,
+   "height": 97,
+   "anchor": [
+    0.5,
+    0.948
+   ],
+   "movement": "naval",
+   "domain": "sea",
+   "role": "Multi-role escort",
+   "gameType": "navy",
+   "formation": 1
+  },
+  "patrol_boat": {
+   "id": "patrol_boat",
+   "name": "Patrol Boat",
+   "category": "naval",
+   "image": "assets/units/naval/patrol_boat.png",
+   "width": 166,
+   "height": 98,
+   "anchor": [
+    0.5,
+    0.949
+   ],
+   "movement": "naval",
+   "domain": "sea",
+   "role": "Coastal patrol",
+   "gameType": "navy",
+   "formation": 1
+  },
+  "submarine": {
+   "id": "submarine",
+   "name": "Submarine",
+   "category": "naval",
+   "image": "assets/units/naval/submarine.png",
+   "width": 159,
+   "height": 91,
+   "anchor": [
+    0.5,
+    0.934
+   ],
+   "movement": "submerged",
+   "domain": "sea",
+   "role": "Hidden attacker",
+   "gameType": "sub",
+   "formation": 1
+  },
+  "amphibious_assault_ship": {
+   "id": "amphibious_assault_ship",
+   "name": "Amphibious Assault Ship",
+   "category": "naval",
+   "image": "assets/units/naval/amphibious_assault_ship.png",
+   "width": 160,
+   "height": 90,
+   "anchor": [
+    0.5,
+    0.956
+   ],
+   "movement": "naval",
+   "domain": "sea",
+   "role": "Lands troops on enemy shores",
+   "gameType": "navy",
+   "formation": 1,
+   "placeholder": "uses a generic warship; the sheet has no amphibious assault ship (well deck / flat deck)"
+  },
+  "field_artillery": {
+   "id": "field_artillery",
+   "name": "Field Artillery",
+   "category": "artillery",
+   "image": "assets/units/artillery/field_artillery.png",
+   "width": 161,
+   "height": 103,
+   "anchor": [
+    0.5,
+    0.971
+   ],
+   "movement": "wheeled",
+   "domain": "land",
+   "role": "Towed howitzer",
+   "gameType": "artillery",
+   "formation": 1
+  },
+  "self_propelled_artillery": {
+   "id": "self_propelled_artillery",
+   "name": "Self-Propelled Artillery",
+   "category": "artillery",
+   "image": "assets/units/artillery/self_propelled_artillery.png",
+   "width": 156,
+   "height": 96,
+   "anchor": [
+    0.5,
+    0.958
+   ],
+   "movement": "tracked",
+   "domain": "land",
+   "role": "Howitzer on a tracked chassis",
+   "gameType": "artillery",
+   "formation": 1
+  },
+  "heavy_artillery": {
+   "id": "heavy_artillery",
+   "name": "Heavy Artillery",
+   "category": "artillery",
+   "image": "assets/units/artillery/heavy_artillery.png",
+   "width": 152,
+   "height": 111,
+   "anchor": [
+    0.5,
+    0.964
+   ],
+   "movement": "wheeled",
+   "domain": "land",
+   "role": "Long-range siege gun",
+   "gameType": "artillery",
+   "formation": 1
+  },
+  "multiple_rocket_launcher": {
+   "id": "multiple_rocket_launcher",
+   "name": "Multiple Rocket Launcher",
+   "category": "artillery",
+   "image": "assets/units/artillery/multiple_rocket_launcher.png",
+   "width": 205,
+   "height": 124,
+   "anchor": [
+    0.5,
+    0.976
+   ],
+   "movement": "wheeled",
+   "domain": "land",
+   "role": "Saturation rocket fire",
+   "gameType": "artillery",
+   "formation": 1
+  },
+  "mortar": {
+   "id": "mortar",
+   "name": "Mortar",
+   "category": "artillery",
+   "image": "assets/units/artillery/mortar.png",
+   "width": 161,
+   "height": 103,
+   "anchor": [
+    0.5,
+    0.971
+   ],
+   "movement": "foot",
+   "domain": "land",
+   "role": "Light indirect fire",
+   "gameType": "artillery",
+   "formation": 1,
+   "placeholder": "reuses the field gun; the sheet has no mortar team"
+  },
+  "mobile_aa_artillery": {
+   "id": "mobile_aa_artillery",
+   "name": "Mobile Anti-Aircraft Artillery",
+   "category": "artillery",
+   "image": "assets/units/artillery/mobile_aa_artillery.png",
+   "width": 162,
+   "height": 114,
+   "anchor": [
+    0.5,
+    0.965
+   ],
+   "movement": "tracked",
+   "domain": "land",
+   "role": "Tracked anti-aircraft guns",
+   "gameType": "airdef",
+   "formation": 1
+  },
+  "cruise_missile": {
+   "id": "cruise_missile",
+   "name": "Cruise Missile",
+   "category": "special",
+   "image": "assets/units/special/cruise_missile.png",
+   "width": 201,
+   "height": 99,
+   "anchor": [
+    0.5,
+    0.96
+   ],
+   "movement": "missile",
+   "domain": "missile",
+   "role": "Low-flying precision strike",
+   "gameType": "loiter",
+   "formation": 1
+  },
+  "ballistic_missile": {
+   "id": "ballistic_missile",
+   "name": "Ballistic Missile",
+   "category": "special",
+   "image": "assets/units/special/ballistic_missile.png",
+   "width": 86,
+   "height": 159,
+   "anchor": [
+    0.5,
+    0.95
+   ],
+   "movement": "missile",
+   "domain": "missile",
+   "role": "Long-range strategic strike",
+   "gameType": null,
+   "formation": 1
+  },
+  "anti_tank_missile": {
+   "id": "anti_tank_missile",
+   "name": "Anti-Tank Missile",
+   "category": "special",
+   "image": "assets/units/special/anti_tank_missile.png",
+   "width": 167,
+   "height": 111,
+   "anchor": [
+    0.5,
+    0.964
+   ],
+   "movement": "missile",
+   "domain": "missile",
+   "role": "Guided anti-armour missile",
+   "gameType": null,
+   "formation": 1
+  },
+  "sam_launcher": {
+   "id": "sam_launcher",
+   "name": "Surface-to-Air Missile",
+   "category": "special",
+   "image": "assets/units/special/sam_launcher.png",
+   "width": 122,
+   "height": 145,
+   "anchor": [
+    0.5,
+    0.972
+   ],
+   "movement": "wheeled",
+   "domain": "land",
+   "role": "Long-range air defence launcher",
+   "gameType": "airdef",
+   "formation": 1
+  },
+  "radar_vehicle": {
+   "id": "radar_vehicle",
+   "name": "Radar Vehicle",
+   "category": "special",
+   "image": "assets/units/special/radar_vehicle.png",
+   "width": 158,
+   "height": 133,
+   "anchor": [
+    0.5,
+    0.977
+   ],
+   "movement": "wheeled",
+   "domain": "land",
+   "role": "Early warning and fire control",
+   "gameType": null,
+   "formation": 1
+  },
+  "missile_defense": {
+   "id": "missile_defense",
+   "name": "Missile Defense System",
+   "category": "special",
+   "image": "assets/units/special/missile_defense.png",
+   "width": 172,
+   "height": 106,
+   "anchor": [
+    0.5,
+    0.972
+   ],
+   "movement": "tracked",
+   "domain": "land",
+   "role": "Intercepts incoming missiles",
+   "gameType": null,
+   "formation": 1
+  },
+  "tank_destroyer": {
+   "id": "tank_destroyer",
+   "name": "Tank destroyer",
+   "category": "extra",
+   "image": "assets/units/extra/tank_destroyer.png",
+   "width": 159,
+   "height": 107,
+   "anchor": [
+    0.5,
+    0.953
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 1
+  },
+  "wheeled_apc_6x6": {
+   "id": "wheeled_apc_6x6",
+   "name": "Wheeled apc 6x6",
+   "category": "extra",
+   "image": "assets/units/extra/wheeled_apc_6x6.png",
+   "width": 147,
+   "height": 99,
+   "anchor": [
+    0.5,
+    0.97
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 1
+  },
+  "wheeled_assault_gun": {
+   "id": "wheeled_assault_gun",
+   "name": "Wheeled assault gun",
+   "category": "extra",
+   "image": "assets/units/extra/wheeled_assault_gun.png",
+   "width": 154,
+   "height": 112,
+   "anchor": [
+    0.5,
+    0.964
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 1
+  },
+  "rocket_truck_heavy": {
+   "id": "rocket_truck_heavy",
+   "name": "Rocket truck heavy",
+   "category": "extra",
+   "image": "assets/units/extra/rocket_truck_heavy.png",
+   "width": 173,
+   "height": 128,
+   "anchor": [
+    0.5,
+    0.977
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 1
+  },
+  "heavy_ifv_8x8": {
+   "id": "heavy_ifv_8x8",
+   "name": "Heavy ifv 8x8",
+   "category": "extra",
+   "image": "assets/units/extra/heavy_ifv_8x8.png",
+   "width": 198,
+   "height": 117,
+   "anchor": [
+    0.5,
+    0.974
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 1
+  },
+  "rocket_truck_light": {
+   "id": "rocket_truck_light",
+   "name": "Rocket truck light",
+   "category": "extra",
+   "image": "assets/units/extra/rocket_truck_light.png",
+   "width": 160,
+   "height": 119,
+   "anchor": [
+    0.5,
+    0.975
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 1
+  },
+  "rocket_truck_medium": {
+   "id": "rocket_truck_medium",
+   "name": "Rocket truck medium",
+   "category": "extra",
+   "image": "assets/units/extra/rocket_truck_medium.png",
+   "width": 170,
+   "height": 115,
+   "anchor": [
+    0.5,
+    0.965
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 1
+  },
+  "rifleman_2": {
+   "id": "rifleman_2",
+   "name": "Rifleman 2",
+   "category": "extra",
+   "image": "assets/units/extra/rifleman_2.png",
+   "width": 88,
+   "height": 130,
+   "anchor": [
+    0.5,
+    0.977
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 3
+  },
+  "rifleman_3": {
+   "id": "rifleman_3",
+   "name": "Rifleman 3",
+   "category": "extra",
+   "image": "assets/units/extra/rifleman_3.png",
+   "width": 104,
+   "height": 130,
+   "anchor": [
+    0.5,
+    0.977
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 3
+  },
+  "rifleman_4": {
+   "id": "rifleman_4",
+   "name": "Rifleman 4",
+   "category": "extra",
+   "image": "assets/units/extra/rifleman_4.png",
+   "width": 83,
+   "height": 130,
+   "anchor": [
+    0.5,
+    0.985
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 3
+  },
+  "rifleman_advancing": {
+   "id": "rifleman_advancing",
+   "name": "Rifleman advancing",
+   "category": "extra",
+   "image": "assets/units/extra/rifleman_advancing.png",
+   "width": 80,
+   "height": 118,
+   "anchor": [
+    0.5,
+    0.975
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 3
+  },
+  "rifleman_kneeling": {
+   "id": "rifleman_kneeling",
+   "name": "Rifleman kneeling",
+   "category": "extra",
+   "image": "assets/units/extra/rifleman_kneeling.png",
+   "width": 94,
+   "height": 103,
+   "anchor": [
+    0.5,
+    0.971
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 3
+  },
+  "rifleman_5": {
+   "id": "rifleman_5",
+   "name": "Rifleman 5",
+   "category": "extra",
+   "image": "assets/units/extra/rifleman_5.png",
+   "width": 85,
+   "height": 119,
+   "anchor": [
+    0.5,
+    0.975
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 3
+  },
+  "prop_attack_plane": {
+   "id": "prop_attack_plane",
+   "name": "Prop attack plane",
+   "category": "extra",
+   "image": "assets/units/extra/prop_attack_plane.png",
+   "width": 179,
+   "height": 98,
+   "anchor": [
+    0.5,
+    0.969
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 1
+  },
+  "multirole_fighter": {
+   "id": "multirole_fighter",
+   "name": "Multirole fighter",
+   "category": "extra",
+   "image": "assets/units/extra/multirole_fighter.png",
+   "width": 182,
+   "height": 102,
+   "anchor": [
+    0.5,
+    0.971
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 1
+  },
+  "transport_aircraft": {
+   "id": "transport_aircraft",
+   "name": "Transport aircraft",
+   "category": "extra",
+   "image": "assets/units/extra/transport_aircraft.png",
+   "width": 177,
+   "height": 100,
+   "anchor": [
+    0.5,
+    0.97
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 1
+  },
+  "corvette": {
+   "id": "corvette",
+   "name": "Corvette",
+   "category": "extra",
+   "image": "assets/units/extra/corvette.png",
+   "width": 123,
+   "height": 105,
+   "anchor": [
+    0.5,
+    0.971
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 1
+  },
+  "wheeled_howitzer": {
+   "id": "wheeled_howitzer",
+   "name": "Wheeled howitzer",
+   "category": "extra",
+   "image": "assets/units/extra/wheeled_howitzer.png",
+   "width": 172,
+   "height": 115,
+   "anchor": [
+    0.5,
+    0.965
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 1
+  },
+  "rocket_launcher_truck": {
+   "id": "rocket_launcher_truck",
+   "name": "Rocket launcher truck",
+   "category": "extra",
+   "image": "assets/units/extra/rocket_launcher_truck.png",
+   "width": 209,
+   "height": 118,
+   "anchor": [
+    0.5,
+    0.975
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 1
+  },
+  "gravity_bomb": {
+   "id": "gravity_bomb",
+   "name": "Gravity bomb",
+   "category": "extra",
+   "image": "assets/units/extra/gravity_bomb.png",
+   "width": 142,
+   "height": 94,
+   "anchor": [
+    0.5,
+    0.968
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 1
+  },
+  "missile_truck": {
+   "id": "missile_truck",
+   "name": "Missile truck",
+   "category": "extra",
+   "image": "assets/units/extra/missile_truck.png",
+   "width": 190,
+   "height": 100,
+   "anchor": [
+    0.5,
+    0.97
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 1
+  },
+  "nuclear_symbol": {
+   "id": "nuclear_symbol",
+   "name": "Nuclear symbol",
+   "category": "extra",
+   "image": "assets/units/extra/nuclear_symbol.png",
+   "width": 69,
+   "height": 69,
+   "anchor": [
+    0.5,
+    0.957
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 1
+  },
+  "satellite": {
+   "id": "satellite",
+   "name": "Satellite",
+   "category": "extra",
+   "image": "assets/units/extra/satellite.png",
+   "width": 142,
+   "height": 94,
+   "anchor": [
+    0.5,
+    0.957
+   ],
+   "movement": null,
+   "domain": null,
+   "role": "Spare picture from the reference sheet",
+   "gameType": null,
+   "formation": 1
+  }
+ }
+}
