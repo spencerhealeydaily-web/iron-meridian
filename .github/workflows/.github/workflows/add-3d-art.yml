@@ -1,0 +1,51 @@
+name: Add 3D art
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/add-3d-art.yml']
+permissions:
+  contents: write
+jobs:
+  art:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and size the 3D unit pictures
+        shell: bash
+        run: |
+          dir=game/data/art/units
+          mkdir -p $dir
+          json=""
+          for pair in militia:world-war-ii-soldier infantry:world-war-ii-soldier sof:world-war-ii-soldier \
+            mech:armored-personnel-carrier armor:vintage-world-war-tank airdef:military-utility-truck \
+            fighter:vintage-propeller-fighter-plane bomber:military-cargo-plane \
+            drone:military-surveillance-drone swarm:military-surveillance-drone loiter:military-surveillance-drone \
+            navy:vintage-battleship carrier:world-war-ii-aircraft-carrier sub:black-military-submarine \
+            engineer:army-cargo-truck bridging:military-utility-truck crane:military-utility-truck \
+            ropeway:army-cargo-truck heli:attack-helicopter; do
+            unit=${pair%%:*}; model=${pair#*:}
+            if ! curl -fsSL "https://mint.gg/free-3d-models/png/$model.png" -o /tmp/src.png; then
+              echo "::warning::No picture for $unit ($model)"; continue
+            fi
+            convert /tmp/src.png -trim +repage /tmp/cut.png
+            case $unit in
+              militia|infantry|sof)
+                convert -size 512x320 xc:none -gravity center \
+                  \( /tmp/cut.png -resize x240 \) -geometry -120+15 -composite \
+                  \( /tmp/cut.png -resize x240 \) -geometry +120+15 -composite \
+                  \( /tmp/cut.png -resize x300 \) -geometry +0+5 -composite $dir/fig_$unit.png ;;
+              *)
+                convert /tmp/cut.png -resize 500x310 -background none -gravity center -extent 512x320 $dir/fig_$unit.png ;;
+            esac
+            cp $dir/fig_$unit.png $dir/card_$unit.png
+            json="$json\"$unit\":1,"
+          done
+          test -n "$json"
+          echo "{${json%,}}" > $dir/manifest.json
+      - name: Save the pictures
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add game/data/art/units
+          git commit -m "Add 3D unit art"
+          git push

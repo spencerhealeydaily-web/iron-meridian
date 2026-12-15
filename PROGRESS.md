@@ -2028,3 +2028,34 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - v0.87: **Call of War–style building.** Province panel leads with Under way (construction and production now run side by side: one building and one unit at a time, each line in order), with real time left, Rush and Cancel (full refund before work starts, half after); Construction cards per building (icon, level, pips, effect, cost chips with icons, real build time). Buildings appear on the map as icons above each province's units when zoomed in, with a progress ring while building. **Works** (roads, bridges, railways, tunnels) no longer need Engineers (they speed work up to 2.5x), are much faster (road 6, bridge 2, rail 8, tunnel 20 game days), pause during fighting, and are shown as cards per neighbour. **Home page** (Menu → Home): dotted turning globe under a starfield, real ET clock, drifting headlines, your worlds (continue, delete, new); session worlds pause while it's open. New UI test cow_build.
 - v0.88: **Painted art, Call of War style** (art.js, no files): every building in three levels (factory with smoking chimneys, hospital, bunkers, lab with dish, airfield, harbour with cranes, silo, wind and solar; road, tunnel, bridge, railway) and a portrait for every unit. Used on construction cards, the Under way list, works cards, recruit buttons, the unit guide and army rosters, and on the map: each province's buildings stand above its unit stack when zoomed in (yours from mid zoom, others' closer in), with level badges and a progress bar while building. **Province panel:** quick-jump tabs (Under way, Build, Recruit, Roads & bridges, Province), what the province makes each game day with resource icons, morale bar. **Unit guide** cards show cost and real build time. **Map:** shell bursts around battles; the real time left on each of your armies' routes at its destination.
 - v0.89 (in progress): Call of War look. Campaign map palette (parchment land, muted forests, grey-blue sea, inked province lines); city rings with yield and size chips; armies drawn as figures (soldiers, tanks, planes, ships) on a side-coloured disc with a cream strength badge, unit emblem and health bar (Menu → Unit markers: Figures / Plates / NATO); unit emblems from game-icons.net (CC BY 3.0); city sprites composed from Kenney isometric building tiles (CC0); shaded unit art.
+
+
+## 2026-12-12: Campaign-map visual polish
+- Continued the v0.89 Call of War-inspired map pass. City rings now communicate territorial ownership at a glance: each city uses its province owner's colour, while active capitals use the campaign-map brass accent. The ring keeps a subtle cream inner edge so it remains legible over the relief and city art.
+- Existing figures/plates/NATO unit-marker options, unit-type art, city sprites, resource/size chips, parchment terrain palette, and inked borders were retained.
+- Validation: source change reviewed, but simulation/UI tests and browser screenshots could not be run in this environment because the GitHub host could not be reached from the local test container. Artifact publishing is pending because no artifact publisher is available in this session.
+
+## 2026-12-12: v0.90 campaign presentation pass
+- Updated the global visual language in `game/index.html`: dark olive command-room chrome, brass dividers and highlights, deeper ocean backdrop, dimensional buttons, stronger panel hierarchy, and coordinated home screen, unit bar, tabs, and mobile styling.
+- Polished city ownership rings in `game/js/map.js`: layered outlines, improved contrast and shadow, and a dashed brass outer halo for capitals.
+- Polished troop figures in `game/js/map.js`: stronger shadowed unit bases, double-rim faction discs, clearer selected-state gold, and framed strength/identity plates.
+- Preserved the existing illustrated infantry, armor, artillery, aircraft and naval silhouettes, city sprites, map relief, ownership colours, fog of war, and gameplay interactions.
+- Validation: source files and insertion points were reviewed, but browser visual regression, gameplay tests, and live Cloudflare deployment were not available to verify in this session.
+
+
+## 2026-12-12: v0.91 campaign-map realism pass
+
+- Strengthened city markers toward the supplied reference: a heavier dark perimeter, larger territory halo, faction-colour ring, inset cream highlight, and clearer brass capital halo.
+- Enlarged the illustrated battlefield miniatures and refined their ground bases and cast shadows so troops and vehicles read more like physical pieces on the terrain.
+- Preserved existing unit artwork, city sprites, selection, ownership, health and strength indicators, fog of war, movement and combat mechanics.
+- Used the user-provided Call of War screenshot as visual direction; no proprietary screenshot assets were copied.
+- Browser visual regression and live Cloudflare deployment have not been verified.
+
+
+## 2026-12-12: Map art refinement
+
+- Reworked city perimeters to use a single fine ownership outline with a restrained translucent wash; removed the heavy stacked black/cream rings and oversized faction-colour fill that made cities read like target markers.
+- Reworked illustrated army markers to sit directly on the terrain with a small ground shadow. Removed the large faction-coloured oval bases and simplified the strength label to a compact dark field tag with a narrow owner-colour tab.
+- Kept the existing city artwork, illustrated unit artwork, ownership data, selection, health/supply indicators, fog of war, and movement behaviour. No external art pack was added; the existing in-repository artwork remains in use.
+- Scope intentionally limited to map city/unit rendering; the wider interface styling was not changed in this pass.
+- Browser screenshot/regression testing and live Cloudflare deployment were not verified.
