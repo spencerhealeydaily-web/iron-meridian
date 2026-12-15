@@ -50,6 +50,8 @@ export class UnitBar {
   activity(a) {
     const G = this.G; const ui = this.ui;
     if (G.btl?.has(a.loc)) return { cls: 'fight', k: 'In battle', d: `Fighting in ${pn(G, a.loc)}` };
+    const f=G.S.fronts?.[a.loc];
+    if(f && armyDomain(a)==='land') return {cls:'fight',k:f.status,d:Math.floor(G.S.prov.occ[a.loc]*100)+'% · '+pn(G,a.loc)};
     if (a.path.length) { const dest = a.path[a.path.length - 1]; const hrs = pathDays(G, a, a.path) * 24; return { cls: 'move', k: `Moving to ${pn(G, dest)}`, d: `Arrives in ${ui.realDur(hrs)}`, dest }; }
     if (a.mis && isAir(a)) return { cls: 'move', k: 'On mission', d: `Over ${pn(G, a.mis.p)}` };
     return { cls: 'hold', k: 'Holding', d: `In ${pn(G, a.loc)}` };
