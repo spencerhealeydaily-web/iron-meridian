@@ -51,3 +51,13 @@ Run `npm test`, `node tests/sim.test.mjs 30 HTI`, and `bash tests/ui/run_all.sh`
 | Army inspection | Simulated incursion |
 | --- | --- |
 | ![Selected army](inspect.jpg) | ![Occupation](incursion.jpg) |
+
+## Regional architecture
+
+Each panel shows a representative country for one family. The six sprites are the village, hall, civic landmark, farm, workshop and station.
+
+![Regional architecture examples](architecture.jpg)
+
+## Touch controls
+
+![Army inspection in a 390px mobile viewport](phone.png)
