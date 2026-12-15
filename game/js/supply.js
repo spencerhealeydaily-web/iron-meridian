@@ -87,10 +87,11 @@ export function dailySupply(G, allied, hasPort) {
     if (!a.u.length || !a.u.some(u => UNITS[u.t].cls === 'soft' || UNITS[u.t].cls === 'hard')) { a.sup = 1; continue; }
     const owner = S.prov.o[a.loc], core = W.cidx[W.provinces[a.loc].c]; const fr = o => o === a.o || allied(G, a.o, o); const home = fr(owner) && fr(core); // conquered ground needs supplying
     const prev = a.sup ?? 1;
-    if (home) { a.sup = 1; a.supHow = null; a.supKm = 0; }
+    if (home) { a.sup = S.fronts?.[a.loc]?.output ?? 1; a.supHow = null; a.supKm = 0; }
     else {
       const m = supplyMapCached(G, a.o);
-      a.sup = +m.lvl[a.loc].toFixed(2); a.supKm = Number.isFinite(m.cost[a.loc]) ? Math.round(m.cost[a.loc]) : null; a.supHow = m.how[a.loc];
+      const bonus = S.fronts?.[a.loc]?.sites.reduce((n,s)=>n+(s.owner===a.o?s.supply:0),0) || 0;
+      a.sup = Math.min(1,+m.lvl[a.loc].toFixed(2) + bonus); a.supKm = Number.isFinite(m.cost[a.loc]) ? Math.round(m.cost[a.loc]) : null; a.supHow = m.how[a.loc];
       // carrying it costs: oil for the trucks and the vehicles, money for everything
       const n = S.nations[a.o]; const far = 1 + (a.supKm ?? m.range) / m.range; const veh = a.u.filter(u => UNITS[u.t].cls === 'hard').length;
       const c = costs[a.o] ||= { oil: 0, money: 0 }; c.oil += (0.04 * veh + 0.01 * a.u.length) * far; c.money += 0.003 * a.u.length * far;

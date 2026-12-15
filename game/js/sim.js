@@ -1,3 +1,4 @@
+import { operates, initFronts, clearFront, reconcile, tickFronts } from './territory.js';
 // Pure simulation: hourly ticks, daily economy, player/AI actions. No DOM.
 import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL, techFx, PACE, AMMO, FUEL } from './data.js';
 import { rng, getB, setB, addLog, addNews, newArmy, fmtDate, migrateState, setStart } from './state.js';
@@ -70,7 +71,7 @@ export function makeG(W, S) {
   const G = { W, S, rnd: rng(S), warSet: new Set(), listeners: [], btl: new Set(), btlT: new Map() };
   if (!S.op0) S.op0 = S.op.slice();
   { const K = BLD_ORDER.length, P = W.P, k0 = S.prov.b.length / P; if (k0 !== K && Number.isInteger(k0)) { const b = new Array(P * K).fill(0); for (let p = 0; p < P; p++) for (let j = 0; j < Math.min(k0, K); j++) b[p * K + j] = S.prov.b[p * k0 + j]; S.prov.b = b; } } // saves from before new building kinds
-  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.ultimatum = (i, amt) => issueUltimatum(G, i, amt, secCtx(G)); G.startProtest = (x, riot) => startProtest(G, x, riot); G.atWar = (x, y) => atWar(G, x, y); G.unRegime = i => unSanctionLoss(G, i) > 0; G.hasT = (o, t) => hasT(S.nations[o], t); setNavalEmitter(emit); setAirEmitter(emit); setMissileEmitter(emit); initBlocs(G); initLeaders(G); initGov(G, isDemocracy); G.op = (a, b) => op(G, a, b); G.addOp = (a, b, d) => addOp(G, a, b, d); G.declareWar = (a, b, r) => declareWar(G, a, b, r); G.makePeace = (a, b) => makePeace(G, a, b); G.sanction = (a, b) => sanction(G, a, b); G.cancelTreaty = (a, b, t) => cancelTreaty(G, a, b, t); G.coup = i => coup(G, i); G.revolution = i => revolution(G, i); G.neighbors = i => neighborsOf(G, i); G.enemies = i => enemiesOf(G, i); G.protest = (i, riot) => startProtest(G, i, riot); initCrime(G); if (initMigration(G) || !S.migr.flows || !Object.keys(S.migr.flows).length) migrationWeekly(G, { neighbors: i => neighborsOf(G, i) }, true); initSociety(G); initMedia(G); initTerror(G); initLiving(G); initFrontier(G); initCosmos(G); initDoctrine(G); initNPT(G); setSpyEmitter(emit); setCyberEmitter(emit); setPoliticsEmitter(emit); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0; setEmitter(emit); setWorksEmitter(emit);
+  refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.ultimatum = (i, amt) => issueUltimatum(G, i, amt, secCtx(G)); G.startProtest = (x, riot) => startProtest(G, x, riot); G.atWar = (x, y) => atWar(G, x, y); G.unRegime = i => unSanctionLoss(G, i) > 0; G.hasT = (o, t) => hasT(S.nations[o], t); setNavalEmitter(emit); setAirEmitter(emit); setMissileEmitter(emit); initBlocs(G); initLeaders(G); initGov(G, isDemocracy); G.op = (a, b) => op(G, a, b); G.addOp = (a, b, d) => addOp(G, a, b, d); G.declareWar = (a, b, r) => declareWar(G, a, b, r); G.makePeace = (a, b) => makePeace(G, a, b); G.sanction = (a, b) => sanction(G, a, b); G.cancelTreaty = (a, b, t) => cancelTreaty(G, a, b, t); G.coup = i => coup(G, i); G.revolution = i => revolution(G, i); G.neighbors = i => neighborsOf(G, i); G.enemies = i => enemiesOf(G, i); G.protest = (i, riot) => startProtest(G, i, riot); initCrime(G); if (initMigration(G) || !S.migr.flows || !Object.keys(S.migr.flows).length) migrationWeekly(G, { neighbors: i => neighborsOf(G, i) }, true); initSociety(G); initMedia(G); initTerror(G); initLiving(G); initFrontier(G); initCosmos(G); initDoctrine(G); initNPT(G); setSpyEmitter(emit); setCyberEmitter(emit); setPoliticsEmitter(emit); initFronts(G); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0 && operates(S,p,'port'); setEmitter(emit); setWorksEmitter(emit);
   return G;
 }
 export const secCtx = G => ({ op: (a, b) => op(G, a, b), addOp: (a, b, d) => addOp(G, a, b, d), gift: (a, b, x) => gift(G, a, b, x), declareWar: (a, b, why) => declareWar(G, a, b, why), strength: i => nationStrength(G, i), atWar: (a, b) => atWar(G, a, b), emit: ev => emit(G, ev) });
@@ -164,7 +165,7 @@ export function findPath(G, a, dest, opts = {}) {
       const spd = e.sea && dom === 'land' ? 380 * PACE : baseSpd * tm; // the marching speed (techs, roads, supply), so the route chosen is the quickest shown
       let nd = d + e.km / spd;
       if (dom === 'land' && e.sea && u < W.P && e.to >= W.P) nd += 0.6; // embarking takes time: go round by land unless the sea really is quicker
-      if (dom === 'land' && S.prov.o[e.to] !== a.o && atWar(G, a.o, S.prov.o[e.to])) nd += 0.25 / PACE; // capture delay
+      if (dom === 'land' && S.prov.o[e.to] !== a.o && atWar(G, a.o, S.prov.o[e.to])) nd += 0.6 / PACE; // capture delay
       if (nd < dist[e.to]) { dist[e.to] = nd; prev[e.to] = u; heap.push(nd, e.to); }
     }
   }
@@ -186,7 +187,7 @@ export function moveArmy(G, army, dest, opts = {}) {
   if (!path && opts.noSea && opts.seaFallback) path = findPath(G, army, dest);
   if (!path && opts.quiet) return { ok: false, msg: 'No route' }; // the AI doesn't need the reason
   if (!path) { const tb = routeBlock(G, army, dest); return tb ? { ok: false, terrain: tb, msg: tb.msg } : { ok: false, msg: 'No route — you need war, an alliance or military access to enter that territory.' }; }
-  army.path = path; army.prog = 0; return { ok: true, msg: `${path.length} provinces` };
+  army.priority=null; army.path = path; army.prog = 0; return { ok: true, msg: `${path.length} provinces` };
 }
 // queue a waypoint: route onward from the end of the current path
 export function extendMove(G, army, dest) {
@@ -203,7 +204,7 @@ export function pathDays(G, a, path) {
     const e = W.edges[loc].find(x => x.to === to); if (!e) return Infinity;
     const tm = dom === 'land' ? moveMul(e, armyMobility(a), S.nations[a.o], a) || 0.01 : 1;
     d += Math.max(0, e.km - (first ? a.prog || 0 : 0)) / (armySpeed(G, a, e.sea, loc) * tm); first = false;
-    if (dom === 'land' && S.prov.o[to] !== a.o && atWar(G, a.o, S.prov.o[to])) d += 0.25;
+    if (dom === 'land' && S.prov.o[to] !== a.o && atWar(G, a.o, S.prov.o[to])) d += 0.6;
     loc = to;
   }
   return d;
@@ -363,7 +364,7 @@ export function makePeace(G, a, b) {
   S.wars = S.wars.filter(w => !((w[0] === a && w[1] === b) || (w[0] === b && w[1] === a))); refreshWars(G);
   if (S.wars.length !== before && (a === S.player || b === S.player)) { S.tally ||= {}; S.tally.peace = (S.tally.peace || 0) + 1; }
   if (S.wars.length !== before) { onDecision(G, a, 'peace'); onDecision(G, b, 'peace'); }
-  if (S.wars.length !== before) { addOp(G, a, b, 15); addOp(G, b, a, 15); addLog(S, 'peace', `${nm(G, a)} and ${nm(G, b)} signed a peace agreement.`, { a, b }); addNews(S, { kind: 'peace', a, b, head: `Peace between ${nm(G, a)} and ${nm(G, b)}`, text: `${nm(G, a)} and ${nm(G, b)} signed a peace agreement.` }); expel(G, a, b); expel(G, b, a); }
+  if (S.wars.length !== before) { addOp(G, a, b, 15); addOp(G, b, a, 15); addLog(S, 'peace', `${nm(G, a)} and ${nm(G, b)} signed a peace agreement.`, { a, b }); addNews(S, { kind: 'peace', a, b, head: `Peace between ${nm(G, a)} and ${nm(G, b)}`, text: `${nm(G, a)} and ${nm(G, b)} signed a peace agreement.` }); reconcile(G); expel(G, a, b); expel(G, b, a); }
 }
 // armies standing in territory they may no longer enter go home
 function expel(G, a, b) { for (const ar of G.S.armies) if (ar.o === a && G.S.prov.o[ar.loc] === b) { const home = G.S.nations[a].cap; ar.path = []; if (!moveArmy(G, ar, home).ok) { ar.loc = home; ar.path = []; } } }
@@ -554,7 +555,7 @@ function combat(G) {
         let d = fire[c] / cnt[c] * UNITS[u.t].def * navalTaken(u, ships) * lvlDef(u);
         const owner = S.prov.o[loc];
         if (atSea) { if (armyDomain(B) === 'land') d *= 1.5; } // a troopship going down takes everyone with it
-        else if (B.o === owner || allied(G, B.o, owner)) d /= (1.1 + 0.15 * getB(S, loc, 'fort')) * (W.provinces[loc].c === W.codes[B.o] ? 1.15 : 1); // defending your own homeland (balance pass)
+        else if (B.o === owner || allied(G, B.o, owner)) d /= (1.1 + 0.15 * (operates(S,loc,'fort') ? getB(S, loc, 'fort') : 0)) * (W.provinces[loc].c === W.codes[B.o] ? 1.15 : 1); // defending your own homeland (balance pass)
         if (UNITS[u.t].cls === 'air' && hasT(S.nations[B.o], 'jet2')) d *= 0.8;
         if (assaulting(G, B) && UNITS[u.t].cls !== 'air') d *= 1.5;
         d /= cmdGuard(G, B, loc); // reserves committed, and the general's experience
@@ -617,31 +618,14 @@ function trackBattles(G, byLoc, newBtl, dealt, dmg) {
   }
 }
 
-function occupation(G) {
-  const { S, W } = G; const present = new Map();
-  for (const a of S.armies) if (armyDomain(a) === 'land' && a.loc < W.P) { let l = present.get(a.loc); if (!l) present.set(a.loc, l = []); l.push(a); }
-  const touched = new Set();
-  for (const [p, list] of present) {
-    const owner = S.prov.o[p];
-    const hostile = list.filter(a => a.o !== owner && atWar(G, a.o, owner));
-    if (!hostile.length) continue;
-    const defenders = list.filter(a => a.o === owner || (atWar(G, a.o, hostile[0].o) && !atWar(G, a.o, owner)));
-    if (defenders.length) continue;
-    touched.add(p);
-    const occ = hostile[0].o; S.prov.occBy[p] = occ;
-    const rate = PACE / (6 + 4 * getB(S, p, 'fort') + Math.min(12, S.prov.pop[p] / 2e6));
-    S.prov.occ[p] += rate;
-    if (S.prov.occ[p] >= 1) transfer(G, p, occ);
-  }
-  for (let p = 0; p < W.P; p++) if (S.prov.occ[p] > 0 && !touched.has(p)) { S.prov.occ[p] = Math.max(0, S.prov.occ[p] - 0.05); if (!S.prov.occ[p]) S.prov.occBy[p] = -1; }
-}
+function occupation(G) { tickFronts(G, armyDomain, transfer); }
 
 export function transfer(G, p, to) {
   const { S, W } = G; const from = S.prov.o[p];
   // liberation: if the core owner is fighting the occupier, return it to them
   const core = G.W.cidx[W.provinces[p].c];
   if (core !== to && S.nations[core].alive && from !== core && (allied(G, to, core)) && atWar(G, core, from)) to = core;
-  noteTransfer(S, p, from, to); S.prov.o[p] = to; S.prov.occ[p] = 0; S.prov.occBy[p] = -1; S.prov.q[p] = [];
+  clearFront(S,p); noteTransfer(S, p, from, to); S.prov.o[p] = to; S.prov.occ[p] = 0; S.prov.occBy[p] = -1; S.prov.q[p] = [];
   S.prov.gdp[p] *= 0.95;
   const fn = S.nations[from];
   if (from === S.player || to === S.player) addLog(S, from === S.player ? 'loss' : 'capture', `${nm(G, to)} captured ${pn(G, p)} from ${nm(G, from)}.`, { p, a: to, b: from });
@@ -665,7 +649,7 @@ function eliminate(G, i, by) {
 // what one province makes in a day before national policies (the province panel shows it)
 export function provOutput(G, p) {
   const { S, W } = G; const o = S.prov.o[p]; const n = S.nations[o]; if (!n) return {}; const code = W.codes[o]; const core = W.provinces[p].c === code;
-  const f = (core ? 1 : 0.35) * (1 - S.prov.fall[p] * 0.009) * moraleFactor(moraleOf(G, p)) * protestFactor(S, p) * (n.fair || 1); // province morale (empire.js), not national stability
+  const f = (core ? 1 : 0.35) * (1 - S.prov.fall[p] * 0.009) * moraleFactor(moraleOf(G, p)) * (S.fronts?.[p]?.output ?? 1) * protestFactor(S, p) * (n.fair || 1); // province morale (empire.js), not national stability
   const ind = getB(S, p, 'industry'); const gdp = S.prov.gdp[p]; const sg = Math.sqrt(Math.max(0, gdp)) * (f / (n.fair || 1));
   return { money: gdp / 1000 * 0.3 / 365 * (1 + 0.25 * ind) * f, manpower: S.prov.pop[p] * 4.5e-5 / 1000 * f, steel: 0.004 * sg * (STEEL[code] || 1) * (1 + 0.5 * ind) * (n.fair || 1), oil: 0.004 * sg * (OIL[code] || 0.4) * (n.fair || 1), uranium: URANIUM[code] ? 0.0015 * sg * URANIUM[code] : 0 };
 }
@@ -699,7 +683,7 @@ function daily(G) {
     const code = W.codes[o]; const core = W.provinces[p].c === code;
     const occF = core ? 1 : 0.35; const fallF = 1 - S.prov.fall[p] * 0.009; const stabF = moraleFactor(moraleOf(G, p)); // province morale (empire.js)
     const ind = getB(S, p, 'industry'); const gdp = S.prov.gdp[p];
-    const f = occF * fallF * stabF * protestFactor(S, p); // protests and riots cut output
+    const f = occF * fallF * stabF * (S.fronts?.[p]?.output ?? 1) * protestFactor(S, p); // protests and riots cut output
     A.money += gdp / 1000 * 0.3 / 365 * (1 + 0.25 * ind) * f;
     const sg = Math.sqrt(Math.max(0, gdp)) * f;
     A.steel += 0.004 * sg * (STEEL[code] || 1) * (1 + 0.5 * ind);
@@ -719,7 +703,7 @@ function daily(G) {
     for (const u of a.u) { const m = maxHP(n, u.t); const hard = UNITS[u.t].cls === 'hard' && w.hot ? 1.3 : 1; u.hp = Math.max(m * 0.2, u.hp - m * w.total * hard * a._wear); } // frostbite, heatstroke, equipment wear; never below 20%
   }
   // supply lines: who is supplied, at what cost, and the hunger of those who are not
-  tickDepots(G); dailySupply(G, allied, (S2, p) => getB(S2, p, 'port') > 0);
+  tickDepots(G); dailySupply(G, allied, (S2, p) => getB(S2, p, 'port') > 0 && operates(S2,p,'port'));
   updateBlockades(G);
   if (S.t % (24 * 7) === 0) { weeklyDiplomacy(G); weeklyPolitics(G); weeklyHomeFront(G); weeklyAlarms(G, nukeCtx(G)); weeklyNonProlif(G, nukeCtx(G)); weeklyTechTrade(G); weeklyEvents(G, { emit: ev => emit(G, ev), neighbors: i => neighborsOf(G, i), revolution: i => revolution(G, i) }); recordStats(G); warAid(G); } // blocs, demands, cables, elections: world news
   if (S.t % (24 * 7) === 0) { weeklyGov(G, govCtx(G)); weeklyCrime(G); weeklySociety(G, { ...govCtx(G), media: i => mediaDrift(G, i), protest: (i, riot) => startProtest(G, i, riot) }); weeklyMedia(G); weeklyIncidents(G); weeklyIntervene(G); weeklyTerror(G); weeklyLiving(G, { protest: (i, riot) => startProtest(G, i, riot) }); weeklyStrategy(G); weeklyFrontier(G); weeklyEnd(G); for (let i = 0; i < W.N; i++) if (i !== S.player && S.nations[i].alive) { aiFrontier(G, i); aiCosmos(G, i); aiFront(G, i); aiStar(G, i); aiEnd(G, i); aiStarWar(G, i); } } // power blocs, agencies and ministers; crime and the drug trade
