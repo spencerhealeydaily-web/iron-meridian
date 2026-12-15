@@ -6,7 +6,8 @@ import { getB } from './state.js';
 import { BICON } from './icons.js';
 import { buildingArtSVG, unitArtSVG, unitImgSrc, buildingImgSrc, unitSprite } from './art.js';
 import { embPath } from './emblems.js';
-import { BLD_ORDER, OIL, STEEL, URANIUM } from './data.js';
+import { drawSites, sitePoint, siteAt, localRoute } from './battlefield.js';
+import { OIL, STEEL, URANIUM } from './data.js';
 import { drawSymbol, drawToken, unitStyle, stackType, echelon } from './symbols.js';
 import { badge } from './forces.js';
 import { supplyMapCached } from './supply.js';
@@ -171,16 +172,18 @@ export class MapView {
   minK() { return Math.min(this.vw / this.G.W.w, this.vh / this.G.W.h) * 0.6; } // zoomed out, the wrapped flat map shows more than one world across
   // offsets of the world's copies (one world-width apart) that overlap a strip of the screen [0, width]
   wrapOffs(x, width) { const mw = this.G.W.w * this.cam.k; const out = []; let o = -Math.ceil((x + mw) / mw) * mw; for (let n = 0; n < 8 && x + o < width; n++, o += mw) if (x + o + mw > 0) out.push(o); return out.length ? out : [0]; }
-  clampCam() { const W = this.G.W, c = this.cam; if (this.globeMain) { c.k = Math.max(this.vh * 0.33 / GK, Math.min(40, c.k)); c.x = this.vw / 2; c.y = this.vh / 2; return; } c.k = Math.max(this.minK(), Math.min(40, c.k)); const mw = W.w * c.k, mh = W.h * c.k; c.x = ((c.x % mw) + mw) % mw - mw; if (c.x + mw < this.vw * 0.5) c.x += mw; c.y = Math.min(this.vh * 0.6, Math.max(this.vh * 0.4 - mh, c.y)); }
+  clampCam() { const W = this.G.W, c = this.cam; if (this.globeMain) { c.k = Math.max(this.vh * 0.33 / GK, Math.min(160, c.k)); c.x = this.vw / 2; c.y = this.vh / 2; return; } c.k = Math.max(this.minK(), Math.min(160, c.k)); const mw = W.w * c.k, mh = W.h * c.k; c.x = ((c.x % mw) + mw) % mw - mw; if (c.x + mw < this.vw * 0.5) c.x += mw; c.y = Math.min(this.vh * 0.6, Math.max(this.vh * 0.4 - mh, c.y)); }
   toWorld(sx, sy) { if (this.globeMain) { const ll = gInvert(this.gview(), sx, sy); return ll ? llToEarth(ll[0], ll[1]) : [NaN, NaN]; } return [(sx - this.cam.x) / this.cam.k, (sy - this.cam.y) / this.cam.k]; }
   toScreen(x, y) { if (this.globeMain) { const [lon, lat] = earthToLL(x, y); const [sx, sy, z] = gProject(this.gview(), lon, lat); return z > 0.03 ? [sx, sy] : [-1e5, -1e5]; } return [x * this.cam.k + this.cam.x, y * this.cam.k + this.cam.y]; }
   focus(p, k) { const pr = this.G.W.provinces[p]; const c = this.cam; if (this.globeMain) { const [lon, lat] = earthToLL(pr.x, pr.y); this.gv.lon0 = lon; this.gv.lat0 = Math.max(-80, Math.min(80, lat)); c.k = Math.max(c.k, k || 3); c.x = this.vw / 2; c.y = this.vh / 2; this.clampCam(); this.camMoved(); return; } c.k = Math.max(c.k, k || 3); c.x = this.vw / 2 - pr.x * c.k; c.y = this.vh / 2 - pr.y * c.k; this.clampCam(); this.camMoved(); }
   zoomAt(sx, sy, f) { const c = this.cam; if (this.globeMain) { const ll = gInvert(this.gview(), sx, sy); c.k *= f; this.clampCam(); if (ll) this.grab(ll, sx, sy); this.camMoved(); return; } const [wx, wy] = this.toWorld(sx, sy); c.k *= f; this.clampCam(); c.x = sx - wx * c.k; c.y = sy - wy * c.k; this.clampCam(); this.camMoved(); }
 
   pick(sx, sy) {
-    if(this.targetSites) for(const r of this.siteHits||[]) if(Math.hypot(sx-r.x,sy-r.y)<16) return {prov:r.p,site:r.i};
+    const site=siteAt(this,sx,sy);
+    if(site && this.targetSites) return site;
     for (const r of this.battleRects) if (Math.hypot(sx - r.x, sy - r.y) <= r.r) return { battle: r.p, prov: r.p };
     for (const r of this.armyRects) if (sx >= r.x && sx <= r.x + r.w && sy >= r.y && sy <= r.y + r.h) return { army: r.a };
+    if(site) return site;
     for (const r of this.ghostRects || []) if (sx >= r.x && sx <= r.x + r.w && sy >= r.y && sy <= r.y + r.h) return { ghost: r.g, prov: r.g.loc };
     let [x, y] = this.toWorld(sx, sy); x = ((x % this.G.W.w) + this.G.W.w) % this.G.W.w; const ctx = this.ctx; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     let hit = -1;
@@ -225,8 +228,8 @@ export class MapView {
     cv.addEventListener('pointermove', e => { 
       if (!pts.has(e.pointerId)) { // the mouse moving with no button held: preview only while choosing an explicit order
         if (touchy(e)) return; const now = performance.now(); if (now - hoverT < 40) return; hoverT = now; const h = this.pick(e.offsetX, e.offsetY); this.hover = h.prov ?? -1;
-        const list = this.hoverOrder(h); if (list && list.length) { this.setPreview(list, h.army ? h.army.loc : h.prov, e.shiftKey); this.hoverPreview = !!this.preview; } else if (this.hoverPreview) { this.preview = null; this.hoverPreview = false; }
-        cv.style.cursor=this.preview?(this.preview.attack?'crosshair':'pointer'):h.army?'pointer':'';
+        const list = this.hoverOrder(h); if (list && list.length) { this.setPreview(list, h.army ? h.army.loc : h.prov, e.shiftKey,h.site); this.hoverPreview = !!this.preview; } else if (this.hoverPreview) { this.preview = null; this.hoverPreview = false; }
+        cv.style.cursor=this.preview?(this.preview.attack?'crosshair':'pointer'):(h.army || h.site!=null)?'pointer':'';
         return; } pts.set(e.pointerId, [e.offsetX, e.offsetY]);
       if (pinch && pts.size === 2) { // pinch zooms and pans together: the world point under the fingers stays under them
         const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; const c = this.cam;
@@ -235,7 +238,7 @@ export class MapView {
       if (drag) {
         const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.abs(dx) + Math.abs(dy) > (drag.touch ? 10 : 5)) { moved = true; cancelPress(); }
         if (moved && drag.box) { const L = this.lasso || (this.lasso = [[drag.x, drag.y]]); const q = L[L.length - 1]; if (Math.hypot(e.offsetX - q[0], e.offsetY - q[1]) > 3) L.push([e.offsetX, e.offsetY]); this.box = { x0: drag.x, y0: drag.y, x1: e.offsetX, y1: e.offsetY }; return; }
-        if (moved && drag.army) { this.dragArmy = drag.army; const h = this.pick(e.offsetX, e.offsetY); this.setPreview(this.selArmies.has(drag.army) ? [...this.selArmies] : [drag.army], h.army ? h.army.loc : h.prov, e.shiftKey); return; }
+        if (moved && drag.army) { this.dragArmy = drag.army; const h = this.pick(e.offsetX, e.offsetY); this.setPreview(this.selArmies.has(drag.army) ? [...this.selArmies] : [drag.army], h.army ? h.army.loc : h.prov, e.shiftKey,h.site); return; }
         if (moved && this.globeMain) { this.spinning=true; if (drag.ll) this.grab(drag.ll, e.offsetX, e.offsetY); else { this.gv.lon0 = drag.lon0; this.gv.lat0 = drag.lat0; this.spin(dx, dy); } this.camMoved(); trail.push([performance.now(), e.offsetX, e.offsetY]); if (trail.length > 6) trail.shift(); }
         else if (moved) { this.cam.x = drag.cx + dx; this.cam.y = drag.cy + dy; this.clampCam(); this.camMoved(); trail.push([performance.now(), e.offsetX, e.offsetY]); if (trail.length > 6) trail.shift(); }
       }
@@ -248,7 +251,7 @@ export class MapView {
       if (pts.size < 2) pinch = null;
       if (drag?.used) { /* long-press handled it */ }
       else if (drag && moved && drag.box && pts.size === 0) { const L = this.lasso; this.lasso = null; this.box = null; if (L) this.onBoxSelect(this.armiesInLasso(L), e); }
-      else if (drag && moved && drag.army && pts.size === 0) { const pv = this.preview; this.dragArmy = null; this.preview = null; if (pv && pv.items.some(it => it.a === drag.army) && (pv.dest !== drag.army.loc || pv.add)) this.onDragMove(drag.army, pv.dest, pv.add); }
+      else if (drag && moved && drag.army && pts.size === 0) { const pv = this.preview; this.dragArmy = null; this.preview = null; const target=siteAt(this,e.offsetX,e.offsetY); if(target) this.onDragMove(drag.army,target.prov,e.shiftKey,target.site); else if (pv && pv.items.some(it => it.a === drag.army) && (pv.dest !== drag.army.loc || pv.add)) this.onDragMove(drag.army, pv.dest, pv.add); }
       else if (drag && moved && pts.size === 0 && (drag.touch || this.globeMain)) { // flick: keep gliding (the globe keeps turning)
         const now = performance.now(); const t0 = trail.find(t => now - t[0] < 120); const t1 = trail[trail.length - 1];
         if (t0 && t1 && t1[0] > t0[0] && now - t1[0] < 60) { const vx = (t1[1] - t0[1]) / (t1[0] - t0[0]), vy = (t1[2] - t0[2]) / (t1[0] - t0[0]); if (Math.hypot(vx, vy) > 0.3) this.fling = { vx, vy, t: now }; }
@@ -338,7 +341,7 @@ export class MapView {
     for (const a of S.armies) { if (!a.mis) continue; const mine = a.o === S.player; if (!mine && S.prov.o[a.mis.p] !== S.player && !this.isSel(a)) continue; const b = W.provinces[a.loc], t = W.provinces[a.mis.p]; ctx.beginPath(); this.gLine(ctx, [[b.x, b.y], [(b.x * 2 + t.x) / 3, (b.y * 2 + t.y) / 3], [(b.x + t.x * 2) / 3, (b.y + t.y * 2) / 3], [t.x, t.y]]); ctx.strokeStyle = mine ? 'rgba(255,190,90,.7)' : 'rgba(255,90,80,.7)'; ctx.lineWidth = 1.4; ctx.setLineDash([2, 4]); ctx.stroke(); ctx.setLineDash([]); }
     // everything else is drawn in screen space and lands on the globe through toScreen
     this.armyRects = []; this.battleRects = []; this.ghostRects = []; this._wrapI = 0;
-    this.drawLabels(ctx); this.drawSnow(ctx); this.drawWorks(ctx, now); this.drawBuildings(ctx, now); this.drawSites(ctx); this.drawBlown(ctx); this.drawOps(ctx, now); this.drawFront(ctx, now); this.drawArmies(ctx); this.drawEtas(ctx); this.drawBattles(ctx, now); this.drawFloats(ctx, now); this.drawPreview(ctx);
+    this.drawLabels(ctx); this.drawSnow(ctx); this.drawWorks(ctx, now); drawSites(this,ctx); this.drawBlown(ctx); this.drawOps(ctx, now); this.drawFront(ctx, now); this.drawArmies(ctx); this.drawEtas(ctx); this.drawBattles(ctx, now); this.drawFloats(ctx, now); this.drawPreview(ctx);
     if (this.mode === 'crime') this.drawDrugRoutes(ctx); if (this.mode === 'migration') this.drawMigrationFlows(ctx);
     ctx.setTransform(d, 0, 0, d, 0, 0); this.drawFx(ctx);
     ctx.font = '600 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(230,240,245,.55)'; ctx.fillText('DRAG OR ARROW KEYS TO TURN THE GLOBE · WHEEL TO ZOOM', 72, this.vh - 50);
@@ -506,8 +509,8 @@ export class MapView {
         const b=this.paths[i].bb;
         if (S.prov.fall[i] > 1) { ctx.fillStyle = `rgba(180,200,40,${Math.min(0.55, S.prov.fall[i] / 140)})`; ctx.fill(this.paths[i].path, 'evenodd'); }
         const occ = S.fronts?.[i] || W.cidx[W.provinces[i].c] !== S.prov.o[i] && this.mode === 'diplomatic'; // captured land is simply the captor's (only the diplomatic map marks former owners)
-        if (occ) { ctx.save(); ctx.clip(this.paths[i].path, 'evenodd'); if(S.fronts?.[i]) { ctx.fillStyle='rgba(139,39,26,.4)'; ctx.fillRect(b[0],b[1],b[2]-b[0],b[3]-b[1]); }
-          ctx.strokeStyle = S.fronts?.[i]?'#ffd6a2':this.colors[W.cidx[W.provinces[i].c]]; ctx.globalAlpha = 0.55; ctx.lineWidth = 3 / k; ctx.beginPath(); for (let x = b[0] - (b[3] - b[1]); x < b[2]; x += 9 / k) { ctx.moveTo(x, b[3]); ctx.lineTo(x + (b[3] - b[1]), b[1]); } ctx.stroke(); ctx.restore(); }
+        if (occ) { ctx.save(); ctx.clip(this.paths[i].path, 'evenodd'); if(S.fronts?.[i]) { ctx.globalAlpha=.22; ctx.fillStyle=this.colors[S.prov.occBy[i]] || '#8b271a'; ctx.fillRect(b[0],b[1],b[2]-b[0],b[3]-b[1]); }
+          ctx.strokeStyle = S.fronts?.[i]?this.colors[S.prov.occBy[i]]||'#ffd6a2':this.colors[W.cidx[W.provinces[i].c]]; ctx.globalAlpha = 0.55; ctx.lineWidth = 3 / k; ctx.beginPath(); for (let x = b[0] - (b[3] - b[1]); x < b[2]; x += 9 / k) { ctx.moveTo(x, b[3]); ctx.lineTo(x + (b[3] - b[1]), b[1]); } ctx.stroke(); ctx.restore(); }
       }
       // forests: a stipple of little trees, as thick as the province is wooded
       if (geo) { const tp = this.pattern(ctx, 'tree', k); if (tp) { ctx.save(); ctx.fillStyle = tp;
@@ -596,14 +599,11 @@ export class MapView {
 
   armyPos(a) {
     const W = this.G.W; const p = W.provinces[a.loc];
-    const front=this.G.S.fronts?.[a.loc];
-    if(front && this.cam.k>=4) {
-      const index=front.sites.findIndex(s=>s.unit===a.id);
-      if(index>=0) {
-        const pts=this.districtPoints(a.loc);
-        const target=front.sites[index].kind==='port'?pts.shore:pts[index];
-        if(target) return target;
-      }
+    if(this.cam.k>=4 && !a.path.length && a.loc<W.P && armyDomain(a)==='land' &&
+       (a.site!=null || a.march || this.G.S.fronts[a.loc] || this._shownProvinces?.has(a.loc))) {
+      if(a.march) return localRoute(this,a,a.march.to)[0];
+      const from=sitePoint(this,a.loc,a.site??0);
+      if(from) return from;
     }
     if (!a.path.length) return [p.x, p.y];
     const e = W.edges[a.loc].find(e => e.to === a.path[0]); if (!e) return [p.x, p.y];
@@ -611,10 +611,10 @@ export class MapView {
     const q = W.provinces[a.path[0]]; const t = Math.min(1, prog / e.km); return [p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t];
   }
   // route preview for one or more armies toward a province: { list:[{a,path|null,days}], dest, add, t }
-  setPreview(sel, dest, add) {
+  setPreview(sel, dest, add, site) {
     const list = (Array.isArray(sel) ? sel : [sel]).filter(Boolean);
     if (!list.length || dest == null || dest < 0) { this.preview = null; return; }
-    const key = list.map(a => a.id).join(',') + '|' + dest + '|' + !!add + '|' + this.G.S.t;
+    const key = list.map(a => a.id).join(',') + '|' + dest + '/' + site + '|' + !!add + '|' + this.G.S.t;
     if (this.preview?.key === key) return;
     const items = list.map(a => {
       let path = null;
@@ -625,7 +625,7 @@ export class MapView {
       const why = path ? null : routeBlock(this.G, add && a.path.length ? { ...a, loc: a.path[a.path.length - 1] } : a, dest);
       return { a, path, why, days: path && path.length ? pathDays(this.G, a, path) : 0 };
     });
-    this.preview = { key, dest, add: !!add, items, attack: this.hostile(dest) };
+    this.preview = { key, dest, site, add: !!add, items, attack: this.hostile(dest) };
   }
   // is a province a target to attack: held by a nation we're at war with, or holding its forces
   hostile(p) {
@@ -637,6 +637,20 @@ export class MapView {
     const pv = this.preview; if (!pv) return; const { W } = this.G; const k = this.cam.k; const d = this.dpr;
     const items = pv.items.filter(it => this.G.S.armies.includes(it.a)); if (!items.length) return;
     const go = items.filter(it => it.path && it.path.length), bad = items.filter(it => !it.path);
+    if(pv.site!=null) {
+      const pt=sitePoint(this,pv.dest,pv.site);
+      if(pt) {
+        const [x,y]=this.toScreen(...pt);
+        ctx.save(); ctx.setTransform(d,0,0,d,0,0);
+        ctx.strokeStyle=pv.attack?'#ff9677':'#fff3b2'; ctx.lineWidth=2;
+        ctx.setLineDash([6,4]); ctx.beginPath(); ctx.arc(x,y-18,34,0,TAU); ctx.stroke();
+        for(const {a,path} of items) if(path) {
+          const from=path.length?sitePoint(this,pv.dest,0):this.armyPos(a);
+          if(from) { ctx.beginPath(); ctx.moveTo(...this.toScreen(...from)); ctx.lineTo(x,y); ctx.stroke(); }
+        }
+        ctx.restore();
+      }
+    }
     if (!go.length && !bad.length) return; // already there
     const dp = W.provinces[pv.dest]; const [dx, dy] = this.toScreen(dp.x, dp.y);
     if (this.globeMain) { ctx.setTransform(d, 0, 0, d, 0, 0); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; for (const it of go) { ctx.beginPath(); const [sx, sy] = this.armyPos(it.a); this.gLine(ctx, [[sx, sy], ...it.path.map(p => [W.provinces[p].x, W.provinces[p].y])]); ctx.strokeStyle = 'rgba(10,30,20,0.55)'; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = pv.attack ? '#ff7a63' : '#7fe0a0'; ctx.lineWidth = 2.4; ctx.stroke(); } }
@@ -675,7 +689,7 @@ export class MapView {
   draw(now) {
     const fronts=this.G.S.fronts;
     if(this._frontTick!==this.G.S.t || this._fronts!==fronts) {
-      const key=Object.keys(fronts||{}).join(',');
+      const key=Object.keys(fronts||{}).map(p=>p+'/'+this.G.S.prov.occBy[p]).join(',');
       if(key!==this._frontKey) { this._frontKey=key; this.invalidate(); }
       this._frontTick=this.G.S.t; this._fronts=fronts;
     }
@@ -714,7 +728,7 @@ export class MapView {
       ctx.setTransform(d, 0, 0, d, 0, 0);
       this.drawLabels(ctx);
       this.drawSnow(ctx);
-      this.drawWorks(ctx, now); this.drawBuildings(ctx, now); this.drawSites(ctx);
+      this.drawWorks(ctx, now); drawSites(this,ctx);
       this.drawBlown(ctx);
       this.drawOps(ctx, now);
       this.drawArmies(ctx);
@@ -802,7 +816,7 @@ export class MapView {
     const list = T; // only real cities (100,000 people or more, and capitals): no small towns, to keep the map clean
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const t of list) {
-      const [n, x, y, pop, cap0, pid] = t; if(pid===this.sel && k>6 && n===this.G.W.provinces[pid]?.city) continue; const cap = cap0 && (pid == null || S.nations[S.prov.o[pid]]?.cap === pid); if (!(cap0 || pop >= minPop)) continue; // a fallen capital loses its star
+      const [n, x, y, pop, cap0, pid] = t; if(k>=6 && n===this.G.W.provinces[pid]?.city) continue; const cap = cap0 && (pid == null || S.nations[S.prov.o[pid]]?.cap === pid); if (!(cap0 || pop >= minPop)) continue; // a fallen capital loses its star
       const [sx, sy] = this.toScreen(x, y); if (sx < -120 || sy < -120 || sx > this.vw + 120 || sy > this.vh + 120) continue;
       const grow = pid == null ? 1 : Math.max(0.7, Math.min(1.9, Math.sqrt((S.prov.gdp[pid] || 1) / (this.G.W.provinces[pid].gdp || S.prov.gdp[pid] || 1)) * (1 + 0.06 * (getB(S, pid, 'industry') + getB(S, pid, 'infra'))))); // cities grow with their economy and what you build
       const rw = (0.5 + Math.sqrt(pop) * 0.075) * grow; const rp = Math.min(48, rw * k * Math.min(.84,k/9)); // the city's footprint
@@ -850,9 +864,13 @@ export class MapView {
   drawBattles(ctx, now) {
     const { S, W } = this.G; const P = S.player; if (!this._wrapI) this.battleRects = [];
     for (const p of this.G.btl) {
-      const [x0, y] = this.toScreen(W.provinces[p].x, W.provinces[p].y); const x = x0 - 44; // left of the unit stack
+      const local=this.cam.k>=4 && S.fronts[p]?.sites;
+      const fights=local ? local.flatMap((s,i)=>s.contested?[i]:[]) : [];
+      for(const index of fights.length?fights:[null]) {
+      const point=index!=null && sitePoint(this,p,index);
+      const [x0, y] = this.toScreen(...(point || [W.provinces[p].x,W.provinces[p].y])); const x = x0 - 44; // left of the unit stack
       if (x < -30 || y < -30 || x > this.vw + 30 || y > this.vh + 30) continue;
-      const here = S.armies.filter(a => a.loc === p); const mineIn = here.some(a => a.o === P);
+      const here = S.armies.filter(a => a.loc === p && (index==null || (!a.march && (a.site??0)===index))); const mineIn = here.some(a => a.o === P);
       const far = this.cam.k < 0.8; if (far && !mineIn) continue;
       if (!mineIn && !inSight(this.G, P, p)) continue; // fog of war
       for (let i = 0; i < 4; i++) { const ph = ((now / 900 + i * 0.25 + p * 0.137) % 1); const h1 = Math.sin(p * 12.9898 + i * 78.233 + Math.floor(now / 900 + i * 0.25 + p * 0.137) * 3.1) * 43758.5453; const ox = ((h1 - Math.floor(h1)) - 0.5) * 46, oy = ((h1 * 7 - Math.floor(h1 * 7)) - 0.5) * 26; // shell bursts around the fight
@@ -870,6 +888,7 @@ export class MapView {
         ctx.fillStyle = '#c8322b'; ctx.fillRect(bx, by, bw, 4); ctx.fillStyle = '#2f6fd6'; ctx.fillRect(bx, by, bw * f, 4); ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1; ctx.strokeRect(bx, by, bw, 4);
       }
       this.battleRects.push({ x, y, r: R + (this.coarse ? 10 : 4), p });
+      }
     }
   }
   // passes snowed shut this season: a snowflake on the crossing (named ones at their real spot)
@@ -957,94 +976,20 @@ export class MapView {
     }
     return this._siteLists[p] ||= sites(this.G,p);
   }
-  drawSites(ctx) {
-    const {S,W}=this.G,k=this.cam.k;
-    if(!this._wrapI) this.siteHits=[];
-    const active=new Set(Object.keys(S.fronts).map(Number));
-    if(this.sel!=null && this.sel>=0 && this.sel<W.P) active.add(this.sel);
-    if(this.targetSites && this.hover>=0 && this.hover<W.P) active.add(this.hover);
-    ctx.save(); ctx.setTransform(this.dpr,0,0,this.dpr,0,0);
-    for(const p of active) {
-      const f=S.fronts[p],q=W.provinces[p], [x,y]=this.toScreen(q.x,q.y);
-      if(x < -300 || y < -300 || x>this.vw+300 || y>this.vh+300) continue;
-      if(f && k>1.5) this.tag(ctx,x,y-36,f.status+' · '+Math.floor(S.prov.occ[p]*100)+'%','#632b23','#ffdfab');
-      if(k<3) continue;
-      const pts=this.districtPoints(p);
-      ctx.globalAlpha=Math.min(1,(k-3)/2);
-      this.siteList(p).forEach((s,i)=>{
-        const point=s.kind==='port'?pts.shore:pts[i];
-        if(!point) return;
-        const [sx,sy]=this.toScreen(...point);
-        if(sx<0 || sx>this.vw || sy<0 || sy>this.vh) return;
-        if(this.siteHits.some(h=>Math.hypot(h.x-sx,h.y-sy)<25)) return;
-        this.siteHits.push({x:sx,y:sy,p,i});
-        if(k>7 && !i && p===this.sel) {
-          const civic=this.bImg(s.art,1,q);
-          if(civic.naturalWidth) {
-            ctx.save(); ctx.globalAlpha=Math.min(1,(k-7)/3); ctx.drawImage(civic,sx-52,sy-94,104,100); ctx.restore();
-          }
-        }
-        ctx.save(); ctx.translate(sx,sy);
-        ctx.fillStyle=this.colors[s.owner]; ctx.strokeStyle=s.contested?'#ff654e':'#ffe8ad'; ctx.lineWidth=2;
-        ctx.beginPath(); ctx.arc(0,0,7,0,TAU); ctx.fill(); ctx.stroke();
-        if(s.progress) { ctx.strokeStyle='#fff'; ctx.beginPath(); ctx.arc(0,0,11,-Math.PI/2,TAU*s.progress-Math.PI/2); ctx.stroke(); }
-        ctx.restore();
-        if(k>6 && (p===this.sel || this.targetSites)) {
-          const label=s.name+' · '+s.weight+'%';
-          ctx.font='600 12px Barlow, sans-serif';
-          const half=ctx.measureText(label).width/2+9;
-          if(!this.siteHits.some(h=>h.width && Math.abs(h.x-sx)<h.width+half && Math.abs(h.y-sy)<23)) {
-            this.siteHits.at(-1).width=half;
-            this.tag(ctx,sx,sy+29,label,'#172124','#f1dfb6');
-          }
-        }
-      });
-      ctx.globalAlpha=1;
-    }
-    ctx.restore();
-  }
-  drawBuildings(ctx, now) {
-    const { S, W } = this.G; const k = this.cam.k; if (k < 6) return; const P = S.player; const near = k >= 10; // other nations' buildings show only closer in
-    const w=Math.min(126,34+k*3.8), h=w*.75, drawn=[];
-    this.reduceMotion ??= matchMedia('(prefers-reduced-motion: reduce)').matches;
-    ctx.save(); ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    for (let p = 0; p < W.P; p++) {
-      const o = S.prov.o[p]; const pr = W.provinces[p]; const [x, y] = this.toScreen(pr.x, pr.y); if (x < -80 || y < -80 || x > this.vw + 80 || y > this.vh + 80) continue;
-      const list = BLD_ORDER.filter(b => getB(S, p, b) > 0).sort((a, b) => getB(S, p, b) - getB(S, p, a)).slice(0, k>15?9:3); const b0 = o === P ? S.prov.q[p].find(x => x.k === 'b') : null;
-      if (!list.length && !b0 && this.sel!==p && k<12) continue; if (o !== P && (!near || !inSight(this.G, P, p))) continue;
-      if(k<9 && this.sel!==p && !b0) continue;
-      const pts=this.districtPoints(p);
-      const objectives=this.siteList(p);
-      let slot=objectives.length;
-      const one = (key, lv, prog, at=objectives.findIndex(o=>o.art===key)) => {
-        const pt=key==='port'?pts.shore:pts[at>=0?at:slot++]; if(!pt) return;
-        const [sx,sy]=this.toScreen(...pt);
-        if(drawn.some(([x,y])=>Math.abs(x-sx)<w && Math.abs(y-sy)<h)) return;
-        const img=this.bImg(key,Math.max(1,lv),pr); if(!img.complete || !img.naturalWidth) return;
-        drawn.push([sx,sy]);
-        let cx=sx-w/2,cy=sy-h*.7;
-        ctx.globalAlpha=Math.min(1,(k-(this.sel===p||b0?6:9))/3)*(prog!=null ? .6 : 1);
-        ctx.fillStyle='rgba(39,31,16,.24)'; ctx.beginPath(); ctx.ellipse(sx+3,sy+2,w*.46,h*.18,-.12,0,TAU); ctx.fill();
-        ctx.drawImage(img,cx,sy-w*.84,w,w);
-        if(key==='industry' && lv>1 && k>14 && !this.reduceMotion) {
-          for(let j=0;j<4;j++) {
-            const t=(now/3400+j/4)%1;
-            ctx.fillStyle='rgba(244,237,218,'+(.23*(1-t))+')';
-            ctx.beginPath(); ctx.arc(sx+w*(.08+t*.19),sy-w*(.65+t*.36),w*(.027+t*.066),0,TAU); ctx.fill();
-          }
-        }
-        if (lv > 0) { const bx = cx + w - 9, by = cy + h - 8; ctx.beginPath(); ctx.arc(bx, by, 6, 0, 7); ctx.fillStyle = o === P ? '#e7c76a' : '#bdb6a0'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = '#1c1a10'; ctx.stroke(); ctx.fillStyle = '#1c1a10'; ctx.font = '700 9px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lv, bx, by + 0.5); }
-        if (prog != null) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(cx + 6, cy + h - 3, w - 12, 4); ctx.fillStyle = '#7fe08a'; ctx.fillRect(cx + 6, cy + h - 3, (w - 12) * prog, 4); }
-        ctx.globalAlpha=1;
-      };
-
-      if (b0) one(b0.id, getB(S, p, b0.id) + 1, 1 - b0.left / b0.tot);
-      for(const b of list) if(b!==b0?.id) one(b,getB(S,p,b));
-      if(k>11 || this.sel===p) objectives.forEach((s,i)=>{
-        if(i && !BLD_ORDER.includes(s.art)) one(s.art,0,null,i);
-      });
-    }
-    ctx.restore();
+  focusDistrict(p,i) {
+    const q=this.G.W.provinces[p];
+    const pts=this.siteList(p).map((_,n)=>sitePoint(this,p,n)).filter(Boolean);
+    const [x,y]=pts[i] || [q.x,q.y];
+    const dx=Math.max(1,...pts.map(pt=>Math.abs(pt[0]-x)));
+    const dy=Math.max(1,...pts.map(pt=>Math.abs(pt[1]-y)));
+    const k=i==null ? Math.max(7,Math.min(this.vw*.39/dx,this.vh*.37/dy))
+      : Math.max(16,this.cam.k,105/Math.min(...pts.filter(pt=>pt!==pts[i]).map(pt=>Math.hypot(pt[0]-x,pt[1]-y))));
+    this.fling=null;
+    const c=this.cam; c.k=k; this.clampCam();
+    if(this.globeMain) {
+      const [lon,lat]=earthToLL(x,y); this.gv.lon0=lon; this.gv.lat0=lat;
+    } else { c.x=this.vw/2-x*c.k; c.y=this.vh/2-y*c.k; }
+    this.clampCam(); this.camMoved();
   }
   drawWorks(ctx, now) {
     const { S, W } = this.G; if (this.cam.k < 0.9) return; const seg = (a, b) => { const pa = W.provinces[a], pb = W.provinces[b]; return [this.toScreen(pa.x, pa.y), this.toScreen(pb.x, pb.y)]; };
@@ -1159,7 +1104,8 @@ export class MapView {
       const far = k < 1.5; if (far && a.o !== S.player && !atWar(this.G, a.o, S.player) && !this.isSel(a)) continue;
       if (!seen(this.G, S.player, a)) continue; // fog of war: out of sight
       if (!this.showUnit(a)) continue; // the troop filter (bottom bar): everyone, ours and enemies, or ours only
-      const key = (S.fronts?.[a.loc] && k>=4 && S.fronts[a.loc].sites.some(s=>s.unit===a.id)) || a.path.length && displayProg(this.G, a, this.frac) > 0 ? 'm' + a.id : 'p' + a.loc; let g = groups.get(key); if (!g) groups.set(key, g = []); g.push(a);
+      const local=k>=4 && !a.path.length && a.loc<W.P && armyDomain(a)==='land';
+      const key = (local && a.march) || a.path.length && displayProg(this.G, a, this.frac) > 0 ? 'm' + a.id : 'p' + a.loc+(local ? '/'+(a.site??0) : ''); let g = groups.get(key); if (!g) groups.set(key, g = []); g.push(a);
     }
     const s = (k < 0.9 ? 8 : k < 2.5 ? 10 : 12) + (this.coarse ? 3 : 0); // symbol half-height in px; bigger close up and for fingers
     for (const [, list] of groups) {
@@ -1170,7 +1116,7 @@ export class MapView {
       if(k<2.1) list.sort((a,b)=>Number(this.isSel(b))-Number(this.isSel(a)));
       const shown = list.slice(0, k<2.1?1:fig ? 3 : 4); const step = fig ? s * 3 + 6 : s * 2.2 + 10;
       shown.forEach((a, i) => {
-        const cy = y + (i - (shown.length - 1) / 2) * step + (k>6 && S.fronts?.[a.loc]?56:0); const cx = x - (fig ? 14 : 6);
+        const cy = y + (k>=4 && !a.path.length && armyDomain(a)==='land' && (a.site!=null || S.fronts[a.loc] || this._shownProvinces?.has(a.loc)) ? 51+i*step : (i - (shown.length - 1) / 2) * step); const cx = x - (fig ? 14 : 6);
         const aff = this.affOf(a.o); const sel = this.isSel(a);
         const known = seen(this.G, S.player, a); // beyond your sight and your spies, only the presence of a force is known
         const tok = unitStyle() === 'token'; const col = a.o === S.player ? PLAYER_COLOR : this.colors[a.o];

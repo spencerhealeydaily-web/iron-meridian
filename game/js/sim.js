@@ -1,4 +1,4 @@
-import { operates, initFronts, clearFront, reconcile, tickFronts } from './territory.js';
+import { sites, refreshSites, operates, initFronts, clearFront, reconcile, tickFronts } from './territory.js';
 // Pure simulation: hourly ticks, daily economy, player/AI actions. No DOM.
 import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL, techFx, PACE, AMMO, FUEL } from './data.js';
 import { rng, getB, setB, addLog, addNews, newArmy, fmtDate, migrateState, setStart } from './state.js';
@@ -113,7 +113,7 @@ export function armySpeed(G, a, sea, loc = a.loc) {
     if (sea) s = 380;
     else { if (interdicted(G, a.o, loc) || (a.path?.[0] != null && interdicted(G, a.o, a.path[0]))) s *= 0.5; // roads under air attack
       s *= cyberSpeed(G, a.o); // logistics systems hacked
-      if (G.S.prov.o[loc] === a.o || allied(G, a.o, G.S.prov.o[loc])) s *= 1 + 0.2 * getB(G.S, loc, 'infra'); if (hasT(n, 'logi1')) s *= 1.15; if (a.u.some(u => UNITS[u.t].cls === 'hard')) s *= supplySpeed(a); } // no fuel, no speed
+      if (operates(G.S,loc,'infra') && (G.S.prov.o[loc] === a.o || allied(G, a.o, G.S.prov.o[loc]))) s *= 1 + 0.2 * getB(G.S, loc, 'infra'); if (hasT(n, 'logi1')) s *= 1.15; if (a.u.some(u => UNITS[u.t].cls === 'hard')) s *= supplySpeed(a); } // no fuel, no speed
   }
   return s * PACE; // km per game day (PACE: see data.js)
 }
@@ -187,7 +187,7 @@ export function moveArmy(G, army, dest, opts = {}) {
   if (!path && opts.noSea && opts.seaFallback) path = findPath(G, army, dest);
   if (!path && opts.quiet) return { ok: false, msg: 'No route' }; // the AI doesn't need the reason
   if (!path) { const tb = routeBlock(G, army, dest); return tb ? { ok: false, terrain: tb, msg: tb.msg } : { ok: false, msg: 'No route — you need war, an alliance or military access to enter that territory.' }; }
-  army.priority=null; army.path = path; army.prog = 0; return { ok: true, msg: `${path.length} provinces` };
+  army.priority=null; army.march=null; army.path = path; army.prog = 0; return { ok: true, msg: `${path.length} provinces` };
 }
 // queue a waypoint: route onward from the end of the current path
 export function extendMove(G, army, dest) {
@@ -212,7 +212,10 @@ export function pathDays(G, a, path) {
 // is the army standing still this tick even though it has orders? (capturing, or AI holding to fight)
 export function armyHolds(G, a) {
   const S = G.S; const dom = armyDomain(a);
-  if (dom === 'land' && S.prov.o[a.loc] !== a.o && atWar(G, a.o, S.prov.o[a.loc])) return true;
+  if (dom === 'land' && S.prov.o[a.loc] !== a.o && atWar(G, a.o, S.prov.o[a.loc])) {
+    const next=S.prov.o[a.path[0]];
+    return next!==a.o && !(next!=null && allied(G,a.o,next));
+  }
   if (dom === 'land' && a.loc < G.W.P && a.o !== S.player && S.armies.some(b => b.loc === a.loc && b !== a && atWar(G, a.o, b.o) && armyDomain(b) !== 'air')) return true;
   return false;
 }
@@ -256,7 +259,7 @@ export function canRecruit(G, nat, p, t) {
   if (S.prov.o[p] !== nat) return 'Not your province';
   if (underIMF(G, nat)) return 'IMF conditions: no new recruitment until the loan programme ends';
   if (u.tech && !hasT(n, u.tech)) return `Needs ${TECH_BY_ID[u.tech].name}`;
-  if (u.base && getB(S, p, u.base) < 1) return `Needs ${BUILDINGS[u.base].name}`;
+  if (u.base && (getB(S, p, u.base) < 1 || !operates(S,p,u.base))) return `Needs ${BUILDINGS[u.base].name}`;
   if (S.prov.occBy[p] >= 0 && S.prov.occ[p] > 0) return 'Province under attack';
   if (S.prov.q[p].length >= 6) return 'Queue full';
   return null;
@@ -265,7 +268,7 @@ export function recruit(G, nat, p, t) {
   const err = canRecruit(G, nat, p, t); if (err) return { ok: false, msg: err };
   const n = G.S.nations[nat]; const c = uCost(G, nat, t);
   if (!canPay(n, c)) return { ok: false, msg: 'Not enough ' + missing(n, c).join(', ') };
-  pay(n, c); const h = UNITS[t].days * 24 / (1 + 0.15 * getB(G.S, p, 'industry'));
+  pay(n, c); const h = UNITS[t].days * 24 / (1 + 0.15 * (operates(G.S,p,'industry') ? getB(G.S,p,'industry') : 0));
   G.S.prov.q[p].push({ k: 'u', id: t, left: h, tot: h, c });
   return { ok: true };
 }
@@ -295,7 +298,11 @@ export function buyTech(G, nat, id) {
 export function splitArmy(G, army, idxs) {
   if (!idxs.length || idxs.length >= army.u.length) return null;
   const units = idxs.map(i => army.u[i]); army.u = army.u.filter((_, i) => !idxs.includes(i));
-  const a = newArmy(G.S, army.o, army.loc, []); a.u = units; a.path = army.path.slice(); a.prog = army.prog; return a; // split-off units keep the same orders
+  const a = newArmy(G.S, army.o, army.loc, []); a.u = units; a.path = army.path.slice(); a.prog = army.prog;
+  a.site=army.site??0;
+  if(army.priority) a.priority={...army.priority};
+  if(army.march) a.march={...army.march};
+  return a; // split-off units keep the same orders
 }
 // split off counts per unit type, e.g. { armor: 2, infantry: 3 }; healthiest units go
 export function splitCounts(G, army, counts) {
@@ -313,14 +320,14 @@ export function splitByType(G, army) {
 }
 // can b be folded into a? same owner, same province, same domain, neither halfway along a road
 const busyArmy = (G, a) => !!G?.S.ops?.some(o => !o.done && o.army === a.id); // running a crossing operation
-export function canMerge(a, b, G) { return a !== b && a.o === b.o && a.loc === b.loc && armyDomain(a) === armyDomain(b) && !a.prog && !b.prog && a.u.length && b.u.length && !busyArmy(G, b); }
+export function canMerge(a, b, G) { return a !== b && a.o === b.o && a.loc === b.loc && !a.march && !b.march && (a.site??0)===(b.site??0) && armyDomain(a) === armyDomain(b) && !a.prog && !b.prog && a.u.length && b.u.length && !busyArmy(G, b); }
 export function mergeInto(G, a, b) {
   if (!canMerge(a, b, G)) return false;
   a.u.push(...b.u); b.u = []; G.S.armies = G.S.armies.filter(x => x.u.length); return true;
 }
 export function mergeAt(G, nat, loc) {
-  const here = G.S.armies.filter(a => a.o === nat && a.loc === loc && !a.path.length && !busyArmy(G, a));
-  const byDom = {}; for (const a of here) (byDom[armyDomain(a)] ||= []).push(a);
+  const here = G.S.armies.filter(a => a.o === nat && a.loc === loc && !a.path.length && !a.march && !busyArmy(G, a));
+  const byDom = {}; for (const a of here) (byDom[armyDomain(a)+"|"+(a.site??0)] ||= []).push(a);
   for (const list of Object.values(byDom)) { const [f, ...rest] = list; for (const r of rest) { f.u.push(...r.u); r.u = []; } }
   G.S.armies = G.S.armies.filter(a => a.u.length);
 }
@@ -454,7 +461,11 @@ function nukeImpact(G, m, fxDelay = 0) {
 // ---------- simulation ----------
 export function tick(G) {
   const { S } = G; S.t++;
-  const btl0 = G.btl; moveArmies(G); combat(G); commandTick(G, btl0, G.btl); airMissions(G); carrierStrikes(G); occupation(G); tickOps(G); tickWorks(G);
+  const btl0 = G.btl; moveArmies(G);
+  tickFronts(G,armyDomain,transfer,()=>{
+    combat(G); commandTick(G, btl0, G.btl); airMissions(G); carrierStrikes(G);
+  });
+  tickOps(G); tickWorks(G);
   const cre = S.scn?.creative; if (cre) creativeTopUp(G);
   for (let p = 0; p < G.W.P; p++) if (S.prov.q[p].length) processQueue(G, p, cre && S.cre?.instant !== false && S.prov.o[p] === S.player ? 1e9 : 1); // creative: instant building and training
   for (const m of S.missiles.filter(m => m.t1 <= S.t)) nukeImpact(G, m);
@@ -480,10 +491,14 @@ function processQueue(G, p, dt = 0) {
 }
 function finishItem(G, p, q) {
   const { S } = G; S.prov.q[p].splice(S.prov.q[p].indexOf(q), 1); const o = S.prov.o[p];
-  if (q.k === 'b') { setB(S, p, q.id, Math.min(3, getB(S, p, q.id) + 1)); if (o === S.player) addLog(S, 'build', `${BUILDINGS[q.id].name} level ${getB(S, p, q.id)} completed in ${pn(G, p)}.`, { p }); }
+  if (q.k === 'b') {
+    (S.siteOrder??={})[p]??=sites(G,p).map(s=>s.kind);
+    setB(S, p, q.id, Math.min(3, getB(S, p, q.id) + 1));
+    refreshSites(G,p);
+    if (o === S.player) addLog(S, 'build', `${BUILDINGS[q.id].name} level ${getB(S, p, q.id)} completed in ${pn(G, p)}.`, { p }); }
   else {
     const dom = UNITS[q.id].cls === 'air' ? 'air' : UNITS[q.id].cls === 'naval' ? 'naval' : 'land';
-    let ar = S.armies.find(a => a.o === o && a.loc === p && !a.path.length && armyDomain(a) === dom && a.u.length < 12);
+    let ar = S.armies.find(a => a.o === o && a.loc === p && !a.path.length && !a.march && !a.site && armyDomain(a) === dom && a.u.length < 12);
     if (!ar) ar = newArmy(S, o, p, []);
     ar.u.push({ t: q.id, hp: maxHP(S.nations[o], q.id), lv: maxLevel(S.nations[o], q.id) }); // new units come at today's standard
     if (o === S.player) addLog(S, 'build', `${UNITS[q.id].name} ready in ${pn(G, p)}.`, { p });
@@ -508,8 +523,9 @@ function moveArmies(G) {
     if (a.prog >= e.km) {
       const owner = S.prov.o[next];
       if (dom === 'land' && next < W.P && !canPass(G, a.o, owner)) { a.path = []; a.prog = 0; continue; }
-      const foesThere = dom === 'land' && S.armies.some(b => b.loc === next && atWar(G, a.o, b.o) && armyDomain(b) !== 'air');
-      a.loc = next; a.path.shift(); a.prog = 0;
+      const enteringCity=a.priority?.p!==next || !a.priority.i;
+      const foesThere = dom === 'land' && enteringCity && S.armies.some(b => b.loc === next && !b.site && !b.march && atWar(G, a.o, b.o) && armyDomain(b) !== 'air');
+      a.loc = next; a.site=0; a.march=null; a.path.shift(); a.prog = 0;
       if (foesThere) riverAssault(G, a, e, true); // straight off the river bank into defenders
       if (S.armies.some(b => b.loc === next && atWar(G, a.o, b.o) && !hiddenSubs(b))) a.path = []; // stop to fight (submarines lie hidden: ships sail on into them)
     }
@@ -536,9 +552,13 @@ function combat(G) {
     if (list.length < 2) continue;
     const owners = [...new Set(list.map(a => a.o))]; if (owners.length < 2) continue;
     const atSea = loc >= W.P;
-    let any = false;
+    const participants=[];
     for (const A of list) {
-      const foes = list.filter(B => atWar(G, A.o, B.o)); if (!foes.length) continue; any = true;
+      const foes = list.filter(B => atWar(G, A.o, B.o) &&
+        (atSea || armyDomain(A)!=='land' || armyDomain(B)!=='land' ||
+          (!A.march && !B.march && (A.site??0)===(B.site??0))));
+      if (!foes.length) continue;
+      participants.push(A);
       if (atSea && armyDomain(A) === 'land') continue; // troops on transports can't fight ships
       const targets = foes.flatMap(B => B.u.map(u => [B, u]));
       const nA = S.nations[A.o]; const shells = (nA.ammo ?? 1) > 0 ? 1 : AMMO.out; // out of munitions: half fire
@@ -563,7 +583,7 @@ function combat(G) {
         dmg.set(u, (dmg.get(u) || 0) + d); const key = loc + '|' + A.o; dealt.set(key, (dealt.get(key) || 0) + d);
       }
     }
-    if (any) newBtl.add(loc);
+    if (participants.length) { newBtl.add(loc); byLoc.set(loc,participants); }
   }
   for (const [u, d] of dmg) u.hp -= d;
   for (const loc of newBtl) if (!G.btl.has(loc)) {
@@ -618,8 +638,6 @@ function trackBattles(G, byLoc, newBtl, dealt, dmg) {
   }
 }
 
-function occupation(G) { tickFronts(G, armyDomain, transfer); }
-
 export function transfer(G, p, to) {
   const { S, W } = G; const from = S.prov.o[p];
   // liberation: if the core owner is fighting the occupier, return it to them
@@ -650,7 +668,7 @@ function eliminate(G, i, by) {
 export function provOutput(G, p) {
   const { S, W } = G; const o = S.prov.o[p]; const n = S.nations[o]; if (!n) return {}; const code = W.codes[o]; const core = W.provinces[p].c === code;
   const f = (core ? 1 : 0.35) * (1 - S.prov.fall[p] * 0.009) * moraleFactor(moraleOf(G, p)) * (S.fronts?.[p]?.output ?? 1) * protestFactor(S, p) * (n.fair || 1); // province morale (empire.js), not national stability
-  const ind = getB(S, p, 'industry'); const gdp = S.prov.gdp[p]; const sg = Math.sqrt(Math.max(0, gdp)) * (f / (n.fair || 1));
+  const ind = operates(S,p,'industry') ? getB(S, p, 'industry') : 0; const gdp = S.prov.gdp[p]; const sg = Math.sqrt(Math.max(0, gdp)) * (f / (n.fair || 1));
   return { money: gdp / 1000 * 0.3 / 365 * (1 + 0.25 * ind) * f, manpower: S.prov.pop[p] * 4.5e-5 / 1000 * f, steel: 0.004 * sg * (STEEL[code] || 1) * (1 + 0.5 * ind) * (n.fair || 1), oil: 0.004 * sg * (OIL[code] || 0.4) * (n.fair || 1), uranium: URANIUM[code] ? 0.0015 * sg * URANIUM[code] : 0 };
 }
 export function dailyIncome(G, i) { return G._inc ? G._inc[i] : 0; }
@@ -682,7 +700,7 @@ function daily(G) {
     const o = S.prov.o[p]; const A = agg[o]; const n = S.nations[o];
     const code = W.codes[o]; const core = W.provinces[p].c === code;
     const occF = core ? 1 : 0.35; const fallF = 1 - S.prov.fall[p] * 0.009; const stabF = moraleFactor(moraleOf(G, p)); // province morale (empire.js)
-    const ind = getB(S, p, 'industry'); const gdp = S.prov.gdp[p];
+    const ind = operates(S,p,'industry') ? getB(S, p, 'industry') : 0; const gdp = S.prov.gdp[p];
     const f = occF * fallF * stabF * (S.fronts?.[p]?.output ?? 1) * protestFactor(S, p); // protests and riots cut output
     A.money += gdp / 1000 * 0.3 / 365 * (1 + 0.25 * ind) * f;
     const sg = Math.sqrt(Math.max(0, gdp)) * f;
@@ -690,7 +708,7 @@ function daily(G) {
     A.oil += 0.004 * sg * (OIL[code] || 0.4) * (hasT(n, 'energy1') ? 1.3 : 1);
     A.uranium += URANIUM[code] ? 0.0015 * sg * URANIUM[code] : 0;
     A.mp += S.prov.pop[p] * 4.5e-5 / 1000 * f; A.mpCap += S.prov.pop[p] * 0.02 / 1000 * (core ? 1 : 0.3);
-    A.labs += getB(S, p, 'lab') * (fallF > 0.5 ? 1 : 0.3); A.pop += S.prov.pop[p]; A.provs++; A.gdp += gdp;
+    A.labs += (operates(S,p,'lab') ? getB(S, p, 'lab') : 0) * (fallF > 0.5 ? 1 : 0.3); A.pop += S.prov.pop[p]; A.provs++; A.gdp += gdp;
     // recovery
     if (S.prov.fall[p] > 0) S.prov.fall[p] = Math.max(0, S.prov.fall[p] * 0.996 - 0.02);
   }
@@ -772,7 +790,7 @@ function daily(G) {
     const n = S.nations[a.o]; if (G.btl.has(a.loc)) continue;
     const owner = S.prov.o[a.loc]; const friendly = owner === a.o || allied(G, a.o, owner);
     let h = friendly ? 3 : 1; if (hasT(n, 'med1')) h += 2; if (hasT(n, 'med3')) h += 3; h += techFx(n, 'heal') * 100;
-    if (friendly) h += getB(S, a.loc, 'hospital') * 4 * (hasT(n, 'med2') ? 1.5 : 1);
+    if (friendly && operates(S,a.loc,'hospital')) h += getB(S, a.loc, 'hospital') * 4 * (hasT(n, 'med2') ? 1.5 : 1);
     if (a._wear) { if (!friendly) continue; h *= 0.5; } // no recovering in the cold or heat abroad; half at home
     if ((a.sup ?? 1) < 0.5) continue; // out of supply: no recovery
     for (const u of a.u) u.hp = Math.min(maxHP(n, u.t), u.hp + maxHP(n, u.t) * h / 100);

@@ -83,8 +83,9 @@ export const CHAPTERS = [
       'Defenders get +10% in their own or allied land, +15% per level of fortifications, and +15% more on home soil.',
       'Air superiority over a battle gives +15% to the side that has it and −10% to the other.',
       'Attacking across a river with no standing bridge is an assault crossing: heavy losses on the first day.',
-      'Ground forces secure objectives automatically. To prioritize one, choose Attack and select its marker or use the army panel. Cities carry the most weight. Supply shortages, forts and urban terrain slow capture.',
-      'Striped land is contested. The meter reaches 30% on entry and 70% when you hold enough objectives. Hold at least 70% of the objective weight for five uninterrupted game hours to transfer ownership. Fighting pauses site captures and restarts consolidation. Defenders can retake sites.',
+      'Open a province and choose <b>View buildings on map</b>. Tap a building to choose a land army or use a selected group. Attack and hold keeps troops there. Send a second army to the same building to reinforce it, or to a different site to take both at once.',
+      'Choose <b>Capture province</b> to let troops move between buildings automatically. Each flag shows the current holder. The percentage beside an idle site is its control weight. A capture bar tracks the current attempt. Supply shortages, forts and urban terrain slow capture.',
+      'Stripes show an invasion. Entry starts at 30%. Holding sites and keeping troops present builds control toward 70%. After consolidation reaches five hours of progress, ownership transfers at 100%. Fighting pauses capture at that site and delays consolidation across the province. Counterattacks can reclaim buildings and undo progress.',
       'Capturing every province of a nation ends it. Take its capital and the rest of the world takes notice.'])}` },
   { id: 'terrain', title: 'Terrain, seasons and supply', body: () => `
     <p>Terrain is an obstacle to engineer through, not just a slowdown.</p>

@@ -1,3 +1,6 @@
+import { BLD_ORDER } from "./data.js";
+import { getB } from "./state.js";
+
 // Visual families follow the original geography, never the current occupier.
 // Local overrides take precedence over country defaults.
 export const families = {
@@ -50,7 +53,84 @@ export function family(q) {
 const local = new Set(['town','hall','capital','farm','industry','infra']);
 export function districtURL(type,level,q) {
   const k=type==='rail'?'infra':type;
+  if(!BLD_ORDER.includes(k)) level=1;
   const region=level===1 && local.has(k) && family(q);
   const prefix=region && region!=='america'?region+'_':'';
   return 'assets/districts/'+prefix+k+'_'+level+'.webp';
+}
+
+// An active front stores the tier at which the site was created. For a fresh
+// site, use the same building and population data as the economy.
+export function siteTier(G,p,s) {
+  if (s.tier) return Math.max(1,Math.min(3,s.tier));
+  const {S}=G;
+  const level=k=>Math.max(1,Math.min(3,getB(S,p,k)||1));
+  if (s.kind==='city') {
+    const pop=S.prov.pop[p];
+    return Math.max(level('infra'),pop>=5e6?3:pop>=1e6?2:1);
+  }
+  if (s.kind==='town') return level('infra');
+  return BLD_ORDER.includes(s.art)?level(s.art):1;
+}
+
+const tierNames={
+  industry:['Workshop','Factory','Industrial complex'],
+  infra:['Rail station','Rail junction','Logistics hub'],
+  port:['Harbor','Commercial port','Naval port'],
+  fort:['Outpost','Garrison','Stronghold'],
+  town:['Market village','Market town','Regional city']
+};
+
+export function districtName(G,p,s) {
+  // Keep actual city names even when their art is a small town.
+  if (s.kind==='city') return s.name;
+  return tierNames[s.art]?.[siteTier(G,p,s)-1] || s.name;
+}
+
+// Isometric district composition. Each layer has [asset, level, horizontal
+// offset, rise from the footprint, width] in fractions of the site's width.
+// The original streetfront stays visible when a modern facility grows.
+export function districtLayers(s,tier) {
+  const key=s.art;
+  if (s.kind==='city' || s.kind==='town') {
+    const core=key==='capital'?'capital':tier>1?'hall':key;
+    if (tier===1) return [[core,1,0,0,.78]];
+    const layers=[['town',1,-.23,.16,.51]];
+    if (tier===3) layers.push(['town',1,.23,.13,.53]);
+    layers.push([core,1,tier===2 ? .10 : 0,0,tier===2 ? .71 : .8]);
+    return layers;
+  }
+  if (tier===1 && local.has(key)) return [[key,1,0,0,.89]];
+  // Keep the station / factory facades and local street architecture in
+  // front of common technical models, even at the highest levels.
+  const frontage=local.has(key)?key:'town';
+  const layers=[];
+  if (tier===3) layers.push([key==='port'?'industry':'hall',1,-.27,.22,.42]);
+  layers.push([key,BLD_ORDER.includes(key)?tier:1,.07,.04,.77+tier*.025]);
+  layers.push([frontage,1,-.27,0,.39]);
+  return layers;
+}
+
+// The caller adds selection, flags and progress bars separately. Use image
+// aspect ratios since the regional sprites and common models differ in shape.
+export function drawDistrict(ctx,view,s,p,x,y,width,tier=siteTier(view.G,p,s)) {
+  const province=view.G.W.provinces[p];
+  let painted=false;
+  for (const [key,level,dx,rise,size] of districtLayers(s,tier)) {
+    const image=view.bImg(key,level,province);
+    if (!image.naturalWidth || !image.naturalHeight) continue;
+    if (!painted) {
+      ctx.save();
+      ctx.fillStyle='rgba(25,20,10,.20)';
+      ctx.beginPath();
+      ctx.ellipse(x+width*.015,y-width*.13,width*.39,width*.091,-.05,0,Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+      painted=true;
+    }
+    const scale=width*Math.min(size/image.naturalWidth,(.78-rise)/image.naturalHeight);
+    const w=image.naturalWidth*scale, h=image.naturalHeight*scale;
+    ctx.drawImage(image,x+dx*width-w/2,y-rise*width-h,w,h);
+  }
+  return painted;
 }

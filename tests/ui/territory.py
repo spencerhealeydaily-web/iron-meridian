@@ -74,7 +74,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
       S.armies=S.armies.filter(a=>a.loc!==p);
       const invader=state.newArmy(S,enemy,p,['infantry']);
       invader.priority={p,i:1};
-      for(let i=0;i<6;i++) tickFronts(G,sim.armyDomain,sim.transfer);
+      for(let i=0;i<18 && !S.fronts[p]?.share;i++) tickFronts(G,sim.armyDomain,sim.transfer);
       ui.openProvince(p); map.focus(p,14); map.invalidate();
     }""")
     page.wait_for_timeout(1500)
@@ -87,6 +87,25 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
       army.loc=p; ui.openArmy(army);
       tickFronts(G,sim.armyDomain,sim.transfer); ui.renderSide();
     }""")
+    # Use the actual sprite on the canvas, with no targeting mode active.
+    js("() => {const {ui,map}=__im; ui.close(); map.sel=p; map.focusDistrict(p,1)}")
+    page.wait_for_function("__im.map.siteHits.some(h=>h.p===p && h.i===1 && h.size>=34 && Math.abs(h.x-__im.map.vw/2)<5)")
+    x,y=js("""() => {
+      const {map}=__im, h=map.siteHits.find(h=>h.p===p && h.i===1);
+      const r=map.cv.getBoundingClientRect();
+      return [r.left+h.x,r.top+h.y-h.size*.32];
+    }""")
+    page.mouse.click(x,y)
+    page.locator('#district-army').select_option(value=str(js('army.id')))
+    page.locator('#modalCard [data-m=site]').click()
+    assert js('army.priority.i===1 && army.priority.p===p')
+    js("""async () => {
+      const {G,ui}=__im, sim=await import('./js/sim.js');
+      const {tickFronts}=await import('./js/territory.js');
+      tickFronts(G,sim.armyDomain,sim.transfer);
+      ui.openArmy(army);
+    }""")
+    assert js('army.march.to===1 && army.march.progress>0')
     page.locator('#side [data-act=priority][data-i="1"]').click()
     assert js('army.priority.i===1 && army.priority.p===p')
     page.locator('#side [data-act=priority][data-i="-1"]').click()

@@ -201,7 +201,7 @@ export class UI {
     for (const id of ['#dispatch', '#bpanel']) { const el = $(id); if (el) el.onclick = e => this.playClick(e); }
     map.hoverOrder = h => this.moveMode && !this.missionMode && !(h.army && h.army.o === this.P) ? this.selected() : null;
     map.onClick = (hit, e) => this.onMapClick(hit, e); map.onRight = (hit, e) => this.onMapRight(hit, e);
-    map.onDragMove = (a, p, add) => { const g = this.groupList(); if (g && g.includes(a)) this.command(g, { prov: p }, add); else { this.openArmy(a); this.command([a], { prov: p }, add); } };
+    map.onDragMove = (a, p, add, site) => { const g = this.groupList(); if (g && g.includes(a)) this.command(g, { prov: p, site }, add); else { this.openArmy(a); this.command([a], { prov: p, site }, add); } };
     map.onLongPress = (hit, x, y) => this.ctxMenu(hit, x, y);
     this.sheet($('#side'), () => this.close()); this.sheet($('#drawer'), () => this.openTab(null));
     window.addEventListener('resize', () => { if (innerWidth > 760) for (const el of [$('#side'), $('#drawer')]) { el.style.height = ''; el.style.maxHeight = ''; } });
@@ -238,7 +238,7 @@ export class UI {
   setMove(on, mission, attack) {
     this.map.preview = null; this.map.hoverPreview = false;
     this.moveMode = on; this.missionMode = on ? mission || null : null; this.attackMode = !!(on && attack); $('#movehint').classList.toggle('hidden', !on); $('#movehint').classList.toggle('atk', this.attackMode);
-    const h = $('#movehint'); if (h.firstChild?.nodeType === 3) h.firstChild.textContent = mission ? `Tap a province for the ${MISSIONS[mission].name.toLowerCase()} mission ` : attack ? 'Choose an enemy province or army to attack ' : 'Tap a province to send this army there ';
+    const h = $('#movehint'); if (h.firstChild?.nodeType === 3) h.firstChild.textContent = mission ? `Tap a province for the ${MISSIONS[mission].name.toLowerCase()} mission ` : attack ? 'Tap a building to take and hold it, or open ground for automatic capture ' : 'Tap a building to hold it or a friendly army to reinforce it ';
     this.map.missionMode = this.missionMode; this.map.targetSites=this.attackMode;
   }
 
@@ -288,16 +288,11 @@ export class UI {
     const dest = hit.army ? hit.army.loc : hit.prov;
     if (this.missionMode && this.view?.type === 'army' && dest != null && dest >= 0) { const r = setMission(this.G, this.view.a, this.missionMode, dest); sfx(r.ok ? 'order' : 'error'); this.toast(r.msg, !r.ok); if (r.ok) this.setMove(false); this.renderSide(); return; }
     if (this.moveMode && this.selected().length && dest != null && dest >= 0) {
-      if (this.attackMode && !this.map.hostile(dest)) { sfx('error'); this.toast('Not an enemy target: pick a province or army of a nation you are at war with, or use Move', true); return; }
-      const selected = this.selected(), targeting = this.attackMode;
-      this.command(selected, hit, e?.shiftKey);
-      if (targeting && hit.site != null) {
-        for (const a of selected) {
-          if (armyDomain(a)==='land' && (a.loc===dest || a.path.at(-1)===dest)) a.priority={p:dest,i:hit.site};
-        }
-      }
+      if (this.attackMode && !this.map.hostile(dest) && hit.site==null && !S.fronts[dest]) { sfx('error'); this.toast('Not an enemy target: pick a province or army of a nation you are at war with, or use Move', true); return; }
+      this.command(this.selected(), hit, e?.shiftKey);
       this.setMove(false); return;
     }
+    if(hit.site!=null) return this.siteOrders(dest,hit.site);
     if (hit.ghost && !this.moveMode) { const g = hit.ghost; const age = this.G.S.t - g.t; this.toast(`${nm(this.G, g.o)}: about ${this.sizeLabel(g.u)} in ${pn(this.G, g.loc)}, last seen ${age < 48 ? Math.round(age) + ' game hours' : Math.round(age / 24) + ' game days'} ago (${g.by === 'satellite' ? 'satellite pass' : g.by === 'agents' ? "agents' report" : 'our own eyes'}). It may have moved.`); return; }
     if (hit.army && e?.shiftKey && hit.army.o === this.P) { // Shift-click: add to or take out of the selection
       const cur = new Set(this.selected()); cur.has(hit.army) ? cur.delete(hit.army) : cur.add(hit.army); const list = [...cur];
@@ -306,10 +301,39 @@ export class UI {
     if (hit.army) { this.openArmy(hit.army); return; }
     if (hit.prov >= 0) this.openProvince(hit.prov); else this.close();
   }
+  siteOrders(p,i) {
+    const {G,map}=this, {S,W}=G, s=map.siteList(p)[i];
+    if(!s) return;
+    const selected=this.selected().filter(a=>armyDomain(a)==='land');
+    const candidates=S.armies.filter(a=>a.o===this.P && armyDomain(a)==='land' && a.u.length)
+      .sort((a,b)=>W.dist(a.loc,p)-W.dist(b.loc,p));
+    const friendly=s.owner===this.P || allied(G,this.P,s.owner);
+    const present=candidates.filter(a=>a.loc===p && !a.march && (a.site??0)===i);
+    const action=friendly ? (present.length?'Reinforce':'Hold position') : S.prov.o[p]===this.P?'Counterattack':'Attack and hold';
+    const pick=selected.length ? `<p>${selected.length} selected · ${esc(this.mix(selected.flatMap(a=>a.u)))}</p>` :
+      `<label>Choose a land army<select id="district-army">${candidates.map(a=>`<option value="${a.id}">#${a.id} · ${esc(pn(G,a.loc))} · ${esc(this.sizeLabel(a.u))}${present.includes(a)?' · Here':''}</option>`).join('')}</select></label>`;
+    this.modal(`<div class="district-order">
+      <img alt="" src="${buildingImgSrc(s.art,s.tier||1,W.provinces[p])}">
+      <div class="kick">${esc(pn(G,p))} · Tier ${s.tier||1}</div>
+      <h2 class="ttl">${esc(s.name)}</h2>
+      <p>Held by ${esc(nm(G,s.owner))} · ${s.weight}% control${s.contested?' · Contested':''}</p>
+      ${s.by!=null?`<progress max="1" value="${s.progress}"></progress> ${Math.floor(s.progress*100)}% · ${esc(nm(G,s.by))}`:''}
+      <p class="note">A building order keeps troops here after capture. Automatic orders move them between sites. Holding more sites speeds up occupation.</p>
+      ${candidates.length?pick:'No land army available.'}
+      <div class="actions">${candidates.length?`<button class="${friendly?'btn-blue':'btn-red'}" data-m="site">${action}</button>
+      <button data-m="auto">${S.prov.o[p]===this.P?'Defend':'Capture'} province</button>`:''}
+      <button data-m="view">View province</button><button data-m="no">Cancel</button></div></div>`,k=>{
+      const list=selected.length?selected:candidates.filter(a=>a.id===+$('#district-army')?.value);
+      this.closeModal();
+      if(k==='view') return this.openProvince(p);
+      if(k!=='site' && k!=='auto') return;
+      this.command(list.filter(a=>S.armies.includes(a) && a.o===this.P),{prov:p,site:k==='site'?i:undefined},false);
+    });
+  }
   selected() { const g = this.groupList(); if (g) return g; return this.view?.type === 'army' && this.view.a.o === this.P ? [this.view.a] : []; }
   onMapRight(hit, e) { if (e?.ctrlKey || e?.metaKey) return this.forceAttack(this.selected(), hit); this.command(this.selected(), hit, e?.shiftKey); }
   // Ctrl + right click (or the long-press menu): attack even an ally or a country that gave us access
-  forceAttack(list, hit) { const G = this.G; const dest = hit.army ? hit.army.loc : hit.prov; const o = hit.army && hit.army.o !== this.P ? hit.army.o : dest != null && dest >= 0 && dest < G.W.P ? G.S.prov.o[dest] : null; if (!list.length || o == null || o === this.P) return this.command(list, hit); if (atWar(G, this.P, o)) return this.orderMoves(list, dest); this.warPrompt(o, () => this.orderMoves(list, dest)); }
+  forceAttack(list, hit) { const G = this.G; const dest = hit.army ? hit.army.loc : hit.prov; const o = hit.army && hit.army.o !== this.P ? hit.army.o : dest != null && dest >= 0 && dest < G.W.P ? G.S.prov.o[dest] : null; if (!list.length || o == null || o === this.P) return this.command(list, hit); if (atWar(G, this.P, o)) return this.orderMoves(list, dest,false,hit.site); this.warPrompt(o, () => this.orderMoves(list, dest,false,hit.site)); }
   // every way of ordering a move (right click, drag, move mode, long-press menu) comes through here
   command(list, hit, add) {
     const dest = hit.army ? hit.army.loc : hit.prov; const e = { shiftKey: add };
@@ -318,8 +342,9 @@ export class UI {
     const G = this.G, S = G.S, P = this.P; const target = hit.army && hit.army.o !== P ? hit.army.o : dest < G.W.P ? S.prov.o[dest] : null;
     const enter = dest < G.W.P && target != null && target !== P && !atWar(G, P, target) && !hasTreaty(G, P, target, 'access') && !allied(G, P, target);
     const strike = hit.army && hit.army.o !== P && !atWar(G, P, hit.army.o);
-    if (target != null && S.nations[target]?.alive && (enter || strike)) return this.warPrompt(target, () => this.orderMoves(list, dest, e?.shiftKey));
-    this.orderMoves(list, dest, e?.shiftKey);
+    const site=hit.site ?? (hit.army?.o===P && armyDomain(hit.army)==='land' && dest<G.W.P ? (hit.army.march?.to ?? hit.army.site ?? 0) : undefined);
+    if (target != null && S.nations[target]?.alive && (enter || strike)) return this.warPrompt(target, () => this.orderMoves(list, dest, e?.shiftKey, site));
+    this.orderMoves(list, dest, e?.shiftKey, site);
   }
   warPrompt(t, then) {
     const G = this.G, S = G.S, P = this.P; const ally = allied(G, P, t); const nap = hasTreaty(G, P, t, 'nap');
@@ -332,7 +357,22 @@ export class UI {
       <div class="actions"><button class="btn-red" data-m="ok">Declare war and attack</button><button data-m="no">Cancel</button></div>`;
     this.modal(body, k => { this.closeModal(); if (k !== 'ok') { sfx('click'); return; } if (ally) for (const ty of ['alliance', 'access', 'nap']) if (hasTreaty(G, P, t, ty)) cancelTreaty(G, P, t, ty); declareWar(G, P, t); sfx('alert'); this.map.ownersChanged?.(); then?.(); this.renderTop?.(); this.renderBadges(); });
   }
-  orderMoves(list, p, add) {
+  orderMoves(list, p, add, site) {
+    if(site!=null && list.some(a=>armyDomain(a)==='land')) {
+      const objective=this.map.siteList(p)[site];
+      if(!objective) return this.toast('That building is no longer available',true);
+      let sent=0;
+      for(const a of list) {
+        if(armyDomain(a)!=='land') continue;
+        const r=add && a.path.length ? extendMove(this.G,a,p) : moveArmy(this.G,a,p);
+        if(r.ok) { a.priority={p,i:site}; sent++; }
+      }
+      sfx(sent?'order':'error');
+      this.toast(sent ? `${sent} of ${list.length} ordered to hold ${objective.name}` : 'No land route to this building',sent<list.length);
+      if(sent && !add) this.close();
+      else this.renderSide();
+      return;
+    }
     if (list.length === 1) return this.orderMove(list[0], p, add);
     let ok = 0; for (const a of list) { const r = add && a.path.length ? extendMove(this.G, a, p) : moveArmy(this.G, a, p); if (r.ok) ok++; }
     this.map.preview = null;
@@ -351,6 +391,7 @@ export class UI {
 
   // ---------- touch: long-press menu and draggable bottom sheets ----------
   ctxMenu(hit, x, y) {
+    if(hit.site!=null) return this.siteOrders(hit.prov,hit.site);
     const { S, W } = this.G; const p = hit.army ? hit.army.loc : hit.prov; if (p == null || p < 0) return;
     const o = S.prov.o[p]; const sea = p >= W.P; const sel = this.selected(); const mineHere = S.armies.filter(a => a.o === this.P && a.loc === p);
     const items = [];
@@ -445,11 +486,12 @@ export class UI {
         ${s.progress?`<progress aria-label="Capture ${esc(s.name)}" value="${s.progress}" max="1"></progress>`:''}`;
     };
     const control=f?.controller ?? owner;
-    const pick=(i,label)=>a ? `<button class="mini" data-act="priority" data-i="${i}" data-p="${p}" aria-pressed="${(a.priority?.p===p?a.priority.i:-1)===i}">${label}</button>` : label;
-    return `<section class="territory"><header>${f?.status || (atWar(G,this.P,owner)?'Enemy controlled':'Secured')} · ${f ? Math.floor(S.prov.occ[p]*100) : atWar(G,this.P,owner)?0:100}% ${a ? pick(-1,'Auto secure') : ''}</header>
+    const pick=(i,label)=>a ? `<button class="mini" data-act="priority" data-i="${i}" data-p="${p}" aria-pressed="${(a.priority?.p===p?a.priority.i:-1)===i}">${label}</button>` : `<button class="mini" data-act="locate" data-p="${p}" data-i="${i}">${label}</button>`;
+    return `<section class="territory"><header>${f?.status || (atWar(G,this.P,owner)?'Enemy controlled':'Secured')} · ${f ? Math.floor(S.prov.occ[p]*100) : atWar(G,this.P,owner)?0:100}% ${a ? pick(-1,owner===this.P?'Auto defend':'Capture province') : ''}</header>
+      <button class="district-focus" data-act="locate" data-p="${p}">View buildings on map ↗</button>
       <div>Owner · ${esc(nm(G,owner))}</div><div>Control · ${esc(nm(G,control))}</div>
-      ${f ? `<progress aria-label="Occupation" max="1" value="${S.prov.occ[p]}"></progress><div>${esc(nm(G,S.prov.occBy[p]))} holds ${f.share}% · Target ${rules.threshold}%</div><div>Consolidation · ${f.timer}/${rules.secureHours} h · Output ${Math.round(f.output*100)}%</div>` : ''}
-      ${list.map((s,i)=>`<div class="control-site"><img width="46" height="42" alt="" src="${buildingImgSrc(s.art, BUILDINGS[s.art]?Math.max(1,getB(S,p,s.art)):1,G.W.provinces[p])}">${pick(i,esc(s.name))}<b>${s.weight}%</b>${report(s)}</div>`).join('')}
+      ${f ? `<progress aria-label="Occupation" max="1" value="${S.prov.occ[p]}"></progress><div>${esc(nm(G,S.prov.occBy[p]))} holds ${f.share}% + ${Math.floor(f.presence||0)}% presence · Target ${rules.threshold}%</div><div>Consolidation · ${Math.floor(f.timer*10)/10}/${rules.secureHours} h · Output ${Math.round(f.output*100)}%</div>` : ''}
+      ${list.map((s,i)=>`<div class="control-site"><img width="46" height="42" alt="" src="${buildingImgSrc(s.art, s.tier||1,G.W.provinces[p])}">${pick(i,esc(s.name))}<b>${s.weight}%</b>${report(s)}</div>`).join('')}
     </section>`;
   }
   provHTML(p) {
@@ -608,7 +650,13 @@ export class UI {
     if (mine && dom==='land' && a.loc<W.P) {
       const hp=a.u.reduce((v,u)=>v+u.hp,0)/a.u.reduce((v,u)=>v+maxHP(n,u.t),0);
       h+=`<div class="readiness">Readiness ${Math.round(100*hp*(a.sup??1))}% · Local morale ${Math.round(moraleOf(this.G,a.loc))}% · ${Math.round(armySpeed(this.G,a,false))} km/day</div>`;
-      if(S.fronts[a.loc] || atWar(this.G,a.o,S.prov.o[a.loc])) h+=this.territoryHTML(a.loc,a);
+      const goal=a.priority?.p??a.loc;
+      const target=a.priority?.i ?? a.march?.to ?? a.site;
+      if(target!=null && goal<W.P) {
+        const site=this.map.siteList(goal)[target];
+        if(site) h+=`<button class="district-focus" data-act="locate" data-p="${goal}" data-i="${target}">${a.path.length?'En route':a.march?'Marching '+Math.floor(a.march.progress*100)+'%':site.owner===a.o?'Holding':'Capturing'} · ${esc(site.name)} ↗</button>`;
+      }
+      if(!a.path.length) h+=this.territoryHTML(a.loc,a);
     }
     h += `<details class="fire-report" ${this.view.fire?'open':''}><summary>Combat effectiveness</summary>${this.armyProfileHTML(a)}</details>`;
     if (dom === 'land') { // supply line
@@ -659,7 +707,7 @@ export class UI {
     if (!air) h += btn('attack', 'Attack', 'attack');
     if (one) { h += btn('half', 'Split', 'split', one.u.length > 1); h += btn('merge', 'Merge', 'merge', G.S.armies.some(b => canMerge(one, b, G))); h += btn('stop', 'Hold', 'stop'); h += btn('prov', one.loc >= G.W.P ? 'Sea zone' : 'Province', 'prov', true, `data-p="${one.loc}"`); }
     else { h += btn('gmerge', 'Merge', 'merge'); h += btn('gstop', 'Hold', 'stop'); }
-    return h + `</div><p class="hintline">Select Move or Attack, then a destination · Shift adds a waypoint · Esc cancels targeting · Right-drag to lasso</p>`;
+    return h + `</div><p class="hintline">Tap a building for orders · Move to a friendly army to reinforce · Attack open ground to secure a province · Esc cancels</p>`;
   }
   // crossing operations for one army: the active one, and roadless borders it could cross
   opsSectionHTML(a) {
@@ -744,15 +792,20 @@ export class UI {
       case 'mission': this.setMove(true, b.dataset.k); return;
       case 'msl': r = launchMissiles(G, this.P, b.dataset.k, v.p, +b.dataset.n, b.dataset.mode); if (r.ok) { sfx('order'); this.toast(r.msg); } break;
       case 'mend': clearMission(v.a); break;
+      case 'locate': {
+        const p=+b.dataset.p, i=b.dataset.i==null?undefined:+b.dataset.i;
+        this.close(); this.map.sel=p; this.map.focusDistrict(p,i);
+        this.toast('Tap a building for army orders'); return;
+      }
       case 'priority': {
         const a=v.a;
         if(a?.o!==G.S.player || +b.dataset.p!==a.loc) return;
-        a.priority=+b.dataset.i<0 ? null : {p:a.loc,i:+b.dataset.i};
-        this.toast(a.priority?'Objective prioritized':'Securing automatically'); break;
+        a.march=null; a.priority=+b.dataset.i<0 ? null : {p:a.loc,i:+b.dataset.i};
+        this.toast(a.priority?'Ordered to take and hold':'Securing automatically'); break;
       }
       case 'stop': case 'gstop':
         this.setMove(false);
-        for(const a of this.selected()) { a.path=[]; a.prog=0; a.mis=null; a.priority=null; }
+        for(const a of this.selected()) { a.path=[]; a.prog=0; a.mis=null; a.march=null; a.priority=armyDomain(a)==='land' && a.loc<G.W.P ? {p:a.loc,i:a.site??0}:null; }
         this.toast('Holding position'); break;
       case 'opplan': this.opPlanModal(v.a, +b.dataset.to); return;
       case 'depot': r = buildDepot(G, this.P, v.p); if (r.ok) { sfx('build'); this.toast(r.msg); } break;

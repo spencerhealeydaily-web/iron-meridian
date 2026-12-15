@@ -106,3 +106,8 @@ body:has(#drawer:not(.hidden)) #dispatch{visibility:hidden}
 .fire-report summary{cursor:pointer;color:#e4c88c;padding:10px 0;font-weight:600}
 .bart picture{display:block;inline-size:100%;block-size:100%}
 .territory .control-site progress{grid-column:2/-1;margin:2px 0}
+.district-order img {float:right;width:min(32%,138px);margin:-8px 0 8px 15px}
+.district-order label {display:block;clear:both;color:#efd7a7}
+.district-order select {display:block;width:100%;padding:10px;margin:8px 0 16px;background:#142327;color:#fff4db;border:1px solid #94784d;border-radius:4px}
+.district-order .actions {clear:both}
+#side .district-focus {display:block;width:100%;padding:9px;margin:8px 0;color:#ffdf9e;background:#203436;border:1px solid #8b754e;border-radius:4px}
