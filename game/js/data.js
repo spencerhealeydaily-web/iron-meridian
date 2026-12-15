@@ -8,7 +8,7 @@ export const AMMO = { use: { soft: 3, hard: 4, air: 3, naval: 4 }, arty: 2, rese
 export const FUEL = { hard: 0.012, air: 0.03, naval: 0.02 };
 // Static game tables. Pure data — no DOM.
 
-export const VERSION = 2; // save format version: bump it and add a step to MIGRATIONS (state.js) whenever saved state changes shape
+export const VERSION = 3; // save format version: bump it and add a step to MIGRATIONS (state.js) whenever saved state changes shape
 export const RES = ['money', 'manpower', 'steel', 'oil', 'uranium', 'rp'];
 export const RES_LABEL = { money: 'Money', manpower: 'Manpower', steel: 'Steel', oil: 'Oil', uranium: 'Uranium', rp: 'Research' };
 

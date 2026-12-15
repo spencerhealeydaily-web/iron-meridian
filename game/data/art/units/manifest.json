@@ -1,0 +1,142 @@
+{
+ "militia": {
+  "fig": "fig_militia.png",
+  "card": "card_militia.png",
+  "source": "Muster WWII Model Archive (github.com/Kenton-GMI/muster-ww2): soviet/submachine-gunner, soviet/rifleman, soviet/machine-gunner",
+  "license": "MIT",
+  "author": "Kenton Wang (Muster models); unit art compositing/rendering for this project"
+ },
+ "infantry": {
+  "fig": "fig_infantry.png",
+  "card": "card_infantry.png",
+  "source": "Muster WWII Model Archive (github.com/Kenton-GMI/muster-ww2): usa/squad-leader, usa/rifleman, usa/bar-gunner",
+  "license": "MIT",
+  "author": "Kenton Wang (Muster models); unit art compositing/rendering for this project"
+ },
+ "mech": {
+  "fig": "fig_mech.png",
+  "card": "card_mech.png",
+  "source": "Muster WWII Model Archive (github.com/Kenton-GMI/muster-ww2): usa/m3a1-halftrack",
+  "license": "MIT",
+  "author": "Kenton Wang (Muster models); unit art compositing/rendering for this project"
+ },
+ "armor": {
+  "fig": "fig_armor.png",
+  "card": "card_armor.png",
+  "source": "Muster WWII Model Archive (github.com/Kenton-GMI/muster-ww2): usa/m4a3-sherman (stars off)",
+  "license": "MIT",
+  "author": "Kenton Wang (Muster models); unit art compositing/rendering for this project"
+ },
+ "artillery": {
+  "fig": "fig_artillery.png",
+  "card": "card_artillery.png",
+  "source": "Muster WWII Model Archive (github.com/Kenton-GMI/muster-ww2): usa/m2a1-howitzer",
+  "license": "MIT",
+  "author": "Kenton Wang (Muster models); unit art compositing/rendering for this project"
+ },
+ "airdef": {
+  "fig": "fig_airdef.png",
+  "card": "card_airdef.png",
+  "source": "Muster WWII Model Archive (github.com/Kenton-GMI/muster-ww2): germany/flak-36 (repainted olive in post)",
+  "license": "MIT",
+  "author": "Kenton Wang (Muster models); unit art compositing/rendering for this project"
+ },
+ "sof": {
+  "fig": "fig_sof.png",
+  "card": "card_sof.png",
+  "source": "Muster WWII Model Archive (github.com/Kenton-GMI/muster-ww2): uk/section-leader (x2), uk/bren-gunner",
+  "license": "MIT",
+  "author": "Kenton Wang (Muster models); unit art compositing/rendering for this project"
+ },
+ "fighter": {
+  "fig": "fig_fighter.png",
+  "card": "card_fighter.png",
+  "source": "Muster WWII Model Archive (github.com/Kenton-GMI/muster-ww2): usa/p51d",
+  "license": "MIT",
+  "author": "Kenton Wang (Muster models); unit art compositing/rendering for this project"
+ },
+ "drone": {
+  "fig": "fig_drone.png",
+  "card": "card_drone.png",
+  "source": "Original model made for this project",
+  "license": "Original work for this project",
+  "author": "Made for this project"
+ },
+ "swarm": {
+  "fig": "fig_swarm.png",
+  "card": "card_swarm.png",
+  "source": "Original model made for this project",
+  "license": "Original work for this project",
+  "author": "Made for this project"
+ },
+ "loiter": {
+  "fig": "fig_loiter.png",
+  "card": "card_loiter.png",
+  "source": "Original model made for this project",
+  "license": "Original work for this project",
+  "author": "Made for this project"
+ },
+ "bomber": {
+  "fig": "fig_bomber.png",
+  "card": "card_bomber.png",
+  "source": "Original model made for this project",
+  "license": "Original work for this project",
+  "author": "Made for this project"
+ },
+ "navy": {
+  "fig": "fig_navy.png",
+  "card": "card_navy.png",
+  "source": "Original model made for this project",
+  "license": "Original work for this project",
+  "author": "Made for this project"
+ },
+ "carrier": {
+  "fig": "fig_carrier.png",
+  "card": "card_carrier.png",
+  "source": "Original model + Muster WWII Model Archive (github.com/Kenton-GMI/muster-ww2): usa/p51d (parked aircraft)",
+  "license": "MIT (Muster models) + original work",
+  "author": "Kenton Wang (Muster models); unit art compositing/rendering for this project"
+ },
+ "sub": {
+  "fig": "fig_sub.png",
+  "card": "card_sub.png",
+  "source": "Original model made for this project",
+  "license": "Original work for this project",
+  "author": "Made for this project"
+ },
+ "engineer": {
+  "fig": "fig_engineer.png",
+  "card": "card_engineer.png",
+  "source": "Muster WWII Model Archive (github.com/Kenton-GMI/muster-ww2): usa/rifleman, uk/rifleman, usa/entrenching-tool + original sandbags, wire, crates",
+  "license": "MIT (Muster models) + original work",
+  "author": "Kenton Wang (Muster models); unit art compositing/rendering for this project"
+ },
+ "bridging": {
+  "fig": "fig_bridging.png",
+  "card": "card_bridging.png",
+  "source": "Muster WWII Model Archive (github.com/Kenton-GMI/muster-ww2): soviet/zis-5 + original bridge spans and rack",
+  "license": "MIT (Muster models) + original work",
+  "author": "Kenton Wang (Muster models); unit art compositing/rendering for this project"
+ },
+ "crane": {
+  "fig": "fig_crane.png",
+  "card": "card_crane.png",
+  "source": "Muster WWII Model Archive (github.com/Kenton-GMI/muster-ww2): soviet/zis-5 + original crane superstructure and load",
+  "license": "MIT (Muster models) + original work",
+  "author": "Kenton Wang (Muster models); unit art compositing/rendering for this project"
+ },
+ "ropeway": {
+  "fig": "fig_ropeway.png",
+  "card": "card_ropeway.png",
+  "source": "Original model + Muster WWII Model Archive (github.com/Kenton-GMI/muster-ww2): usa/rifleman",
+  "license": "MIT (Muster models) + original work",
+  "author": "Kenton Wang (Muster models); unit art compositing/rendering for this project"
+ },
+ "heli": {
+  "fig": "fig_heli.png",
+  "card": "card_heli.png",
+  "source": "Original model + Muster WWII Model Archive (github.com/Kenton-GMI/muster-ww2): usa/willys-mb (slung load)",
+  "license": "MIT (Muster models) + original work",
+  "author": "Kenton Wang (Muster models); unit art compositing/rendering for this project"
+ }
+}
