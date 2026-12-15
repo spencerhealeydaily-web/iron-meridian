@@ -1,3 +1,4 @@
+import { operates } from './territory.js';
 // Persistent military infrastructure (no DOM; runs in Node). DESIGN.md "Terrain and environment".
 // Roads, tunnels, bridges and railways are built on borders from a province you hold, as in Call of War:
 // construction crews need no units; Engineers holding position there speed the work up (up to 2.5x). What they build stays on the map
@@ -132,6 +133,7 @@ export function railIncome(G) {
   const { S, W } = G; const out = {};
   for (const [k, w] of Object.entries(W_(G))) {
     if (!w.rail || (w.cutUntil || 0) > S.t) continue; const [a, b] = k.split('_').map(Number); const o = S.prov.o[a]; if (S.prov.o[b] !== o) continue;
+    if(!operates(S,a,'transport') || !operates(S,b,'transport')) continue;
     out[o] = (out[o] || 0) + (S.prov.gdp[a] + S.prov.gdp[b]) / 1000 * 0.3 / 365 * 0.05;
   }
   return out;

@@ -99,8 +99,19 @@ export function aiDaily(G, i) {
       if (dom === 'naval') { fleetOrders(G, a, enemies); continue; }
       if (dom === 'air') { airOrders(G, a, i, enemies); continue; }
       if (a.loc === n.cap && mine.filter(x => x.loc === n.cap && armyDomain(x) === 'land').length === 1 && mine.length > 2) continue; // keep a capital garrison
+      // Keep a garrison until the objectives are secured or recaptured.
+      const front=S.fronts?.[a.loc];
+      if(front && (front.owner===i || atWar(G,i,front.owner)) && (a.sup??1)>=.35) continue;
       // out of supply in enemy land: fall back to where the supply line still reaches
       if ((a.sup ?? 1) < 0.35 && (S.prov.o[a.loc] !== i || W.cidx[W.provinces[a.loc].c] !== i)) { const back = fallBack(G, a, D.smap()); if (back != null && moveArmy(G, a, back, LAND).ok) continue; }
+      // A neighboring reserve can reclaim an abandoned district or intercept
+      // an invasion before it finishes. Send one relief column per province.
+      if (S.prov.o[a.loc]===i && (a.sup??1)>=.5) {
+        const relief=W.edges[a.loc].filter(e=>!e.sea && S.fronts?.[e.to]?.owner===i)
+          .sort((x,y)=>S.prov.occ[y.to]-S.prov.occ[x.to])
+          .find(e=>!mine.some(b=>armyDomain(b)==='land' && (b.path.at(-1)??b.loc)===e.to));
+        if(relief && moveArmy(G,a,relief.to,LAND).ok) continue;
+      }
       // a crossing operation, if this army is equipped for one and the way on is a roadless range
       if (tryOperation(G, a, enemies)) continue;
       // outnumbered: hold the passes and river lines instead of attacking

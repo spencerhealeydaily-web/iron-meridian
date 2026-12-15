@@ -1,3 +1,4 @@
+import { districtURL } from './architecture.js';
 // Illustrated art, Call of War style: small painted pictures of buildings (three levels each) and units,
 // as SVG strings. Used on construction cards, the queue, the recruit list, the unit guide, army rosters and
 // (rasterised once, cached) on the map. No external files.
@@ -68,8 +69,11 @@ export async function loadArt() {
 export const unitSprite = t => { const R = ART.roster; const id = R?.gameTypes?.[t] || (R?.units?.[t] ? t : null); return id ? R.units[id] : null; };
 export const rosterUnits = (cat = null) => Object.values(ART.roster?.units || {}).filter(u => !cat || u.category === cat);
 export const unitImgSrc = (t, kind = 'fig') => unitSprite(t)?.image || (ART.units?.[t] ? `data/art/units/${kind}_${t}.png` : null);
-export const buildingImgSrc = (k, lv = 1) => { const key = `${k}_${Math.max(1, Math.min(3, lv))}`; return ART.buildings?.[key] ? `data/art/buildings/${key}.png` : ART.buildings?.[`${k}_1`] ? `data/art/buildings/${k}_1.png` : null; };
-export const buildingArt = (k, lv = 1) => { const src = buildingImgSrc(k, lv); return src ? `<img src="${src}" alt="" style="width:100%;height:100%;object-fit:contain">` : buildingArtSVG(k, lv); };
+export const buildingImgSrc = (k, lv=1, province) => districtURL(k,Math.max(1,Math.min(3,lv)),province);
+export const buildingArt = (k,lv=1,province) => {
+  const src=buildingImgSrc(k,lv,province);
+  return `<picture><source type="image/webp" srcset="${src}"><img src="data/art/buildings/${k}_${Math.min(3,lv)}.png" alt="${k} level ${lv}" style="width:100%;height:100%;object-fit:contain"></picture>`;
+};
 
 // ---- units: shaded side views, 64 x 40, outlined so they read on the map ----
 const OL = 'stroke="#15140f" stroke-width=".8" stroke-linejoin="round"';

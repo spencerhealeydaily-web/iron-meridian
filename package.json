@@ -1,1 +1,8 @@
-{ "name": "iron-meridian", "private": true, "type": "module", "scripts": { "test": "node tests/sim.test.mjs" } }
+{
+  "name": "iron-meridian",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/territory.test.mjs && node tests/architecture.test.mjs && node tests/terrain.test.mjs && node tests/sim.test.mjs"
+  }
+}
