@@ -16,7 +16,7 @@ assert.equal(files.size,165);
 assert.equal([...files].filter(f=>f.endsWith('_clinic.webp')).length,16);
 for(const level of [1,2,3]) {
   const layers=districtLayers({kind:'hospital',art:'hospital'},level);
-  assert.equal(layers.length,level);
+  assert.equal(layers.length,1);
   assert.ok(layers.some(([key,lv])=>key==='hospital' && lv===1));
 }
 assert.match(unitArtSVG('armor'),/<svg/);
@@ -55,12 +55,15 @@ for (const level of [1,2,3]) {
   for (const site of [market,city,...BLD_ORDER.map(art=>({art,kind:art}))]) {
     const layers=districtLayers(site,level);
     assert.equal(siteTier(G,0,site),level);
-    if (BLD_ORDER.includes(site.art)) assert.ok(layers.some(([k,n])=>k===site.art && n===level));
-    // The architecture must remain regional through upgrades and occupation.
+    assert.equal(layers.length,1,'A site has a single landmark');
+    assert.equal(layers[0][0],site.art);
+    if (BLD_ORDER.includes(site.art) && site.art!=='hospital') assert.equal(layers[0][1],level);
+    // Keep regional landmarks where available. Shared technical facilities use local landscaping.
     for (const q of [{c:'JPN'},{c:'MAR'},{c:'PER'}]) {
       const paths=layers.map(([k,n])=>districtURL(k,n,q));
       assert.ok(paths.every(path=>files.has(path)));
-      assert.ok(paths.some(path=>path.includes('/'+family(q)+'_')));
+      if(['town','hospital'].includes(site.art) || level===1 && ['industry','infra'].includes(site.art))
+        assert.ok(paths.some(path=>path.includes('/'+family(q)+'_')));
     }
     let drawn=0;
     const ctx={save(){},restore(){},beginPath(){},ellipse(){},fill(){},drawImage(img,x,y,w,h){
@@ -89,7 +92,20 @@ console.log('Geographic settlement tiers OK');
 
 // Replay a cached tile in Node with stub canvas methods. Determinism matters
 // for wrapped worlds where successive blits use different camera offsets.
-const {drawLandscape,drawNeighborhood}=await import('../game/js/landscape.js');
+const {drawLandscape,drawNeighborhood,settlementClimate,streetPlan}=await import('../game/js/landscape.js');
+for(const [name,type] of [['Texas','temperate'],['Alaska','cold'],['Bern','alpine'],['Hawaii','tropical']])
+  assert.equal(settlementClimate(W.provinces.find(q=>q.n===name)),type,name);
+assert.equal(settlementClimate({c:'EGY',t:{lc:[0,0,0,0,70]}}),'dry');
+assert.equal(settlementClimate({c:'JPN'}),'slate');
+for(const variant of [0,3,19,55,126]) {
+  const village=streetPlan(variant,1), centre=streetPlan(variant,5);
+  assert.ok(village.parcels.length>0 && centre.parcels.length>village.parcels.length);
+  assert.deepEqual(centre,streetPlan(variant,5));
+  for(const {x,y,h} of centre.parcels) {
+    assert.ok(Math.abs(x)>=77 || y-h>=52 || y<=-44,'Landmark kept clear');
+    assert.ok(Math.abs(x)<=181 && y<=91,'Parcel inside rendered tile');
+  }
+}
 const calls=[];
 const recording=new Proxy({canvas:{width:900,height:600},globalAlpha:1,
   getTransform:()=>({a:24,d:24,e:0,f:0}),
@@ -107,7 +123,7 @@ try {
   assert.ok(first.length>0);
   drawLandscape(recording,map,0,24);
   assert.deepEqual(calls.splice(0),first);
-  for(const site of [realTown,...['airbase','fort','industry','port','farm','infra'].map(art=>({kind:art,art}))]) {
+  for(const site of [realTown,...['airbase','fort','industry','port','farm','infra','hospital','steelmill','munitions','lab','mine'].map(art=>({kind:art,art}))]) {
     for(const tier of [1,2,3]) {
       assert.ok(drawNeighborhood(recording,map.G,0,site,tier,100,100,210)<1);
       assert.ok(calls.pop().slice(1).every(Number.isFinite));

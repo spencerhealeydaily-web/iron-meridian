@@ -188,7 +188,7 @@ function aiDiplomacy(G, i, myStr) {
   // rule-based outreach to the player (Claude replaces these when enabled)
   const P = S.player; if (i === P || !S.nations[P].alive) return;
   const o = op(G, i, P);
-  if (!S.ai.enabled && o > 45 && !hasTreaty(G, i, P, 'trade') && !atWar(G, i, P) && G.rnd() < 0.01) offer(G, i, 'trade', `${nm(G, i)} would welcome closer economic ties. We propose a trade agreement.`);
+  if (!S.ai.enabled && o > 45 && !hasTreaty(G, i, P, 'trade') && !atWar(G, i, P) && G.rnd() < 0.01) offer(G, i, 'trade', `${nm(G, i)} proposes bilateral trade. Each partner can gain up to 3% in daily income before national modifiers.`);
 }
 
 // research: spend research points on what the country needs (the cabinet's priorities, or the situation's)

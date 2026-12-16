@@ -3,8 +3,9 @@
 // for a yes or a no, and react on their own to what the player does (war, sanctions, aid, attacks, accusations).
 // With the AI live, strategist.js and claude.js write the words and this module stays quiet.
 // No real person is named: messages are signed by an office ("Office of the President of France").
+import {agenda,dailyOffers,tradeRequest} from './correspondence.js';
 import { op, atWar, allied, hasTreaty, enemiesOf, nationStrength, nm } from './sim.js';
-import { neighborsOf, pushMsg, offer } from './ai.js';
+import { neighborsOf, pushMsg, offer, ruleEvaluate } from './ai.js';
 
 const DAY = 24;
 const PRESIDENT = new Set(['USA', 'FRA', 'BRA', 'MEX', 'KOR', 'IDN', 'PHL', 'ARG', 'COL', 'CHL', 'PER', 'NGA', 'KEN', 'ZAF', 'TUR', 'RUS', 'UKR', 'EGY', 'IRN', 'CHN', 'VEN', 'TWN', 'POL', 'BLR', 'KAZ', 'UZB', 'AZE', 'SYR', 'GHA', 'ECU', 'BOL', 'CUB', 'VNM']);
@@ -58,11 +59,9 @@ export function reasonsAgainst(G, i, type) {
 export function reply(G, i, proposal, text, accept) {
   const s = stanceOn(G, i); const P = G.S.player; const parts = []; const t = text || '';
   const hit = Object.fromEntries(Object.entries(TOPICS).map(([k, re]) => [k, re.test(t)]));
-  // opening
-  parts.push(s.war ? pick(G, ['We have received your message.', 'Your message has reached us, even now.'], 1)
-    : s.o > 50 ? pick(G, ['Thank you for writing, friend.', 'It is always good to hear from you.', 'We welcome your message.'], 1)
-      : s.o > 0 ? pick(G, ['We have read your message with interest.', 'Thank you for your message.'], 1)
-        : s.o > -50 ? pick(G, ['We have read your message carefully.', 'Your message has been received.'], 1) : pick(G, ['We have read your message, for what it is worth.', 'We note your message.'], 1));
+  // Unknown messages still get a concrete negotiating position.
+  if(!proposal && !Object.values(hit).some(Boolean) && !mentioned(G,i,t).length)
+    return agenda(G,i)+'\n— '+cap(office(G,i));
   // a formal proposal
   if (proposal) {
     const what = LABEL[proposal] || proposal;
@@ -72,26 +71,31 @@ export function reply(G, i, proposal, text, accept) {
   // what they actually wrote about
   if (hit.apology) parts.push(s.o > -30 ? 'Your words are noted and appreciated. Deeds will matter more.' : 'An apology costs little. We will judge you by what you do next.');
   if (hit.thanks && !proposal) parts.push(pick(G, ['There is no need for thanks between partners.', 'We are glad it helped.'], 3));
-  if (hit.peace && !proposal) parts.push(s.war ? (s.ratio > 1.3 || G.S.nations[i].ww > 30 ? 'We are prepared to discuss an end to this war. Send us your terms.' : 'Peace is possible, but not on terms that reward your aggression.') : 'We are not at war with you, and we would like to keep it that way.');
-  if (hit.trade && !proposal) parts.push(hasTreaty(G, i, P, 'trade') ? 'Our trade is already flowing; we are open to deepening it.' : s.o > 5 ? 'We are open to a trade agreement. Propose one and we will consider it seriously.' : 'Trade follows trust, and trust is not there yet.');
-  if (hit.alliance && !proposal) parts.push(s.ally ? 'Our alliance stands.' : s.o > 50 ? 'An alliance is not out of the question. Show us your commitment first.' : 'An alliance between us is premature.');
-  if (hit.aid) parts.push(G.S.nations[i].money > 20 && s.o > 30 ? 'We may be able to help, if the cause is good. Tell us what you need it for.' : 'Our own budget is stretched; we cannot promise money.');
+  if (hit.peace && !proposal) parts.push(s.war ? agenda(G,i) : 'We are already at peace. A non-aggression pact would put that understanding in writing.');
+  if (hit.trade && !proposal) parts.push(hasTreaty(G,i,P,'trade') ? 'Our trade agreement is active. Name a quantity of oil or steel and we can quote a single shipment.' :
+    !s.war && ruleEvaluate(G,i,'trade') ? 'Send a formal trade proposal. A pact can add up to 3% income for each partner before modifiers.' :
+    'We cannot sign a trade agreement while '+(s.war?'we are at war':s.o<=5?'our opinion of your government is '+s.o+' (we need at least 6)':'sanctions are in force')+'.');
+  if (hit.alliance && !proposal) parts.push(s.ally ? 'Our alliance stands.' : s.war ? 'We would need a peace settlement first.' :
+    ruleEvaluate(G,i,'alliance') ? 'We are ready for a defensive alliance. Send us the formal treaty.' :
+    s.o<=55 ? 'Our current opinion is '+s.o+'. Our cabinet requires at least 56 before we can discuss an alliance.' : 'We will not enter an alliance against one of our treaty partners.');
+  if (hit.aid && !hit.thanks) parts.push(G.S.nations[i].money > 20 && s.o > 30 ? 'We can consider financial aid. Send a package through Negotiate a deal with the amount requested and your proposed terms.' : 'Our budget or relations rule out a cash grant. Would a shipment of steel or oil help?');
   if (hit.nuclear) parts.push(s.nukes ? 'Let there be no misunderstanding: any nuclear use against us or our allies would be answered in kind.' : 'Talk of nuclear weapons alarms the whole world. We urge restraint.');
-  else if (hit.threat) parts.push(s.ratio > 2 && !s.nukes ? 'We hear the threat. We will defend ourselves, and we will not be the only ones who answer it.' : pick(G, ['Threats do not move us. Our forces are ready.', 'We will not be intimidated. Choose your next step carefully.', 'If you want war, you will find us prepared.'], 4));
+  else if (hit.threat && !hit.peace) parts.push(s.ratio > 2 && !s.nukes ? 'We hear the threat. We will defend ourselves, and we will not be the only ones who answer it.' : pick(G, ['Threats do not move us. Our forces are ready.', 'We will not be intimidated. Choose your next step carefully.', 'If you want war, you will find us prepared.'], 4));
   if (hit.migration) parts.push(s.border ? 'Our border is a shared responsibility. We are willing to coordinate on migration if you are.' : 'Migration is a matter we handle under our own laws.');
   if (hit.drugs) parts.push(s.o > 0 ? 'We share your concern about the drug trade and will cooperate against the cartels.' : 'The drug trade feeds on demand in your country as much as on supply in ours.');
   if (hit.terror) parts.push('We condemn terrorism in every form and will share what we know.');
   for (const j of mentioned(G, i, t)) { const o = op(G, i, j); parts.push(o > 50 ? `As for ${nm(G, j)}: they are our friends, and we will not act against them.` : o < -40 ? `As for ${nm(G, j)}: we share your concerns about them.` : `As for ${nm(G, j)}: our relations with them are our own affair.`); }
   // close
-  if (parts.length < 3) parts.push(s.o > 40 ? 'We look forward to working together.' : s.o > -20 ? 'We will keep this channel open.' : 'We will be watching what you do.');
+  if (parts.length < 2 && !proposal && !hit.peace && !hit.trade) parts.push(agenda(G,i));
   return `${parts.slice(0, 5).join(' ')}\n— ${cap(office(G, i))}`;
 }
-export function ruleOpinionChange(text) { const t = text || ''; return TOPICS.threat.test(t) || TOPICS.nuclear.test(t) ? -6 : TOPICS.apology.test(t) || TOPICS.thanks.test(t) ? 3 : 1; }
+export function ruleOpinionChange(text) { const t = text || ''; return !TOPICS.peace.test(t) && (TOPICS.threat.test(t) || TOPICS.nuclear.test(t)) ? -6 : TOPICS.apology.test(t) || TOPICS.thanks.test(t) ? 3 : 0; }
 
 // ---- messages they send on their own (only while the AI isn't writing them) ----
 const V = G => (G.S.voice ||= { sent: {}, day: -1, today: 0 });
-function say(G, i, key, text) { const X = V(G); if (X.sent[key] || X.today >= 3) return false; X.sent[key] = G.S.t; X.today++; pushMsg(G, i, 'them', `${text}\n— ${cap(office(G, i))}`); return true; }
+function say(G, i, key, text) { const X = V(G); if (X.sent[key]!=null || X.today >= 3) return false; X.sent[key] = G.S.t; X.today++; pushMsg(G, i, 'them', `${text}\n— ${cap(office(G, i))}`); return true; }
 export function dailyCorrespondence(G) {
+  dailyOffers(G);
   const { S, W } = G; if (S.strat?.live) return; const X = V(G); const day = Math.floor(S.t / DAY); if (X.day === day) return; X.day = day; X.today = 0; const P = S.player;
   for (const [k, t] of Object.entries(X.sent)) if (S.t - t > DAY * 120) delete X.sent[k];
   const recent = S.log.filter(l => S.t - l.t < DAY * 2);
@@ -103,7 +107,7 @@ export function dailyCorrespondence(G) {
           else if (o > 60 && op(G, j, P) < 50) say(G, j, `warn${l.t}:${j}`, `We condemn your attack on ${nm(G, l.b)} in the strongest terms. We call on you to stop this war now.`);
           else if (o < -60 && op(G, j, P) > 0) say(G, j, `cheer${l.t}:${j}`, `${nm(G, l.b)} has had this coming for a long time. You will find us understanding of your position.`); }
       }
-      if (l.b === P && l.a != null) for (let j = 0; j < W.N; j++) { if (j === P || j === l.a || !S.nations[j].alive) continue; if (allied(G, j, P) || op(G, j, P) > 60) say(G, j, `sol${l.t}:${j}`, `We stand with you against ${nm(G, l.a)}'s aggression. Tell us what you need.`); }
+      if (l.b === P && l.a != null) for (let j = 0; j < W.N; j++) { if (j === P || j === l.a || !S.nations[j].alive) continue; if (allied(G, j, P) || op(G, j, P) > 60) say(G, j, `sol${l.t}:${j}`, `After ${nm(G, l.a)} declared war, we reviewed support options. Ask us for a quote on oil or steel, or send us a package through Negotiate a deal.`); }
     }
     if (l.a === P && l.b != null && /imposed sanctions on/.test(l.msg)) say(G, l.b, `sanc${l.t}`, pick(G, ['Your sanctions are an act of economic aggression. They will hurt your own businesses as much as our people, and we will respond.', 'We reject your sanctions. They will not change our policy; they will only poison relations between our countries.'], l.b));
     if (l.a === P && l.b != null && /in aid to/.test(l.msg)) say(G, l.b, `aid${l.t}`, op(G, l.b, P) > -20 ? 'Your aid has arrived. Our people will remember this generosity.' : 'We acknowledge your aid. It is a beginning.');
@@ -111,11 +115,17 @@ export function dailyCorrespondence(G) {
   for (const nw of (S.news || []).filter(x => S.t - x.t < DAY * 2 && x.a === P && /^(Bombing|Massacre|Attack) in /.test(x.head || ''))) {
     let k = 0; for (let j = 0; j < W.N && k < 2; j++) if (j !== P && S.nations[j].alive && (allied(G, j, P) || op(G, j, P) > 55)) { if (say(G, j, `atk${nw.t}:${j}`, `We are horrified by the attack in your country. Our thoughts are with the victims and their families. Our security services are at your disposal.`)) k++; }
   }
+  // A scarce resource triggers an actual, budgeted purchase request.
+  if(X.today<3 && day%3===0 && (S.offers||[]).filter(o=>o.type==='shipment').length<3) {
+    const candidates=S.nations.map((n,i)=>i).filter(i=>i!==P && S.nations[i].alive && X.sent['goods'+i]==null)
+      .sort((a,b)=>(S.flow?.[a]?.oil||0)-(S.flow?.[b]?.oil||0) || op(G,b,P)-op(G,a,P));
+    for(const i of candidates) if(tradeRequest(G,i)) {X.sent['goods'+i]=S.t; X.today++; break;}
+  }
   // standing business, about once a week each: peace feelers, trade, warnings on the border
   if (day % 7 === P % 7) {
-    for (const e of enemiesOf(G, P)) { const s = stanceOn(G, e); if ((s.ratio > 1.4 || S.nations[e].ww > 40) && !S.offers?.some(o => o.from === e && o.type === 'peace')) { offer(G, e, 'peace', `This war is costing both our nations too much. We propose to end it now, on the lines as they stand.\n— ${cap(office(G, e))}`); break; } }
+    for (const e of enemiesOf(G, P)) { const s = stanceOn(G, e); if ((s.ratio > 1.4 || S.nations[e].ww > 40) && !S.offers?.some(o => o.from === e && o.type === 'peace')) { offer(G, e, 'peace', `Our war exhaustion stands at ${Math.round(S.nations[e].ww||0)}%. We propose peace along the current lines, without reparations.\n— ${cap(office(G, e))}`); break; } }
     const cand = []; for (let j = 0; j < W.N; j++) if (j !== P && S.nations[j].alive && !atWar(G, j, P) && op(G, j, P) > 45 && !hasTreaty(G, j, P, 'trade')) cand.push(j);
-    if (cand.length) { const j = cand[day % cand.length]; if (!S.offers?.some(o => o.from === j && o.type === 'trade')) offer(G, j, 'trade', `Our economies would both gain from closer ties. We propose a trade agreement.\n— ${cap(office(G, j))}`); }
-    for (const j of neighborsOf(G, P)) { if (!atWar(G, j, P) && op(G, j, P) < -55 && S.nations[j].alive) { say(G, j, `nb${day}:${j}`, 'Your military activity near our border has not gone unnoticed. Any provocation will be met with force.'); break; } }
+    if (cand.length) { const j = cand[day % cand.length]; if (!S.offers?.some(o => o.from === j && o.type === 'trade')) offer(G, j, 'trade', `Would you sign a trade agreement? Each country can gain up to 3% in daily income before modifiers. No transfer of territory is requested.\n— ${cap(office(G, j))}`); }
+    for (const j of neighborsOf(G, P)) { if (!atWar(G, j, P) && op(G, j, P) < -55 && S.nations[j].alive) { say(G, j, `nb${day}:${j}`, 'Our border talks have stalled. Are you prepared to offer a non-aggression pact? We will consider a package that addresses our security concerns.'); break; } }
   }
 }

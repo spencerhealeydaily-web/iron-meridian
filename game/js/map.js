@@ -249,7 +249,7 @@ export class MapView {
     cv.addEventListener('pointerleave', () => { if (this.hoverPreview) { this.preview = null; this.hoverPreview = false; } this.hover = -1; });
     cv.addEventListener('pointermove', e => { 
       if (!pts.has(e.pointerId)) { // the mouse moving with no button held: preview only while choosing an explicit order
-        if (touchy(e)) return; const now = performance.now(); if (now - hoverT < 40) return; hoverT = now; const h = this.pick(e.offsetX, e.offsetY); this.hover = h.prov ?? -1;
+        if (touchy(e)) return; const now = performance.now(); if (now - hoverT < 40) return; hoverT = now; const h = this.pick(e.offsetX, e.offsetY); this.hover = h.prov ?? -1; this.hoverSite=h.site;
         const list = this.hoverOrder(h); if (list && list.length) { this.setPreview(list, h.army ? h.army.loc : h.prov, e.shiftKey,h.site,h.army?.o); this.hoverPreview = !!this.preview; } else if (this.hoverPreview) { this.preview = null; this.hoverPreview = false; }
         cv.style.cursor=this.preview?(this.preview.attack?'crosshair':'pointer'):(h.army || h.site!=null)?'pointer':'';
         return; } pts.set(e.pointerId, [e.offsetX, e.offsetY]);
@@ -843,14 +843,13 @@ export class MapView {
     }
     this.drawCrossings(ctx, placed);
     this.drawTowns(ctx, placed);
-    if (k > 7) {
+    if (k > 7 && k < 15) {
       ctx.font = `italic 500 11px "Barlow", sans-serif`; ctx.textAlign = 'center';
       for (const p of W.provinces) {
         const [x, y] = this.toScreen(p.x, p.y); if (x < 0 || y < 0 || x > this.vw || y > this.vh) continue;
         if (Math.sqrt(p.area) * k * 0.012 < 3.2) continue;
         const r = [x - 40, y + 14, x + 40, y + 26]; if (placed.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) continue; placed.push(r);
         ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(240,228,198,0.35)'; ctx.strokeText(p.n, x, y + 20); ctx.fillStyle = 'rgba(34,24,12,0.7)'; ctx.fillText(p.n, x, y + 20);
-        if (S.nations[S.prov.o[p.id]].cap === p.id) { ctx.beginPath(); ctx.arc(x, y - 1, 4, 0, TAU); ctx.fillStyle = '#1b1d20'; ctx.fill(); ctx.beginPath(); ctx.arc(x, y - 1, 2, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill(); }
       }
     }
   }

@@ -170,8 +170,9 @@ Reply with ONLY a JSON object:
       if (!dealProblem(G, ai, c)) out.counter = c; else { const rc = ruleCounter(G, ai, d); if (rc && !dealProblem(G, ai, rc)) out.counter = rc; else out.decision = 'reject'; }
     }
   } else {
-    if (v.ok) out = { decision: 'accept', reply: `${nm(G, ai)} accepts these terms.` };
-    else { const c = ruleCounter(G, ai, d); out = c && !dealProblem(G, ai, c) ? { decision: 'counter', reply: `Not on these terms. ${nm(G, ai)} could agree to this instead.`, counter: c } : { decision: 'reject', reply: `${nm(G, ai)} sees nothing in this for us.` }; }
+    const rationale=v.notes[0] || 'the balance of the exchange at current market prices';
+    if (v.ok) out = { decision: 'accept', reply: `We accept. ${dealText(G,d,ai)}.` };
+    else { const c = ruleCounter(G, ai, d); out = c && !dealProblem(G, ai, c) ? { decision: 'counter', reply: `Our advisers put the shortfall at about ${Math.ceil(-v.days)} days of income, factoring in ${rationale}. We would sign the revised terms below.`, counter: c } : { decision: 'reject', reply: `Our advisers estimate a loss of ${Math.ceil(-v.days)} days of income, factoring in ${rationale}. Reduce what you ask us to give or offer more in return.` }; }
   }
   if (out.decision === 'accept') { const r = executeDeal(G, ai, d); if (!r.ok) { out.decision = 'reject'; out.reply += ` (${r.msg})`; } }
   if (out.decision === 'reject') addOp(G, ai, P, -1);
