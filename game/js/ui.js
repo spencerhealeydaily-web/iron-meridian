@@ -5,10 +5,10 @@ import { marchPlan } from './march.js';
 import { projectFor, held, quote, submitPlan } from './development.js';
 import { hospital, benefit, operation, serviceRules } from './services.js';
 import { armyStrength, recovery } from "./sim.js";
-import { sites, rules, operates, marchStep } from './territory.js';
+import { rules, operates, marchStep } from './territory.js';
 import { moraleOf } from './empire.js';
 // DOM UI: top bar, dossier panels, drawer tabs, modals.
-import { UNITS, UNIT_ORDER, BUILDINGS, BLD_ORDER, TECHS, BRANCHES, TECH_BY_ID, RES_LABEL } from './data.js';
+import { PACE, UNITS, UNIT_ORDER, BUILDINGS, BLD_ORDER, TECHS, BRANCHES, TECH_BY_ID, RES_LABEL } from './data.js';
 import { getB, fmtDate, fmtCal, nowCal, hourFrac, RATE, calMs } from './state.js';
 import {
   op, atWar, allied, hasTreaty, enemiesOf, treatiesOf, nationStrength, armyDomain, armySpeed, moveArmy, extendMove, pathDays, build, recruit, canBuild, canRecruit,
@@ -258,7 +258,10 @@ export class UI {
       const pick=$('#district-army')?.value, scroll=$('#modalCard').scrollTop;
       if(this.map.siteList(p)[i]?.kind===district.dataset.kind) {
         this.siteOrders(p,i);
-        if(pick && $('#district-army')) $('#district-army').value=pick;
+        if(pick && $('#district-army')) {
+          const input=$('#district-army');
+          if([...input.options].some(o=>o.value===pick)) { input.value=pick; input.onchange?.(); }
+        }
         $('#modalCard').scrollTop=scroll;
       } else this.closeModal();
     }
@@ -392,6 +395,27 @@ export class UI {
       ${['port','airbase','military','city'].includes(s.kind)?'<button data-m="training" class="mini">Recruit</button>':''}</div></section>`;
   }
 
+  siteForecast(p,i,list) {
+    const {G}=this, sites=this.map.siteList(p), s=sites[i];
+    const friendly=s.owner===this.P || allied(G,this.P,s.owner);
+    const plan=marchPlan(G,list,p,{site:i,strike:friendly?undefined:s.owner});
+    if(!plan.reachable.length) return '<p class="dispatch-warn">'+esc(plan.items[0]?.why?.short||'No available route')+'</p>';
+    const units=plan.reachable.map(it=>it.a);
+    const hours=Math.ceil(Math.max(...plan.reachable.map(({a,days})=>{
+      if(a.loc!==p) return days*24;
+      if((a.site??0)===i) return 0;
+      const remaining=a.march?.to===i ? 1-a.march.progress : 1;
+      return remaining/marchStep(G,p,a,sites,i);
+    })));
+    const supply=Math.max(...units.map(a=>a.sup??1));
+    const defense=G.S.prov.o[p]===this.P ? 1 : s.defense+(operates(G.S,p,'fort') ? .35*getB(G.S,p,'fort'):0);
+    const capture=Math.ceil(rules.captureHours*defense*(s.by===this.P?1-s.progress:1)/(PACE*(.35+.65*supply)));
+    return `<div class="dispatch-metrics"><div><small>Committed</small><b>${esc(orderStrength(units))}</b></div>
+      <div><small>March</small><b>${hours?'~'+hours+' h':'On site'}</b></div>
+      <div><small>${friendly?'Supply':'Capture'}</small><b>${friendly?Math.round(supply*100)+'%':s.contested?'Contested':'~'+capture+' h'}</b></div></div>
+      <small>Game hours at current supply. Fighting pauses capture.${units.length<list.length?' '+(list.length-units.length)+' cannot join.':''}</small>
+      ${plan.wars.length?`<p class="dispatch-warn">War declaration required · ${plan.wars.map(o=>esc(nm(G,o))).join(', ')}</p>`:''}`;
+  }
   siteOrders(p,i) {
     const {G,map}=this, {S,W}=G, s=map.siteList(p)[i];
     if(!s) return;
@@ -406,19 +430,26 @@ export class UI {
     const pick=selected.length ? `<p>${orderStrength(selected)} selected · ${esc(this.mix(selected.flatMap(a=>a.u)))}</p>` :
       `<label>Choose a land army<select id="district-army">${candidates.map(a=>`<option value="${a.id}">#${a.id} · ${esc(pn(G,a.loc))} · ${esc(this.sizeLabel(a.u))}${present.includes(a)?' · Here':''}</option>`).join('')}</select></label>`;
     this.modal(`<div class="district-order" data-tick="${S.t}" data-province="${p}" data-site="${i}" data-kind="${esc(s.kind)}">
-      <img alt="" src="${buildingImgSrc(s.art,s.art==='hospital'?1:s.tier||1,W.provinces[p])}">
-      <div class="kick">${esc(pn(G,p))} · Tier ${s.tier||1}</div>
-      <h2 class="ttl">${esc(s.name)}</h2>
-      <p>${s.population?Math.round(s.population).toLocaleString()+' residents · ':''}Held by ${esc(nm(G,s.owner))} · ${s.weight}% control${s.contested?' · Contested':''}</p>
-      ${s.by!=null?`<progress max="1" value="${s.progress}"></progress> ${Math.floor(s.progress*100)}% · ${esc(nm(G,s.by))}`:''}
-      <section class="service-card"><strong>${esc(benefit(s))}</strong><p>${esc(operation(G,p,s))}</p>
+      <header class="district-hero">
+        <img alt="" src="${buildingImgSrc(s.art,s.art==='hospital'?1:s.tier||1,W.provinces[p])}">
+        <div class="kick">${esc(pn(G,p))} &nbsp; / &nbsp; Tier ${s.tier||1}</div>
+        <h2 class="ttl">${esc(s.name)}</h2>
+        <span class="${friendly?'friendly':'hostile'}">${s.contested?'Contested · ':''}Held by ${esc(nm(G,s.owner))}</span>
+        <b>${s.weight}% control</b>${s.population?' · '+fmtPop(s.population)+' residents':''}
+        ${s.by!=null?`<div><progress max="1" value="${s.progress}"></progress> ${Math.floor(s.progress*100)}% · ${esc(nm(G,s.by))}</div>`:''}
+      </header>
+      <div class="district-columns">
+      <div><section class="service-card"><strong>${esc(benefit(s))}</strong><p>${esc(operation(G,p,s))}</p>
         ${s.loss?`<small>Occupation cuts local output by ${Math.round(100*s.loss)} percentage points.</small>`:''}</section>
-      ${this.siteManagement(p,s,key,job)}
-      <p class="note">Hold this location or let the army advance between sites. Securing a province requires multiple sites and ${rules.threshold}% control. Troop presence adds up to ${rules.presenceCap}%.</p>
+      ${this.siteManagement(p,s,key,job)}</div>
+      <section class="dispatch"><div class="kick">Army orders</div>
       ${candidates.length?pick:'No land army available.'}
-      <div class="actions">${candidates.length?`<button class="${friendly?'btn-blue':'btn-red'}" data-m="site">${action}</button>
-      <button data-m="auto">${S.prov.o[p]===this.P?'Defend':'Capture'} province</button>`:''}
-      <button data-m="view">View province</button><button data-m="no">Cancel</button></div></div>`,k=>{
+      <div class="dispatch-forecast" aria-live="polite"></div>
+      ${candidates.length?`<button class="${friendly?'btn-blue':'btn-red'}" data-m="site">${action}</button>
+      <button data-m="auto">${S.prov.o[p]===this.P?'Defend':'Capture'} province · Auto</button>`:''}
+      <p class="note">A site order holds this location. Auto advances between objectives. Securing the province requires multiple sites and ${rules.threshold}% control.</p>
+      </section></div>
+      <footer><button data-m="view">View province</button><button data-m="no">Close</button></footer></div>`,k=>{
       if(k==='plan') return this.developmentPlan(key,{p,i});
       if(k==='construction' || k==='training') {
         this.closeModal(); this.openProvince(p);
@@ -448,6 +479,13 @@ export class UI {
       if(!list.length) return this.toast('Choose an available land army',true);
       this.command(list.filter(a=>S.armies.includes(a) && a.o===this.P),{prov:p,site:k==='site'?i:undefined},false,!friendly);
     });
+    const input=$('#district-army');
+    const update=()=>{
+      const list=selected.length?selected:candidates.filter(a=>a.id===+input?.value);
+      if(list.length) $('.dispatch-forecast').innerHTML=this.siteForecast(p,i,list);
+    };
+    if(input) input.onchange=update;
+    update();
   }
   selected() { const g = this.groupList(); if (g) return g; return this.view?.type === 'army' && this.view.a.o === this.P ? [this.view.a] : []; }
   onMapRight(hit, e) { if (e?.ctrlKey || e?.metaKey) return this.forceAttack(this.selected(), hit); this.command(this.selected(), hit, e?.shiftKey); }
@@ -599,11 +637,16 @@ export class UI {
     const el = $('#side'); if (!this.view) { el.classList.add('hidden'); this.ubar?.hide(); return; }
     if (this.view.type === 'army' && !this.G.S.armies.includes(this.view.a)) { this.close(); return; }
     if (this.view.type === 'group' && this.groupList().length < 2) { const l = this.groupList(); l.length ? this.openArmy(l[0]) : this.close(); return; }
-    el.classList.remove('hidden'); el.classList.toggle('unitpanel', this.view.type !== 'prov'); const st = el.scrollTop;
+    el.classList.remove('hidden'); el.classList.toggle('unitpanel', this.view.type !== 'prov'); const same=this._sideView===this.view;
+    const st=same?el.scrollTop:0, listTop=same?el.querySelector('.district-list')?.scrollTop:0;
     const html = this.view.type === 'prov' ? this.provHTML(this.view.p) : this.view.type === 'group' ? this.groupHTML(this.groupList()) : this.armyHTML(this.view.a);
     // Keep focused controls and touch targets mounted through idle refreshes.
     if(this._sideHTML===html && this._sideView===this.view) { this.ubar?.update(); return; }
     this._sideHTML=html; this._sideView=this.view; el.innerHTML=html;
+    const list=el.querySelector('.district-list');
+    if(list && listTop) list.scrollTop=listTop;
+    const mini=el.querySelector('.province-outline');
+    if(mini) this.provinceOutline(mini,this.view.p);
     const fire=el.querySelector('.fire-report');
     if(fire) fire.ontoggle=()=>{ if(this.view && fire.isConnected) this.view.fire=fire.open; };
     el.scrollTop = st; this.ubar?.update();
@@ -628,35 +671,66 @@ export class UI {
     }
     return h;
   }
+  provinceOutline(canvas,p) {
+    const {path,bb:[x,y,r,b]}=this.map.paths[p], c=canvas.getContext('2d');
+    const scale=Math.min((canvas.width-22)/(r-x),(canvas.height-22)/(b-y));
+    c.translate(canvas.width/2,canvas.height/2);
+    c.scale(scale,scale); c.translate(-(x+r)/2,-(y+b)/2);
+    c.lineJoin='round'; c.strokeStyle='#edca80'; c.lineWidth=2.5/scale;
+    c.fillStyle='#445c50'; c.fill(path,'evenodd');
+    if(this.map.earth) {
+      c.save(); c.clip(path,'evenodd');
+      c.drawImage(this.map.earth,0,0,this.G.W.w,this.G.W.h); c.restore();
+    }
+    c.stroke(path);
+    const list=this.map.siteList(p);
+    this.map.districtPoints(p).forEach(([cx,cy],i)=>{
+      c.beginPath(); c.arc(cx,cy,(i?3:6)/scale,0,2*Math.PI);
+      c.fillStyle=list[i]?.owner===this.G.S.prov.o[p]?'#fff1c3':'#ff7755'; c.fill();
+      c.lineWidth=1.5/scale; c.strokeStyle='#102026'; c.stroke();
+    });
+  }
   territoryHTML(p,a) {
-    const G=this.G,S=G.S,f=S.fronts?.[p], owner=S.prov.o[p];
-    const list=f?.sites || sites(G,p);
-    const report=s=>{
-      const by=s.by==null?'':` → ${esc(nm(G,s.by))} ${Math.floor(s.progress*100)}%`;
-      return `<small>${s.contested?'Contested · ':''}${esc(nm(G,s.owner))}${by}</small>
-        <small class="site-use">${esc(benefit(s))}</small>
-        ${s.progress?`<progress aria-label="Capture ${esc(s.name)}" value="${s.progress}" max="1"></progress>`:''}`;
-    };
+    const G=this.G,S=G.S,f=S.fronts?.[p], owner=S.prov.o[p], list=this.map.siteList(p);
     const control=f?.controller ?? owner;
-    const pick=(i,label)=>a ? `<button class="mini" data-act="priority" data-i="${i}" data-p="${p}" aria-pressed="${(a.priority?.p===p?a.priority.i:-1)===i}">${label}</button>` : `<button class="mini" data-act="locate" data-p="${p}" data-i="${i}">${label}</button>`;
-    return `<section class="territory"><header>${f?.status || (atWar(G,this.P,owner)?'Enemy controlled':'Secured')} · ${f ? Math.floor(S.prov.occ[p]*100) : atWar(G,this.P,owner)?0:100}% ${a ? pick(-1,owner===this.P?'Auto defend':'Capture province') : ''}</header>
-      <button class="district-focus" data-act="locate" data-p="${p}">View buildings on map ↗</button>
-      <div>Owner · ${esc(nm(G,owner))}</div><div>Control · ${esc(nm(G,control))}</div>
-      ${f && S.nations[S.prov.occBy[p]] && f.held!=null ? `<progress aria-label="Occupation" max="1" value="${S.prov.occ[p]}"></progress><div>${esc(nm(G,S.prov.occBy[p]))} holds ${f.held} sites · ${f.share}% + ${Math.floor(f.presence||0)}% presence · Need ${f.required}+ sites and ${rules.threshold}%</div><div>Consolidation · ${Math.floor(f.timer*10)/10}/${rules.secureHours} h · Output ${Math.round(f.output*100)}%</div>` : ''}
-      ${list.map((s,i)=>`<div class="control-site"><button class="site-icon" data-act="manage-site" aria-label="Manage ${esc(s.name)}" data-p="${p}" data-i="${i}"><img width="46" height="42" alt="" src="${buildingImgSrc(s.art, s.art==='hospital'?1:s.tier||1,G.W.provinces[p])}"></button>${pick(i,esc(s.name))}<b>${s.weight}%</b>${report(s)}</div>`).join('')}
-    </section>`;
+    const status=f?.status || (atWar(G,this.P,owner)?'Enemy controlled':'Secured');
+    const target=a?.priority?.p===p?a.priority.i:-1;
+    return `<section class="territory atlas-sites"><header>
+      <span>${esc(status)}${f?' · '+Math.floor(S.prov.occ[p]*100)+'%':''}</span>
+      ${a?`<button class="mini" data-act="priority" data-i="-1" data-p="${p}" aria-pressed="${target===-1}">${owner===this.P?'Auto defend':'Capture province'}</button>`:''}
+      <button class="district-focus" data-act="locate" data-p="${p}">View map ↗</button></header>
+      ${f && S.nations[S.prov.occBy[p]] && f.held!=null ? `<div class="front-summary">Control · ${esc(nm(G,control))}<progress aria-label="Occupation" max="1" value="${S.prov.occ[p]}"></progress>
+        ${esc(nm(G,S.prov.occBy[p]))} holds ${f.held} sites · ${f.share}% + ${Math.floor(f.presence||0)}% presence · Need ${f.required}+ sites and ${rules.threshold}%<br>
+        Consolidation · ${Math.floor(f.timer*10)/10}/${rules.secureHours} h · Output ${Math.round(f.output*100)}%</div>`:''}
+      <div class="atlas-index"><b>Objectives · ${list.length}</b><span>${a?'Prioritize':'Manage'} &nbsp; / &nbsp; Weight</span></div>
+      <div class="district-list">${list.map((s,i)=>{
+        const active=s.contested || s.by!=null || s.owner!==owner;
+        const info=active ? (s.contested?'Contested · ':'')+nm(G,s.owner)+(s.by!=null?' → '+nm(G,s.by)+' '+Math.floor(s.progress*100)+'%':'') : benefit(s);
+        return `<div class="control-site${active?' at-risk':''}">
+          <button class="site-icon" data-act="manage-site" aria-label="Manage ${esc(s.name)}" data-p="${p}" data-i="${i}"><img width="48" height="42" alt="" src="${buildingImgSrc(s.art, s.art==='hospital'?1:s.tier||1,G.W.provinces[p])}"></button>
+          <button class="site-summary" data-act="${a?'priority':'site-detail'}" data-i="${i}" data-p="${p}" ${a?`aria-pressed="${target===i}"`:''} title="${esc(info)}">
+            <span>${esc(s.name)} <em>${['','I','II','III'][s.tier||1]}</em></span><b>${s.weight}%</b>
+            <small class="site-use">${esc(info)}</small>
+          </button>
+          <button class="site-locate" data-act="locate" data-p="${p}" data-i="${i}" aria-label="Locate ${esc(s.name)}" title="Locate on map">⌖</button>
+        </div>`;
+      }).join('')}</div></section>`;
   }
   provHTML(p) {
     if (p >= this.G.W.P) return this.seaHTML(p);
     const { S, W } = this.G; const pr = W.provinces[p]; const o = S.prov.o[p]; const mine = o === this.P; const core = W.cidx[pr.c];
     const occ = core !== o; const n = S.nations[o];
-    let h = `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">Province · ${esc(nm(this.G, o))}</div><h2 class="ttl">${esc(pr.n)}</h2>`;
+    let h = `<div class="province-banner"><button class="x" data-act="close" aria-label="Close">×</button>
+      <canvas class="province-outline" width="220" height="158" aria-hidden="true"></canvas>
+      <div class="kick">${esc(nm(this.G,o))}</div><h2 class="ttl">${esc(pr.n)}</h2>
+      <div class="province-census">${fmtPop(S.prov.pop[p])} people &nbsp; · &nbsp; $${fmtB(S.prov.gdp[p]/1000)} GDP</div></div>`;
+    if (mine) h += `<div class="ptabs">${[['po','Sites',1],['pq', 'Under way', S.prov.q[p].length], ['pc', 'Build', 1], ['pr', 'Recruit', 1], ['pw', 'Roads', 1], ['pi', 'Info', 1]].filter(x => x[2]).map(([id, l]) => `<button data-act="pjump" data-s="${id}">${l}</button>`).join('')}</div>`; // quick jumps, like Call of War's province tabs
+    h+='<span id="po"></span>';
     h += this.territoryHTML(p);
     if (!mine && o != null) h += `<div class="actions" style="margin:2px 0 6px"><button class="mini" data-act="diplo" data-n="${o}">Intelligence on ${esc(nm(this.G, o))}'s forces</button></div>`;
     h += `<div>${this.relPill(o)} ${occ ? `<span class="pill">Part of ${esc(nm(this.G, o))} · taken from ${esc(nm(this.G, core))}</span>` : ''} ${n.cap === p ? '<span class="pill">Capital</span>' : ''} ${S.blkP?.includes(p) ? '<span class="pill war">Port blockaded</span>' : ''}</div>`;
     const bt = S.battles?.[p]; if (bt) h += `<div class="actions"><button class="btn-red" data-act="breport" data-id="${bt.id}">Battle under way — report</button></div>`;
     // construction (Call of War style): a card per building with its next level, effect, cost and time
-    if (mine) h += `<div class="ptabs">${[['pq', 'Under way', S.prov.q[p].length], ['pc', 'Build', 1], ['pr', 'Recruit', 1], ['pw', 'Roads & bridges', 1], ['pi', 'Province', 1]].filter(x => x[2]).map(([id, l]) => `<button data-act="pjump" data-s="${id}">${l}</button>`).join('')}</div>`; // quick jumps, like Call of War's province tabs
     if (mine && S.prov.q[p].length) h += `<span id="pq"></span>` + this.queueHTML(p); // what is being built and trained here, first
     h += `<span id="pc"></span>` + this.constructionHTML(p, mine);
     if (mine) {
@@ -959,7 +1033,7 @@ export class UI {
       case 'msl': r = launchMissiles(G, this.P, b.dataset.k, v.p, +b.dataset.n, b.dataset.mode); if (r.ok) { sfx('order'); this.toast(r.msg); } break;
       case 'mend': clearMission(v.a); break;
       case 'national-build': return this.developmentPlan();
-      case 'manage-site': return this.siteOrders(+b.dataset.p,+b.dataset.i);
+      case 'site-detail': case 'manage-site': return this.siteOrders(+b.dataset.p,+b.dataset.i);
       case 'locate': {
         const p=+b.dataset.p, i=b.dataset.i==null?undefined:+b.dataset.i;
         this.close(); this.map.sel=p; this.map.focusDistrict(p,i);
@@ -2323,7 +2397,7 @@ export function startScreen(W, opts, onPick, onContinue) {
   const tier = c => ({ '1. High income: OECD': 'Developed', '2. High income: nonOECD': 'Wealthy', '3. Upper middle income': 'Emerging', '4. Lower middle income': 'Developing', '5. Low income': 'Fragile' })[W.countries[c].income] || '';
   const gameDate = x => new Date((x.start || Date.UTC(2026, 11, 3)) + Math.floor((x.gt || 0) / 24) * 86400000).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
   const draw = () => {
-    card.innerHTML = `<div class="start"><h1>WAR</h1><p class="sub">A real-time world of 186 real nations and ${W.provinces.length.toLocaleString()} provinces. No victory screen: conquer, trade, threaten or keep the peace for years. Foreign leaders think, decide and write back${aiIsSite() ? ' with the site\'s AI' : ''}.</p>
+    card.innerHTML = `<div class="start"><header class="atlasTitle"><small>Grand strategy &nbsp; / &nbsp; ${scn.year}</small><h1>Iron Meridian</h1><p>${W.codes.length} nations &nbsp; · &nbsp; ${W.P.toLocaleString()} land provinces</p></header>
       ${o.note ? `<p class="note" style="color:var(--red)">${esc(o.note)}</p>` : ''}
       ${saves.length ? `<div class="sec"><h3>Your worlds</h3><div class="slots">${saves.map(x => `<div class="slot${x.id === o.active ? ' on' : ''}"><div><b>${esc(x.name)}</b> <small>${esc(W.countries[x.code]?.name || x.code)}${x.alive === false ? ' (fallen)' : ''}</small><br><small>${esc(gameDate(x))} · ${esc(scenarioLabel(x.scn))} · saved ${esc(new Date(x.t).toLocaleString())}</small></div><span class="actions" style="margin:0;flex-wrap:nowrap">${o.inGame && x.id === o.active ? '<small>Playing</small>' : `<button class="btn-blue" data-slot="${esc(x.id)}">Continue</button>`}<button class="btn-red" data-del="${esc(x.id)}" title="Delete this world" aria-label="Delete ${esc(x.name)}">Delete</button></span></div>`).join('')}</div></div>` : ''}
       <h3 style="margin-top:10px">New world</h3>

@@ -1,4 +1,4 @@
-import { drawNeighborhood } from './landscape.js';
+import { drawNeighborhood, settlementClimate } from './landscape.js';
 import { BLD_ORDER } from "./data.js";
 import { getB } from "./state.js";
 
@@ -52,7 +52,31 @@ export function family(q) {
   return byCode.get(q.c);
 }
 const local = new Set(['town','hall','capital','farm','industry','infra']);
+// Dense painted districts replace the single civic building at map scale.
+// Keep village art in small places and use geography rather than ownership.
+export function cityModel(q,s,tier) {
+  if(!s.settlement && s.kind!=='town' && s.kind!=='city') return null;
+  const region=family(q);
+  const cold=settlementClimate(q)==='cold';
+  const major=s.settlement==='city' || s.population>=250000 ||
+    (!s.settlement && s.kind==='city' && tier>=2);
+  if(cold && (q.t?.lc?.[5]>20 || Math.abs(q.lat)>=65) && !major) return 'arctic';
+  if(q.c==='CHE' || q.c==='AUT' && q.t?.e>900) return 'alpine';
+  if(q.c==='USA' && region==='america' && !major) return 'mainstreet';
+  if(!major && tier<2) return null;
+  if(q.c==='ISR') return 'metro';
+  if(q.c==='PAK' || q.c==='BGD') return 'persian';
+  return ({
+    america:'metro',north:'europe',east:'europe',med:'latin',
+    maghreb:'desert',china:'eastern',japan:'eastern',korea:'eastern',
+    india:'india',southeast:'tropical',sahel:'africa',guinea:'africa',
+    highland:'africa',brazil:'latin',mexico:'latin',andes:'latin',
+    persia:'persian',steppe:'persian',pacific:'tropical'
+  })[region]||null;
+}
+
 export function districtURL(type,level,q) {
+  if(type.startsWith('city_')) return 'assets/districts/'+type+'.webp';
   const k=type==='rail'?'infra':type;
   if(k==='hospital' && level===1 && q) {
     const region=family(q);
@@ -114,6 +138,24 @@ export function districtLayers(s,tier) {
 // aspect ratios since the regional sprites and common models differ in shape.
 export function drawDistrict(ctx,view,s,p,x,y,width,tier=siteTier(view.G,p,s)) {
   const province=view.G.W.provinces[p];
+  const model=cityModel(province,s,tier);
+  if(model) {
+    const image=view.bImg('city_'+model,1,province);
+    if(image.naturalWidth && image.naturalHeight) {
+      const density=Math.min(1,Math.log10(1+(s.population||0)/60000)/1.6);
+      const span=Math.min(.82,.54+.065*tier+.085*density);
+      const w=width*span,h=Math.min(width*.75,w*image.naturalHeight/image.naturalWidth);
+      if(width>90 && ctx.canvas) drawNeighborhood(ctx,view.G,p,s,tier,x,y,width,true);
+      ctx.save();
+      ctx.fillStyle='rgba(31,27,15,.22)';
+      ctx.beginPath();
+      ctx.ellipse(x+w*.035,y-h*.36,w*.48,h*.31,0,0,Math.PI*2);
+      ctx.fill();
+      ctx.drawImage(image,x-w/2,y-h,w,h);
+      ctx.restore();
+      return true;
+    }
+  }
   if(width>=72 && ctx.canvas) {
     const scale=drawNeighborhood(ctx,view.G,p,s,tier,x,y,width);
     y-=width*.255*(1-scale);

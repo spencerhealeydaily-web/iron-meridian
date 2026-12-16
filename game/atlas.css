@@ -1,0 +1,42 @@
+/* Burnished brass and dark glass, shared by the atlas and campaign desk. */
+#top,.dock button,#modes,#clock button,#ticker div,#newsband{
+  background:linear-gradient(175deg,#1c3136,#0c191e 78%);
+  border-color:#826c42;color:#efd8a0;
+}
+#top{border-bottom:1px solid #b5975a;box-shadow:0 3px 18px #050e13aa}
+#top .nat,#date,.dock button{color:#f2d49b}
+#top .rc small,#ticker div{color:#e1dac3}
+.dock button{border-radius:3px;box-shadow:0 3px 9px #09111690,inset 0 0 0 2px #101b1db5}
+.dock button:hover,#atlasNav button:hover{background:#294145;color:#fff1c2}
+.dock .dockh{text-shadow:0 1px 4px black,0 1px 3px black;color:#ffedbc}
+#newsband{border-radius:0;border-top:none;opacity:.9}
+#atlasNav:not([hidden]){position:fixed;z-index:14;left:50%;transform:translateX(-50%);bottom:12px;display:flex;align-items:stretch;border:1px solid #c5a261;padding:3px;background:#07161bf5;box-shadow:0 3px 16px #061014ad}
+#atlasNav button{display:flex;align-items:center;gap:7px;background:none;border:none;border-radius:0;box-shadow:none;color:#ead7ad;font:600 13px "Barlow Condensed",sans-serif;letter-spacing:.09em;text-transform:uppercase;padding:0 15px}
+#atlasNav button:first-child{padding-left:4px;border-right:1px solid #796b4b;margin-right:4px}
+#atlasNav button[aria-pressed=true]{background:linear-gradient(#f1d997,#b3904f);color:#101919}
+body.frontier #atlasNav,body:has(#unitbar:not(.hidden),#modes:not(.shut),#movehint:not(.hidden),#drawer:not(.hidden)) #atlasNav{display:none}
+@media(min-width:761px){#ticker{max-width:min(400px,calc(50vw - 236px))}#ticker div{line-height:1.28}}
+@media(max-width:1040px){#atlasNav span{display:none}#atlasNav button{padding:0 8px}}
+@media(max-width:760px){
+ #atlasNav:not([hidden]){right:6px;left:auto;transform:none;bottom:11px}
+ #atlasNav button{font-size:11px;padding:0 5px;letter-spacing:.02em}
+ #atlasNav button:first-child{padding:0;border:none;margin:0}
+ #atlasNav svg{width:26px}
+ #modes{left:5px}#modes.shut button{padding:4px 6px;font-size:11px}
+ body:has(#side:not(.hidden)) #atlasNav{display:none}
+}
+#modal:has(.start){background:linear-gradient(90deg,#031013ba,#05111870),url(assets/chamber.webp) center/cover}
+#modal .card:has(.start){--pad:clamp(18px,3vw,32px);background:#0e1b20f7;border:1px solid #997d4e;max-width:1024px;border-radius:4px;box-shadow:0 20px 90px #0009}
+.atlasTitle{margin:calc(-1 * var(--pad)) calc(-1 * var(--pad)) 20px;padding:36px var(--pad);border-bottom:1px solid #ac8c50;background:linear-gradient(90deg,#07141bf5,transparent 86%),url(assets/chamber.webp) center 62%/cover}
+.atlasTitle small,.start h3{font:600 12px "Barlow",sans-serif;letter-spacing:.2em;color:#dbbb78;text-transform:uppercase}
+.atlasTitle h1{font:normal clamp(24px,5vw,54px) Georgia,serif;text-transform:uppercase;letter-spacing:.09em;color:#ffe6ad;margin:10px 0;text-shadow:0 3px 8px #000}
+.atlasTitle p{font:italic 15px Georgia,serif;margin:0;color:#f0e2c1}
+.start .pick{position:relative;isolation:isolate;overflow:hidden;background:#14262a;border-radius:3px}
+.start .pick::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,#122124 10%,#122124aa 60%,transparent),var(--city) bottom right/52% auto no-repeat}
+.pick[data-c=USA]{--city:url(assets/districts/city_metro.webp)}
+.pick[data-c=HTI]{--city:url(assets/districts/city_tropical.webp)}
+.start .pick h2{font:normal 22px Georgia,serif;color:#ffe9b7}
+.start .pick p{max-width:76%;color:#ede3cb;text-shadow:0 1px 3px black}
+.start .pick.on{border-color:#eabf64;box-shadow:inset 0 0 25px #caa35c30}
+.start .startbar,.start .anylist{background:#101f24}
+.start .startbar{border-top:1px solid #af8c50}

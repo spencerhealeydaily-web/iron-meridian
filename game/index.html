@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>War</title>
+<title>Iron Meridian</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23c49d53' d='M16 1L30 16 16 31 2 16Z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Black+Ops+One&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -139,6 +139,16 @@ body.frontier #newsband,body.frontier #bpanel,body.frontier #dispatch{display:no
   <div id="clock"><span id="date"></span><span id="rtclock" title="The date is the real date and US Eastern time. A game day of income and research passes every 5 real hours; armies march and fight five times faster than real life.">LIVE</span><button id="frontBtn" title="The Frontier: Moon, Mars, the belt, Europa and Titan. A separate base you can ignore; Earth keeps running." aria-label="Frontier">🪐 Frontier</button><button id="menuBtn" aria-label="Menu">Menu</button></div>
 </header>
 <canvas id="map"></canvas>
+<nav id="atlasNav" aria-label="Command and camera" hidden>
+  <button data-room title="Situation room" aria-label="Situation room">
+    <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true">
+      <circle cx="20" cy="20" r="14" stroke="currentColor" fill="none"/>
+      <path d="M20 0l4 16 16 4-16 4-4 16-4-16-16-4 16-4z" fill="currentColor"/>
+      <path d="M20 20V5l3 12zm0 0v15l-3-12z" fill="#14272a"/>
+    </svg><span>Situation room</span>
+  </button>
+  <button data-level="0">World</button><button data-level="1">Province</button><button data-level="2">City</button>
+</nav>
 <style>
 /* the Frontier mode (frontview.js): a second base beside Earth */
 #fmap,#fbar,#fpanel{display:none}
@@ -454,6 +464,8 @@ button.btn-red:disabled,button.btn-blue:disabled{opacity:.4;filter:grayscale(.6)
 .sites{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin-top:6px}.site{display:flex;flex-direction:column;gap:4px;padding:7px 9px;border:1px solid var(--rule);border-radius:6px;background:rgba(0,0,0,.12)}.site .mini{margin-left:0;align-self:flex-start}
 </style>
 <link rel="stylesheet" href="command.css">
+<link rel="stylesheet" href="province.css">
+<link rel="stylesheet" href="atlas.css">
 <div id="modal" class="hidden"><div class="card" id="modalCard"></div></div>
 <div id="loading">Loading the world<small id="loadMsg">Downloading map data…</small></div>
 </div>

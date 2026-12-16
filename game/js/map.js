@@ -1,3 +1,4 @@
+import { paintAtlas } from './atlas.js';
 import { marchPlan } from './march.js';
 import { drawLandscape } from './landscape.js';
 import { placeSites, transportNetwork, drawRoads, drawControl, drawWater } from './districts.js';
@@ -555,7 +556,8 @@ export class MapView {
         ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.6; ctx.drawImage(this.relief, 0, 0, W.w, W.h); ctx.restore();
       }
       if (geo) { const pp = this.pattern(ctx, 'paper', k); if (pp) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = pp; ctx.fillRect(0, 0, W.w, W.h); ctx.restore(); } } // a faint paper grain over it all
-      if(geo && k>6) for(const i of vis) {
+      if(geo) paintAtlas(ctx,this,k,vis);
+      if(geo && k>6 && !this._atlas?.length) for(const i of vis) {
         ctx.save(); ctx.clip(this.paths[i].path,'evenodd'); drawLandscape(ctx,this,i,k); ctx.restore();
       }
       const water=geo ? drawWater(ctx,this,k,[x0,y0,x1,y1]) : [];
@@ -747,8 +749,11 @@ export class MapView {
   }
 
   highlight(ctx,k) {
-    ctx.save(); ctx.strokeStyle='#ffdf89'; ctx.shadowColor='#ff9d16'; ctx.shadowBlur=9;
-    ctx.lineWidth=2.4/k; ctx.stroke(this.paths[this.sel].path); ctx.restore();
+    ctx.save(); ctx.lineJoin='round';
+    ctx.strokeStyle='rgba(39,20,4,.38)'; ctx.lineWidth=6/k; ctx.stroke(this.paths[this.sel].path);
+    ctx.strokeStyle='#fff0ab'; ctx.shadowColor='#ff9d16'; ctx.shadowBlur=10;
+    ctx.lineWidth=2.4/k; ctx.stroke(this.paths[this.sel].path);
+    ctx.shadowBlur=3; ctx.strokeStyle='#fff8db'; ctx.lineWidth=1/k; ctx.stroke(this.paths[this.sel].path); ctx.restore();
   }
   draw(now) {
     const fronts=this.G.S.fronts;

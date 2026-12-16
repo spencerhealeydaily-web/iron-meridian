@@ -1,3 +1,4 @@
+import { mountAtlas,updateAtlas } from './atlas.js';
 import './web.js'; // website mode: accounts, cloud saves and Claude via /api (does nothing elsewhere)
 // Bootstrap: load world, storage, game loop, real-time catch-up.
 import { startChallenge } from './challenges.js';
@@ -158,6 +159,7 @@ function attach(S) {
   });
   if (!map) map = new MapView($('#map'), G); else map.setG(G);
   if (!ui) ui = new UI(G, map, hooks); else ui.setG(G);
+  mountAtlas(map,ui);
   ui.deltas = G.S.flow?.[G.S.player] || null;
   ui.refresh();
   window.__im = { G, map, ui }; // handy for debugging from the console
@@ -262,7 +264,7 @@ function frame(now) {
     S.lastReal = Date.now();
     map.frac = S.paused || S.over ? 0 : Math.max(0, Math.min(1, hourFrac(S))); // how far into the current hour
     if (ui.front?.on) ui.front.draw(now); else map.draw(now);
-    if (now - lastUi > 500) { lastUi = now; ui.refresh(); ui.front?.refresh(); }
+    if (now - lastUi > 500) { lastUi = now; updateAtlas(map); ui.refresh(); ui.front?.refresh(); }
     if (Date.now() - lastSave > 90000) save();
     if (Date.now() - lastFeed > 15 * 60000) pullFeed();
     setSite(aiIsSite()); if (G.S.strat || aiAsk()) (G.S.strat ||= { plans: {}, queue: {}, last: {}, log: [], rejected: {}, calls: 0, lastT: -1e9 }).live = isLive(G, aiAsk(), aiStore); tickStrategist(G, aiAsk(), aiStore, r => { if (r.done?.length) { ui.refresh(); ui.renderBadges?.(); map.ownersChanged?.(); } }); // AI leaders' strategic reviews

@@ -236,7 +236,7 @@ export function streetPlan(variant,density) {
   }
   return {roads,parcels:parcels.sort((a,b)=>a.y-b.y)};
 }
-function blocks(c,r,density,climate,variant) {
+function blocks(c,r,density,climate,variant,painted) {
   const style=climates[climate];
   const {roads,parcels}=streetPlan(variant,density);
   c.lineJoin='round'; c.lineCap='round';
@@ -246,6 +246,9 @@ function blocks(c,r,density,climate,variant) {
     c.strokeStyle=style.road+(main?'e0':'a0'); c.lineWidth=main?2.5:1.1; c.stroke();
   }
   for(const {x,y,w,h,high,park} of parcels) {
+    // Fringe lots wrap around the painted downtown, leaving its streets
+    // visible. Dense cities get a wider apron of low suburban buildings.
+    if(painted && Math.hypot(x*.90,(y+31)*1.15)<148) continue;
     if(y<-44 && Math.abs(x)<77) {
       tree(c,x,y,w*2,r,climate!=='cold' && climate!=='alpine');
       continue;
@@ -256,7 +259,8 @@ function blocks(c,r,density,climate,variant) {
       for(let m=0;m<3;m++) tree(c,x+(r()-.5)*w*1.55,y+r()*w*.4,w*1.35,r,broadleaf);
     } else {
       const roofs=high?['#a5bab6','#afa18a','#718588']:style.roofs;
-      block(c,x,y,w,high && (climate==='cold'||climate==='alpine') ? h*.46 : h,roofs[Math.floor(r()*3)],high || climate==='dry');
+      if(painted) block(c,x,y,w,w*(.8+r()),roofs[Math.floor(r()*3)],climate==='dry');
+      else block(c,x,y,w,high && (climate==='cold'||climate==='alpine') ? h*.46 : h,roofs[Math.floor(r()*3)],high || climate==='dry');
       if(r()<style.trees) tree(c,x+w*1.1,y+2,w*1.4,r,broadleaf);
     }
   }
@@ -350,7 +354,7 @@ function campus(c,r,tier,climate) {
   }
 }
 const neighborhoods=new Map();
-export function drawNeighborhood(ctx,G,p,s,tier,x,y,width) {
+export function drawNeighborhood(ctx,G,p,s,tier,x,y,width,painted=false) {
   const q=G.W.provinces[p], prov=G.S?.prov;
   const urban=s.settlement || s.kind==='city' || s.kind==='town';
   const key=urban?'city':s.art;
@@ -361,7 +365,7 @@ export function drawNeighborhood(ctx,G,p,s,tier,x,y,width) {
   const density=urban?Math.min(5,tier+(people>1e6?1:0)+(wealth>30000 && people>150000?1:0)):tier;
   const variant=Math.floor(hash(p,Math.floor((s.xy?.[0]??q.x)*10),Math.floor((s.xy?.[1]??q.y??0)*10))*127);
   const climate=settlementClimate(q);
-  const id=[key,density,variant,climate].join(':');
+  const id=[key,density,variant,climate,painted].join(':');
   let cv=neighborhoods.get(id);
   if(!cv) {
     cv=document.createElement('canvas'); cv.width=420; cv.height=324;
@@ -377,14 +381,26 @@ export function drawNeighborhood(ctx,G,p,s,tier,x,y,width) {
       for(const side of [-1,1]) {
         c.save(); c.translate(side*92,-8); c.scale(1.9,1.9); c.translate(-64,-48); fields(c,r); c.restore();
       }
-    } else if(urban) blocks(c,r,density,climate,variant);
+    } else if(urban) {
+      blocks(c,r,density,climate,variant,painted);
+      if(painted) {
+        const style=climates[climate];
+        for(let j=0;j<18+density*5;j++) {
+          const side=j%2?1:-1;
+          const a=(r()-.5)*2;
+          const px=side*(154+26*r())*Math.cos(a), py=-36+119*Math.sin(a);
+          if(r()<style.trees+.25) tree(c,px,py,10+13*r(),r,!['cold','alpine'].includes(climate));
+          else block(c,px,py,5+r()*3,6+r()*4,style.roofs[j%3],climate==='dry');
+        }
+      }
+    }
     else if(['hospital','lab','renew','hall'].includes(key)) campus(c,r,tier,climate);
     else yard(c,r,key,tier);
     // Bound memory even when surveying many countries in one session.
     if(neighborhoods.size>=48) neighborhoods.delete(neighborhoods.keys().next().value);
     neighborhoods.set(id,cv);
   }
-  const t=Math.min(1,(width-72)/58);
+  const t=painted?Math.max(0,Math.min(1,(width-90)/90)):Math.min(1,(width-72)/58);
   ctx.save(); ctx.globalAlpha*=t;
   ctx.drawImage(cv,x-.5*width,y-width*.772,width,width*.772);
   ctx.restore();
