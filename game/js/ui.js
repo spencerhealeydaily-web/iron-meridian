@@ -642,7 +642,7 @@ export class UI {
     return `<section class="territory"><header>${f?.status || (atWar(G,this.P,owner)?'Enemy controlled':'Secured')} · ${f ? Math.floor(S.prov.occ[p]*100) : atWar(G,this.P,owner)?0:100}% ${a ? pick(-1,owner===this.P?'Auto defend':'Capture province') : ''}</header>
       <button class="district-focus" data-act="locate" data-p="${p}">View buildings on map ↗</button>
       <div>Owner · ${esc(nm(G,owner))}</div><div>Control · ${esc(nm(G,control))}</div>
-      ${f ? `<progress aria-label="Occupation" max="1" value="${S.prov.occ[p]}"></progress><div>${esc(nm(G,S.prov.occBy[p]))} holds ${f.held} sites · ${f.share}% + ${Math.floor(f.presence||0)}% presence · Need ${f.required}+ sites and ${rules.threshold}%</div><div>Consolidation · ${Math.floor(f.timer*10)/10}/${rules.secureHours} h · Output ${Math.round(f.output*100)}%</div>` : ''}
+      ${f && S.nations[S.prov.occBy[p]] && f.held!=null ? `<progress aria-label="Occupation" max="1" value="${S.prov.occ[p]}"></progress><div>${esc(nm(G,S.prov.occBy[p]))} holds ${f.held} sites · ${f.share}% + ${Math.floor(f.presence||0)}% presence · Need ${f.required}+ sites and ${rules.threshold}%</div><div>Consolidation · ${Math.floor(f.timer*10)/10}/${rules.secureHours} h · Output ${Math.round(f.output*100)}%</div>` : ''}
       ${list.map((s,i)=>`<div class="control-site"><button class="site-icon" data-act="manage-site" aria-label="Manage ${esc(s.name)}" data-p="${p}" data-i="${i}"><img width="46" height="42" alt="" src="${buildingImgSrc(s.art, s.art==='hospital'?1:s.tier||1,G.W.provinces[p])}"></button>${pick(i,esc(s.name))}<b>${s.weight}%</b>${report(s)}</div>`).join('')}
     </section>`;
   }
@@ -681,7 +681,7 @@ export class UI {
     if (o != null && (mine || inSight(this.G, this.P, p))) { const out = provOutput(this.G, p); const st = Math.round(S.nations[o].stab ?? 50); h += `<div class="row"><span>Makes each game day</span><span class="bcc">${this.costChips(Object.fromEntries(Object.entries(out).filter(([, v]) => v >= 0.005)))}</span></div><div class="row"><span>Morale</span><span class="morale"><span class="mt"><i style="width:${st}%;background:${st >= 60 ? '#6fbf73' : st >= 35 ? '#e0b44a' : '#d2473b'}"></i></span><b>${st}%</b></span></div>`; }
     h += `<div class="row"><span>Sea access</span><span>${pr.coast ? 'Coastal' : 'Inland'}</span></div>`;
     if (S.prov.fall[p] > 1) h += `<div class="row"><span>Fallout</span><span style="color:var(--red)">${Math.round(S.prov.fall[p])}% — output reduced</span></div>`;
-    if (S.prov.occ[p] > 0) h += `<div class="row"><span>Being captured</span><span style="color:var(--red)">${Math.round(S.prov.occ[p] * 100)}% by ${esc(nm(this.G, S.prov.occBy[p]))}</span></div>`;
+    if (S.prov.occ[p] > 0 && S.nations[S.prov.occBy[p]]) h += `<div class="row"><span>Being captured</span><span style="color:var(--red)">${Math.round(S.prov.occ[p] * 100)}% by ${esc(nm(this.G, S.prov.occBy[p]))}</span></div>`;
     h += `</div>`;
     h += this.terrainHTML(p);
     h += this.bridgesHTML(p);
