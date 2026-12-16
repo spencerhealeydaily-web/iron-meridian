@@ -45,7 +45,7 @@ export const clsIdx = c => CLS_IDX[c];
 export const BUILDINGS = {
   industry: { name: 'Industry',        desc: '+25% money and +steel output per level',  cost: 0.6, days: 3 },
   infra:    { name: 'Infrastructure',  desc: '+20% move speed, +GDP growth per level',  cost: 0.5, days: 3 },
-  hospital: { name: 'Hospital',        desc: 'Troops here heal +4%/day per level',      cost: 0.4, days: 2 },
+  hospital: { name: 'Hospital',        desc: 'Holder and allies heal +4% HP/day per level, with extra care on site',      cost: 0.4, days: 2 },
   fort:     { name: 'Fortifications',  desc: '+15% defense per level, slower capture', cost: 0.5, days: 3 },
   lab:      { name: 'Research Lab',    desc: '+research points per level',              cost: 0.6, days: 3 },
   airbase:  { name: 'Air Base',        desc: 'Build and base aircraft and drones',      cost: 0.8, days: 4 },

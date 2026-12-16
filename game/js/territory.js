@@ -2,7 +2,7 @@
 // fronts need serialized records. The province graph remains the travel graph.
 import { getB } from './state.js';
 import { siteTier, districtName } from './architecture.js';
-import { PACE, BUILDINGS } from './data.js';
+import { PACE, BUILDINGS, UNITS } from './data.js';
 
 export const rules = {
   threshold: 70, contested:30, minSites:2, maxRequired:4, presenceCap:20, presenceHours:72, marchHours:2, secureHours: 5, captureHours: 4,
@@ -13,7 +13,7 @@ export const rules = {
 export function operates(S,p,kind) {
   const list=S.fronts?.[p]?.sites;
   const site=list?.find(s=>s.kind===kind) || list?.find(s=>s.art===kind);
-  return !site || site.owner===S.prov.o[p];
+  return !site || (site.owner===S.prov.o[p] && (kind==='fort' || (!site.contested && site.by==null)));
 }
 // Geographic rows are [name, projected X, projected Y, thousands, capital, province].
 // Keep the largest centres, then choose outlying towns to cover rural districts.
@@ -267,13 +267,17 @@ function maneuver(G,p,troops,f) {
       if(f.controller===a.o && a.o!==f.owner && !f.sites.some(s=>s.contested || s.by===f.owner)) continue;
       const enemies=troops.filter(b=>G.atWar(a.o,b.o));
       if(enemies.some(b=>!b.march && b.site===a.site)) continue;
+      const wounded=a.u.some(u=>u.hp<.7*UNITS[u.t].hp);
+      const hasExport=list.some(s=>s.owner===a.o && ['industry','lab','mine'].includes(s.art));
       const candidates=[];
       for(const [i,s] of list.entries()) {
         const hostile=G.atWar(a.o,s.owner);
         const danger=enemies.some(b=>(b.march?.to??b.site)===i);
         if(!hostile && !danger) continue;
         const logistics=(a.sup??1)<.7 ? s.supply*75 : s.supply*12;
-        const score=(reserved.has(a.o+'|'+i)?-500:0)+(s.by===a.o?200:0)
+        const service=(s.kind==='hospital' && wounded?26:0)+
+          (hasExport && (s.kind==='transport' || s.kind==='port')?12:0);
+        const score=service+(reserved.has(a.o+'|'+i)?-500:0)+(s.by===a.o?200:0)
           +(danger && a.o===f.owner?100:0)+(a.site===i && hostile?55:0)+s.weight+logistics+(s.kind==='fort'?8:0);
         candidates.push({i,score});
       }

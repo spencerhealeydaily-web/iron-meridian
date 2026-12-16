@@ -1,3 +1,4 @@
+import { hospital, occupiedProduction, serviceRules } from './services.js';
 import { entrySite, sites, refreshSites, operates, initFronts, clearFront, reconcile, tickFronts } from './territory.js';
 // Pure simulation: hourly ticks, daily economy, player/AI actions. No DOM.
 import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL, techFx, PACE, AMMO, FUEL } from './data.js';
@@ -578,6 +579,8 @@ function combat(G) {
         else if (B.o === owner || allied(G, B.o, owner)) d /= (1.1 + 0.15 * (operates(S,loc,'fort') ? getB(S, loc, 'fort') : 0)) * (W.provinces[loc].c === W.codes[B.o] ? 1.15 : 1); // defending your own homeland (balance pass)
         if (UNITS[u.t].cls === 'air' && hasT(S.nations[B.o], 'jet2')) d *= 0.8;
         if (assaulting(G, B) && UNITS[u.t].cls !== 'air') d *= 1.5;
+        const post=S.fronts[loc]?.sites[B.site??0];
+        if(post?.kind==='military' && post.owner===B.o && !B.march && armyDomain(B)==='land') d*=.9;
         d /= cmdGuard(G, B, loc); // reserves committed, and the general's experience
         d *= PACE; // PACE: see data.js
         dmg.set(u, (dmg.get(u) || 0) + d); const key = loc + '|' + A.o; dealt.set(key, (dealt.get(key) || 0) + d);
@@ -692,6 +695,42 @@ export function govCtx(G) {
     },
   };
 }
+// The same calculation drives the army dossier and the daily health tick.
+export function recovery(G,a) {
+  const {S,W}=G, p=a.loc, n=S.nations[a.o], owner=S.prov.o[p];
+  const land=armyDomain(a)==='land' && p<W.P, f=S.fronts[p];
+  const local=land && f?.sites[a.site??0];
+  const stopped=reason=>({rate:0,reason});
+  if(local ? (!a.march && local.contested) : G.btl.has(p)) return stopped('In battle');
+  if((a.sup??1)<.5) return stopped('Supply below 50%');
+  const friendly=owner===a.o || allied(G,a.o,owner);
+  const h=p<W.P && hospital(G,p,a.o);
+  const admitted=land && a.site>0 && h?.care && !a.march && !a.prog && !a.path.length &&
+    (f ? h.index : sites(G,p).findIndex(s=>s.kind==='hospital'))===(a.site??0);
+  if(a._wear && !friendly && !admitted) return stopped('Severe weather');
+  let rate=(friendly?3:1)+(hasT(n,'med1')?2:0)+(hasT(n,'med3')?3:0)+techFx(n,'heal')*100;
+  rate+=(h?.care||0)+(admitted?h.admission:0);
+  if(a._wear) rate*=.5;
+  return {rate,admitted:!!admitted,reason:h?.reason,care:h?.care||0};
+}
+
+export function recoverArmies(G) {
+  const {S}=G;
+  for(const a of S.armies) {
+    const n=S.nations[a.o], care=recovery(G,a);
+    let current=0, full=0;
+    for(const u of a.u) {
+      const cap=maxHP(n,u.t);
+      if(care.rate) u.hp=Math.min(cap,u.hp+cap*care.rate/100);
+      current+=u.hp; full+=cap;
+    }
+    if(a.priority?.recover && (current>=full*serviceRules.release || !hospital(G,a.loc,a.o)?.care)) {
+      a.priority=null; a.march=null;
+      if(a.o===S.player) addLog(S,'supply',current>=full*serviceRules.release?'Recovery complete. Automatic orders resumed.':'Hospital unavailable. Automatic orders resumed.',{p:a.loc});
+    }
+  }
+}
+
 function daily(G) {
   const { S, W } = G; const N = W.N;
   const agg = Array.from({ length: N }, () => ({ money: 0, steel: 0, oil: 0, uranium: 0, mp: 0, labs: 0, pop: 0, provs: 0, gdp: 0, mpCap: 0 }));
@@ -709,6 +748,11 @@ function daily(G) {
     A.uranium += URANIUM[code] ? 0.0015 * sg * URANIUM[code] : 0;
     A.mp += S.prov.pop[p] * 4.5e-5 / 1000 * f; A.mpCap += S.prov.pop[p] * 0.02 / 1000 * (core ? 1 : 0.3);
     A.labs += (operates(S,p,'lab') ? getB(S, p, 'lab') : 0) * (fallF > 0.5 ? 1 : 0.3); A.pop += S.prov.pop[p]; A.provs++; A.gdp += gdp;
+    if(S.fronts[p]) for(const shipment of occupiedProduction(S.fronts[p])) {
+      const recipient=agg[shipment.o];
+      recipient.steel+=shipment.steel;
+      recipient.labs+=shipment.labs;
+    }
     // recovery
     if (S.prov.fall[p] > 0) S.prov.fall[p] = Math.max(0, S.prov.fall[p] * 0.996 - 0.02);
   }
@@ -785,16 +829,7 @@ function daily(G) {
     if (hasT(n, 'nuke2') && n.nukeProd && n.uranium >= 5 && n.warheads < capOf(G, i)) { n.uranium -= 5; n.warheads++; } // arms treaties cap production
     if (n.warheads > 0) n.money -= n.warheads * 0.0001; // keeping warheads ready costs money
   }
-  // healing
-  for (const a of S.armies) {
-    const n = S.nations[a.o]; if (G.btl.has(a.loc)) continue;
-    const owner = S.prov.o[a.loc]; const friendly = owner === a.o || allied(G, a.o, owner);
-    let h = friendly ? 3 : 1; if (hasT(n, 'med1')) h += 2; if (hasT(n, 'med3')) h += 3; h += techFx(n, 'heal') * 100;
-    if (friendly && operates(S,a.loc,'hospital')) h += getB(S, a.loc, 'hospital') * 4 * (hasT(n, 'med2') ? 1.5 : 1);
-    if (a._wear) { if (!friendly) continue; h *= 0.5; } // no recovering in the cold or heat abroad; half at home
-    if ((a.sup ?? 1) < 0.5) continue; // out of supply: no recovery
-    for (const u of a.u) u.hp = Math.min(maxHP(n, u.t), u.hp + maxHP(n, u.t) * h / 100);
-  }
+  recoverArmies(G);
   winterDaily(G); armsDaily(G); aiPaths(G);
   use.steel *= 1 + 0.03 * S.wars.length; use.oil += prod.oil * 0.75; // war eats steel
   marketDaily(G, prod, use); // world prices; computer nations trade

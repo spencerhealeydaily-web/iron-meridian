@@ -1,4 +1,5 @@
-import { armyStrength } from "./sim.js";
+import { hospital, benefit, operation, serviceRules } from './services.js';
+import { armyStrength, recovery } from "./sim.js";
 import { sites, rules, operates } from './territory.js';
 import { moraleOf } from './empire.js';
 // DOM UI: top bar, dossier panels, drawer tabs, modals.
@@ -314,11 +315,13 @@ export class UI {
     const pick=selected.length ? `<p>${selected.length} selected · ${esc(this.mix(selected.flatMap(a=>a.u)))}</p>` :
       `<label>Choose a land army<select id="district-army">${candidates.map(a=>`<option value="${a.id}">#${a.id} · ${esc(pn(G,a.loc))} · ${esc(this.sizeLabel(a.u))}${present.includes(a)?' · Here':''}</option>`).join('')}</select></label>`;
     this.modal(`<div class="district-order">
-      <img alt="" src="${buildingImgSrc(s.art,s.tier||1,W.provinces[p])}">
+      <img alt="" src="${buildingImgSrc(s.art,s.art==='hospital'?1:s.tier||1,W.provinces[p])}">
       <div class="kick">${esc(pn(G,p))} · Tier ${s.tier||1}</div>
       <h2 class="ttl">${esc(s.name)}</h2>
       <p>${s.population?Math.round(s.population).toLocaleString()+' residents · ':''}Held by ${esc(nm(G,s.owner))} · ${s.weight}% control${s.contested?' · Contested':''}</p>
       ${s.by!=null?`<progress max="1" value="${s.progress}"></progress> ${Math.floor(s.progress*100)}% · ${esc(nm(G,s.by))}`:''}
+      <section class="service-card"><strong>${esc(benefit(s))}</strong><p>${esc(operation(G,p,s))}</p>
+        ${s.loss?`<small>Occupation cuts local output by ${Math.round(100*s.loss)} percentage points.</small>`:''}</section>
       <p class="note">Hold this location or let the army advance between sites. Securing a province requires multiple sites and ${rules.threshold}% control. Troop presence adds up to ${rules.presenceCap}%.</p>
       ${candidates.length?pick:'No land army available.'}
       <div class="actions">${candidates.length?`<button class="${friendly?'btn-blue':'btn-red'}" data-m="site">${action}</button>
@@ -484,6 +487,7 @@ export class UI {
     const report=s=>{
       const by=s.by==null?'':` → ${esc(nm(G,s.by))} ${Math.floor(s.progress*100)}%`;
       return `<small>${s.contested?'Contested · ':''}${esc(nm(G,s.owner))}${by}</small>
+        <small class="site-use">${esc(benefit(s))}</small>
         ${s.progress?`<progress aria-label="Capture ${esc(s.name)}" value="${s.progress}" max="1"></progress>`:''}`;
     };
     const control=f?.controller ?? owner;
@@ -492,7 +496,7 @@ export class UI {
       <button class="district-focus" data-act="locate" data-p="${p}">View buildings on map ↗</button>
       <div>Owner · ${esc(nm(G,owner))}</div><div>Control · ${esc(nm(G,control))}</div>
       ${f ? `<progress aria-label="Occupation" max="1" value="${S.prov.occ[p]}"></progress><div>${esc(nm(G,S.prov.occBy[p]))} holds ${f.held} sites · ${f.share}% + ${Math.floor(f.presence||0)}% presence · Need ${f.required}+ sites and ${rules.threshold}%</div><div>Consolidation · ${Math.floor(f.timer*10)/10}/${rules.secureHours} h · Output ${Math.round(f.output*100)}%</div>` : ''}
-      ${list.map((s,i)=>`<div class="control-site"><img width="46" height="42" alt="" src="${buildingImgSrc(s.art, s.tier||1,G.W.provinces[p])}">${pick(i,esc(s.name))}<b>${s.weight}%</b>${report(s)}</div>`).join('')}
+      ${list.map((s,i)=>`<div class="control-site"><img width="46" height="42" alt="" src="${buildingImgSrc(s.art, s.art==='hospital'?1:s.tier||1,G.W.provinces[p])}">${pick(i,esc(s.name))}<b>${s.weight}%</b>${report(s)}</div>`).join('')}
     </section>`;
   }
   provHTML(p) {
@@ -656,13 +660,20 @@ export class UI {
       const goal=travel?dest:a.loc;
       const target=travel?(a.priority?.p===dest?a.priority.i:null):a.march?.to??a.site??0;
       const site=target!=null && goal<W.P?this.map.siteList(goal)[target]:null;
+      const service=hospital(this.G,a.loc,a.o), health=recovery(this.G,a);
       const state=localBattle?'Fighting':a.march?'Moving · '+Math.floor(a.march.progress*100)+'%':
         travel?'Moving · '+eta:here?.by===a.o?'Capturing · '+Math.floor(here.progress*100)+'%':
-        front?.controller===a.o && front.owner!==a.o?'Consolidating':a.priority || front?'Defending':'Holding';
+        a.priority?.recover?'Recovering':front?.controller===a.o && front.owner!==a.o?'Consolidating':a.priority || front?'Defending':'Holding';
       const meters=[['Health',hp*100],['Morale',moraleOf(this.G,a.loc)],['Supply',(a.sup??1)*100]];
       h+=`<section class="field-status"><header>${state} · ${esc(site?.name||pn(this.G,goal))}</header>
         <div class="field-meters">${meters.map(([label,v])=>`<div>${label} <b>${Math.round(v)}%</b><progress max="100" value="${v}"></progress></div>`).join('')}</div>
-        <small>Strength ${Math.round(armyStrength(a))} · ${Math.round(armySpeed(this.G,a,false))} km/day · ${a.priority?'Hold objective':travel?'Move order':'Automatic control'}</small></section>`;
+        <small>Strength ${Math.round(armyStrength(a))} · ${Math.round(armySpeed(this.G,a,false))} km/day · ${a.priority?.recover?'Resume at 90% health':a.priority?'Hold objective':travel?'Move order':'Automatic control'}</small></section>`;
+      if(hp<1 || a.priority?.recover) {
+        h+=`<section class="service-card"><strong>${health.admitted?'Hospital care · total recovery':'Recovery'} · +${+health.rate.toFixed(1)}% HP/day</strong>
+          <p>${esc(health.reason || (health.admitted?'Receiving treatment on site.':health.care?'Hospital support is active across the province.':'No local hospital support.'))}</p>
+          ${!a.priority?.recover && !a.path.length && service?.care && hp<serviceRules.release && (a.sup??1)>=.5 && !localBattle?
+          `<button data-act="recover">Recover at hospital · resume at 90%</button>`:''}</section>`;
+      }
       if(site) h+=`<button class="district-focus" data-act="locate" data-p="${goal}" data-i="${target}">Locate ${esc(site.name)} ↗</button>`;
       if(!a.path.length) h+=this.territoryHTML(a.loc,a);
     }
@@ -804,6 +815,16 @@ export class UI {
         const p=+b.dataset.p, i=b.dataset.i==null?undefined:+b.dataset.i;
         this.close(); this.map.sel=p; this.map.focusDistrict(p,i);
         this.toast('Tap a building for army orders'); return;
+      }
+      case 'recover': {
+        const a=v.a;
+        if(!a || a.o!==this.P || a.path.length || armyDomain(a)!=='land') return;
+        const i=this.map.siteList(a.loc).findIndex(s=>s.kind==='hospital');
+        if(i<0 || !hospital(G,a.loc,a.o)?.care || (a.sup??1)<.5) return this.toast('Hospital care unavailable',true);
+        this.setMove(false);
+        if(a.march?.to!==i) a.march=null;
+        a.priority={p:a.loc,i,recover:true};
+        this.toast('Returning to automatic orders at 90% health'); break;
       }
       case 'priority': {
         const a=v.a;

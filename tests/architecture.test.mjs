@@ -12,7 +12,13 @@ for(const q of W.provinces) {
   }
 }
 for(const file of files) assert.ok(fs.existsSync(new URL('../game/'+file,import.meta.url)),file);
-assert.equal(files.size,144);
+assert.equal(files.size,159);
+assert.equal([...files].filter(f=>f.endsWith('_clinic.webp')).length,16);
+for(const level of [1,2,3]) {
+  const layers=districtLayers({kind:'hospital',art:'hospital'},level);
+  assert.equal(layers.length,level);
+  assert.ok(layers.some(([key,lv])=>key==='hospital' && lv===1));
+}
 assert.match(unitArtSVG('armor'),/<svg/);
 for(const k of BLD_ORDER) assert.match(buildingArtSVG(k),/<svg/);
 

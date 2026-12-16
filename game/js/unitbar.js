@@ -55,6 +55,7 @@ export class UnitBar {
       if(a.march) return {cls:'move',k:'Marching',d:Math.floor(a.march.progress*100)+'% · '+sites[a.march.to]?.name};
       if(site?.contested) return {cls:'fight',k:'Fighting',d:site.name};
       if(site?.by===a.o) return {cls:'fight',k:'Capturing',d:Math.floor(site.progress*100)+'% · '+site.name};
+      if(a.priority?.recover) return {cls:'hold',k:'Recovering',d:'Automatic orders at 90% health'};
       if(f?.controller===a.o && f.owner!==a.o) return {cls:'hold',k:'Consolidating',d:Math.floor(G.S.prov.occ[a.loc]*100)+'% · '+pn(G,a.loc)};
       if(!a.path.length && (f || a.priority)) return {cls:'hold',k:'Defending',d:site?.name||pn(G,a.loc)};
     } else if(G.btl?.has(a.loc)) return {cls:'fight',k:'In battle',d:pn(G,a.loc)};
