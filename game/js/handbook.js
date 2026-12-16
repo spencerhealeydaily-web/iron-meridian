@@ -77,15 +77,16 @@ export const CHAPTERS = [
       '<b>Routes:</b> zoom in to see the links between provinces: a pale road where vehicles can go, a red dotted track where only foot troops can (mountains with no road).',
       '<b>Split and merge</b> from the army panel. Armies in the same province can be merged.',
       '<b>Refits:</b> research raises the level each unit type can reach (0 to 3: +10% attack and −8% damage taken per level). Refit in friendly territory, out of battle, for a quarter of the unit\'s price per level.',
-      '<b>Healing</b> is faster at home and much faster with hospitals.'])}` },
+      '<b>Healing</b> follows hospital control. A secure hospital adds 4% daily health per level for its holder and allies. Station troops there for another 4%, or 6% with local power. Wounded armies below 90% can choose Recover at hospital to return to automatic orders at 90%. Battles at the unit’s location or less than 50% supply stop healing. A contested hospital suspends its bonus.'])}` },
   { id: 'combat', title: 'Combat', body: () => `
-    <p>Hostile armies in the same province fight every game hour until one side is destroyed or retreats. Battles show on the map; click one to follow it.</p>
+    <p>Hostile land armies at the same objective fight every game hour until one side is destroyed or retreats. Battles show on the map; click one to follow it.</p>
     ${ul(['Each unit has attack values against soft targets (infantry), hard targets (armor and vehicles) and air, and a defense value. A mix of unit types beats a pile of one type.',
       'Defenders get +10% in their own or allied land, +15% per level of fortifications, and +15% more on home soil.',
       'Air superiority over a battle gives +15% to the side that has it and −10% to the other.',
       'Attacking across a river with no standing bridge is an assault crossing: heavy losses on the first day.',
       'Open a province and choose <b>View buildings on map</b>. Tap a building to choose a land army or use a selected group. Attack and hold keeps troops there. Send a second army to the same building to reinforce it, or to a different site to take both at once.',
       'Choose <b>Capture province</b> to let troops move between buildings automatically. Each flag shows the current holder. The percentage beside an idle site is its control weight. A capture bar tracks the current attempt. Supply shortages, forts and urban terrain slow capture.',
+      'Hold a junction or port together with occupied factories, mines or labs to receive partial production. Losing either end interrupts deliveries. Select a location to see what it provides.',
       'Stripes show an invasion. Entry starts at 30%. Hold two to four sites depending on province size and build 70% control. Sustained presence adds up to 20 percentage points. Stripes follow individual occupied districts. After consolidation reaches five hours of progress, ownership transfers at 100%. Fighting pauses capture at that site and delays consolidation across the province. Counterattacks can reclaim buildings and undo progress.',
       'Capturing every province of a nation ends it. Take its capital and the rest of the world takes notice.'])}` },
   { id: 'terrain', title: 'Terrain, seasons and supply', body: () => `

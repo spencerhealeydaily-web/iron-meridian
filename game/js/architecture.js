@@ -54,6 +54,11 @@ export function family(q) {
 const local = new Set(['town','hall','capital','farm','industry','infra']);
 export function districtURL(type,level,q) {
   const k=type==='rail'?'infra':type;
+  if(k==='hospital' && level===1 && q) {
+    const region=family(q);
+    const clinic=({korea:'japan',steppe:'east',persia:'maghreb'})[region]||region;
+    if(clinic) return 'assets/districts/'+clinic+'_clinic.webp';
+  }
   if(!BLD_ORDER.includes(k)) level=1;
   const region=level===1 && local.has(k) && family(q);
   const prefix=region && region!=='america'?region+'_':'';
@@ -79,6 +84,7 @@ export function siteTier(G,p,s) {
 }
 
 const tierNames={
+  hospital:['Community hospital','General hospital','Regional medical center'],
   industry:['Workshop','Factory','Industrial complex'],
   infra:['Rail station','Rail junction','Logistics hub'],
   port:['Harbor','Commercial port','Naval port'],
@@ -104,6 +110,15 @@ export function districtLayers(s,tier) {
     if (tier===3) layers.push(['town',1,.23,.13,.53]);
     layers.push([core,1,tier===2 ? .10 : 0,0,tier===2 ? .71 : .8]);
     return layers;
+  }
+  if(key==='hospital') {
+    const campus=[['hospital',1,0,0,.95]];
+    if(tier>1) {
+      campus[0]=['hospital',1,-.16,0,.66];
+      campus.unshift(['hospital',tier,.14,.11,.7]);
+      if(tier===3) campus.unshift(['hall',1,-.25,.26,.44]);
+    }
+    return campus;
   }
   if (tier===1 && local.has(key)) return [[key,1,0,0,.89]];
   // Keep the station / factory facades and local street architecture in

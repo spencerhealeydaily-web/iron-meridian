@@ -7,3 +7,5 @@ The unprefixed set includes the three construction tiers, transport works, and N
 Run `node tests/architecture.test.mjs` from the repository root to verify geographic coverage and asset resolution.
 
 At map scale, each objective has one footprint and one hit target. The renderer in `js/architecture.js` layers local streetfronts with the current facility model. Settlements grow with infrastructure and city population. Upgraded facilities keep their regional buildings even when the center model uses a shared industrial design. An active front stores its site tiers alongside the weighted control values. Older saves without tiers derive them from province data.
+
+The 16 regional clinic sprites are original AI-generated artwork for Iron Meridian. A clinic retains its local facade as larger hospital wings appear. Shared styles are approximations for Korea (Japan set), the steppe (eastern set) and Persia (Maghreb set).
