@@ -1,3 +1,4 @@
+import { arrangeDesk } from './desk.js';
 import { legislationHTML, legislationClick } from './legislation.js';
 import { integrity } from './integrity.js';
 import { marchPlan } from './march.js';
@@ -50,6 +51,7 @@ import { ATTACKS, attackProblem, cyberAttack, chance as cyChance, fundDefense, d
 import { intelEstimate, inSight } from './spy.js';
 import { OPS, level as spyLevel, ci as ciLevel, seen, knowsArsenal, fundNetwork, fundProblem, fundCI, opChance, opProblem as spyProblem, runOp } from './spy.js';
 import { KINDS as UNK, P5, council, propose as unPropose, problem as unProblem, liveTally, regime, keepers } from './un.js';
+import { decideOffer, offerDeal, offerBlock } from './correspondence.js';
 import { RES, PRICE, itemLabel, dealProblem, valueDeal, acceptCounter, dealText } from './negotiate.js';
 import { symbolURL, stackType, echelon, unitStyle, setUnitStyle } from './symbols.js';
 import { sfx, sound, ambience } from './sound.js';
@@ -113,7 +115,7 @@ const ICONS = {
   media: '<path d="M3 6h14v10H3zM17 9l4-2v8l-4-2M7 20h6M10 16v4"/>',
   gov: '<path d="M3 21h18M5 21V10m14 11V10M9 21V10m6 11V10M3 10l9-6 9 6z"/>',
 };
-const TABS = [['brief', 'Daily brief'], ['nation', 'Nation'], ['gov', 'Government'], ['econ', 'Economy and daily life'], ['laws', 'Laws and society'], ['media', 'Media and propaganda'], ['security', 'Terrorism and security'], ['crime', 'Crime and drugs'], ['borders', 'Borders and migration'], ['frontier', 'AI and automation'], ['research', 'Research'], ['stats', 'Statistics'],
+const TABS = [['brief', 'Situation room · Daily brief'], ['nation', 'Nation'], ['gov', 'Government'], ['econ', 'Economy and daily life'], ['laws', 'Laws and society'], ['media', 'Media and propaganda'], ['security', 'Terrorism and security'], ['crime', 'Crime and drugs'], ['borders', 'Borders and migration'], ['frontier', 'AI and automation'], ['research', 'Research'], ['stats', 'Statistics'],
   ['diplo', 'Diplomacy'], ['news', 'World news'], ['un', 'United Nations'], ['incidents', 'Incidents and intelligence'], ['interv', 'Interventions abroad'], ['space', 'Space'], ['ops', 'Operations: missions, decisions, covert ops'], ['military', 'Military'], ['nuclear', 'Nuclear'], ['log', 'Log'], ['help', 'Handbook']];
 const HOME_TABS = new Set(['brief', 'nation', 'gov', 'econ', 'laws', 'media', 'security', 'crime', 'borders', 'frontier', 'research', 'stats']);
 
@@ -640,7 +642,7 @@ export class UI {
     return `<section class="territory"><header>${f?.status || (atWar(G,this.P,owner)?'Enemy controlled':'Secured')} · ${f ? Math.floor(S.prov.occ[p]*100) : atWar(G,this.P,owner)?0:100}% ${a ? pick(-1,owner===this.P?'Auto defend':'Capture province') : ''}</header>
       <button class="district-focus" data-act="locate" data-p="${p}">View buildings on map ↗</button>
       <div>Owner · ${esc(nm(G,owner))}</div><div>Control · ${esc(nm(G,control))}</div>
-      ${f ? `<progress aria-label="Occupation" max="1" value="${S.prov.occ[p]}"></progress><div>${esc(nm(G,S.prov.occBy[p]))} holds ${f.held} sites · ${f.share}% + ${Math.floor(f.presence||0)}% presence · Need ${f.required}+ sites and ${rules.threshold}%</div><div>Consolidation · ${Math.floor(f.timer*10)/10}/${rules.secureHours} h · Output ${Math.round(f.output*100)}%</div>` : ''}
+      ${f && S.nations[S.prov.occBy[p]] && f.held!=null ? `<progress aria-label="Occupation" max="1" value="${S.prov.occ[p]}"></progress><div>${esc(nm(G,S.prov.occBy[p]))} holds ${f.held} sites · ${f.share}% + ${Math.floor(f.presence||0)}% presence · Need ${f.required}+ sites and ${rules.threshold}%</div><div>Consolidation · ${Math.floor(f.timer*10)/10}/${rules.secureHours} h · Output ${Math.round(f.output*100)}%</div>` : ''}
       ${list.map((s,i)=>`<div class="control-site"><button class="site-icon" data-act="manage-site" aria-label="Manage ${esc(s.name)}" data-p="${p}" data-i="${i}"><img width="46" height="42" alt="" src="${buildingImgSrc(s.art, s.art==='hospital'?1:s.tier||1,G.W.provinces[p])}"></button>${pick(i,esc(s.name))}<b>${s.weight}%</b>${report(s)}</div>`).join('')}
     </section>`;
   }
@@ -679,7 +681,7 @@ export class UI {
     if (o != null && (mine || inSight(this.G, this.P, p))) { const out = provOutput(this.G, p); const st = Math.round(S.nations[o].stab ?? 50); h += `<div class="row"><span>Makes each game day</span><span class="bcc">${this.costChips(Object.fromEntries(Object.entries(out).filter(([, v]) => v >= 0.005)))}</span></div><div class="row"><span>Morale</span><span class="morale"><span class="mt"><i style="width:${st}%;background:${st >= 60 ? '#6fbf73' : st >= 35 ? '#e0b44a' : '#d2473b'}"></i></span><b>${st}%</b></span></div>`; }
     h += `<div class="row"><span>Sea access</span><span>${pr.coast ? 'Coastal' : 'Inland'}</span></div>`;
     if (S.prov.fall[p] > 1) h += `<div class="row"><span>Fallout</span><span style="color:var(--red)">${Math.round(S.prov.fall[p])}% — output reduced</span></div>`;
-    if (S.prov.occ[p] > 0) h += `<div class="row"><span>Being captured</span><span style="color:var(--red)">${Math.round(S.prov.occ[p] * 100)}% by ${esc(nm(this.G, S.prov.occBy[p]))}</span></div>`;
+    if (S.prov.occ[p] > 0 && S.nations[S.prov.occBy[p]]) h += `<div class="row"><span>Being captured</span><span style="color:var(--red)">${Math.round(S.prov.occ[p] * 100)}% by ${esc(nm(this.G, S.prov.occBy[p]))}</span></div>`;
     h += `</div>`;
     h += this.terrainHTML(p);
     h += this.bridgesHTML(p);
@@ -1012,8 +1014,8 @@ export class UI {
   renderDrawer() {
     const el = $('#drawer'); const st = el.scrollTop; const f = { ops: this.opsHTML, brief: this.briefHTML, gov: this.govHTML, crime: this.crimeHTML, borders: this.bordersHTML, laws: this.lawsHTML, media: this.mediaHTML, incidents: this.incidentsHTML, frontier: this.frontierHTML, space: this.spaceHTML, interv: this.intervHTML, security: this.securityHTML, econ: this.econHTML, nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, news: this.newsHTML, un: this.unHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, stats: this.statsHTML, log: this.logHTML, help: this.helpHTML }[this.tab];
     if (!f) return; const html = `<button class="x" data-act="closeTab" aria-label="Close">×</button>` + f.call(this);
-    el.classList.toggle('wide', (this.tab === 'research' && (this._rv || 'cat') === 'cat') || this.tab === 'space');
-    if (html !== this._dh) { el.innerHTML = html; this._dh = html; el.scrollTop = st; const th = el.querySelector('.thread'); if (th && this._scrollThread) { th.scrollTop = th.scrollHeight; this._scrollThread = false; } }
+    el.classList.toggle('wide', ['research','brief','space'].includes(this.tab));
+    if (html !== this._dh) { el.innerHTML = html; arrangeDesk(el,this.tab); this._dh = html; el.scrollTop = st; const th = el.querySelector('.thread'); if (th && this._scrollThread) { th.scrollTop = th.scrollHeight; this._scrollThread = false; } }
   }
   nationHTML() {
     const { S, W } = this.G; const n = this.me; const d = S.lastDaily?.[this.P] || {}; const b = n.budget;
@@ -1064,7 +1066,7 @@ export class UI {
     const n = this.me; const S = this.G.S; const rpd = this.deltas?.rp;
     let h = `<div class="kick">Research</div><h2 class="ttl">${fmtN(n.rp)} RP available</h2><p class="note">No timers: unlock any tech the moment you can afford it. ${rpd != null ? `You earn about ${rpd.toFixed(1)} RP/day.` : ''} Raise the Research budget or build Research Labs to earn faster.</p>`;
     const rv = this._rv || 'cat';
-    h += `<div class="actions"><button class="mini${rv === 'cat' ? ' btn-blue' : ''}" data-act="rview" data-k="cat">By category</button><button class="mini${rv === 'tree' ? ' btn-blue' : ''}" data-act="rview" data-k="tree">Full tree</button><button class="mini${rv === 'list' ? ' btn-blue' : ''}" data-act="rview" data-k="list">List</button><span class="note">${TECHS.filter(t => hasT(n, t.id)).length} of ${TECHS.length} researched</span></div>`;
+    h += `<div class="actions"><button class="mini${rv === 'cat' ? ' btn-blue' : ''}" data-act="rview" data-k="cat">By category</button><button class="mini${rv === 'tree' ? ' btn-blue' : ''}" data-act="rview" data-k="tree">Full tree</button><button class="mini${rv === 'list' ? ' btn-blue' : ''}" data-act="rview" data-k="list">List</button>${rv==='tree'?`<select id="techBranch" aria-label="Find research branch"><option value="">Find a branch</option>${BRANCHES.map((br,i)=>`<option value="${i}">${esc(br)}</option>`).join('')}</select>`:''}<span class="note">${TECHS.filter(t => hasT(n, t.id)).length} of ${TECHS.length} researched</span></div>`;
     if (rv === 'cat') return h + this.researchCatHTML();
     if (rv === 'tree') return h + this.techTreeHTML();
     for (const br of BRANCHES) {
@@ -1093,7 +1095,22 @@ export class UI {
   briefHTML() {
     const S = this.G.S; if (!S.brief || S.brief.day !== Math.floor(S.t / 24)) dailyBrief(this.G, govCtx(this.G)); // first morning, or a new day
     const br = S.brief; if (br) br.read = true;
-    let h = `<div class="kick">Daily brief</div><h2 class="ttl">${br ? esc(fmtDate(br.t).replace(/ \d\d:\d\d$/, '')) : 'No brief yet'}</h2><p class="note">Prepared each morning by your agencies and ministries. Intelligence can be wrong: weigh the confidence and the source.</p>`;
+    const {W}=this.G, n=this.me;
+    const unread=Object.keys(S.unread||{}).find(code=>S.unread[code] && W.cidx[code]!=null);
+    const envoy=S.offers?.[0]?.from ?? (unread ? W.cidx[unread] : null);
+    const wars=S.wars.filter(([a,b])=>a===this.P || b===this.P).length;
+    const crisis=Object.keys(S.fronts||{}).find(p=>S.prov.o[p]===this.P);
+    const next=TECHS.filter(t=>!hasT(n,t.id) && t.req.every(r=>hasT(n,r)) && techCost(this.G,this.P,t.id)<=n.rp);
+    const station=(tab,title,detail,extra='')=>`<button data-act="desk" data-dest="${tab}" ${extra}><small>${title}</small>${esc(detail)}</button>`;
+    let h=`<header class="chamber"><div class="kick">Situation room &nbsp; / &nbsp; Daily brief</div>
+      <h2>${esc(nm(this.G,this.P))}</h2>
+      <div>${esc(fmtDate(S.t))} &nbsp; · &nbsp; ${Math.round(n.stab)}% stability</div></header>
+      <div class="stations">
+      ${station('diplo','Foreign office',envoy!=null?'Reply to '+nm(this.G,envoy):'Open a channel',envoy!=null?'data-envoy="'+envoy+'"':'')}
+      ${station('military','High command',crisis!=null?'Defend '+pn(this.G,+crisis):wars?wars+' active conflict'+(wars===1?'':'s'):'Review readiness',crisis!=null?'data-front="'+crisis+'"':'')}
+      ${station('gov','Cabinet',n.gov?.approval!=null?Math.round(n.gov.approval)+'% public approval':'Meet the ministers')}
+      ${station('research','Science council',next.length?next.length+' affordable projects':fmtN(n.rp)+' RP available')}
+      </div>`;
     const review=integrity(this.G);
     if(review) {
       const waiting=review.actors.filter(a=>a.status==='documented').length;
@@ -1488,7 +1505,7 @@ export class UI {
   }
   // zoomable graph of the whole tree: one band per branch, columns by depth, lines to prerequisites
   techTreeHTML() {
-    const n = this.me; const L = techLayout(); const v = this._tt ||= { x: 10, y: 10, k: 0.7 };
+    const n = this.me; const L = techLayout(); const v = this._tt ||= { x: 10, y: 10, k: innerWidth>1100 ? 1 : 0.7 };
     let edges = '', nodes = '', labels = '';
     for (const t of TECHS) { const a = L.pos[t.id]; for (const r of t.req) { const b = L.pos[r]; if (!b) continue; const own = hasT(n, r); edges += `<path d="M${b.x + L.w},${b.y + L.h / 2} C${b.x + L.w + 30},${b.y + L.h / 2} ${a.x - 30},${a.y + L.h / 2} ${a.x},${a.y + L.h / 2}" class="te${own ? ' own' : ''}"/>`; } }
     for (const t of TECHS) {
@@ -1508,7 +1525,7 @@ export class UI {
     if (offers.length || demands.length || ults.length) {
       h += `<div class="sec"><h3>Inbox</h3>`;
       for (const u of ults) h += `<div class="offer"><b style="color:var(--red)">Ultimatum: ${esc(nm(this.G, u.from))}</b> demands $${fmtB(u.amt)} · ${this.realLeft(u.due)} to answer<div class="actions"><button data-act="ultOpen" data-id="${u.id}">Decide</button></div></div>`;
-      for (const o of offers) h += `<div class="offer"><b>${esc(nm(this.G, o.from))}</b> proposes a ${esc(PROPOSAL_LABEL[o.type] || SW.OFFER_LABEL[o.type] || o.type)}.${o.sid != null ? ' ' + esc(o.text) : ''}<div class="actions"><button class="btn-green" data-act="offerYes" data-id="${o.id}">Accept</button><button data-act="offerNo" data-id="${o.id}">Decline</button><button data-act="nat" data-n="${o.from}">Open</button></div></div>`;
+      for (const o of offers) h += offerDeal(o) ? this.dispatchHTML(o,true) : `<div class="offer"><b>${esc(nm(this.G, o.from))}</b> proposes a ${esc(PROPOSAL_LABEL[o.type] || SW.OFFER_LABEL[o.type] || o.type)}.${o.sid != null ? ' ' + esc(o.text) : ''}<div class="actions"><button class="btn-green" data-act="offerYes" data-id="${o.id}">Accept</button><button data-act="offerNo" data-id="${o.id}">Decline</button><button data-act="nat" data-n="${o.from}">Open</button></div></div>`;
       demands.forEach((d, k) => { h += `<div class="offer"><b>${esc(nm(this.G, d.from))}</b> demands $${fmtB(d.amt)}.<div class="actions"><button data-act="payDemand" data-k="${k}">Pay</button><button class="btn-red" data-act="refuseDemand" data-k="${k}">Refuse</button></div></div>`; });
       h += `</div>`;
     }
@@ -1523,6 +1540,17 @@ export class UI {
       h += `<div class="nl" data-act="nat" data-n="${i}"><i style="background:${this.map.colors[i]}"></i><span>${esc(nm(this.G, i))} ${tag} ${unread[W.codes[i]] ? `<span class="pill war">${unread[W.codes[i]]} new</span>` : ''}</span><span class="opbar" title="Opinion of you: ${o}"><i style="left:${o < 0 ? 50 + o / 2 : 50}%;width:${Math.abs(o) / 2}%;background:${o < 0 ? 'var(--red)' : 'var(--green)'}"></i></span></div>`;
     }
     return h + `</div>`;
+  }
+  dispatchHTML(o,inbox=false) {
+    const why=offerBlock(this.G,o);
+    return `<div class="offer"><b>${esc(nm(this.G,o.from))} · ${o.type==='shipment'?'Shipment':esc(PROPOSAL_LABEL[o.type]||o.type)}</b>
+      <p>${esc(o.text)}</p>
+      ${o.expires ? '<small>Valid for '+Math.max(0,o.expires-this.G.S.t)+' game hours</small>':''}
+      ${why?'<p class="note">'+esc(why)+'</p>':''}
+      <div class="actions"><button class="btn-green" data-act="offerYes" data-id="${o.id}" ${why||this.busy?'disabled':''}>Accept</button>
+      <button data-act="counterDispatch" data-id="${o.id}" ${this.busy?'disabled':''}>Counter</button>
+      <button data-act="offerNo" data-id="${o.id}">Decline</button>
+      ${inbox?'<button data-act="nat" data-n="'+o.from+'">Open</button>':''}</div></div>`;
   }
   nationDetailHTML(i) {
     const { S, W } = this.G; const P = this.P; const n = S.nations[i]; const d = S.lastDaily?.[i] || {}; const war = atWar(this.G, i, P);
@@ -1543,7 +1571,8 @@ export class UI {
     h += `</div></div><div class="sec"><h3>Message <span class="ai-tag">${claudeState() === 'ready' ? (aiIsSite() ? 'Replies by the AI' : 'Replies by Claude') : 'Rule-based replies'}</span></h3><div class="thread">`;
     for (const m of (S.msgs[W.codes[i]] || [])) h += `<div class="msg ${m.who}">${esc(m.text)}<time>${esc(fmtDate(m.t))}</time></div>`;
     if (this.busy) h += `<div class="msg them">…</div>`;
-    h += `</div><textarea id="msgBox" placeholder="Write to the government of ${esc(nm(this.G, i))}. Offer, warn, negotiate…" aria-label="Message">${esc(this._draft || '')}</textarea><div class="actions"><button class="btn-blue" data-act="send" ${this.busy ? 'disabled' : ''}>Send</button></div></div>`;
+    h += '</div>'+ (S.offers||[]).filter(o=>o.from===i && offerDeal(o)).map(o=>this.dispatchHTML(o)).join('');
+    h += `<div class="actions">${['What do you need?','Buy 20 oil','Sell 10 steel'].map(t=>`<button class="mini" data-act="draftDispatch" data-text="${t}">${t}</button>`).join('')}</div><textarea id="msgBox" placeholder="Write to the government of ${esc(nm(this.G, i))}. Offer, warn, negotiate…" aria-label="Message">${esc(this._draft || '')}</textarea><div class="actions"><button class="btn-blue" data-act="send" ${this.busy ? 'disabled' : ''}>Send</button></div></div>`;
     { const lv = spyLevel(this.G, P, i); const fp = fundProblem(this.G, P, i);
       h += `<div class="sec"><h3>Intelligence</h3><div class="row"><span>Our network in ${esc(nm(this.G, i))}</span><span>${Math.round(lv)} / 100</span></div><div class="hp" style="margin:4px 0"><i style="width:${lv}%;background:var(--blue,#2f6fd6)"></i></div>`;
       h += `<p class="note">Their counterintelligence: ${Math.round(ciLevel(this.G, i) * 100)}%. At 30 you know their arsenal; at 40 you see all their armies.${knowsArsenal(this.G, P, i) && i !== P ? ` Arsenal: ${n.warheads} warheads, ${Object.entries(n.msl || {}).filter(([, v]) => v).map(([k, v]) => `${v} ${k}`).join(', ') || 'no conventional missiles'}.` : ''}</p>`;
@@ -1749,6 +1778,13 @@ export class UI {
     return h;
   }
   onDrawerInput(e) {
+    if(e.target.id==='techBranch' && e.target.value!=='') {
+      const v=this._tt, br=BRANCHES[+e.target.value];
+      v.x=10; v.y=16-techLayout().bands[br]*v.k;
+      $('#ttg').setAttribute('transform',`translate(${v.x},${v.y}) scale(${v.k})`);
+      e.target.value='';
+      return;
+    }
     if (e.target.id === 'cvt') { this._cvT = +e.target.value; this._dh = null; this.renderDrawer(); return; }
     if (e.target.id === 'hbq') { this._hbq = e.target.value; const pos = e.target.selectionStart; this._dh = null; this.renderDrawer(); const n = $('#hbq'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } return; }
     if (e.target.id === 'rwmine') { realState(this.G).mine = e.target.value; return; }
@@ -1766,6 +1802,13 @@ export class UI {
     const b = e.target.closest('[data-act]'); if (!b) return; const act = b.dataset.act; const G = this.G; const S = G.S; const P = this.P; const i = this.dip;
     let r;
     switch (act) {
+      case 'desk': {
+        const {dest,envoy,front}=b.dataset;
+        if(front!=null) { this.openTab(null); this.map.focusDistrict(+front); this.openProvince(+front); }
+        else if(envoy!=null) this.openDiplo(+envoy);
+        else { if(dest==='diplo') this.dip=null; this.openTab(dest); }
+        return;
+      }
       case 'closeTab': this.openTab(null); return;
       case 'opcancel': { const op = (S.ops || []).find(o => o.id === +b.dataset.id); if (op) cancelOp(G, op, 'by your order'); this.renderDrawer(); return; }
       case 'oppush': { const op = (S.ops || []).find(o => o.id === +b.dataset.id); if (op) { const rr = pushThrough(G, op); if (rr.ok) this.toast(`Pushed through: ${rr.army.u.length} vehicle${rr.army.u.length === 1 ? '' : 's'} in ${pn(G, op.to)}`); } this.renderDrawer(); return; }
@@ -1834,7 +1877,7 @@ export class UI {
       case 'cdesig': r = designate(G, P, +b.dataset.n); if (r.ok) { sfx('alert'); this.toast(r.msg); } break;
       case 'cstrike': r = strikeLabs(G, P, +b.dataset.n); if (r.ok) { sfx('nuke'); this.toast(r.msg); this.map.invalidate(); } break;
       case 'gorder': { const o = govOf(G, P).orders; o[b.dataset.k] = !o[b.dataset.k]; break; }
-      case 'bfocus': { const p = +b.dataset.p; if (p >= 0) { this.map.focus(p, Math.max(this.map.cam.k, 2.2)); this.openProvince(p); } return; }
+      case 'bfocus': { const p = +b.dataset.p; if (p >= 0) { this.openTab(null); this.map.focus(p, Math.max(this.map.cam.k, 2.2)); this.openProvince(p); } return; }
       case 'ttz': { const v = this._tt; v.k = Math.max(0.25, Math.min(2.5, v.k * +b.dataset.k)); const g = $('#ttg'); if (g) g.setAttribute('transform', `translate(${v.x},${v.y}) scale(${v.k})`); return; }
       case 'tech': if (this._ttMoved) { this._ttMoved = false; return; } r = buyTech(G, P, b.dataset.id); if (r.ok) this.toast(`Researched ${TECH_BY_ID[b.dataset.id].name}`); break;
       case 'nukeprod': this.me.nukeProd = b.checked; return;
@@ -1855,8 +1898,25 @@ export class UI {
       case 'sanction': sanction(G, P, i); break;
       case 'war': this.confirm(`Declare war on ${nm(G, i)}?`, `Their allies may join them, and every nation will think a little less of you.${hasTreaty(G, P, i, 'nap') ? ' Breaking your non-aggression pact will be seen as betrayal.' : ''}`, 'Declare war', () => { declareWar(G, P, i); this.map.ownersChanged(); this.renderDrawer(); }); return;
       case 'aid': this.aidModal(i); return;
+      case 'draftDispatch': {
+        const box=$('#msgBox');
+        box.value=this._draft=b.dataset.text;
+        box.focus(); return;
+      }
+      case 'counterDispatch': {
+        const o=S.offers?.find(x=>x.id===+b.dataset.id);
+        if(!o || !offerDeal(o)) return;
+        this._deal={ai:o.from,d:structuredClone(offerDeal(o)),note:'',resp:null,dispatch:o.id};
+        return this.dealModal(o.from,true);
+      }
       case 'offerYes': case 'offerNo': {
-        const o = (S.offers || []).find(x => x.id === +b.dataset.id); if (!o) return; S.offers = S.offers.filter(x => x !== o);
+        const o = (S.offers || []).find(x => x.id === +b.dataset.id); if (!o) return;
+        if(offerDeal(o)) {
+          const result=decideOffer(G,o.id,act==='offerYes');
+          this.toast(result.msg,!result.ok); this.map.ownersChanged(); this.renderBadges(); this._scrollThread=true;
+          break;
+        }
+        S.offers = S.offers.filter(x => x !== o);
         if (act === 'offerYes') { if (o.type === 'jointcol') { const r3 = EG.shareSite(G, o.from, o.sid, P); this.toast(r3.msg, !r3.ok); } else if (o.type === 'sitepeace') { const s3 = S.cos?.sites[o.sid]; if (s3 && s3.o === o.from) { s3.o = P; s3.q = null; } makePeace(G, o.from, P); this.toast(`Peace with ${nm(G, o.from)}: ${s3?.name || 'the settlement'} is ours`); } else { if (o.type === 'peace') makePeace(G, o.from, P); else addTreaty(G, o.from, P, o.type); this.toast(`${PROPOSAL_LABEL[o.type]} with ${nm(G, o.from)} signed`); } }
         else S.op[o.from * G.W.N + P] -= 3;
         this.map.ownersChanged(); break;
@@ -1973,6 +2033,10 @@ export class UI {
       if (k === 'propose') {
         this.busy = true; this.dealModal(ai, true);
         let r; try { r = await negotiate(G, ai, D.d, D.note); } finally { this.busy = false; }
+        if(D.dispatch && r.decision!=='invalid') {
+          S.offers=(S.offers||[]).filter(o=>o.id!==D.dispatch);
+          this.renderBadges();
+        }
         D.resp = r; if (r.decision === 'accept') { sfx('build'); this.toast(`${nm(G, ai)} accepted the deal`); this.map.ownersChanged(); this.renderTop(); } else sfx(r.decision === 'counter' ? 'click' : 'error');
       }
       this.dealModal(ai, true);

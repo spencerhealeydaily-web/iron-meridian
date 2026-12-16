@@ -38,11 +38,11 @@ function link(ctx,a,b,rail=false,order=false) {
 function paint(map,ctx,h) {
   const {p,i,s,x,y,size:w}=h, {S,W}=map.G, k=map.cam.k;
   const color=s.owner===S.player?'#2766ad':map.colors[s.owner];
-  const selected=p===map.sel || p===map.hover || S.fronts[p];
+  const focus=p===map.hover && i===map.hoverSite;
   const occupied=s.owner!==S.prov.o[p];
   const targeting=map.targetSites && (occupied || s.owner!==S.player);
   ctx.save(); ctx.translate(x,y);
-  if(w>=34) {
+  if(w>=14) {
     const tier=siteTier(map.G,p,s);
     const building=S.prov.o[p]===S.player && S.prov.q[p].find(b=>b.k==='b' && b.id===s.art && s.kind!=='military');
     const ready=drawDistrict(ctx,map,s,p,0,0,w,building?getB(S,p,s.art)+1:tier);
@@ -60,21 +60,22 @@ function paint(map,ctx,h) {
       ctx.fillStyle='#9ada91'; ctx.fillRect(-24,-10,48*(1-building.left/building.tot),5);
     }
   }
-  if(targeting) {
+  if(targeting || focus) {
     ctx.strokeStyle='#ffe396'; ctx.lineWidth=1.5; ctx.beginPath();
     ctx.ellipse(0,-w*.19,Math.max(12,w*.5),Math.max(9,w*.22),0,0,2*Math.PI); ctx.stroke();
   }
-  ctx.fillStyle=color; ctx.strokeStyle=s.contested?'#ff624d':'#ffe6a4'; ctx.lineWidth=2;
-  ctx.beginPath(); ctx.arc(0,0,w<34?6:4,0,2*Math.PI); ctx.fill(); ctx.stroke();
   if(s.progress || s.contested) {
     ctx.fillStyle='#160f0c'; ctx.fillRect(-30,-5,60,9);
     ctx.fillStyle=s.contested?'#ff684a':'#ffdb78'; ctx.fillRect(-28,-3,56*s.progress,5);
   }
-  if(selected && k>=5 || targeting || s.progress || s.contested || (s.settlement && w>52) || k>=14 && w>85) {
+  if(focus || targeting || s.progress || s.contested || occupied ||
+     (s.settlement==='city' && (w>=38 || k>=4 && (s.population>=750000 || s.art==='capital'))) || (s.settlement && w>=80) || w>=125) {
     const label=(s.contested?'Battle · ':'')+s.name+(s.progress?' · '+Math.floor(s.progress*100)+'% taken':targeting || S.fronts[p]?' · '+s.weight+'%':'');
     ctx.font='600 12px Barlow, sans-serif';
     const half=ctx.measureText(label).width/2+7;
-    if(!map.siteHits.some(a=>a.width && Math.abs(a.x-x)<a.width+half && Math.abs(a.y-y)<21)) {
+    if(focus || !map.siteHits.some(a=>a!==h && (
+        (a.width && Math.abs(a.x-x)<a.width+half+8 && Math.abs(a.y-y)<24) ||
+        (Math.abs(a.x-x)<a.size*.44+half && a.y>y+3 && a.y-y<a.size*.78+26)))) {
       h.width=half;
       map.tag(ctx,0,14,label,s.contested?'#81291d':s.owner!==S.prov.o[p]?'#563428':'#121d22','#ffe7b3');
     }
@@ -103,7 +104,7 @@ export function drawSites(map,ctx) {
     if(k<3) continue;
     const list=map.siteList(p);
     const points=map.districtPoints(p).map(pt=>map.toScreen(...pt));
-    const important=p===map.sel || f || p===map.hover;
+    const important=p===map.sel || f;
     // Unfinished work appears as a translucent construction site. Only
     // finished facilities enter the target list and affect control weights.
     const build=S.prov.o[p]===S.player && k>=7 && S.prov.q[p].find(b=>b.k==='b');
@@ -131,10 +132,10 @@ export function drawSites(map,ctx) {
       let space=Math.min(city?306:210,(city?12:9)*k);
       const fade=Math.max(0,Math.min(1,(k-4)/4));
       for(const other of points) if(other && other!==pt) space=Math.min(space,.86*Math.hypot(x-other[0],y-other[1]));
-      if(!important && visible.some(h=>Math.hypot(h.x-x,h.y-y)<Math.max(25,h.size*.6))) return;
+      if(k<9 && !important && !city && !map.targetSites && space<32) return;
       const size=16+Math.max(0,space-16)*fade;
-      map._shownProvinces.add(p);
-      visible.push({x,y,p,i,size,s:list[i]});
+      const urgent=s.contested || s.progress || s.owner!==S.prov.o[p];
+      visible.push({x,y,p,i,size,s,priority:(urgent?8:0)+(important?4:0)+(city?2:s.settlement?1:0)});
     });
   }
   if(k>=4) for(const a of S.armies) {
@@ -144,7 +145,18 @@ export function drawSites(map,ctx) {
     const route=localRoute(map,a,to);
     for(let i=1;i<route.length;i++) link(ctx,map.toScreen(...route[i-1]),map.toScreen(...route[i]),false,true);
   }
-  map.siteHits.push(...visible);
-  for(const h of visible) paint(map,ctx,h);
+  // Reserve ground before drawing. Adjacent provinces can share the same
+  // screen area even when the sites inside each one are well spaced.
+  const kept=[];
+  for(const h of visible.sort((a,b)=>b.priority-a.priority || b.size-a.size)) {
+    const crowded=kept.some(a=>Math.hypot(a.x-h.x,a.y-h.y)<Math.max(k<8?45:22,(h.size+a.size)*.51));
+    if(crowded && h.priority<4 && !map.targetSites) continue;
+    map._shownProvinces.add(h.p);
+    kept.push(h);
+  }
+  map.siteHits.push(...kept);
+  const focus=kept.find(h=>h.p===map.hover && h.i===map.hoverSite);
+  for(const h of kept.sort((a,b)=>a.y-b.y)) if(h!==focus) paint(map,ctx,h);
+  if(focus) paint(map,ctx,focus);
   ctx.restore();
 }

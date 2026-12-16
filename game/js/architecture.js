@@ -100,43 +100,14 @@ export function districtName(G,p,s) {
   return tierNames[s.art]?.[siteTier(G,p,s)-1] || s.name;
 }
 
-// Isometric district composition. Each layer has [asset, level, horizontal
-// offset, rise from the footprint, width] in fractions of the site's width.
-// The original streetfront stays visible when a modern facility grows.
+// Each footprint has one landmark. Surroundings grow on the cached terrain
+// canvas so a warehouse, house or tower never hides the primary sprite.
 export function districtLayers(s,tier) {
   const key=s.art;
-  if (s.settlement || s.kind==='city' || s.kind==='town') {
-    const core=key==='capital'?'capital':tier>1?'hall':key;
-    if (tier===1) return [[core,1,0,0,.78]];
-    const layers=[['town',1,-.23,.16,.51]];
-    if (tier===3) layers.push(['town',1,.23,.13,.53]);
-    layers.push([core,1,tier===2 ? .10 : 0,0,tier===2 ? .71 : .8]);
-    return layers;
-  }
-  if(s.kind==='resource' || (s.kind==='economy' && key!=='industry')) {
-    const rows=[[key,1,0,0,tier===1 ? .89 : .72]];
-    if(tier>=2) rows.unshift([key==='farm'?'farm':'industry',1,.24,.17,.49]);
-    if(tier===3) rows.unshift(['infra',1,-.25,.21,.48]);
-    return rows;
-  }
-  if(key==='hospital') {
-    const campus=[['hospital',1,0,0,.95]];
-    if(tier>1) {
-      campus[0]=['hospital',1,-.16,0,.66];
-      campus.unshift(['hospital',tier,.14,.11,.7]);
-      if(tier===3) campus.unshift(['hall',1,-.25,.26,.44]);
-    }
-    return campus;
-  }
-  if (tier===1 && local.has(key)) return [[key,1,0,0,.89]];
-  // Keep the station / factory facades and local street architecture in
-  // front of common technical models, even at the highest levels.
-  const frontage=local.has(key)?key:'town';
-  const layers=[];
-  if (tier===3) layers.push([key==='port'?'industry':'hall',1,-.27,.22,.42]);
-  layers.push([key,BLD_ORDER.includes(key)?tier:1,.07,.04,.77+tier*.025]);
-  layers.push([frontage,1,-.27,0,.39]);
-  return layers;
+  const urban=s.settlement || s.kind==='city' || s.kind==='town';
+  // The regional clinic remains visible as its campus gains support buildings.
+  const level=key==='hospital' || !BLD_ORDER.includes(key)?1:tier;
+  return [[key,level,0,0,urban ? .83 : key==='hospital' ? .76+.06*tier : .89]];
 }
 
 // The caller adds selection, flags and progress bars separately. Use image
@@ -145,7 +116,7 @@ export function drawDistrict(ctx,view,s,p,x,y,width,tier=siteTier(view.G,p,s)) {
   const province=view.G.W.provinces[p];
   if(width>=72 && ctx.canvas) {
     const scale=drawNeighborhood(ctx,view.G,p,s,tier,x,y,width);
-    y-=width*.12*(1-scale)*2;
+    y-=width*.255*(1-scale);
     width*=scale;
   }
   let painted=false;

@@ -177,45 +177,90 @@ function block(c,x,y,w,h,roof,tower) {
   c.restore();
 }
 
-function blocks(c,r,density,desert,roof) {
-  // Vary the downtown axis, density and neighborhood edges per settlement.
-  const n=3+density, step=106/n, skew=r()*.44-.22, downtown=(r()-.5)*105;
-  const plan=(i,j)=>{
-    const x=(i-j)*step, y=(i+j)*step;
-    return [x+skew*y+6*Math.sin(y*.032),.44*(y-skew*x)+4*Math.sin(x*.046)];
-  };
-  c.lineJoin='round'; c.lineCap='round';
-  for(let i=-n;i<n;i++) for(let dir=0;dir<2;dir++) {
-    const span=Math.ceil(n*Math.sqrt(1-(i/n)**2)*(.82+r()*.23));
-    c.beginPath();
-    for(let j=-span;j<=span;j++) c.lineTo(...(dir?plan(i+.5,j+.5):plan(j+.5,i+.5)));
-    c.strokeStyle='#51433799'; c.lineWidth=i%3===0?4:2.4; c.stroke();
-    c.strokeStyle='#d9ba80'; c.lineWidth=i%3===0?2.2:1.2; c.stroke();
-  }
-  const parcels=[];
-  for(let i=-n;i<=n;i++) for(let j=-n;j<=n;j++) {
-    const outskirts=Math.hypot(i,j)/n;
-    if(outskirts>1.17 || outskirts>.78 && r()<(outskirts-.78)*2 || density===1 && r()<.46) continue;
-    const [x,y]=plan(i+r()*.26-.13,j+r()*.26-.13);
-    if(Math.hypot(x,y*2)<24) continue;
-    parcels.push({x,y,outskirts});
-  }
-  for(const {x,y,outskirts} of parcels.sort((a,b)=>a.y-b.y)) {
-    const park=r()<.15, w=step*(.34+r()*.18);
-    poly(c,park?'#687835cc':'#bc995c99',x-2*w,y,x,y-.9*w,x+2*w,y,x,y+.9*w);
-    if(park) {
-      for(let m=0;m<4;m++) tree(c,x+(r()-.5)*w*1.8,y+r()*w*.4,w*1.3,r,true);
-      continue;
-    }
-    const core=Math.max(0,1-Math.hypot(x-downtown,(y+22)*1.8)/82);
-    const high=density>=3 && y<12 && r()<core*.87;
-    const height=high?15+core*density*(5+r()*14):w*(.65+r()*(1.95-outskirts));
-    const color=high?['#a5bab6','#afa18a','#718588'][Math.floor(r()*3)]:r()<.28?'#9e694b':roof;
-    block(c,x,y,w*(.9+r()*.42),height,color,high||desert);
-    if(!desert && r()>.49) tree(c,x+w*1.2,y+3,w*1.3,r,true);
-  }
+// Local land cover, elevation and latitude affect rooflines, foliage and
+// street materials. These hints describe the place, never its current owner.
+const climates={
+  dry:{roofs:['#ccb182','#e0ca9b','#b48555'],soil:'#bd995c',road:'#e5ce9f',park:'#859449',trees:.06},
+  cold:{roofs:['#786455','#586166','#a19e92'],soil:'#767b5d',road:'#c6beb0',park:'#57784b',trees:.68},
+  alpine:{roofs:['#854834','#63564b','#884f36'],soil:'#887457',road:'#c8b494',park:'#68884b',trees:.54},
+  tropical:{roofs:['#a15a36','#8c7461','#b99861'],soil:'#8a733c',road:'#e2bf86',park:'#56803a',trees:.69},
+  coast:{roofs:['#b25d35','#974b31','#d37f4c'],soil:'#a78558',road:'#ebc48e',park:'#808a41',trees:.31},
+  temperate:{roofs:['#765442','#9b6346','#655f56'],soil:'#8e7755',road:'#cdb793',park:'#76924b',trees:.45},
+  slate:{roofs:['#3d5156','#665955','#626b67'],soil:'#826c55',road:'#c3af92',park:'#657f3b',trees:.32},
+};
+export function settlementClimate(q) {
+  const t=q.t||{}, lc=t.lc||[], lat=Math.abs(q.lat??45);
+  if(lc[4]>38) return 'dry';
+  if(lc[5]+lc[6]>20 || lat>=60) return 'cold';
+  if(t.e>1150 && t.sl>8) return 'alpine';
+  if(lc[0]>20 || (lat<23 && t.cz===0)) return 'tropical';
+  if(['JPN','CHN','KOR','PRK','TWN'].includes(q.c)) return 'slate';
+  if(['ITA','ESP','PRT','GRC','TUR','HRV'].includes(q.c)) return 'coast';
+  return 'temperate';
 }
 
+// Street bends and parcel positions are independent of population. Tiers
+// infill the same lots rather than moving every street after an upgrade.
+export function streetPlan(variant,density) {
+  const roll=(i,j,k)=>hash(i,j,variant*17+k);
+  const skew=roll(1,2,1)*.44-.22, downtown=roll(4,5,3)>.5?100:-100;
+  const plan=(i,j)=>{
+    const x=(i-j)*15, y=(i+j)*15;
+    return [x+skew*y+8*Math.sin(y*.032+variant),.46*(y-skew*x)+5*Math.sin(x*.046)];
+  };
+  const parcels=[], roads=[];
+  const radius=6.1+.48*density;
+  for(let i=-9;i<=9;i++) for(let dir=0;dir<2;dir++) {
+    if(i!==-1 && i!==2 && roll(i,dir,12)>.18+.08*density) continue;
+    const pts=[];
+    for(let j=-9;j<=9;j++) {
+      if(Math.hypot(i+.5,j+.5)>radius+.3) continue;
+      const pt=dir?plan(i+.5,j+.5):plan(j+.5,i+.5);
+      if(Math.abs(pt[0])<190 && pt[1]<91) pts.push(pt);
+    }
+    if(pts.length>1) roads.push({pts,main:i===-1 || i===2});
+  }
+  for(let i=-9;i<=9;i++) for(let j=-9;j<=9;j++) {
+    const edge=Math.hypot(i,j)/radius;
+    if(edge>1 || roll(i,j,2)>.45+density*.11-.55*edge**5) continue;
+    const [x,y]=plan(i+roll(i,j,4)*.22-.11,j+roll(i,j,5)*.22-.11);
+    const park=roll(i,j,6)<.14, w=4.2+roll(i,j,7)*2.3;
+    const core=Math.max(0,1-Math.hypot(x-downtown,(y+22)*1.8)/74);
+    const high=!park && density>=3 && y<12 && roll(i,j,8)<core*.88;
+    const h=high?14+core*density*(6+roll(i,j,9)*9):w*(.72+roll(i,j,10)*(1.93-edge));
+    // Reserve the centre for the landmark and its shadow. Keep clear of
+    // the front street even for the tallest lots and avoid cropped roofs.
+    if(Math.abs(x)>181 || y>91 || (Math.abs(x)<77 && y-h<52 && y>-44)) continue;
+    if(parcels.some(p=>Math.abs(x-p.x)<w+p.w && Math.abs(y-p.y)<(w+p.w)*.65)) continue;
+    parcels.push({x,y,w,h,high,park});
+  }
+  return {roads,parcels:parcels.sort((a,b)=>a.y-b.y)};
+}
+function blocks(c,r,density,climate,variant) {
+  const style=climates[climate];
+  const {roads,parcels}=streetPlan(variant,density);
+  c.lineJoin='round'; c.lineCap='round';
+  for(const {pts,main} of roads) {
+    c.beginPath(); for(const [x,y] of pts) c.lineTo(x,y);
+    c.strokeStyle='#47392e75'; c.lineWidth=main?4:2.2; c.stroke();
+    c.strokeStyle=style.road+(main?'e0':'a0'); c.lineWidth=main?2.5:1.1; c.stroke();
+  }
+  for(const {x,y,w,h,high,park} of parcels) {
+    if(y<-44 && Math.abs(x)<77) {
+      tree(c,x,y,w*2,r,climate!=='cold' && climate!=='alpine');
+      continue;
+    }
+    poly(c,park?style.park:style.soil+'aa',x-1.75*w,y,x,y-.85*w,x+1.75*w,y,x,y+.85*w);
+    const broadleaf=climate!=='cold' && climate!=='alpine';
+    if(park) {
+      for(let m=0;m<3;m++) tree(c,x+(r()-.5)*w*1.55,y+r()*w*.4,w*1.35,r,broadleaf);
+    } else {
+      const roofs=high?['#a5bab6','#afa18a','#718588']:style.roofs;
+      block(c,x,y,w,high && (climate==='cold'||climate==='alpine') ? h*.46 : h,roofs[Math.floor(r()*3)],high || climate==='dry');
+      if(r()<style.trees) tree(c,x+w*1.1,y+2,w*1.4,r,broadleaf);
+    }
+  }
+}
 function waterfront(c,r,tier) {
   c.save(); c.transform(1,.36,-.56,.75,0,0);
   c.fillStyle='#432e20'; c.fillRect(-135,-45,262,50);
@@ -258,7 +303,7 @@ function runway(c,tier) {
 
 function yard(c,r,key,tier) {
   c.save(); c.transform(.97,.34,-.64,.59,0,0);
-  c.fillStyle=key==='fort'?'#6a663d':'#8f8064';
+  c.fillStyle=key==='fort'?'#6a663db3':'#8f806499';
   c.fillRect(-132,-86,264,172);
   const lanes=key==='infra'?tier+1:key==='fort'?0:1;
   for(let i=0;i<lanes;i++) {
@@ -276,10 +321,10 @@ function yard(c,r,key,tier) {
   c.restore();
   for(const side of [-1,1]) {
     for(let i=0;i<=tier;i++) {
-      const x=side*(114-i*15), y=side*35-36+i*16;
+      const x=side*(130-i*6), y=side*35-45+i*24;
       const h=key==='fort'?15:10+r()*7;
       block(c,x,y,16,h,key==='fort'?'#747447':'#7e4835',key==='fort');
-      if(key==='industry' && i<tier) {
+      if((key==='industry' || key==='steelmill') && i===0 && side===-1 && tier>1) {
         const height=32+r()*37;
         c.fillStyle='#5e3924'; c.fillRect(x-3,y-height-10,7,height);
         c.fillStyle='#bc7347'; c.fillRect(x-3,y-height-10,3,height);
@@ -290,33 +335,50 @@ function yard(c,r,key,tier) {
     if(key==='fort') block(c,side*169,-8,13,28,'#867752',true);
   }
 }
+function campus(c,r,tier,climate) {
+  const style=climates[climate];
+  c.lineCap='round';
+  for(const side of [-1,1]) {
+    c.beginPath(); c.moveTo(0,51); c.lineTo(side*140,16); c.lineTo(side*112,-62);
+    c.strokeStyle='#4e4739'; c.lineWidth=8; c.stroke();
+    c.strokeStyle=style.road; c.lineWidth=5; c.stroke();
+    for(let j=0;j<6;j++) {
+      const x=side*(124+j*5), y=-62+j*14;
+      if(r()<style.trees+.22) tree(c,x,y,13+r()*9,r,climate!=='cold' && climate!=='alpine');
+    }
+    for(let j=0;j<tier-1;j++) block(c,side*(140+j*7),j*36-33,18,17,'#b4b2a9',true);
+  }
+}
 const neighborhoods=new Map();
 export function drawNeighborhood(ctx,G,p,s,tier,x,y,width) {
   const q=G.W.provinces[p], prov=G.S?.prov;
   const urban=s.settlement || s.kind==='city' || s.kind==='town';
   const key=urban?'city':s.art;
-  if(!['city','port','industry','airbase','fort','farm','infra'].includes(key)) return 1;
+  if(!['city','port','industry','airbase','fort','farm','infra','steelmill','munitions','hospital','lab','mine','renew','silo','road','hall'].includes(key)) return 1;
   const growth=(prov?.pop[p]||q.pop)/q.pop || 1;
-  const people=(s.population||q.pop||0)*growth;
+  const people=(s.population || (s.kind==='town'?24000:q.pop) || 0)*growth;
   const wealth=(prov?.gdp?.[p]||q.gdp||0)*1e6/(prov?.pop[p]||q.pop||1);
   const density=urban?Math.min(5,tier+(people>1e6?1:0)+(wealth>30000 && people>150000?1:0)):tier;
-  const variant=Math.floor(hash(p,Math.floor((s.xy?.[0]||q.x)*10),87)*31);
-  const desert=q.t?.lc[4]>45;
-  const roof=desert?'#d3ab71':/^(JPN|CHN|KOR|PRK|TWN|GBR|IRL|USA|CAN)$/.test(q.c)?'#635850':'#b85931';
-  const id=[key,density,variant,roof].join(':');
+  const variant=Math.floor(hash(p,Math.floor((s.xy?.[0]??q.x)*10),Math.floor((s.xy?.[1]??q.y??0)*10))*127);
+  const climate=settlementClimate(q);
+  const id=[key,density,variant,climate].join(':');
   let cv=neighborhoods.get(id);
   if(!cv) {
     cv=document.createElement('canvas'); cv.width=420; cv.height=324;
     const c=cv.getContext('2d'); c.translate(210,215);
     let index=0; const r=()=>hash(variant,index++,7);
-    oval(c,'#33281740',0,0,151,65);
+    // Feather the transition from local material to the terrain beneath.
+    const soil=climates[climate].soil;
+    for(let i=0;i<8;i++) oval(c,soil+'18',0,-1,198-i*14,98-i*6);
+    oval(c,'#36291638',0,0,86,29);
     if(key==='port') waterfront(c,r,tier);
     else if(key==='airbase') runway(c,tier);
     else if(key==='farm') {
       for(const side of [-1,1]) {
         c.save(); c.translate(side*92,-8); c.scale(1.9,1.9); c.translate(-64,-48); fields(c,r); c.restore();
       }
-    } else if(urban) blocks(c,r,density,desert,roof);
+    } else if(urban) blocks(c,r,density,climate,variant);
+    else if(['hospital','lab','renew','hall'].includes(key)) campus(c,r,tier,climate);
     else yard(c,r,key,tier);
     // Bound memory even when surveying many countries in one session.
     if(neighborhoods.size>=48) neighborhoods.delete(neighborhoods.keys().next().value);
@@ -326,5 +388,5 @@ export function drawNeighborhood(ctx,G,p,s,tier,x,y,width) {
   ctx.save(); ctx.globalAlpha*=t;
   ctx.drawImage(cv,x-.5*width,y-width*.772,width,width*.772);
   ctx.restore();
-  return 1-t*(urban ? .54 : .45);
+  return 1-t*(urban ? .61 : .48);
 }

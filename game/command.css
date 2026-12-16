@@ -1,0 +1,31 @@
+#drawer[data-desk]{background:linear-gradient(125deg,#202927,#191e1c 58%,#21241e);border-color:#756444;box-shadow:0 14px 54px #050c10aa}
+.deskNav{position:sticky;top:-14px;display:flex;align-items:center;gap:10px;z-index:4;background:#131b1b;margin:-14px -14px 14px;padding:6px 14px;border-bottom:1px solid #846a39}
+.deskNav button,.deskNav select{color:#ead095;font:600 12px Barlow,sans-serif;letter-spacing:.06em;background:#1e2928;border:1px solid #555343;padding:5px 10px;min-height:30px;min-width:0}
+.deskNav select{max-width:47%}
+.deskNav .x{margin:0 0 0 auto;font-size:19px;padding:0 9px}
+#drawer[data-desk=brief] .deskNav{position:absolute;right:10px;top:10px;margin:0;border:none;padding:0;background:none}
+.chamber{margin:-14px -14px 0;padding:clamp(28px,4vw,62px) 26px 28px;color:#e6dfca;background:linear-gradient(90deg,#071116f5,transparent 75%),linear-gradient(0deg,#111918bf,transparent 56%),url(assets/chamber.webp) center 58%/cover}
+.chamber h2{font:normal clamp(24px,3vw,40px) Georgia,serif;margin:12px 0 6px;color:#fff0ce}
+.stations{display:grid;grid-template-columns:repeat(4,1fr);margin:0 -14px 4px}
+.stations button{background:#172322;border-radius:0;border:1px solid #4e4e3a;color:#fff3da;padding:14px;text-align:left;font-size:15px}
+.stations small{display:block;text-transform:uppercase;letter-spacing:.13em;color:#dbb874;font-size:10px;margin-bottom:6px}
+.stations button:hover,.deskNav button:hover{background:#394643}
+.reports>div{min-width:0;overflow-wrap:anywhere}
+@media(min-width:761px){
+ #drawer[data-desk]{width:min(740px,100vw - 134px)}
+ #drawer[data-desk].wide,#drawer:is([data-desk=gov],[data-desk=nation],[data-desk=econ]){width:min(1160px,100vw - 134px);left:50%;right:auto;transform:translateX(-50%)}
+ #drawer[data-desk=research] .tt{height:calc(100vh - var(--top,54px) - 294px);min-height:280px}
+ #drawer .rcol{flex:1 0 178px}
+ #drawer .reports{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:0 18px}
+ #drawer .reports>div{padding:12px;background:#161d1c99;border-top:1px solid #635637}
+ .dock{gap:clamp(2px,calc(7vh - 49px),8px)}
+ .dock button{height:clamp(32px,calc(7vh - 15px),44px)}
+}
+@media(max-width:760px){
+ .stations{grid-template-columns:1fr 1fr}
+ .stations button{padding:9px;font-size:13px}
+ .deskNav{top:-22px;gap:4px;padding:4px 8px}
+ .deskNav button,.deskNav select{letter-spacing:0}
+ #drawer.wide{max-height:82dvh}
+ .chamber{padding:30px 14px 22px}
+}
