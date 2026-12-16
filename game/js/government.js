@@ -242,7 +242,9 @@ export function placate(G, i, k) {
 }
 // changing the regime type is a crisis: open up (more democratic) or close down (more authoritarian)
 const LADDER = ['democracy', 'hybrid', 'autocracy'];
-export function reformProblem(G, i, dir) { const g = gov(G, i); const at = LADDER.indexOf(g.regime); if (g.reformed > G.S.t) return 'The last change of regime is too recent'; if (at < 0) return dir === 'open' ? null : 'Already as closed as it gets'; if (dir === 'open' && at === 0) return 'Already a democracy'; if (dir === 'close' && at === 2) return 'Already an autocracy'; return null; }
+export function reformProblem(G, i, dir) {
+  if(G.S.integrity?.owner===i) return 'Constitutional changes require a vote in Laws and society.';
+  const g = gov(G, i); const at = LADDER.indexOf(g.regime); if (g.reformed > G.S.t) return 'The last change of regime is too recent'; if (at < 0) return dir === 'open' ? null : 'Already as closed as it gets'; if (dir === 'open' && at === 0) return 'Already a democracy'; if (dir === 'close' && at === 2) return 'Already an autocracy'; return null; }
 export function reform(G, i, dir) {
   const { S } = G; const n = S.nations[i]; const g = gov(G, i); const why = reformProblem(G, i, dir); if (why) return { ok: false, msg: why };
   const at = LADDER.indexOf(g.regime); const was = g.regime; g.regime = at < 0 ? 'hybrid' : LADDER[at + (dir === 'open' ? -1 : 1)];

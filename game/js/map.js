@@ -1,3 +1,4 @@
+import { marchPlan } from './march.js';
 import { drawLandscape } from './landscape.js';
 import { placeSites, transportNetwork, drawRoads, drawControl, drawWater } from './districts.js';
 import { sites, entrySite } from './territory.js';
@@ -20,7 +21,7 @@ import { MISSILES } from './missiles.js';
 import { seen, ghosts, inSight } from './spy.js';
 import { protestIn } from './politics.js';
 import { provCrime, CORRIDORS } from './crime.js';
-import { atWar, allied, hasTreaty, op, armyDomain, findPath, extendMove, pathDays, displayProg, armyStrength, routeBlock } from './sim.js';
+import { atWar, allied, hasTreaty, op, armyDomain, armyHolds, nm, pathDays, displayProg, armyStrength } from './sim.js';
 
 const TAU = Math.PI * 2;
 const GK = 731.1585762806722 * 0.8707; // globe radius in pixels per unit of map zoom (Natural Earth scale at the equator)
@@ -116,6 +117,21 @@ export class MapView {
     this.forceFlat = (() => { try { return localStorage.getItem('im-mapview') === 'flat'; } catch { return false; } })(); // Menu: the flat map instead of the globe
     this.relief = null; this.showRelief = (() => { try { return localStorage.getItem('im-relief') !== '0'; } catch { return true; } })();
     const img = new Image(); img.onload = () => { this.relief = img; this.invalidate(); setTimeout(() => { this.reliefLayers(); this.invalidate(); }, 30); }; img.onerror = () => {}; img.src = 'data/relief.jpg';
+    // Clip Natural Earth II once on decode, outside the camera render loop.
+    const earth=new Image();
+    earth.onload=()=>{
+      const layer=document.createElement('canvas');
+      layer.width=W.w; layer.height=W.h;
+      const c=layer.getContext('2d');
+      for(const {path} of this.paths) c.fill(path,'evenodd');
+      c.globalCompositeOperation='source-in';
+      c.filter='contrast(1.16) saturate(1.35) brightness(.83)';
+      c.drawImage(earth,0,0,W.w,W.h);
+      this.earth=layer;
+      this.invalidate();
+    };
+    earth.decoding='async';
+    earth.src='data/earth.webp';
     this.bindInput(); this.resize();
     new ResizeObserver(() => this.resize()).observe(canvas);
   }
@@ -220,6 +236,10 @@ export class MapView {
         // armies to lasso them (Shift + left drag, or the Lasso button, does the same). A right click gives orders.
         // On touch there is no right button: drag an army's marker to move it, or use the Lasso button.
         if (drag.touch) { if (this.boxMode) drag.box = true; else if (this.planning && e.button === 0) { const h = this.pick(e.offsetX, e.offsetY); if (h.army && h.army.o === this.G.S.player) drag.army = h.army; } }
+        else if (this.planning && e.button===0 && !this.boxMode) {
+          const h=this.pick(e.offsetX,e.offsetY);
+          if(h.army && this.isSel(h.army)) drag.army=h.army;
+        }
         else if (e.button === 2 || (e.button === 0 && (e.shiftKey || this.boxMode))) drag.box = true;
         // long-press (touch): province menu
         if (drag.touch && !drag.box) { const x = e.offsetX, y = e.offsetY; press = { timer: setTimeout(() => { if (!drag || moved || pts.size !== 1) return; drag.used = true; press = null; navigator.vibrate?.(12); this.onLongPress(this.pick(x, y), x, y); }, 480) }; }
@@ -230,7 +250,7 @@ export class MapView {
     cv.addEventListener('pointermove', e => { 
       if (!pts.has(e.pointerId)) { // the mouse moving with no button held: preview only while choosing an explicit order
         if (touchy(e)) return; const now = performance.now(); if (now - hoverT < 40) return; hoverT = now; const h = this.pick(e.offsetX, e.offsetY); this.hover = h.prov ?? -1;
-        const list = this.hoverOrder(h); if (list && list.length) { this.setPreview(list, h.army ? h.army.loc : h.prov, e.shiftKey,h.site); this.hoverPreview = !!this.preview; } else if (this.hoverPreview) { this.preview = null; this.hoverPreview = false; }
+        const list = this.hoverOrder(h); if (list && list.length) { this.setPreview(list, h.army ? h.army.loc : h.prov, e.shiftKey,h.site,h.army?.o); this.hoverPreview = !!this.preview; } else if (this.hoverPreview) { this.preview = null; this.hoverPreview = false; }
         cv.style.cursor=this.preview?(this.preview.attack?'crosshair':'pointer'):(h.army || h.site!=null)?'pointer':'';
         return; } pts.set(e.pointerId, [e.offsetX, e.offsetY]);
       if (pinch && pts.size === 2) { // pinch zooms and pans together: the world point under the fingers stays under them
@@ -394,9 +414,7 @@ export class MapView {
       case 'geo': {
         const t = W.provinces[p].t; let r = 130, g = 146, b = 108;
         if (t) { let n = 0; r = g = b = 0; t.lc.forEach((v, i) => { if (!v) return; const c = PAINT_COVER[W.terrain.cover[i]] || [130, 146, 108]; r += c[0] * v; g += c[1] * v; b += c[2] * v; n += v; }); if (n) { r /= n; g /= n; b /= n; } else { r = 130; g = 146; b = 108; } }
-        const nc=this.rgb[o] ||= rgbOf(this.colors[o]);
-        const mix=Math.max(.08,Math.min(.52,.64-this.cam.k*.16));
-        return 'rgb('+[r,g,b].map((v,i)=>Math.round(v*(1-mix)+nc[i]*mix)).join(',')+')';
+        return 'rgb('+[r,g,b].map(Math.round).join(',')+')';
       }
       default: { // political: the nation's colour washed over its land cover, so terrain reads through the borders
         const t = W.provinces[p].t; const nc = this.rgb[o] || (this.rgb[o] = rgbOf(this.colors[o]));
@@ -484,6 +502,8 @@ export class MapView {
     const VW = this.vw + 2 * M, VH = this.vh + 2 * M; this.cacheCam = { ...this.cam };
     ctx.setTransform(d, 0, 0, d, 0, 0);
     const geo = this.mode === 'geo';
+    const far=geo ? Math.max(0,Math.min(1,(7-k)/5)) : 0;
+    const natural=this.earth && this.showRelief ? far*far*(3-2*far) : 0;
     const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, '#5f7c86'); g.addColorStop(1, '#55717b');
     ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
     const fs = geo ? this.forestShare() : null; const rl = this.relief && this.showRelief ? this._rl : null; // built off the first frame, once the relief image loads
@@ -492,19 +512,25 @@ export class MapView {
       ctx.setTransform(d * k, 0, 0, d * k, d * cx, d * c.y);
       const og = ctx.createRadialGradient(W.w / 2, W.h / 2, W.h * 0.1, W.w / 2, W.h / 2, W.w * 0.62); og.addColorStop(0, GEO_SEA[0]); og.addColorStop(1, GEO_SEA[1]);
       ctx.fillStyle = og; ctx.fillRect(0, 0, W.w, W.h); // the ocean fills the whole strip so the copies meet without a seam
-      { const pat = this.pattern(ctx, 'wave', k); if (pat) { ctx.save(); ctx.fillStyle = pat; ctx.globalAlpha = 0.55; ctx.fillRect(0, 0, W.w, W.h); ctx.restore(); } } // gentle wave strokes, screen-sized
+      { const pat = this.pattern(ctx, 'wave', k); if (pat) { ctx.save(); ctx.fillStyle = pat; ctx.globalAlpha = .55*(1-far); ctx.fillRect(0, 0, W.w, W.h); ctx.restore(); } } // gentle wave strokes, screen-sized
       ctx.strokeStyle = 'rgba(220,232,236,0.08)'; ctx.lineWidth = 1 / k; ctx.stroke(this.grat);
       // lighter shallows along the coasts (the land covers the inner half), then a pale shoreline
       ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(150,180,188,0.16)'; ctx.lineWidth = 26 / k; ctx.stroke(this.bCoast);
-      ctx.strokeStyle = 'rgba(160,190,196,0.20)'; ctx.lineWidth = 13 / k; ctx.stroke(this.bCoast);
-      ctx.strokeStyle = 'rgba(184,208,210,0.30)'; ctx.lineWidth = 5 / k; ctx.stroke(this.bCoast);
+      ctx.strokeStyle = 'rgba(150,180,188,0.16)'; ctx.lineWidth = (26-20*far) / k; ctx.stroke(this.bCoast);
+      ctx.strokeStyle = 'rgba(160,190,196,0.20)'; ctx.lineWidth = (13-9*far) / k; ctx.stroke(this.bCoast);
+      ctx.strokeStyle = 'rgba(184,208,210,0.30)'; ctx.lineWidth = (5-3*far) / k; ctx.stroke(this.bCoast);
       const x0 = -cx / k, y0 = -c.y / k, x1 = (VW - cx) / k, y1 = (VH - c.y) / k;
       const vis = [];
       for (let i = 0; i < this.paths.length; i++) {
         const b = this.paths[i].bb; if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) continue; vis.push(i);
         const fc = this.fillColor(i); ctx.fillStyle = fc; ctx.fill(this.paths[i].path, 'evenodd');
         if (geo) { ctx.strokeStyle = fc; ctx.lineWidth = 1 / k; ctx.stroke(this.paths[i].path); } // a hairline in the same colour closes the seams between fills
+      }
+      if(natural) {
+        ctx.save();
+        ctx.globalAlpha=.95*natural;
+        ctx.drawImage(this.earth,0,0,W.w,W.h);
+        ctx.restore();
       }
       if(geo) this.biomeTiles(ctx,k,vis);
       for(const i of vis) {
@@ -524,7 +550,7 @@ export class MapView {
         ctx.restore(); } }
       if (rl) { // the hillshade: a soft shadow pass and a light pass, strongest at the zooms the 4000px relief suits
         const a = k <= 3 ? 0.82 + 0.06 * Math.log2(Math.max(1, k)) : Math.max(0.38, 0.92 - 0.3 * Math.log2(k / 3));
-        ctx.save(); ctx.imageSmoothingQuality = 'high'; ctx.globalAlpha = a*Math.min(1,.32+k*.22); ctx.drawImage(rl.sh, 0, 0, W.w, W.h); ctx.globalAlpha = a * 0.7; ctx.drawImage(rl.li, 0, 0, W.w, W.h); ctx.restore();
+        ctx.save(); ctx.imageSmoothingQuality = 'high'; ctx.globalAlpha = a*(1-.72*natural)*Math.min(1,.32+k*.22); ctx.drawImage(rl.sh, 0, 0, W.w, W.h); ctx.globalAlpha = a * .7*(1-.72*natural); ctx.drawImage(rl.li, 0, 0, W.w, W.h); ctx.restore();
       } else if (this.relief && this.showRelief) {
         ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.6; ctx.drawImage(this.relief, 0, 0, W.w, W.h); ctx.restore();
       }
@@ -548,7 +574,7 @@ export class MapView {
       if (this.mode !== 'terrain') { // national borders: a soft halo, then a thick dark-brown inked line
         ctx.strokeStyle = 'rgba(60,36,20,0.13)'; ctx.lineWidth = 9 / k; ctx.stroke(this.bNat);
         ctx.strokeStyle = 'rgba(60,36,20,0.22)'; ctx.lineWidth = 5 / k; ctx.stroke(this.bNat); }
-      ctx.strokeStyle = geo ? 'rgba(252,216,133,0.9)' : 'rgba(22,17,10,0.88)'; ctx.lineWidth = (this.mode === 'terrain' ? 0.8 : geo ? 1.55 : 1.5) / k; ctx.stroke(this.bNat);
+      ctx.strokeStyle = geo ? `rgba(252,229,168,${.9-.18*far})` : 'rgba(22,17,10,0.88)'; ctx.lineWidth = (this.mode === 'terrain' ? 0.8 : geo ? 1.55-.45*far : 1.5) / k; ctx.stroke(this.bNat);
       ctx.strokeStyle = geo ? 'rgba(40,46,46,0.8)' : 'rgba(12,22,26,0.85)'; ctx.lineWidth = 1.2 / k; ctx.stroke(this.bCoast);
       ctx.strokeStyle = 'rgba(226,71,58,.45)'; ctx.lineWidth = 2 / k; ctx.stroke(this.bFront); // the animated front line is drawn over this (drawFront)
     }
@@ -638,21 +664,13 @@ export class MapView {
     return start.map((v,i)=>v+(dest[i]-v)*t);
   }
   // route preview for one or more armies toward a province: { list:[{a,path|null,days}], dest, add, t }
-  setPreview(sel, dest, add, site) {
+  setPreview(sel, dest, add, site, strike) {
     const list = (Array.isArray(sel) ? sel : [sel]).filter(Boolean);
     if (!list.length || dest == null || dest < 0) { this.preview = null; return; }
-    const key = list.map(a => a.id).join(',') + '|' + dest + '/' + site + '|' + !!add + '|' + this.G.S.t;
+    const key = list.map(a => a.id).join(',') + '|' + dest + '/' + site + '/' + strike + '|' + !!add + '|' + this.G.S.t;
     if (this.preview?.key === key) return;
-    const items = list.map(a => {
-      let path = null;
-      if (dest !== a.loc || (add && a.path.length)) {
-        if (add && a.path.length) { const tmp = { ...a, path: a.path.slice() }; path = extendMove(this.G, tmp, dest).ok ? tmp.path : null; }
-        else path = findPath(this.G, a, dest);
-      } else path = [];
-      const why = path ? null : routeBlock(this.G, add && a.path.length ? { ...a, loc: a.path[a.path.length - 1] } : a, dest);
-      return { a, path, why, days: path && path.length ? pathDays(this.G, a, path) : 0 };
-    });
-    this.preview = { key, dest, site, add: !!add, items, attack: this.hostile(dest) };
+    const {items,wars}=marchPlan(this.G,list,dest,{site,add,strike});
+    this.preview = {key,dest,site,add:!!add,items,wars,attack:!!wars.length || this.hostile(dest)};
   }
   // is a province a target to attack: held by a nation we're at war with, or holding its forces
   hostile(p) {
@@ -664,6 +682,8 @@ export class MapView {
     const pv = this.preview; if (!pv) return; const { W } = this.G; const k = this.cam.k; const d = this.dpr;
     const items = pv.items.filter(it => this.G.S.armies.includes(it.a)); if (!items.length) return;
     const go = items.filter(it => it.path && it.path.length), bad = items.filter(it => !it.path);
+    const border=pv.wars?.length;
+    const ink=border?'#ffce6c':pv.attack?'#ff7a63':'#7fe0a0';
     if(pv.site!=null) {
       const pt=sitePoint(this,pv.dest,pv.site);
       if(pt) {
@@ -673,7 +693,11 @@ export class MapView {
         ctx.setLineDash([6,4]); ctx.beginPath(); ctx.arc(x,y-18,34,0,TAU); ctx.stroke();
         for(const {a,path} of items) if(path) {
           const from=path.length?null:this.armyPos(a);
-          if(from) { ctx.beginPath(); ctx.moveTo(...this.toScreen(...from)); ctx.lineTo(x,y); ctx.stroke(); }
+          if(from && armyDomain(a)==='land') {
+            ctx.beginPath(); ctx.moveTo(...this.toScreen(...from));
+            for(const next of localRoute(this,{...a,march:null},pv.site).slice(1)) ctx.lineTo(...this.toScreen(...next));
+            ctx.lineDashOffset=-performance.now()/55; ctx.stroke();
+          }
         }
         const local=items.filter(it=>it.path?.length===0 && armyDomain(it.a)==='land');
         if(local.length && !go.length) {
@@ -686,27 +710,34 @@ export class MapView {
     if (!go.length && !bad.length) return; // already there
     const route=it=>it.path.map((p,i)=>this.routePoint(it.a,p,it.path[i-1]??it.a.loc,p===pv.dest?pv.site:undefined));
     const [dx,dy]=this.toScreen(...this.routePoint(items[0].a,pv.dest,items[0].path?.at(-2)??items[0].a.loc,pv.site));
-    if (this.globeMain) { ctx.setTransform(d, 0, 0, d, 0, 0); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; for (const it of go) { ctx.beginPath(); const [sx, sy] = this.armyPos(it.a); this.gLine(ctx, [[sx, sy], ...route(it)]); ctx.strokeStyle = 'rgba(10,30,20,0.55)'; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = pv.attack ? '#ff7a63' : '#7fe0a0'; ctx.lineWidth = 2.4; ctx.stroke(); } }
+    if (this.globeMain) { ctx.setTransform(d, 0, 0, d, 0, 0); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; for (const it of go) { ctx.beginPath(); const [sx, sy] = this.armyPos(it.a); this.gLine(ctx, [[sx, sy], ...route(it)]); ctx.strokeStyle = 'rgba(10,30,20,0.55)'; ctx.lineWidth = 5; ctx.stroke(); ctx.save(); ctx.strokeStyle=ink; ctx.lineWidth=2.6; ctx.setLineDash([10,4]); ctx.lineDashOffset=-performance.now()/50; ctx.stroke(); ctx.restore(); } }
     else { ctx.setTransform(d * k, 0, 0, d * k, d * this.cam.x, d * this.cam.y); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; }
     for (const it of this.globeMain ? [] : go) {
       const [sx, sy] = this.armyPos(it.a); ctx.beginPath(); ctx.moveTo(sx, sy);
       for(const pt of route(it)) ctx.lineTo(...pt);
       ctx.strokeStyle = 'rgba(10,30,20,0.55)'; ctx.lineWidth = 5 / k; ctx.stroke();
-      ctx.strokeStyle = pv.attack ? '#ff7a63' : '#7fe0a0'; ctx.lineWidth = 2.4 / k; ctx.stroke();
-      if (go.length === 1) for (const p of it.path.slice(0, -1)) { const q = W.provinces[p]; ctx.beginPath(); ctx.arc(q.x, q.y, 1.8 / k, 0, TAU); ctx.fillStyle = pv.attack ? '#ff7a63' : '#7fe0a0'; ctx.fill(); }
+      ctx.save(); ctx.strokeStyle=ink; ctx.lineWidth=2.6/k;
+      ctx.setLineDash([10/k,4/k]); ctx.lineDashOffset=-performance.now()/(50*k);
+      ctx.stroke(); ctx.restore();
+      if (go.length === 1) for (const p of it.path.slice(0, -1)) { const q = W.provinces[p]; ctx.beginPath(); ctx.arc(q.x, q.y, 1.8 / k, 0, TAU); ctx.fillStyle = ink; ctx.fill(); }
     }
     ctx.setTransform(d, 0, 0, d, 0, 0);
     if (go.length) {
-      const atk = pv.attack; const col = atk ? '#ff7a63' : '#7fe0a0';
+      const atk = pv.attack, col=ink;
       ctx.beginPath(); ctx.arc(dx, dy, 7, 0, TAU); ctx.fillStyle = atk ? 'rgba(255,122,99,0.25)' : 'rgba(127,224,160,0.25)'; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
       if (atk) { ctx.beginPath(); ctx.moveTo(dx - 4, dy - 4); ctx.lineTo(dx + 4, dy + 4); ctx.moveTo(dx + 4, dy - 4); ctx.lineTo(dx - 4, dy + 4); ctx.stroke(); }
       const days = Math.max(...go.map(it => it.days)); const t = days < 1 ? Math.max(1, Math.round(days * 24)) + ' h' : (days < 10 ? days.toFixed(1) : Math.round(days)) + ' days';
       const lbl = `${atk ? 'Attack · ' : 'Move · '}${orderStrength(go.map(it=>it.a))} · ${bad.length ? go.length+'/'+items.length+' armies · ' : ''}${t}${pv.add ? ' total' : ''}`;
-      this.tag(ctx, dx, dy - 18, lbl, bad.length ? '#3a2a10' : atk ? '#3a1612' : '#123222', bad.length ? '#ffe2a8' : atk ? '#ffd3c8' : '#c9f5d8');
+      const ty=Math.max(border?34:12,dy-(pv.site!=null?72:22));
+      if(border) {
+        const names=pv.wars.map(t=>nm(this.G,t)).join(', ');
+        this.tag(ctx,Math.max(115,Math.min(this.vw-115,dx)),ty-22,'War required · '+names,'#362611','#ffdc8c');
+      }
+      this.tag(ctx, dx, ty, lbl, bad.length ? '#3a2a10' : atk ? '#3a1612' : '#123222', bad.length ? '#ffe2a8' : atk ? '#ffd3c8' : '#c9f5d8');
     } else {
       ctx.strokeStyle = '#ff6b5e'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(dx - 6, dy - 6); ctx.lineTo(dx + 6, dy + 6); ctx.moveTo(dx + 6, dy - 6); ctx.lineTo(dx - 6, dy + 6); ctx.stroke();
       const why = bad.find(it => it.why)?.why; this.tag(ctx, dx, dy - 18, why ? why.short : 'No route', '#3a1210', '#ffd3cf');
-      if (why) { const q = this.G.W.provinces[why.to], f0 = this.G.W.provinces[why.from]; const [mx, my] = this.toScreen((q.x + f0.x) / 2, (q.y + f0.y) / 2); ctx.strokeStyle = '#ff6b5e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(mx - 7, my - 7); ctx.lineTo(mx + 7, my + 7); ctx.moveTo(mx + 7, my - 7); ctx.lineTo(mx - 7, my + 7); ctx.stroke(); }
+      if (why?.to!=null && why.from!=null) { const q = this.G.W.provinces[why.to], f0 = this.G.W.provinces[why.from]; const [mx, my] = this.toScreen((q.x + f0.x) / 2, (q.y + f0.y) / 2); ctx.strokeStyle = '#ff6b5e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(mx - 7, my - 7); ctx.lineTo(mx + 7, my + 7); ctx.moveTo(mx + 7, my - 7); ctx.lineTo(mx - 7, my + 7); ctx.stroke(); }
     }
   }
   tag(ctx, x, y, text, bg, fg) {
@@ -1192,6 +1223,8 @@ export class MapView {
       if (column) {
         // Stagger the ranks and draw rear ranks first, using the original unit art.
         const n=columnSize(a.u), ranks=Math.ceil(n/4);
+        const phase=performance.now()/165;
+        const moving=!S.paused && !S.over && (a.march || !armyHolds(this.G,a));
         let offset=0;
         for(let row=0;row<ranks;row++) {
           const count=Math.ceil((n-offset)/(ranks-row));
@@ -1200,7 +1233,8 @@ export class MapView {
             const pic=part.naturalWidth?part:img;
             const scale=Math.min(w*.39/pic.naturalWidth,h*.75/pic.naturalHeight)*(1-.08*(ranks-1-row));
             const x=cx+(j-(count-1)/2)*w*.30+(row-(ranks-1)/2)*w*.10;
-            const y=cy+h*(.43-(ranks-1-row)*.31-(j%2)*.09);
+            const gait=moving?Math.sin(phase+offset*1.9):0;
+            const y=cy+h*(.43-(ranks-1-row)*.31-(j%2)*.09)+gait*.95;
             ctx.drawImage(pic,x-pic.naturalWidth*scale/2,y-pic.naturalHeight*scale,pic.naturalWidth*scale,pic.naturalHeight*scale);
           }
         }

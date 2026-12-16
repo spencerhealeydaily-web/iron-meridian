@@ -1,0 +1,29 @@
+#drawer .legislation{
+  margin:14px 0;padding:12px;border-radius:7px;border:1px solid #88764d;
+  background:linear-gradient(140deg,#1c2b2c,#151c20);
+  font:14px/1.4 Barlow,sans-serif;color:#f4e9d3;overflow-wrap:anywhere
+}
+.legislation h3,.legislation h4{margin:3px 0 8px;color:#ffe3a9}
+.legislation h3{font:600 21px 'Barlow Condensed',sans-serif}
+.legislation small{letter-spacing:.08em;text-transform:uppercase;color:#dcbf80;font-size:11px}
+.legislation p{font-size:13px;margin:8px 0;color:#c5d5d0}
+.legislation nav,.legislation .leg-scores{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.legislation .leg-controls{display:flex;flex-wrap:wrap;gap:5px}
+.legislation .leg-controls button{flex:1 1 130px}
+#drawer .legislation button{font-size:13px;padding:7px 6px;min-height:34px;white-space:normal}
+.legislation button[aria-pressed=true]{color:#ffdf95;background:#36413c;border-color:#d7b26b}
+.legislation article,.legislation .leg-review{padding:10px 0 2px;margin-top:9px;border-top:1px solid #b79a6259}
+.legislation .leg-line{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:6px}
+.legislation .leg-line strong{font-size:17px}
+.legislation .leg-gauge{display:grid;align-items:center;grid-template-columns:minmax(0,1.4fr) minmax(36px,1fr) 26px;gap:6px;font-size:13px;margin:6px 0;color:#cddedb}
+.legislation progress{display:block;width:100%;height:7px;accent-color:#d5b25f}
+.legislation .leg-gauge b{text-align:right;font-variant-numeric:tabular-nums}
+.legislation label{display:block;margin:9px 0 4px;color:#ecce94}
+#drawer .legislation :is(input,textarea,select){display:block;box-sizing:border-box;width:100%;margin-top:4px;background:#111819;border:1px solid #716e56;border-radius:4px;padding:7px;font-size:16px;color:#fff2da}
+.legislation .leg-scores div{background:#111b1e;padding:7px 2px;color:#cadbd7;text-align:center;font-size:13px;border-radius:4px}
+.legislation .leg-scores b{display:block;font-size:16px;color:#a7e7be}
+#drawer .legislation .leg-low{color:#ffb598}
+.legislation .leg-suggest button{color:#afe3ce}
+.legislation .btn-blue{width:100%}
+.legislation .leg-text{white-space:pre-wrap}
+@media(max-width:500px){#drawer .legislation button{min-height:42px}}

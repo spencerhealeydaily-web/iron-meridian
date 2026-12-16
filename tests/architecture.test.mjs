@@ -12,7 +12,7 @@ for(const q of W.provinces) {
   }
 }
 for(const file of files) assert.ok(fs.existsSync(new URL('../game/'+file,import.meta.url)),file);
-assert.equal(files.size,159);
+assert.equal(files.size,165);
 assert.equal([...files].filter(f=>f.endsWith('_clinic.webp')).length,16);
 for(const level of [1,2,3]) {
   const layers=districtLayers({kind:'hospital',art:'hospital'},level);
