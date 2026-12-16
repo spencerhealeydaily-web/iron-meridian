@@ -107,3 +107,20 @@ export function allocate(w, count, maxPlaces = 14) {
   for (const [p] of [...exact].sort((a, b) => (b[1] % 1) - (a[1] % 1))) { if (left <= 0) break; out.set(p, out.get(p) + 1); left--; }
   for (const [p, v] of out) if (!v) out.delete(p); return out;
 }
+
+// Orders can include several domains. Only count formations accepting the order.
+export function orderStrength(armies) {
+  let troops=0, air=0, ships=0;
+  for(const {u} of armies) {
+    if(u.every(x=>UNITS[x.t].cls==='air')) air+=aircraftOf(u);
+    else if(u.every(x=>UNITS[x.t].cls==='naval')) ships+=shipsOf(u);
+    else troops+=personnel(u);
+  }
+  return [troops && Math.round(troops).toLocaleString('en-US')+' troops',
+    air && air+' aircraft', ships && ships+' ships'].filter(Boolean).join(' · ');
+}
+
+// A bounded, representative column. No extra soldiers enter the simulation.
+export function columnSize(units) {
+  return Math.min(12,2+Math.ceil(Math.sqrt(personnel(units)/700)));
+}

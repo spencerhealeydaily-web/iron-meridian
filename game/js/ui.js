@@ -17,7 +17,7 @@ import { SCENARIO_DEFAULT, TENSION, AGGR, scenarioLabel } from './scenario.js';
 import { METRICS, nationStats, ranking, history, growth } from './stats.js';
 import { achProgress } from './achievements.js';
 import { scoreRanking, papers, numbersLine } from './empire.js';
-import { KIT, personnel, aircraftOf, shipsOf, fmtK, troopsOf } from './forces.js';
+import { KIT, personnel, aircraftOf, shipsOf, fmtK, troopsOf, orderStrength } from './forces.js';
 import { handbookHTML } from './handbook.js';
 import { Tour, tourSeen } from './tutorial.js';
 import { realState, describe as realDescribe, problem as realProblem, applyRealItem, decidePending } from './realnews.js';
@@ -365,22 +365,24 @@ export class UI {
     if(site!=null && list.some(a=>armyDomain(a)==='land')) {
       const objective=this.map.siteList(p)[site];
       if(!objective) return this.toast('That building is no longer available',true);
-      let sent=0;
+      const accepted=[];
       for(const a of list) {
         if(armyDomain(a)!=='land') continue;
         const r=add && a.path.length ? extendMove(this.G,a,p) : moveArmy(this.G,a,p,{noSea:true,seaFallback:true});
-        if(r.ok) { a.priority={p,i:site}; sent++; }
+        if(r.ok) { a.priority={p,i:site}; accepted.push(a); }
       }
+      const sent=accepted.length;
       sfx(sent?'order':'error');
-      this.toast(sent ? `${sent} of ${list.length} ordered to hold ${objective.name}` : 'No land route to this building',sent<list.length);
+      this.toast(sent ? `${orderStrength(accepted)} ordered to hold ${objective.name}${sent<list.length?' · '+(list.length-sent)+' unable to join':''}` : 'No land route to this building',sent<list.length);
       if(sent && !add) this.close();
       else this.renderSide();
       return;
     }
     if (list.length === 1) return this.orderMove(list[0], p, add);
-    let ok = 0; for (const a of list) { const r = add && a.path.length ? extendMove(this.G, a, p) : moveArmy(this.G, a, p); if (r.ok) ok++; }
+    const moving=[]; for (const a of list) { const r = add && a.path.length ? extendMove(this.G, a, p) : moveArmy(this.G, a, p); if (r.ok) moving.push(a); }
+    const ok=moving.length;
     this.map.preview = null;
-    sfx(ok ? 'order' : 'error'); this.toast(ok === list.length ? `${ok} armies ${add ? 'adding waypoint' : 'moving to'} ${pn(this.G, p)}` : `${ok} of ${list.length} armies can reach ${pn(this.G, p)}`, ok < list.length);
+    sfx(ok ? 'order' : 'error'); this.toast(ok === list.length ? `${orderStrength(moving)} ${add ? 'adding waypoint' : 'moving to'} ${pn(this.G, p)}` : `${ok?orderStrength(moving)+' · '+ok+' of '+list.length+' armies':'No armies'} can reach ${pn(this.G, p)}`, ok < list.length);
     if (ok && !add) { this.close(); return; } // as in Call of War: once the order is given, the selection clears (Shift keeps it for more waypoints)
     this.renderSide();
   }
@@ -389,7 +391,7 @@ export class UI {
     if (!r.ok) {
       const o = this.G.S.prov.o[p];
       sfx('error'); this.toast(r.terrain || p >= this.G.W.P || o == null ? r.msg : o !== this.P && !atWar(this.G, this.P, o) && !allied(this.G, this.P, o) ? `Can't enter ${nm(this.G, o)} — you're not at war, allied, or granted access.` : r.msg, true);
-    } else { sfx('order'); this.toast(`${add && a.path.length ? 'Waypoint added:' : 'Moving to'} ${pn(this.G, p)}`); if (!add) { this.close(); return; } }
+    } else { sfx('order'); this.toast(`${orderStrength([a])} · ${add && a.path.length ? 'Waypoint added' : 'Moving to'} ${pn(this.G, p)}`); if (!add) { this.close(); return; } }
     this.renderSide();
   }
 
@@ -399,7 +401,7 @@ export class UI {
     const { S, W } = this.G; const p = hit.army ? hit.army.loc : hit.prov; if (p == null || p < 0) return;
     const o = S.prov.o[p]; const sea = p >= W.P; const sel = this.selected(); const mineHere = S.armies.filter(a => a.o === this.P && a.loc === p);
     const items = [];
-    if (sel.length && !sel.every(a => a.loc === p)) items.push(['move', `Move ${sel.length > 1 ? sel.length + ' armies' : 'army'} here`, true]);
+    if (sel.length && !sel.every(a => a.loc === p)) items.push(['move', `Move ${orderStrength(sel)} here`, true]);
     if (sel.some(a => a.path.length)) items.push(['wp', 'Add as waypoint']);
     if (sel.length && !sea && o != null && o !== this.P && !atWar(this.G, this.P, o)) items.push(['atk', `Attack: declare war on ${nm(this.G, o)}`]);
     if (mineHere.length) items.push(['sel', mineHere.length > 1 ? `Select ${mineHere.length} armies here` : 'Select army here']);
@@ -776,10 +778,10 @@ export class UI {
   }
   mix(a) { const c = {}; for (const u of a.u) c[u.t] = (c[u.t] || 0) + 1; return Object.entries(c).map(([t, n]) => `${n} ${UNITS[t].name.toLowerCase()}`).join(', '); }
   groupHTML(list) {
-    const { S } = this.G; const total = list.reduce((t, a) => t + a.u.length, 0); const moving = list.filter(a => a.path.length).length;
-    let h = `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">Selection</div><h2 class="ttl">${list.length} armies · ${total} units</h2>`;
-    h += `<div><span class="pill">${moving ? `${moving} moving` : 'All holding'}</span></div>${this.ordersHTML(list)}<div class="sec">`;
-    for (const a of list) h += `<div class="urow nl" data-act="army" data-id="${a.id}"><img class="sym" src="${symbolURL(stackType(a.u), 'friend')}" alt=""><div><b>${a.u.length} in ${esc(pn(this.G, a.loc))}</b><div class="note">${esc(this.mix(a))}</div></div><span class="note">${a.path.length ? 'to ' + esc(pn(this.G, a.path[a.path.length - 1])) : this.G.btl.has(a.loc) ? 'fighting' : 'holding'}</span></div>`;
+    const moving = list.filter(a => a.path.length || a.march);
+    let h = `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">Selection</div><h2 class="ttl">${orderStrength(list)} · ${list.length} armies</h2>`;
+    h += `<div><span class="pill">${moving.length ? `${orderStrength(moving)} moving` : 'All holding'}</span></div>${this.ordersHTML(list)}<div class="sec">`;
+    for (const a of list) h += `<div class="urow nl" data-act="army" data-id="${a.id}"><img class="sym" src="${symbolURL(stackType(a.u), 'friend')}" alt=""><div><b>${orderStrength([a])} in ${esc(pn(this.G, a.loc))}</b><div class="note">${esc(this.mix(a))}</div></div><span class="note">${a.march ? 'marching' : a.path.length ? 'to ' + esc(pn(this.G, a.path[a.path.length - 1])) : this.G.btl.has(a.loc) ? 'fighting' : 'holding'}</span></div>`;
     h += `</div><p class="note">Each army takes its own best route. Shift-click an army to add or remove it. Esc clears the selection.</p>`;
     return h;
   }
@@ -846,7 +848,7 @@ export class UI {
       case 'opcancel': { const op = (G.S.ops || []).find(o => o.id === +b.dataset.id); if (op) cancelOp(G, op, 'by your order'); if (op?.stranded && !op.done) this.toast("The start of the line has fallen: they can't come back. Push through instead.", true); break; }
       case 'oppush': { const op = (G.S.ops || []).find(o => o.id === +b.dataset.id); if (op) { r = pushThrough(G, op); if (r.ok) { this.toast(`Pushed through: ${r.army.u.length} vehicle${r.army.u.length === 1 ? '' : 's'} in ${pn(G, op.to)}`); this.map.ownersChanged?.(); } } break; }
       case 'take': { const t = b.dataset.t; v.take ||= {}; v.take[t] = Math.max(0, (v.take[t] || 0) + +b.dataset.d); this.renderSide(); return; }
-      case 'split': { const na = splitCounts(G, v.a, v.take || {}); v.take = {}; if (na) { this.toast(`Split off ${na.u.length} unit${na.u.length > 1 ? 's' : ''}`); this.openGroup([v.a, na]); } return; }
+      case 'split': { const na = splitCounts(G, v.a, v.take || {}); v.take = {}; if (na) { this.toast(`Split off ${orderStrength([na])}`); this.openGroup([v.a, na]); } return; }
       case 'half': { const idx = v.a.u.map((u, i) => i).filter(i => i % 2); const na = splitArmy(G, v.a, idx); if (na) this.openGroup([v.a, na]); return; }
       case 'bytype': { const out = splitByType(G, v.a); this.openGroup(out); return; }
       case 'mergeone': { const o = G.S.armies.find(x => x.id === +b.dataset.id); if (o && mergeInto(G, v.a, o)) this.toast(`Merged: ${this.sizeLabel(v.a.u)}`); this.openArmy(v.a); return; }

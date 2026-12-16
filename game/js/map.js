@@ -11,7 +11,7 @@ import { embPath } from './emblems.js';
 import { drawSites, sitePoint, siteAt, localRoute } from './battlefield.js';
 import { OIL, STEEL, URANIUM } from './data.js';
 import { drawSymbol, drawToken, unitStyle, stackType, echelon } from './symbols.js';
-import { badge } from './forces.js';
+import { badge, orderStrength, columnSize } from './forces.js';
 import { supplyMapCached } from './supply.js';
 import { provSeason } from './seasons.js';
 import { opProgress, STAGES } from './ops.js';
@@ -675,6 +675,11 @@ export class MapView {
           const from=path.length?null:this.armyPos(a);
           if(from) { ctx.beginPath(); ctx.moveTo(...this.toScreen(...from)); ctx.lineTo(x,y); ctx.stroke(); }
         }
+        const local=items.filter(it=>it.path?.length===0 && armyDomain(it.a)==='land');
+        if(local.length && !go.length) {
+          ctx.setLineDash([]);
+          this.tag(ctx,x,y-66,orderStrength(local.map(it=>it.a)),'#191b19','#ffe099');
+        }
         ctx.restore();
       }
     }
@@ -696,7 +701,7 @@ export class MapView {
       ctx.beginPath(); ctx.arc(dx, dy, 7, 0, TAU); ctx.fillStyle = atk ? 'rgba(255,122,99,0.25)' : 'rgba(127,224,160,0.25)'; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
       if (atk) { ctx.beginPath(); ctx.moveTo(dx - 4, dy - 4); ctx.lineTo(dx + 4, dy + 4); ctx.moveTo(dx + 4, dy - 4); ctx.lineTo(dx - 4, dy + 4); ctx.stroke(); }
       const days = Math.max(...go.map(it => it.days)); const t = days < 1 ? Math.max(1, Math.round(days * 24)) + ' h' : (days < 10 ? days.toFixed(1) : Math.round(days)) + ' days';
-      const lbl = `${atk ? 'Attack · ' : 'Move · '}${items.length > 1 ? `${go.length}/${items.length} · ` : ''}${t}${pv.add ? ' total' : ''}`;
+      const lbl = `${atk ? 'Attack · ' : 'Move · '}${orderStrength(go.map(it=>it.a))} · ${bad.length ? go.length+'/'+items.length+' armies · ' : ''}${t}${pv.add ? ' total' : ''}`;
       this.tag(ctx, dx, dy - 18, lbl, bad.length ? '#3a2a10' : atk ? '#3a1612' : '#123222', bad.length ? '#ffe2a8' : atk ? '#ffd3c8' : '#c9f5d8');
     } else {
       ctx.strokeStyle = '#ff6b5e'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(dx - 6, dy - 6); ctx.lineTo(dx + 6, dy + 6); ctx.moveTo(dx + 6, dy - 6); ctx.lineTo(dx - 6, dy + 6); ctx.stroke();
@@ -1178,12 +1183,28 @@ export class MapView {
   figImg(t) { const c = (this._fig ||= {}); if (c[t]) return c[t]; const img = new Image(); img.src = unitImgSrc(t, 'fig') || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(unitArtSVG(t)); return (c[t] = img); }
   drawFigure(ctx, a, cx, cy, s, known, sel, aff) {
     const { S } = this.G; const P = S.player; const type = known ? stackType(a.u) : 'infantry'; const w = s * 4.6, h = w * 0.625;
+    const column=known && this.cam.k>=4 && (a.path.length || a.march) && armyDomain(a)==='land' && a.loc<this.G.W.P;
     const ring = a.o === P ? '#3f8fe0' : aff === 'hostile' ? '#d2473b' : aff === 'friend' || aff === 'ally' ? '#4fa36a' : '#8f8c80';
     ctx.save();
     ctx.beginPath(); ctx.ellipse(cx, cy + h * 0.34, w * 0.42, h * 0.16, 0, 0, TAU); ctx.fillStyle = ring + (sel ? 'cc' : '66'); ctx.fill(); ctx.lineWidth = sel ? 2.4 : 1.2; ctx.strokeStyle = sel ? '#ffd24a' : ring; ctx.stroke();
     const img = this.figImg(type); if (img.complete && img.naturalWidth) {
       if (!known) ctx.globalAlpha = 0.45; const sp = unitSprite(type);
-      if (sp) { // a roster sprite: fit it in the box without stretching, feet on the disc; infantry stand three together
+      if (column) {
+        // Stagger the ranks and draw rear ranks first, using the original unit art.
+        const n=columnSize(a.u), ranks=Math.ceil(n/4);
+        let offset=0;
+        for(let row=0;row<ranks;row++) {
+          const count=Math.ceil((n-offset)/(ranks-row));
+          for(let j=0;j<count;j++,offset++) {
+            const part=this.figImg(a.u[Math.floor(offset*a.u.length/n)].t);
+            const pic=part.naturalWidth?part:img;
+            const scale=Math.min(w*.39/pic.naturalWidth,h*.75/pic.naturalHeight)*(1-.08*(ranks-1-row));
+            const x=cx+(j-(count-1)/2)*w*.30+(row-(ranks-1)/2)*w*.10;
+            const y=cy+h*(.43-(ranks-1-row)*.31-(j%2)*.09);
+            ctx.drawImage(pic,x-pic.naturalWidth*scale/2,y-pic.naturalHeight*scale,pic.naturalWidth*scale,pic.naturalHeight*scale);
+          }
+        }
+      } else if (sp) { // a roster sprite: fit it in the box without stretching, feet on the disc; infantry stand three together
         const n = sp.formation || 1, ar = img.naturalWidth / img.naturalHeight, gy = cy + h * 0.34;
         let fh = n > 1 ? h * 1.05 : Math.min(h * 1.1, w * 0.92 / ar), fw = fh * ar; if (n === 1 && fw > w * 0.92) { fw = w * 0.92; fh = fw / ar; }
         const sp0 = n > 1 ? fw * 0.62 : 0, x0 = cx - sp0 * (n - 1) / 2;
@@ -1192,8 +1213,8 @@ export class MapView {
           ctx.drawImage(img, x - ww / 2, gy - hh * sp.anchor[1] - (back ? h * 0.06 : 0), ww, hh); }
       } else ctx.drawImage(img, cx - w / 2, cy - h / 2 - h * 0.08, w, h);
       ctx.globalAlpha = 1; }
-    const lbl = known ? badge(a.u) : '?'; ctx.font = `700 ${s + 1}px "Barlow Condensed", sans-serif`; const tw = ctx.measureText(lbl).width;
-    const bh = s * 1.7, bw = tw + 16 + (bh - 3), bx = cx + w * 0.42, by = cy - bh / 2 - h * 0.05;
+    const lbl = column && a.o===P ? orderStrength([a]) : known ? badge(a.u) : '?'; ctx.font = `700 ${s + 1}px "Barlow Condensed", sans-serif`; const tw = ctx.measureText(lbl).width;
+    const bh = s * 1.7, bw = tw + 16 + (bh - 3), bx = cx + w * (column ? .70 : .42), by = cy - bh / 2 - h * 0.05;
     const oc = a.o === P ? PLAYER_COLOR : this.colors[a.o]; // the badge wears the owner's colour, so every side reads at a glance
     ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 3); ctx.fillStyle = oc; ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fill(); ctx.lineWidth = sel ? 2.2 : 1.2; ctx.strokeStyle = sel ? '#ffd24a' : aff === 'hostile' ? '#ff6a55' : '#1d1b13'; ctx.stroke();
     ctx.fillStyle = oc; ctx.fillRect(bx + 1.5, by + 1.5, 4, bh - 3);
@@ -1203,7 +1224,7 @@ export class MapView {
     if (a.path.length && a.o === P) { ctx.beginPath(); ctx.moveTo(cx - w * 0.5, cy - 4); ctx.lineTo(cx - w * 0.5 + 5, cy); ctx.lineTo(cx - w * 0.5, cy + 4); ctx.fillStyle = '#fff'; ctx.fill(); }
     if ((a.sup ?? 1) < 0.5 && (a.o === P || this.cam.k > 1.5)) { const sx = bx + bw + 6, sy = by + 3; ctx.beginPath(); ctx.moveTo(sx, sy - 5); ctx.lineTo(sx + 5, sy + 4); ctx.lineTo(sx - 5, sy + 4); ctx.closePath(); ctx.fillStyle = a.sup < 0.25 ? '#d2473b' : '#e2b24a'; ctx.fill(); }
     ctx.restore();
-    this.armyRects.push({ x: cx - w / 2, y: cy - h / 2, w: w + bw + 4, h, a, cx, cy });
+    this.armyRects.push({ x: cx - w * (column ? .73 : .5), y: cy - h * (column ? .92 : .5), w: w * (column?1.43:1) + bw + 4, h: h * (column?1.42:1), a, cx, cy });
   }
   // fog of war: faded "last seen" markers from satellite passes and agents' reports, with their age
   drawGhosts(ctx, s) {

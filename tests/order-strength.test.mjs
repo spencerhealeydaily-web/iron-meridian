@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {UNITS} from '../game/js/data.js';
+import {columnSize,orderStrength,troopsOf} from '../game/js/forces.js';
+const formation=(t,f=1)=>({u:[{t,hp:UNITS[t].hp*f}]});
+const full=formation('infantry'), half=formation('infantry',.5);
+assert.equal(orderStrength([full,half]),(troopsOf('infantry')*1.5).toLocaleString('en-US')+' troops');
+assert.equal(orderStrength([formation('fighter'),formation('navy')]),'72 aircraft · 6 ships');
+assert.ok(columnSize(full.u)>columnSize(half.u));
+assert.equal(columnSize(Array(100).fill(full.u[0])),12);
+console.log('Order headcounts and bounded column sizes OK');
