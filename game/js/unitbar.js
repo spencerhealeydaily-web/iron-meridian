@@ -1,3 +1,4 @@
+import { badge, orderStrength } from './forces.js';
 // The bottom unit panel, in the manner of Call of War: when one of your armies is selected, a wide strip docked at the
 // bottom of the screen shows its portrait, hitpoints, a card per unit type, its firepower and what it is doing, with
 // the main orders at hand. The left dossier (#side) keeps the full detail; this is the quick view.
@@ -52,14 +53,14 @@ export class UnitBar {
     const f=G.S.fronts?.[a.loc];
     if(armyDomain(a)==='land' && a.loc<G.W.P) {
       const sites=ui.map.siteList(a.loc), site=sites[a.site??0];
-      if(a.march) return {cls:'move',k:'Marching',d:Math.floor(a.march.progress*100)+'% · '+sites[a.march.to]?.name};
+      if(a.march) return {cls:'move',k:orderStrength([a])+' marching',d:Math.floor(a.march.progress*100)+'% · '+sites[a.march.to]?.name};
       if(site?.contested) return {cls:'fight',k:'Fighting',d:site.name};
       if(site?.by===a.o) return {cls:'fight',k:'Capturing',d:Math.floor(site.progress*100)+'% · '+site.name};
       if(a.priority?.recover) return {cls:'hold',k:'Recovering',d:'Automatic orders at 90% health'};
       if(f?.controller===a.o && f.owner!==a.o) return {cls:'hold',k:'Consolidating',d:Math.floor(G.S.prov.occ[a.loc]*100)+'% · '+pn(G,a.loc)};
       if(!a.path.length && (f || a.priority)) return {cls:'hold',k:'Defending',d:site?.name||pn(G,a.loc)};
     } else if(G.btl?.has(a.loc)) return {cls:'fight',k:'In battle',d:pn(G,a.loc)};
-    if (a.path.length) { const dest = a.path[a.path.length - 1]; const hrs = pathDays(G, a, a.path) * 24; return { cls: 'move', k: `Moving to ${pn(G, dest)}`, d: `Arrives in ${ui.realDur(hrs)}`, dest }; }
+    if (a.path.length) { const dest = a.path[a.path.length - 1]; const hrs = pathDays(G, a, a.path) * 24; return { cls: 'move', k: `Moving to ${pn(G, dest)}`, d: `${orderStrength([a])} · ${ui.realDur(hrs)}`, dest }; }
     if (a.mis && isAir(a)) return { cls: 'move', k: 'On mission', d: `Over ${pn(G, a.mis.p)}` };
     return { cls: 'hold', k: 'Holding', d: `In ${pn(G, a.loc)}` };
   }
@@ -74,7 +75,7 @@ export class UnitBar {
     const list = this.mine(); const idx = list.indexOf(a);
     const { tot, tough } = this.profile(a); const fmx = Math.max(10, ...tot);
     const act = this.activity(a);
-    let h = `<div class="ub-por" style="--own:${col}"><div class="ub-art">${unitArt(main, 'card')}</div><span class="ub-emb">${embSVG(main)}</span><span class="ub-n">${a.u.length}</span>`;
+    let h = `<div class="ub-por" style="--own:${col}"><div class="ub-art">${unitArt(main, 'card')}</div><span class="ub-emb">${embSVG(main)}</span><span class="ub-n" title="${orderStrength([a])}">${badge(a.u)}</span>`;
     h += `<div class="ub-nav"><button data-ub="prev" title="Previous army" aria-label="Previous army" ${list.length > 1 ? '' : 'disabled'}>${svg('prev')}</button><span>${idx + 1} / ${list.length}</span><button data-ub="next" title="Next army" aria-label="Next army" ${list.length > 1 ? '' : 'disabled'}>${svg('next')}</button></div></div>`;
     h += `<div class="ub-main"><div class="ub-head"><div class="ub-ttl"><h2>${esc(ui.sizeLabel(a.u))} · ${esc(CMD.genTitle(g))}</h2><small><i style="background:${col}"></i>${esc(nm(G, a.o))} · ${dom === 'air' ? 'Air wing' : dom === 'naval' ? 'Fleet' : 'Army'} in ${esc(pn(G, a.loc))}</small></div>`;
     h += `<button data-act="close" class="ub-x" title="Close" aria-label="Close">${svg('close')}</button></div>`;
@@ -84,7 +85,7 @@ export class UnitBar {
       const us = a.u.filter(u => u.t === t); const tf = us.reduce((s, u) => s + u.hp, 0) / us.reduce((s, u) => s + maxHP(n, u.t), 0);
       let pips; if (us.length <= 8) pips = us.map(u => { const q = u.hp / maxHP(n, u.t); return `<i style="background:${hpCol(q)};opacity:${(0.45 + 0.55 * q).toFixed(2)}"></i>`; }).join('');
       else { const on = Math.round(tf * 8); pips = Array.from({ length: 8 }, (_, i) => `<i style="background:${i < on ? hpCol(tf) : '#3a372a'}"></i>`).join(''); }
-      h += `<div class="ub-card" title="${esc(`${us.length} × ${UNITS[t].name}: ${Math.round(tf * 100)}% strength`)}"><div class="ub-ca">${unitArt(t, 'card')}</div><span class="ub-ce">${embSVG(t)}</span><span class="ub-cn">${us.length}</span><div class="ub-pips">${pips}</div><small>${esc(UNITS[t].name)}</small></div>`;
+      h += `<div class="ub-card" title="${orderStrength([{u:us}])} · ${esc(`${us.length} × ${UNITS[t].name}: ${Math.round(tf * 100)}% strength`)}"><div class="ub-ca">${unitArt(t, 'card')}</div><span class="ub-ce">${embSVG(t)}</span><span class="ub-cn">${badge(us)}</span><div class="ub-pips">${pips}</div><small>${esc(UNITS[t].name)}</small></div>`;
     }
     h += `</div></div>`;
     const bar = (lbl, v, m, cls, txt) => `<div class="ub-st" title="${esc(lbl)}: ${v.toFixed(1)}"><span>${esc(lbl)}</span><div class="ub-sb ${cls}"><i style="width:${Math.max(2, Math.min(100, v / m * 100)).toFixed(0)}%"></i></div><b>${txt ?? Math.round(v)}</b></div>`;

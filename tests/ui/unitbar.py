@@ -32,7 +32,12 @@ async def main():
           return a.u.reduce((s, u) => s + u.hp, 0) / a.u.reduce((s, u) => s + sim.maxHP(n, u.t), 0) * 100; }}""")
         check('shows hitpoints (sum of hp over sum of max hp)', 'Hitpoints' in hp['t'] and abs(hp['w'] - exp) < 0.2, (hp, exp))
         cards = await J("() => [...document.querySelectorAll('#unitbar .ub-card')].map(c => [c.querySelector('.ub-cn').textContent, c.querySelectorAll('.ub-pips i').length, !!c.querySelector('.ub-ce svg'), !!c.querySelector('.ub-ca svg,.ub-ca img')])")
-        check('one unit card per type, each with count, pips, emblem and portrait', len(cards) == info['types'] and all(int(c[0]) > 0 and c[1] > 0 and c[2] and c[3] for c in cards), cards)
+        expected = await J(f"""async () => {{
+          const {{ badge }} = await import('./js/forces.js');
+          const u = __im.G.S.armies.find(a => a.id === {info['id']}).u;
+          return [...new Set(u.map(x=>x.t))].map(t=>badge(u.filter(x=>x.t===t))).sort();
+        }}""")
+        check('one unit card per type, each with count, pips, emblem and portrait', len(cards) == info['types'] and sorted(c[0] for c in cards) == expected and all(c[1] > 0 and c[2] and c[3] for c in cards), cards)
         txt = await J("() => document.querySelector('#unitbar').textContent")
         g = await J(f"async () => {{ const C = await import('./js/command.js'); const {{ G }} = window.__im; const a = G.S.armies.find(x => x.id === {info['id']}); return C.genTitle(C.genOf(G, a)); }}")
         check('title names the commander and the nation', g in txt and 'United States' in txt, g)
