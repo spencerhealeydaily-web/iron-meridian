@@ -33,14 +33,14 @@ assert.deepEqual(makeG(W,saved).S.fronts[p],front());
 a.loc=W.coreProvs[A][0]; b.loc=p; tick(5);
 assert.equal(front(),undefined);
 b.loc=W.coreProvs[B][2]; a.loc=p; a.priority=null;
-for(let h=0;h<25 && !front()?.timer;h++) tick();
+for(let h=0;h<110 && !front()?.timer;h++) tick();
 assert.equal(front().controller,A); assert.equal(S.prov.o[p],B);
 tick(rules.secureHours-2); assert.equal(S.prov.o[p],B);
 b.loc=p; b.site=a.site; const paused=front().timer; tick(); assert.equal(front().timer,paused);
 b.loc=W.coreProvs[B][2]; tick(rules.secureHours); assert.equal(S.prov.o[p],A);
 assert.equal(front(),undefined);
 delete S.fronts; S.prov.occBy[p]=B; S.prov.occ[p]=.4; initFronts(G);
-assert.ok(front().sites[0].progress>0);
+assert.ok(front().sites[0].progress>0 || front().sites[0].owner===B);
 // A late-stage legacy capture already denies output on the captured sites.
 delete S.fronts; S.prov.occ[p]=.95; initFronts(G);
 assert.ok(front().share>0 && front().output<1);
@@ -54,14 +54,14 @@ S.armies=[]; S.wars=[[B,A,S.t],[C,A,S.t]];
 refreshWars(G);
 const first=newArmy(S,B,p,['infantry']);
 for(let h=0;h<20 && !front()?.share;h++) tick();
-assert.ok(front().share>30);
+assert.equal(front().share,front().sites[0].weight);
 first.loc=W.coreProvs[B][2];
 newArmy(S,C,p,['infantry']);
 const defender=newArmy(S,A,p,['infantry']);
 tick(); assert.ok(front().sites[0].contested);
 defender.loc=W.coreProvs[A][0];
 tick(); assert.equal(front().sites[0].owner,A);
-tick(40); assert.equal(S.prov.o[p],C); assert.equal(front(),undefined);
+tick(110); assert.equal(S.prov.o[p],C); assert.equal(front(),undefined);
 console.log('Territorial control OK');
 
 // The real tick moves into a different district before resolving combat.
@@ -110,20 +110,74 @@ assert.ok(group.u[0].hp<initial);
 assert.equal(split.u[0].hp,initial);
 console.log('Site orders, local battles and upgrades OK');
 
-// Holding one low-value outpost still develops control through presence,
-// while securing multiple buildings in parallel finishes earlier.
-function duration(count) {
-  state.armies=[]; state.fronts={}; state.prov.o[home]=B;
-  state.prov.occBy[home]=-1; state.prov.occ[home]=0;
-  for(let n=0;n<count;n++) {
-    const a=newArmy(state,A,home,['infantry']);
-    if(count===1) a.priority={p:home,i:lab};
-  }
-  for(let h=1;h<=150;h++) {
-    tickFronts(game,armyDomain,transfer);
-    if(state.prov.o[home]===A) return h;
-  }
-  assert.fail('occupation stalled');
+// One site cannot finish occupation, even with unlimited time.
+const texas=W.provinces.find(q=>q.c==='USA' && q.n==='Texas').id;
+const towns=sites(game,texas);
+for(const name of ['Dallas','Houston','San Antonio','Fort Worth','Austin']) {
+  const town=towns.find(s=>s.name===name);
+  assert.ok(town?.settlement && town.population>1e6 && town.xy.length===2);
 }
-assert.ok(duration(1)>duration(3));
-console.log('Automatic multi-objective occupation beats passive presence');
+assert.ok(towns.filter(s=>s.xy).length>=8);
+assert.equal(new Set(towns.map(s=>s.kind)).size,towns.length);
+for(let i=0;i<W.P;i++) {
+  const list=sites(game,i);
+  assert.equal(new Set(list.map(s=>s.kind)).size,list.length,W.provinces[i].n);
+  assert.equal(list.reduce((n,s)=>n+s.weight,0),100);
+  assert.ok(list.every(s=>s.weight>0));
+}
+function duration(count,manual=false,sup=1) {
+  state.armies=[]; state.fronts={}; state.prov.o[texas]=B;
+  state.prov.occBy[texas]=-1; state.prov.occ[texas]=0;
+  for(let n=0;n<count;n++) {
+    const a=newArmy(state,A,texas,['infantry']);
+    if(manual) a.priority={p:texas,i:0};
+    a.sup=sup;
+  }
+  for(let h=1;h<=350;h++) {
+    tickFronts(game,armyDomain,transfer);
+    if(state.prov.o[texas]===A) return h;
+  }
+  if(!manual) assert.fail('occupation stalled');
+  const f=state.fronts[texas];
+  assert.equal(f.held,1); assert.equal(f.controller,B);
+  assert.ok(f.required>1 && f.presence<=rules.presenceCap);
+}
+duration(1,true);
+const solo=duration(1);
+assert.ok(solo>duration(3));
+assert.ok(solo<duration(1,false,0));
+console.log('Global geography, minimum control, supply and automatic campaigns OK');
+
+// Enter directly at the ordered site. An automatic approach from Louisiana
+// should instead find Texas's eastern settlement, not its primary city.
+const {entrySite}=await import('../game/js/territory.js');
+const from=W.provinces.find(q=>q.c==='USA' && q.n==='Louisiana').id;
+state.armies=[]; state.fronts={}; state.prov.o[texas]=B; state.prov.o[from]=A;
+state.prov.occ[texas]=0; state.prov.occBy[texas]=-1;
+const incoming=newArmy(state,A,from,['infantry']);
+assert.equal(towns[entrySite(game,incoming,from,texas)].name,'Houston');
+const target=towns.findIndex(s=>s.name==='Fort Worth');
+assert.ok(moveArmy(game,incoming,texas,{noSea:true}).ok);
+incoming.priority={p:texas,i:target};
+incoming.prog=W.edges[from].find(e=>e.to===texas).km-.001;
+hour(game);
+assert.equal(incoming.loc,texas);
+assert.equal(incoming.site,target);
+assert.ok(state.fronts[texas].sites[target].progress>0);
+assert.equal(state.fronts[texas].sites[0].progress,0);
+
+// A pre-geography save has only generic sites. Keep the indices and flags
+// for every old slot while adding the new cities after them.
+const legacy=await unpackState(await packState(state));
+const old=legacy.fronts[texas];
+old.sites=old.sites.filter(s=>!s.kind.startsWith('town:') && !['resource','military'].includes(s.kind));
+old.sites[3].owner=A;
+old.presence=70; old.timer=4;
+const oldKinds=old.sites.map(s=>s.kind);
+const migrated=makeG(W,legacy).S.fronts[texas];
+assert.deepEqual(migrated.sites.slice(0,oldKinds.length).map(s=>s.kind),oldKinds);
+assert.equal(migrated.sites[3].owner,A);
+assert.ok(migrated.sites.length>oldKinds.length);
+assert.equal(migrated.controller,B);
+assert.equal(migrated.timer,0);
+console.log('Direct site entry and legacy slot preservation OK');

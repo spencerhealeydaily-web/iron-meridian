@@ -40,6 +40,11 @@ export function edgeCost(G, e, n) {
 // Supply level 0..1 for every province, for one nation. Sources: its own and allied home provinces
 // (cost 0). Supply moves on through provinces the nation holds, and reaches one step into any
 // province beyond. Forward depots in held ground restart the count.
+// Only uninterrupted transport links carry supplies through a province.
+function networkIntact(S,p) {
+  const junction=S.fronts?.[p]?.sites.find(s=>s.kind==='transport');
+  return !junction || (junction.owner===S.prov.o[p] && !junction.contested);
+}
 export function supplyMap(G, nat) {
   const { S, W } = G; const N = W.provinces.length; const n = S.nations[nat]; const range = RANGE * (n.techs.includes('logi1') ? 1.25 : 1);
   const fr = S.nations.map((_, o) => o === nat || !!G.allied?.(nat, o)); const friendly = o => o >= 0 && fr[o]; // once per map: alliance checks scan the treaty list
@@ -47,7 +52,7 @@ export function supplyMap(G, nat) {
   // sources: home ground only (your own or allies' original provinces, still in friendly hands). Conquered ground carries
   // supply forward but does not create it: that is what forward depots are for.
   const core = p => W.cidx[W.provinces[p].c];
-  for (let p = 0; p < N; p++) if (friendly(S.prov.o[p]) && friendly(core(p)) && !(S.prov.occBy[p] >= 0 && S.prov.occBy[p] !== nat && S.prov.occ[p] > 0.5)) { cost[p] = 0; h.push(0, p); }
+  for (let p = 0; p < N; p++) if (friendly(S.prov.o[p]) && networkIntact(S,p) && friendly(core(p)) && !(S.prov.occBy[p] >= 0 && S.prov.occBy[p] !== nat && S.prov.occ[p] > 0.5)) { cost[p] = 0; h.push(0, p); }
   const D = D_(G); const cyb = cyberSupply(G, nat); // hacked logistics make every leg dearer
   // blockade: an enemy fleet sitting in a sea zone cuts the sea lanes through it
   const blk = new Set(); for (const x of S.armies) if (x.loc >= W.P && x.u.some(u => UNITS[u.t].cls === 'naval') && G.atWar?.(nat, x.o)) blk.add(x.loc);
@@ -57,6 +62,7 @@ export function supplyMap(G, nat) {
       if (c > range * 1.2) continue;
       const sea = u >= W.P; if (sea && blk.has(u)) continue;
       const ou = S.prov.o[u]; if (!sea && !(friendly(ou) || ou === nat) && cost[u] > 0) continue; // supply passes only through ground you hold (or open sea)
+      if(!sea && !networkIntact(S,u)) continue;
       for (const e of W.edges[u]) {
         if (e.sea && !sea && !(G.portOf?.(u, nat))) continue; // by sea only from your own ports
         const r = edgeCost(G, e, n); if (!r) continue; const nc = c + r.c * cyb * (e.to < W.P && interdicted(G, nat, e.to) ? 2 : 1); // air interdiction doubles the cost
@@ -87,10 +93,13 @@ export function dailySupply(G, allied, hasPort) {
     if (!a.u.length || !a.u.some(u => UNITS[u.t].cls === 'soft' || UNITS[u.t].cls === 'hard')) { a.sup = 1; continue; }
     const owner = S.prov.o[a.loc], core = W.cidx[W.provinces[a.loc].c]; const fr = o => o === a.o || allied(G, a.o, o); const home = fr(owner) && fr(core); // conquered ground needs supplying
     const prev = a.sup ?? 1;
-    if (home) { a.sup = S.fronts?.[a.loc]?.output ?? 1; a.supHow = null; a.supKm = 0; }
+    if (home) { a.sup = (S.fronts?.[a.loc]?.output ?? 1)*(networkIntact(S,a.loc)?1:.65); a.supHow = null; a.supKm = 0; }
     else {
       const m = supplyMapCached(G, a.o);
-      const bonus = S.fronts?.[a.loc]?.sites.reduce((n,s)=>n+(s.owner===a.o?s.supply:0),0) || 0;
+      // Isolated troops can forage locally, but multiple captured facilities
+      // cannot replace a severed line. Contested sites supply neither side.
+      const available=S.fronts?.[a.loc]?.sites.reduce((n,s)=>n+(s.owner===a.o && !s.contested && s.by==null ? s.supply : 0),0) || 0;
+      const bonus=Math.min(m.lvl[a.loc]>0 ? .4 : .2,available);
       a.sup = Math.min(1,+m.lvl[a.loc].toFixed(2) + bonus); a.supKm = Number.isFinite(m.cost[a.loc]) ? Math.round(m.cost[a.loc]) : null; a.supHow = m.how[a.loc];
       // carrying it costs: oil for the trucks and the vehicles, money for everything
       const n = S.nations[a.o]; const far = 1 + (a.supKm ?? m.range) / m.range; const veh = a.u.filter(u => UNITS[u.t].cls === 'hard').length;

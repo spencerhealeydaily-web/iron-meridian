@@ -5,15 +5,74 @@ import { siteTier, districtName } from './architecture.js';
 import { PACE, BUILDINGS } from './data.js';
 
 export const rules = {
-  threshold: 70, contested:30, presenceHours:72, marchHours:2, secureHours: 5, captureHours: 4,
-  weights: { city:40, transport:23, economy:17, town:10, fort:10, port:15, hospital:5, lab:6, airbase:9, silo:6, renew:5 },
+  threshold: 70, contested:30, minSites:2, maxRequired:4, presenceCap:20, presenceHours:72, marchHours:2, secureHours: 5, captureHours: 4,
+  weights: { city:40, transport:23, economy:17, town:10, fort:10, port:15, hospital:5, lab:6, airbase:9, silo:6, renew:5, resource:9, military:12 },
   duration: { city:1.3, transport:1, economy:1, town:.8, fort:1.5, port:1.1 }
 };
 // Until a site falls, the legal owner continues to operate it.
 export function operates(S,p,kind) {
-  const site=S.fronts?.[p]?.sites.find(s=>s.kind===kind || s.art===kind);
+  const list=S.fronts?.[p]?.sites;
+  const site=list?.find(s=>s.kind===kind) || list?.find(s=>s.art===kind);
   return !site || site.owner===S.prov.o[p];
 }
+// Geographic rows are [name, projected X, projected Y, thousands, capital, province].
+// Keep the largest centres, then choose outlying towns to cover rural districts.
+const geography=new WeakMap();
+function places(W,p) {
+  if(!geography.has(W)) {
+    const all=new Map();
+    for(const row of [...(W.towns||[]),...(W.settlements||[])]) {
+      const pid=row[5];
+      if(pid==null || !W.provinces[pid]) continue;
+      if(!all.has(pid)) all.set(pid,[]);
+      all.get(pid).push(row);
+    }
+    const selected=new Map();
+    for(const [id,rows] of all) {
+      const q=W.provinces[id];
+      // Some source gazetteers list the same urban area twice (e.g. Bandar
+      // Lampung). Keep the largest record for a shared name or coordinate.
+      const names=new Set(), positions=new Set();
+      const remaining=rows.sort((a,b)=>b[3]-a[3]).filter(([name,x,y])=>{
+        const key=x+','+y;
+        if(names.has(name) || positions.has(key)) return false;
+        names.add(name); positions.add(key); return true;
+      });
+      const centre=remaining.findIndex(t=>t[0]===q.city);
+      const chosen=remaining.splice(Math.max(0,centre),1);
+      const limit=Math.min(9,3+Math.floor(Math.sqrt(q.area||0)/85));
+      while(remaining.length && chosen.length<limit) {
+        let take=0, best=-1;
+        if(chosen.length>=Math.min(5,Math.ceil(limit/2))) {
+          for(const [i,t] of remaining.entries()) {
+            const distance=Math.min(...chosen.map(c=>Math.hypot(t[1]-c[1],t[2]-c[2])));
+            const score=distance*Math.pow(Math.max(1,t[3]),.18);
+            if(score>best) { best=score; take=i; }
+          }
+        }
+        chosen.push(...remaining.splice(take,1));
+      }
+      selected.set(id,chosen);
+    }
+    geography.set(W,selected);
+  }
+  return geography.get(W).get(p)||[];
+}
+function locate(site,[name,x,y,thousands,capital]) {
+  const population=Math.round(thousands*1000);
+  const major=capital || population>=250000;
+  site.name=name.replace(/^Ft[.]\s+/,'Fort ').replace(/\s+/g,' ').trim();
+  site.population=population;
+  site.xy=[x,y];
+  site.settlement=major?'city':'town';
+  site.art=capital?'capital':major?'hall':'town';
+  site.defense=(major?rules.duration.city:rules.duration.town)+Math.min(.7,population/6000000);
+  if(site.kind!=='city') {
+    site.weight=rules.weights.town*(major?1.6:1)*Math.min(1.8,.65+Math.sqrt(population/1000000));
+    site.loss=major ? .045 : .02;
+  }
+}
+
 export function sites(G, p) {
   const { S, W } = G, q = W.provinces[p], level = k => getB(S,p,k);
   const urban=S.prov.pop[p]>1e6, industry=level('industry');
@@ -31,14 +90,28 @@ export function sites(G, p) {
   else if(rocky) add('economy','Quarry','mine',0,.2);
   else if(q.t?.lc?.[W.terrain.cover.indexOf('desert')]>50) add('economy','Trading post','hall',.05,.15);
   else add('economy','Farm district','farm',.1,.15);
-  if(q.area>1000 && S.prov.pop[p]>50000) add('town','Market town','town',.05,.08);
+  if((q.area>1000 && S.prov.pop[p]>50000) || S.siteOrder?.[p]?.includes('town')) add('town','Market town','town',.05,.08);
   if(level('fort')) add('fort','Garrison','fort');
   if(level('port') && q.coast) add('port','Naval port','port',.2,.12);
   for(const k of ['hospital','lab','airbase','silo','renew'])
     if(level(k)) add(k,BUILDINGS[k].name,k,0,.04);
+  // Additions follow the old fixed slots so unversioned garrisons and
+  // priorities continue to point at the same building after loading.
+  const rows=places(W,p);
+  if(rows.length) locate(result[0],rows[0]);
+  for(const [n,row] of rows.slice(1).entries()) {
+    const local=n===0 && result.find(s=>s.kind==='town');
+    if(!local) add('town:'+row[1]+','+row[2],row[0],'town',.02,.02);
+    locate(local||result.at(-1),row);
+  }
+  const farmland=q.t?.lc?.[W.terrain.cover.indexOf('farmland')]||0;
+  if(industry && (rocky || farmland>=20))
+    add('resource',rocky?'Mineral works':'Agricultural estate',rocky?'mine':'farm',.08,.08);
+  if(S.siteOrder?.[p]?.includes('military') || q.cap || (q.area>50000 && S.prov.pop[p]>1e6 && q.nb.some(i=>W.provinces[i].c!==q.c)))
+    add('military','Regional garrison','fort',.03,.04);
   for(const site of result) {
     site.tier=siteTier(G,p,site);
-    site.name=districtName(G,p,site);
+    if(!site.settlement && site.kind!=='military') site.name=districtName(G,p,site);
     site.weight*=1+.2*(site.tier-1);
   }
   // Keep saved orders and garrison positions stable when new facilities open.
@@ -48,10 +121,35 @@ export function sites(G, p) {
     result.sort((a,b)=>rank(a)-rank(b));
   }
   const total=result.reduce((n,s)=>n+s.weight,0);
-  for(const s of result) s.weight=Math.round(s.weight*100/total);
-  result[0].weight+=100-result.reduce((n,s)=>n+s.weight,0);
+  // Largest remainders distribute rounding fairly without penalizing the capital.
+  const weights=result.map(s=>s.weight*100/total);
+  for(const [i,s] of result.entries()) s.weight=Math.floor(weights[i]);
+  const remaining=100-result.reduce((n,s)=>n+s.weight,0);
+  const orderByFraction=weights.map((w,i)=>({i,r:w%1})).sort((a,b)=>b.r-a.r);
+  for(const {i} of orderByFraction.slice(0,remaining)) result[i].weight++;
   return result;
 }
+// Regional movement reaches the ordered site directly. Without an order,
+// land columns enter at the closest settlement, transports at the harbor.
+export function entrySite(G,a,from,dest,list) {
+  const {S,W}=G;
+  if(dest>=W.P) return 0;
+  list??=S.fronts?.[dest]?.sites || sites(G,dest);
+  if(a.priority?.p===dest && list[a.priority.i]) return a.priority.i;
+  const origin=W.provinces[from];
+  if(from>=W.P) {
+    const port=list.findIndex(s=>s.kind==='port');
+    if(port>=0) return port;
+  }
+  let best=Infinity, index=0;
+  for(const [i,s] of list.entries()) {
+    if(!s.xy) continue;
+    const distance=Math.hypot(origin.x-s.xy[0],origin.y-s.xy[1]);
+    if(distance<best) { best=distance; index=i; }
+  }
+  return index;
+}
+
 export function refreshSites(G,p) {
   const {S}=G, f=S.fronts?.[p], list=sites(G,p);
   (S.siteOrder??={})[p]=list.map(s=>s.kind);
@@ -62,7 +160,12 @@ export function refreshSites(G,p) {
     const {owner,progress,by,hours,contested,unit}=old;
     return {...site,owner,progress,by,hours,contested,...(unit!=null?{unit}:{})};
   });
-  summarize(f,S.prov.occBy[p]);
+  const by=S.prov.occBy[p];
+  f.presence=Math.min(f.presence||0,rules.presenceCap);
+  summarize(f,by);
+  if(f.controller!==by) f.timer=0;
+  f.status=f.controller===by && !f.sites.some(s=>s.contested)?'Under occupation':'Contested';
+  S.prov.occ[p]=progress(f,by);
 }
 export function newFront(G,p) {
   const owner = G.S.prov.o[p];
@@ -74,12 +177,14 @@ export function clearFront(S,p) {
 // Recompute derived fields immediately on migration and peace, including when
 // a game is paused. Do not award the next hour of consolidation until a tick.
 function summarize(f, by) {
-  f.share=0; f.output=1;
+  f.share=0; f.output=1; f.held=0;
+  f.required=Math.min(f.sites.length,rules.maxRequired,Math.max(rules.minSites,Math.ceil(f.sites.length/4)));
   for(const s of f.sites) {
-    if(s.owner===by) f.share+=s.weight;
+    if(s.owner===by || f.support?.includes(s.owner)) { f.share+=s.weight; f.held++; }
     if(s.owner!==f.owner) f.output-=s.loss;
   }
-  f.controller=f.share+(f.presence||0)>=rules.threshold?by:f.owner;
+  f.output=Math.max(.05,f.output);
+  f.controller=f.held>=f.required && f.share+(f.presence||0)>=rules.threshold?by:f.owner;
 }
 export function initFronts(G) {
   const {S,W}=G;
@@ -137,7 +242,7 @@ export function reconcile(G) {
 }
 function progress(f,by) {
   const partial=f.sites.reduce((n,s)=>n+(s.by===by?s.progress*s.weight:0),0);
-  return (rules.contested+(rules.threshold-rules.contested)*Math.min(1,(f.share+partial+(f.presence||0))/rules.threshold)
+  return (rules.contested+(rules.threshold-rules.contested)*Math.min(f.held<f.required ? .975 : 1,(f.share+partial+(f.presence||0))/rules.threshold)
     +(100-rules.threshold)*Math.min(1,f.timer/rules.secureHours))/100;
 }
 function readiness(a) { return .35+.65*(a.sup??1); }
@@ -159,7 +264,7 @@ function maneuver(G,p,troops,f) {
     let to=manual?a.priority.i:a.march?.to;
     if(!manual && a.path.length && !G.atWar(a.o,S.prov.o[p])) { a.march=null; continue; }
     if(to==null && f) {
-      if(f.controller===a.o && a.o!==f.owner) continue;
+      if(f.controller===a.o && a.o!==f.owner && !f.sites.some(s=>s.contested || s.by===f.owner)) continue;
       const enemies=troops.filter(b=>G.atWar(a.o,b.o));
       if(enemies.some(b=>!b.march && b.site===a.site)) continue;
       const candidates=[];
@@ -167,8 +272,9 @@ function maneuver(G,p,troops,f) {
         const hostile=G.atWar(a.o,s.owner);
         const danger=enemies.some(b=>(b.march?.to??b.site)===i);
         if(!hostile && !danger) continue;
+        const logistics=(a.sup??1)<.7 ? s.supply*75 : s.supply*12;
         const score=(reserved.has(a.o+'|'+i)?-500:0)+(s.by===a.o?200:0)
-          +(danger && a.o===f.owner?100:0)+s.weight;
+          +(danger && a.o===f.owner?100:0)+(a.site===i && hostile?55:0)+s.weight+logistics+(s.kind==='fort'?8:0);
         candidates.push({i,score});
       }
       to=candidates.sort((x,y)=>y.score-x.score)[0]?.i;
@@ -177,7 +283,10 @@ function maneuver(G,p,troops,f) {
     reserved.add(a.o+'|'+to);
     if(to===a.site) { a.march=null; continue; }
     if(a.march?.to!==to) a.march={to,progress:0};
-    const scale=Math.max(1,Math.min(3,Math.sqrt(W.provinces[p].area||1)/180));
+    const start=list[a.site].xy, end=list[to].xy;
+    const distance=start && end ? Math.hypot(start[0]-end[0],start[1]-end[1])*8
+      : Math.sqrt(W.provinces[p].area||1);
+    const scale=Math.max(1,Math.min(3,distance/180));
     const rail=list.find(s=>s.kind==='transport');
     const speed=rail?.owner===a.o?1+.2*getB(S,p,'infra'):1;
     a.march.step=Math.min(.5,PACE*speed*readiness(a)/(rules.marchHours*scale));
@@ -209,6 +318,9 @@ export function tickFronts(G,domain,transfer,fight) {
     const by=attackers.find(a=>a.o===previous)?.o ?? attackers[0]?.o
       ?? f.sites.find(s=>s.owner!==owner)?.owner ?? previous;
     if(by!==previous) { f.timer=0; f.presence=0; }
+    // Friendly co-belligerents can share the burden without blocking each
+    // other indefinitely. A withdrawn contingent no longer contributes.
+    f.support=[...new Set(attackers.map(a=>a.o).filter(o=>o!==by && !G.atWar(o,by)))];
     let blocked=false, reclaimed=false;
     for(const [i,s] of f.sites.entries()) {
       const here=troops.filter(a=>!a.march && a.site===i);
@@ -234,7 +346,7 @@ export function tickFronts(G,domain,transfer,fight) {
     const holding=attackers.filter(a=>a.o===by && !a.march);
     const supply=holding.length?Math.max(...holding.map(readiness)):0;
     f.presence??=0;
-    if(!blocked && supply) f.presence=Math.min(rules.threshold,f.presence+
+    if(!blocked && supply) f.presence=Math.min(rules.presenceCap,f.presence+
       rules.threshold*PACE*supply/(rules.presenceHours*(1+.2*getB(S,p,'fort'))));
     if(!attackers.length || reclaimed) f.presence=0;
     summarize(f,by);

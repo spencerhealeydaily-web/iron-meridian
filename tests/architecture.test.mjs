@@ -70,3 +70,45 @@ G.S.prov.pop[0]=5500000;
 assert.equal(siteTier(G,0,city),3);
 assert.equal(siteTier(G,0,{...city,tier:2}),2);
 console.log('District progression and regional layers OK');
+
+const realTown={kind:'town:11,22',settlement:'town',xy:[11,22],population:12000,name:'Karuizawa',art:'town'};
+assert.equal(districtName(G,0,realTown),realTown.name);
+assert.equal(siteTier(G,0,realTown),1);
+assert.equal(siteTier(G,0,{...realTown,population:150000}),2);
+assert.equal(siteTier(G,0,{...realTown,population:1000000}),3);
+G.S.prov.b[BLD_ORDER.indexOf('infra')]=3;
+assert.equal(siteTier(G,0,realTown),2);
+assert.deepEqual(districtLayers(realTown,2),districtLayers(market,2));
+console.log('Geographic settlement tiers OK');
+
+// Replay a cached tile in Node with stub canvas methods. Determinism matters
+// for wrapped worlds where successive blits use different camera offsets.
+const {drawLandscape,drawNeighborhood}=await import('../game/js/landscape.js');
+const calls=[];
+const recording=new Proxy({canvas:{width:900,height:600},globalAlpha:1,
+  getTransform:()=>({a:24,d:24,e:0,f:0}),
+  drawImage:(image,...bounds)=>calls.push([image,...bounds])
+},{get:(obj,key)=>obj[key]??(()=>{})});
+const oldDocument=globalThis.document;
+try {
+  globalThis.document={createElement:()=>({getContext:()=>recording})};
+  const q={c:'USA',x:3,pop:1000000,gdp:100000,t:{lc:[0,30,60,0,0,0,0,10],mx:3200,sl:10}};
+  const map={G:{W:{provinces:[q]}},paths:[{bb:[0,0,40,35]}]};
+  drawLandscape(recording,map,0,5);
+  assert.equal(calls.length,0);
+  drawLandscape(recording,map,0,24);
+  const first=calls.splice(0);
+  assert.ok(first.length>0);
+  drawLandscape(recording,map,0,24);
+  assert.deepEqual(calls.splice(0),first);
+  for(const site of [realTown,...['airbase','fort','industry','port','farm','infra'].map(art=>({kind:art,art}))]) {
+    for(const tier of [1,2,3]) {
+      assert.ok(drawNeighborhood(recording,map.G,0,site,tier,100,100,210)<1);
+      assert.ok(calls.pop().slice(1).every(Number.isFinite));
+    }
+  }
+} finally {
+  if(oldDocument===undefined) delete globalThis.document;
+  else globalThis.document=oldDocument;
+}
+console.log('Stable landscape and close-zoom neighborhoods OK');

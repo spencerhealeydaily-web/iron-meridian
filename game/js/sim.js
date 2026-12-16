@@ -1,4 +1,4 @@
-import { sites, refreshSites, operates, initFronts, clearFront, reconcile, tickFronts } from './territory.js';
+import { entrySite, sites, refreshSites, operates, initFronts, clearFront, reconcile, tickFronts } from './territory.js';
 // Pure simulation: hourly ticks, daily economy, player/AI actions. No DOM.
 import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL, techFx, PACE, AMMO, FUEL } from './data.js';
 import { rng, getB, setB, addLog, addNews, newArmy, fmtDate, migrateState, setStart } from './state.js';
@@ -523,9 +523,9 @@ function moveArmies(G) {
     if (a.prog >= e.km) {
       const owner = S.prov.o[next];
       if (dom === 'land' && next < W.P && !canPass(G, a.o, owner)) { a.path = []; a.prog = 0; continue; }
-      const enteringCity=a.priority?.p!==next || !a.priority.i;
-      const foesThere = dom === 'land' && enteringCity && S.armies.some(b => b.loc === next && !b.site && !b.march && atWar(G, a.o, b.o) && armyDomain(b) !== 'air');
-      a.loc = next; a.site=0; a.march=null; a.path.shift(); a.prog = 0;
+      const index=dom==='land'?entrySite(G,a,a.loc,next):0;
+      const foesThere = dom === 'land' && S.armies.some(b => b.loc === next && (b.site??0)===index && !b.march && atWar(G, a.o, b.o) && armyDomain(b) !== 'air');
+      a.loc = next; a.site=index; a.march=null; a.path.shift(); a.prog = 0;
       if (foesThere) riverAssault(G, a, e, true); // straight off the river bank into defenders
       if (S.armies.some(b => b.loc === next && atWar(G, a.o, b.o) && !hiddenSubs(b))) a.path = []; // stop to fight (submarines lie hidden: ships sail on into them)
     }

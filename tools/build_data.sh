@@ -13,3 +13,4 @@ read W H < <(node -e "const j=require('./game/data/world.json'); console.log(j.w
 python3 -I tools/build_relief.py data_dl/shadedrelief.jpg data_dl/lonlat.bin "$W" "$H" game/data/relief.jpg
 python3 -I tools/build_terrain.py data_dl game/data/world.json
 python3 -I tools/build_seas.py data_dl game/data/world.json
+node tools/build_settlements.mjs game/data/world.json data_dl/cities15000.txt data_dl/rivers.geojson

@@ -49,9 +49,15 @@ export class UnitBar {
   }
   activity(a) {
     const G = this.G; const ui = this.ui;
-    if (G.btl?.has(a.loc)) return { cls: 'fight', k: 'In battle', d: `Fighting in ${pn(G, a.loc)}` };
     const f=G.S.fronts?.[a.loc];
-    if(f && armyDomain(a)==='land') return {cls:'fight',k:f.status,d:Math.floor(G.S.prov.occ[a.loc]*100)+'% · '+pn(G,a.loc)};
+    if(armyDomain(a)==='land' && a.loc<G.W.P) {
+      const sites=ui.map.siteList(a.loc), site=sites[a.site??0];
+      if(a.march) return {cls:'move',k:'Marching',d:Math.floor(a.march.progress*100)+'% · '+sites[a.march.to]?.name};
+      if(site?.contested) return {cls:'fight',k:'Fighting',d:site.name};
+      if(site?.by===a.o) return {cls:'fight',k:'Capturing',d:Math.floor(site.progress*100)+'% · '+site.name};
+      if(f?.controller===a.o && f.owner!==a.o) return {cls:'hold',k:'Consolidating',d:Math.floor(G.S.prov.occ[a.loc]*100)+'% · '+pn(G,a.loc)};
+      if(!a.path.length && (f || a.priority)) return {cls:'hold',k:'Defending',d:site?.name||pn(G,a.loc)};
+    } else if(G.btl?.has(a.loc)) return {cls:'fight',k:'In battle',d:pn(G,a.loc)};
     if (a.path.length) { const dest = a.path[a.path.length - 1]; const hrs = pathDays(G, a, a.path) * 24; return { cls: 'move', k: `Moving to ${pn(G, dest)}`, d: `Arrives in ${ui.realDur(hrs)}`, dest }; }
     if (a.mis && isAir(a)) return { cls: 'move', k: 'On mission', d: `Over ${pn(G, a.mis.p)}` };
     return { cls: 'hold', k: 'Holding', d: `In ${pn(G, a.loc)}` };
