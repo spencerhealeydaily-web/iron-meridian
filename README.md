@@ -21,4 +21,4 @@ node tests/sim.test.mjs 60 USA                 # headless simulation test
 cd game && python3 -m http.server 8765         # open http://localhost:8765
 ```
 
-Map data © Natural Earth (public domain).
+Map boundaries, populated places and river lines from Natural Earth (public domain). Additional settlements from [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), filtered, projected and rounded for gameplay.

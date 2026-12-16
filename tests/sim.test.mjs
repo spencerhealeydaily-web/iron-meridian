@@ -2,6 +2,7 @@
 import fs from 'fs';
 import { buildWorld, createGame, packState } from '../game/js/state.js';
 import { makeG, advance, nationStrength, declareWar, launchNukes, recruit, build, buyTech, op, atWar, dailyIncome, fmtB, nm } from '../game/js/sim.js';
+import { entrySite } from '../game/js/territory.js';
 import { UNITS } from '../game/js/data.js';
 
 const days = +(process.argv[2] || 60); const player = process.argv[3] || 'USA';
@@ -162,6 +163,9 @@ console.log('move', moveArmy(G, army, target.id), 'army size', army.u.length, 'f
   makeG(W, S); // back to this game's state
   // assault crossing: Polish infantry cross the broken river straight into German troops
   const atk = newArmy(S, pol, lu.id, ['infantry', 'infantry', 'infantry']); if (!atWar(G, pol, deu)) declareWar(G, pol, deu, 'test');
+  // Defend the actual approach from Lubusz, not a distant provincial capital.
+  guard.site=entrySite(G,atk,lu.id,bb.id);
+  guard.priority={p:bb.id,i:guard.site};
   tk.path = []; tk.prog = 0; atk.path = [bb.id]; atk.prog = eLB.km - 0.5; advance(G, 1); // on the bank: arrives within the hour
   check(atk.loc === bb.id && (atk.ford || 0) > S.t - 2, 'crossing a broken river into defenders is an assault crossing');
   // air strikes on bridges (the US, with bombers in range, at war with Poland)
@@ -1614,7 +1618,13 @@ if (pn.warheads) {
   const fx = SW.raceFacts(G, C, () => 50); check(fx.leaders.length && fx.open_stars.length && fx.our_plan, 'reviews see the race beyond Earth and their own plan');
   const r1 = SG.execute(G, C, { do: 'space', arg: 'probe:wolf' }); check(r1.ok || /Already|on its way/.test(r1.msg), `the AI's reviews can launch probes (${r1.msg})`);
   { const pr = SG.buildCabinetPrompt(G, SG.pickCabinet(G, 8)); check(pr.includes('long_plan') && pr.includes('starfleet'), 'the cabinet prompt asks for a long plan and offers the new actions'); }
-  const P0 = S.player; S.player = B; const SIM = await import('../game/js/sim.js'); if (!G.allied(A, B)) SIM.addTreaty(G, A, B, 'alliance'); for (const s of K.sites.filter(s => s.b === 'luna' && s.o === -1).slice(0, 3)) Object.assign(s, { o: A, lvl: 1, pop: 1, bl: {} });
+  const P0 = S.player; S.player = B; const SIM = await import('../game/js/sim.js'); if (!G.allied(A, B)) SIM.addTreaty(G, A, B, 'alliance');
+  // AI invitations require at least three non-stellar settlements, one
+  // unshared. The earlier campaigns can already have filled the Moon.
+  const free=K.sites.filter(s=>s.o===-1 && !SW.isDyn(s.b)).slice(0,3);
+  for(const s of free) Object.assign(s,{o:A,lvl:1,pop:1,bl:{},co:null});
+  const holdings=K.sites.filter(s=>s.o===A && !SW.isDyn(s.b));
+  check(G.allied(A,B) && holdings.length>=3 && holdings.some(s=>s.co==null),'joint-colony sponsor has three Solar System settlements and an eligible ally');
   S.offers = []; G.rnd = () => 0.001; SW.aiStarWar(G, A); G.rnd = rnd; S.player = P0; check((S.offers || []).some(o => o.type === 'jointcol' && o.from === A), 'an ally invites us into a joint colony');
   nA.techs = tA; nB.techs = tB; nC.techs = tC; S.offers = [];
 }
@@ -1686,7 +1696,14 @@ if (pn.warheads) {
     const damaged = sim.provOutput(G, cp).money;
     S.prov.fall[cp] = S.prov.fall[far] = 0;
     if (fallout[0] > 0) check(damaged < sim.provOutput(G, cp).money, 'fallout depresses capital output');
-    const per = p => sim.provOutput(G, p).money / Math.max(1e-9, S.prov.gdp[p]); check(per(far) < per(cp) * 0.4, 'occupied land far away produces much less per dollar of GDP than the capital');
+    // Compare equal industrial development outside active fighting or riots.
+    // Both provinces keep their actual GDP, owner, core status and morale.
+    const {getB,setB}=await import('../game/js/state.js');
+    const comparison={...G,S:{...S,fronts:{},prot:{},prov:{...S.prov,b:S.prov.b.slice()}}};
+    setB(comparison.S,far,'industry',getB(S,cp,'industry'));
+    const per = p => sim.provOutput(comparison, p).money / Math.max(1e-9, S.prov.gdp[p]);
+    console.log('Capital and occupied province industry, disruption and protests', [cp,far].map(p=>[getB(S,p,'industry'),S.fronts[p]?.output??1,S.prot?.[p]?.until>S.t]));
+    check(per(far) < per(cp) * 0.4, 'occupied land far away produces much less per dollar of GDP than the capital');
     [S.prov.fall[cp], S.prov.fall[far]] = fallout;
   } else check(false, 'the handed-over province stayed ours');
   S.prov.o[far] = o0; me.stab = stab0;

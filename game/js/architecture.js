@@ -1,3 +1,4 @@
+import { drawNeighborhood } from './landscape.js';
 import { BLD_ORDER } from "./data.js";
 import { getB } from "./state.js";
 
@@ -65,6 +66,10 @@ export function siteTier(G,p,s) {
   if (s.tier) return Math.max(1,Math.min(3,s.tier));
   const {S}=G;
   const level=k=>Math.max(1,Math.min(3,getB(S,p,k)||1));
+  if (s.settlement) {
+    const population=s.population||0;
+    return Math.min(3,(population>=500000?3:population>=75000?2:1)+(level('infra')===3?1:0));
+  }
   if (s.kind==='city') {
     const pop=S.prov.pop[p];
     return Math.max(level('infra'),pop>=5e6?3:pop>=1e6?2:1);
@@ -83,7 +88,7 @@ const tierNames={
 
 export function districtName(G,p,s) {
   // Keep actual city names even when their art is a small town.
-  if (s.kind==='city') return s.name;
+  if (s.settlement || s.kind==='city') return s.name;
   return tierNames[s.art]?.[siteTier(G,p,s)-1] || s.name;
 }
 
@@ -92,7 +97,7 @@ export function districtName(G,p,s) {
 // The original streetfront stays visible when a modern facility grows.
 export function districtLayers(s,tier) {
   const key=s.art;
-  if (s.kind==='city' || s.kind==='town') {
+  if (s.settlement || s.kind==='city' || s.kind==='town') {
     const core=key==='capital'?'capital':tier>1?'hall':key;
     if (tier===1) return [[core,1,0,0,.78]];
     const layers=[['town',1,-.23,.16,.51]];
@@ -115,6 +120,11 @@ export function districtLayers(s,tier) {
 // aspect ratios since the regional sprites and common models differ in shape.
 export function drawDistrict(ctx,view,s,p,x,y,width,tier=siteTier(view.G,p,s)) {
   const province=view.G.W.provinces[p];
+  if(width>=72 && ctx.canvas) {
+    const scale=drawNeighborhood(ctx,view.G,p,s,tier,x,y,width);
+    y-=width*.12*(1-scale)*2;
+    width*=scale;
+  }
   let painted=false;
   for (const [key,level,dx,rise,size] of districtLayers(s,tier)) {
     const image=view.bImg(key,level,province);

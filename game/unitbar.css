@@ -111,3 +111,11 @@ body:has(#drawer:not(.hidden)) #dispatch{visibility:hidden}
 .district-order select {display:block;width:100%;padding:10px;margin:8px 0 16px;background:#142327;color:#fff4db;border:1px solid #94784d;border-radius:4px}
 .district-order .actions {clear:both}
 #side .district-focus {display:block;width:100%;padding:9px;margin:8px 0;color:#ffdf9e;background:#203436;border:1px solid #8b754e;border-radius:4px}
+.field-status{padding:12px 10px;border-radius:5px;border:1px solid #b3995b85;background:linear-gradient(135deg,#253435,#121c21);margin-top:9px}
+.field-status header{font:600 17px 'Barlow Condensed',sans-serif;letter-spacing:.03em;color:#ffe1a0}
+.field-status small{color:#c1d4d4;font-size:12px}
+.field-meters{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;font-size:12px;margin:10px 0}
+.field-meters b{float:right}
+.field-meters progress{display:block;accent-color:#89caa6;width:100%;height:6px;margin-top:5px}
+.field-meters div:nth-child(2) progress{accent-color:#e5b86c}
+.field-meters div:last-child progress{accent-color:#88bce3}

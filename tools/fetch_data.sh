@@ -4,6 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p data_dl && cd data_dl
 NE=https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson
+curl -fsSL -o rivers.geojson "$NE/ne_10m_rivers_lake_centerlines.geojson"
+curl -fsSL -o cities15000.zip https://download.geonames.org/export/dump/cities15000.zip
+unzip -p cities15000.zip cities15000.txt > cities15000.txt
 curl -sSL -o a1.geojson "$NE/ne_10m_admin_1_states_provinces.geojson"
 curl -sSL -o a0.geojson "$NE/ne_50m_admin_0_countries.geojson"
 curl -sSL -o places.geojson "$NE/ne_10m_populated_places_simple.geojson"
