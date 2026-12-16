@@ -6,7 +6,7 @@ import { PACE, BUILDINGS, UNITS } from './data.js';
 
 export const rules = {
   threshold: 70, contested:30, minSites:2, maxRequired:4, presenceCap:20, presenceHours:72, marchHours:2, secureHours: 5, captureHours: 4,
-  weights: { city:40, transport:23, economy:17, town:10, fort:10, port:15, hospital:5, lab:6, airbase:9, silo:6, renew:5, resource:9, military:12 },
+  weights: { city:40, transport:23, economy:17, town:10, fort:10, port:15, hospital:5, lab:6, airbase:9, silo:6, renew:5, resource:9, military:12, steelmill:8, munitions:9 },
   duration: { city:1.3, transport:1, economy:1, town:.8, fort:1.5, port:1.1 }
 };
 // Until a site falls, the legal owner continues to operate it.
@@ -109,8 +109,12 @@ export function sites(G, p) {
     add('resource',rocky?'Mineral works':'Agricultural estate',rocky?'mine':'farm',.08,.08);
   if(S.siteOrder?.[p]?.includes('military') || q.cap || (q.area>50000 && S.prov.pop[p]>1e6 && q.nb.some(i=>W.provinces[i].c!==q.c)))
     add('military','Regional garrison','fort',.03,.04);
+  for(const k of ['steelmill','munitions'])
+    if(level(k)) add(k,BUILDINGS[k].name,k,0,.06);
   for(const site of result) {
     site.tier=siteTier(G,p,site);
+    if(site.kind==='resource' || (site.kind==='economy' && !industry))
+      site.supply+=.02*(site.tier-1);
     if(!site.settlement && site.kind!=='military') site.name=districtName(G,p,site);
     site.weight*=1+.2*(site.tier-1);
   }
@@ -247,6 +251,17 @@ function progress(f,by) {
 }
 function readiness(a) { return .35+.65*(a.sup??1); }
 
+export function marchStep(G,p,a,list,to) {
+  const {W,S}=G;
+  const start=list[a.site??0].xy, end=list[to].xy;
+  const distance=start && end ? Math.hypot(start[0]-end[0],start[1]-end[1])*8
+    : Math.sqrt(W.provinces[p].area||1);
+  const scale=Math.max(1,Math.min(3,distance/180));
+  const rail=list.find(s=>s.kind==='transport');
+  const speed=rail?.owner===a.o && !rail.contested && rail.by==null?1+.2*getB(S,p,'infra'):1;
+  return Math.min(.5,PACE*speed*readiness(a)/(rules.marchHours*scale));
+}
+
 // A manual order lasts after the flag changes. Automatic detachments reserve
 // different objectives and defenders can intercept them or retake empty sites.
 function maneuver(G,p,troops,f) {
@@ -268,7 +283,7 @@ function maneuver(G,p,troops,f) {
       const enemies=troops.filter(b=>G.atWar(a.o,b.o));
       if(enemies.some(b=>!b.march && b.site===a.site)) continue;
       const wounded=a.u.some(u=>u.hp<.7*UNITS[u.t].hp);
-      const hasExport=list.some(s=>s.owner===a.o && ['industry','lab','mine'].includes(s.art));
+      const hasExport=list.some(s=>s.owner===a.o && ['industry','lab','mine','steelmill','munitions'].includes(s.art));
       const candidates=[];
       for(const [i,s] of list.entries()) {
         const hostile=G.atWar(a.o,s.owner);
@@ -287,13 +302,7 @@ function maneuver(G,p,troops,f) {
     reserved.add(a.o+'|'+to);
     if(to===a.site) { a.march=null; continue; }
     if(a.march?.to!==to) a.march={to,progress:0};
-    const start=list[a.site].xy, end=list[to].xy;
-    const distance=start && end ? Math.hypot(start[0]-end[0],start[1]-end[1])*8
-      : Math.sqrt(W.provinces[p].area||1);
-    const scale=Math.max(1,Math.min(3,distance/180));
-    const rail=list.find(s=>s.kind==='transport');
-    const speed=rail?.owner===a.o?1+.2*getB(S,p,'infra'):1;
-    a.march.step=Math.min(.5,PACE*speed*readiness(a)/(rules.marchHours*scale));
+    a.march.step=marchStep(G,p,a,list,to);
     a.march.progress+=a.march.step;
     if(a.march.progress>=1) { a.site=to; a.march=null; }
   }

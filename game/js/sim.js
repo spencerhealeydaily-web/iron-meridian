@@ -1,4 +1,5 @@
-import { hospital, occupiedProduction, serviceRules } from './services.js';
+import { dailyIntegrity } from "./integrity.js";
+import { hospital, occupiedProduction, serviceRules, garrisonDefense } from './services.js';
 import { entrySite, sites, refreshSites, operates, initFronts, clearFront, reconcile, tickFronts } from './territory.js';
 // Pure simulation: hourly ticks, daily economy, player/AI actions. No DOM.
 import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL, techFx, PACE, AMMO, FUEL } from './data.js';
@@ -149,7 +150,7 @@ export function findPath(G, a, dest, opts = {}) {
     if (dom === 'naval' && !W.provinces[p].coast) return false;
     if (dom === 'naval') return true; // navies sail anywhere along coasts
     if (dom === 'land' && S.peace?.dmz?.[p] && S.peace.dmz[p].o === a.o && S.peace.dmz[p].until > S.t) return false; // a demilitarized zone of our own
-    return canPass(G, a.o, S.prov.o[p]);
+    return canPass(G, a.o, S.prov.o[p]) || (opts.previewBorders && S.nations[S.prov.o[p]]?.alive);
   };
   if (!okNode(dest)) return null;
   const NN = W.NN || W.P; const dist = new Float64Array(NN).fill(Infinity), prev = new Int32Array(NN).fill(-1);
@@ -165,6 +166,7 @@ export function findPath(G, a, dest, opts = {}) {
       const tm = mob ? moveMul(e, mob, S.nations[a.o], a) : 1; if (tm <= 0) continue; // terrain: vehicles can't cross mountains without a road
       const spd = e.sea && dom === 'land' ? 380 * PACE : baseSpd * tm; // the marching speed (techs, roads, supply), so the route chosen is the quickest shown
       let nd = d + e.km / spd;
+      if (opts.previewBorders && e.to<W.P && S.prov.o[u]!==S.prov.o[e.to] && !canPass(G,a.o,S.prov.o[e.to])) nd+=1000;
       if (dom === 'land' && e.sea && u < W.P && e.to >= W.P) nd += 0.6; // embarking takes time: go round by land unless the sea really is quicker
       if (dom === 'land' && S.prov.o[e.to] !== a.o && atWar(G, a.o, S.prov.o[e.to])) nd += 0.6 / PACE; // capture delay
       if (nd < dist[e.to]) { dist[e.to] = nd; prev[e.to] = u; heap.push(nd, e.to); }
@@ -183,12 +185,14 @@ export function routeBlock(G, a, dest) {
   return null;
 }
 export function moveArmy(G, army, dest, opts = {}) {
-  if (army.mis) army.mis = null; // rebasing ends an air mission
   let path = findPath(G, army, dest, opts.noSea ? { noSea: true } : {});
   if (!path && opts.noSea && opts.seaFallback) path = findPath(G, army, dest);
   if (!path && opts.quiet) return { ok: false, msg: 'No route' }; // the AI doesn't need the reason
   if (!path) { const tb = routeBlock(G, army, dest); return tb ? { ok: false, terrain: tb, msg: tb.msg } : { ok: false, msg: 'No route — you need war, an alliance or military access to enter that territory.' }; }
-  army.priority=null; army.march=null; army.path = path; army.prog = 0; return { ok: true, msg: `${path.length} provinces` };
+  if (army.mis) army.mis=null;
+  // An onward order along the same road should not send the column back.
+  if (!path.length || path[0]!==army.path[0]) army.prog=0;
+  army.priority=null; army.march=null; army.path = path; return { ok: true, msg: `${path.length} provinces` };
 }
 // queue a waypoint: route onward from the end of the current path
 export function extendMove(G, army, dest) {
@@ -230,8 +234,8 @@ export function displayProg(G, a, frac) {
   return Math.min(e.km, a.prog + armySpeed(G, a, e.sea) * tm / 24 * Math.max(0, Math.min(1, frac)));
 }
 
-export function bCost(G, nat, p, k) {
-  const n = G.S.nations[nat]; const lvl = getB(G.S, p, k);
+export function bCost(G, nat, p, k, lvl = getB(G.S,p,k) + G.S.prov.q[p].filter(q=>q.k==='b' && q.id===k).length) {
+  const n = G.S.nations[nat];
   const disc = (k === 'industry' ? industryDiscount(G, nat) : 1) * (1 - techFx(n, 'bld')); // manufacturing path; construction research
   return { money: BUILDINGS[k].cost * (lvl + 1) * PRICE_T[n.tier] * (1 + lvl * 0.5) * disc, steel: 4 * (lvl + 1) };
 }
@@ -240,9 +244,20 @@ function canPay(n, c) { return Object.entries(c).every(([k, v]) => (n[k] || 0) >
 function pay(n, c) { for (const [k, v] of Object.entries(c)) n[k] -= v; }
 export function missing(n, c) { return Object.entries(c).filter(([k, v]) => (n[k] || 0) < v - 1e-9).map(([k]) => k); }
 
+// Check the construction footprint only. Capturing a town does not
+// prevent upgrading a separate rail junction in the same province.
+function constructionBlock(S,nat,p,k) {
+  if (S.prov.o[p] !== nat) return 'Not your province';
+  const kind = k==='infra' ? 'transport' : k==='industry' ? 'economy' : k;
+  const site=S.fronts?.[p]?.sites.find(s=>s.kind===kind);
+  if (!site) return null;
+  if (site.owner!==nat) return 'Site occupied';
+  return site.contested || site.by!=null ? 'Site contested' : null;
+}
 export function canBuild(G, nat, p, k) {
   const { S, W } = G; const n = S.nations[nat]; const b = BUILDINGS[k];
-  if (S.prov.o[p] !== nat) return 'Not your province';
+  const blocked=constructionBlock(S,nat,p,k);
+  if (blocked) return blocked;
   if (getB(S, p, k) + S.prov.q[p].filter(q => q.k === 'b' && q.id === k).length >= 3) return 'Max level';
   if (b.coast && !W.provinces[p].coast) return 'Needs coastline';
   if (b.tech && !hasT(n, b.tech)) return `Needs ${TECH_BY_ID[b.tech].name}`;
@@ -281,8 +296,24 @@ export function cancelItem(G, nat, p, i) {
   S.prov.q[p].splice(i, 1);
   return { ok: true, msg: `Cancelled: ${q.k === 'b' ? BUILDINGS[q.id].name : UNITS[q.id].name} (${started ? 'half' : 'full'} refund).` };
 }
-export function rushCost(G, nat, p, i = 0) { const q = G.S.prov.q[p][i]; if (!q) return 0; return Math.max(0.01, (q.k === 'b' ? bCost(G, nat, p, q.id).money : uCost(G, nat, q.id).money) * 0.6 * q.left / q.tot); }
-export function rush(G, nat, p, i = 0) { const c = rushCost(G, nat, p, i); const n = G.S.nations[nat]; if (!c || n.money < c) return { ok: false, msg: 'Not enough money' }; n.money -= c; const q = G.S.prov.q[p][i]; q.left = 0; finishItem(G, p, q); return { ok: true }; }
+export function rushCost(G, nat, p, i = 0) {
+  const q = G.S.prov.q[p][i];
+  if (!q) return 0;
+  const base = q.k === 'b' ? q.c?.money ?? bCost(G,nat,p,q.id,getB(G.S,p,q.id)).money : uCost(G,nat,q.id).money;
+  return Math.max(0.01, base * 0.6 * q.left / q.tot);
+}
+export function rush(G, nat, p, i = 0) {
+  const q = G.S.prov.q[p][i];
+  if (!q || G.S.prov.o[p]!==nat) return {ok:false,msg:'Nothing to rush'};
+  const blocked = q.k==='b' && constructionBlock(G.S,nat,p,q.id);
+  if (blocked) return {ok:false,msg:blocked};
+  const c = rushCost(G, nat, p, i), n = G.S.nations[nat];
+  if (n.money < c) return { ok:false, msg:'Not enough money' };
+  n.money -= c;
+  q.left = 0;
+  finishItem(G,p,q);
+  return {ok:true};
+}
 
 export function buyTech(G, nat, id) {
   const n = G.S.nations[nat]; const t = TECH_BY_ID[id];
@@ -580,7 +611,7 @@ function combat(G) {
         if (UNITS[u.t].cls === 'air' && hasT(S.nations[B.o], 'jet2')) d *= 0.8;
         if (assaulting(G, B) && UNITS[u.t].cls !== 'air') d *= 1.5;
         const post=S.fronts[loc]?.sites[B.site??0];
-        if(post?.kind==='military' && post.owner===B.o && !B.march && armyDomain(B)==='land') d*=.9;
+        if(post?.kind==='military' && post.owner===B.o && !B.march && armyDomain(B)==='land') d*=1-garrisonDefense(post);
         d /= cmdGuard(G, B, loc); // reserves committed, and the general's experience
         d *= PACE; // PACE: see data.js
         dmg.set(u, (dmg.get(u) || 0) + d); const key = loc + '|' + A.o; dealt.set(key, (dealt.get(key) || 0) + d);
@@ -667,12 +698,18 @@ function eliminate(G, i, by) {
 }
 
 // ---------- daily economy ----------
+function plantRate(S,p,kind) {
+  const level=getB(S,p,kind);
+  if (!level || !operates(S,p,kind)) return 0;
+  return level*(kind==='steelmill' ? BUILDINGS.steelmill.steel : BUILDINGS.munitions.capacity);
+}
+
 // what one province makes in a day before national policies (the province panel shows it)
 export function provOutput(G, p) {
   const { S, W } = G; const o = S.prov.o[p]; const n = S.nations[o]; if (!n) return {}; const code = W.codes[o]; const core = W.provinces[p].c === code;
   const f = (core ? 1 : 0.35) * (1 - S.prov.fall[p] * 0.009) * moraleFactor(moraleOf(G, p)) * (S.fronts?.[p]?.output ?? 1) * protestFactor(S, p) * (n.fair || 1); // province morale (empire.js), not national stability
   const ind = operates(S,p,'industry') ? getB(S, p, 'industry') : 0; const gdp = S.prov.gdp[p]; const sg = Math.sqrt(Math.max(0, gdp)) * (f / (n.fair || 1));
-  return { money: gdp / 1000 * 0.3 / 365 * (1 + 0.25 * ind) * f, manpower: S.prov.pop[p] * 4.5e-5 / 1000 * f, steel: 0.004 * sg * (STEEL[code] || 1) * (1 + 0.5 * ind) * (n.fair || 1), oil: 0.004 * sg * (OIL[code] || 0.4) * (n.fair || 1), uranium: URANIUM[code] ? 0.0015 * sg * URANIUM[code] : 0 };
+  return { money: gdp / 1000 * 0.3 / 365 * (1 + 0.25 * ind) * f, manpower: S.prov.pop[p] * 4.5e-5 / 1000 * f, steel: 0.004 * sg * (STEEL[code] || 1) * (1 + 0.5 * ind) * (n.fair || 1) + plantRate(S,p,'steelmill')*f, oil: 0.004 * sg * (OIL[code] || 0.4) * (n.fair || 1), uranium: URANIUM[code] ? 0.0015 * sg * URANIUM[code] : 0 };
 }
 export function dailyIncome(G, i) { return G._inc ? G._inc[i] : 0; }
 
@@ -733,7 +770,7 @@ export function recoverArmies(G) {
 
 function daily(G) {
   const { S, W } = G; const N = W.N;
-  const agg = Array.from({ length: N }, () => ({ money: 0, steel: 0, oil: 0, uranium: 0, mp: 0, labs: 0, pop: 0, provs: 0, gdp: 0, mpCap: 0 }));
+  const agg = Array.from({ length: N }, () => ({ money: 0, steel: 0, capacity: 0, oil: 0, uranium: 0, mp: 0, labs: 0, pop: 0, provs: 0, gdp: 0, mpCap: 0 }));
   moraleDaily(G); // per-province morale drifts toward its target (empire.js)
   for (let p = 0; p < W.P; p++) {
     const o = S.prov.o[p]; const A = agg[o]; const n = S.nations[o];
@@ -743,7 +780,8 @@ function daily(G) {
     const f = occF * fallF * stabF * (S.fronts?.[p]?.output ?? 1) * protestFactor(S, p); // protests and riots cut output
     A.money += gdp / 1000 * 0.3 / 365 * (1 + 0.25 * ind) * f;
     const sg = Math.sqrt(Math.max(0, gdp)) * f;
-    A.steel += 0.004 * sg * (STEEL[code] || 1) * (1 + 0.5 * ind);
+    A.steel += 0.004 * sg * (STEEL[code] || 1) * (1 + 0.5 * ind) + plantRate(S,p,'steelmill')*f;
+    A.capacity += plantRate(S,p,'munitions')*f;
     A.oil += 0.004 * sg * (OIL[code] || 0.4) * (hasT(n, 'energy1') ? 1.3 : 1);
     A.uranium += URANIUM[code] ? 0.0015 * sg * URANIUM[code] : 0;
     A.mp += S.prov.pop[p] * 4.5e-5 / 1000 * f; A.mpCap += S.prov.pop[p] * 0.02 / 1000 * (core ? 1 : 0.3);
@@ -751,6 +789,7 @@ function daily(G) {
     if(S.fronts[p]) for(const shipment of occupiedProduction(S.fronts[p])) {
       const recipient=agg[shipment.o];
       recipient.steel+=shipment.steel;
+      recipient.capacity+=shipment.capacity;
       recipient.labs+=shipment.labs;
     }
     // recovery
@@ -770,6 +809,7 @@ function daily(G) {
   if (S.t % (24 * 7) === 0) { weeklyDiplomacy(G); weeklyPolitics(G); weeklyHomeFront(G); weeklyAlarms(G, nukeCtx(G)); weeklyNonProlif(G, nukeCtx(G)); weeklyTechTrade(G); weeklyEvents(G, { emit: ev => emit(G, ev), neighbors: i => neighborsOf(G, i), revolution: i => revolution(G, i) }); recordStats(G); warAid(G); } // blocs, demands, cables, elections: world news
   if (S.t % (24 * 7) === 0) { weeklyGov(G, govCtx(G)); weeklyCrime(G); weeklySociety(G, { ...govCtx(G), media: i => mediaDrift(G, i), protest: (i, riot) => startProtest(G, i, riot) }); weeklyMedia(G); weeklyIncidents(G); weeklyIntervene(G); weeklyTerror(G); weeklyLiving(G, { protest: (i, riot) => startProtest(G, i, riot) }); weeklyStrategy(G); weeklyFrontier(G); weeklyEnd(G); for (let i = 0; i < W.N; i++) if (i !== S.player && S.nations[i].alive) { aiFrontier(G, i); aiCosmos(G, i); aiFront(G, i); aiStar(G, i); aiEnd(G, i); aiStarWar(G, i); } } // power blocs, agencies and ministers; crime and the drug trade
   standingOrders(G, { weekly: S.t % (24 * 7) === 0, redeploy: () => { const mine = S.armies.filter(a => a.o === S.player && !a.path.length && armyDomain(a) === 'land' && !G.btl.has(a.loc)); redeploy(G, S.player, mine); return mine.filter(a => a.path.length).length; } });
+  dailyIntegrity(G);
   dailyBrief(G, govCtx(G));
   unDaily(G); // UN votes, ceasefires, sanctions regimes, peacekeeping
   spyDaily(G); // spy networks and covert operations
@@ -799,9 +839,9 @@ function daily(G) {
     if (n.gov) n.money -= gross * agencyShare(n.gov); // the security agencies: 0.5% of output per agency per funding level
     if (n.gov) { n._gdpWk ??= A.gdp; n._gdpNow = A.gdp; }
     n.steel += A.steel * wf; n.oil += A.oil * wf - oilUse[i] * (hasT(n, 'energy1') ? 0.7 : 1); n.uranium += A.uranium;
-    { // the arms industry keeps the munitions stock up to a reserve, from steel and money (a fifth of steel output at most)
+    { // Factories raise domestic capacity but never expand the emergency import allowance.
       let units = 0; for (const a of S.armies) if (a.o === i) units += a.u.length; const want = Math.max(20, units * AMMO.reserve);
-      n.ammo ??= want; const cap = 1 + A.steel * wf * 0.2; const make = Math.max(0, Math.min(cap, want - n.ammo, n.steel / AMMO.perSteel, Math.max(0, n.money) / AMMO.cost));
+      n.ammo ??= want; const cap = 1 + A.steel * wf * 0.2; const make = Math.max(0, Math.min(cap + A.capacity*wf, want - n.ammo, n.steel / AMMO.perSteel, Math.max(0, n.money) / AMMO.cost));
       const imp = enemiesOf(G, i).length ? Math.max(0, Math.min(cap - make, want - n.ammo - make, Math.max(0, n.money - make * AMMO.cost) / AMMO.buy)) : 0; // at war, short of steel: buy shells abroad, dearly
       n.ammo += make + imp; n.steel -= make * AMMO.perSteel; n.money -= make * AMMO.cost + imp * AMMO.buy; n._ammoFlow = make + imp - (n._ammoUsed || 0); n._ammoUsed = 0;
     }

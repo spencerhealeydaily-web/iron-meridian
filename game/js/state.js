@@ -142,6 +142,9 @@ export function createGame(W, playerCode, seed = Date.now() % 1e9, scn = null) {
       setB(S, id, 'infra', Math.min(3, (tier <= 2 ? 2 : tier === 3 ? 1 : 0) + (rich > 3 ? 1 : 0)));
       if (tier <= 3 && rich > 1) setB(S, id, 'hospital', tier <= 2 ? 2 : 1);
       if (tier <= 2 && rich > 2) setB(S, id, 'lab', 1);
+      // Starting industrial districts are a development proxy, not a facility census.
+      if (tier <= 3 && rich > 1.5 && p.gdp > 50000) setB(S, id, 'steelmill', 1);
+      if (tier <= 3 && rich > 2.5 && p.gdp > 100000) setB(S, id, 'munitions', 1);
     }
     const cap = n.cap;
     setB(S, cap, 'fort', tier <= 3 ? 2 : 1);

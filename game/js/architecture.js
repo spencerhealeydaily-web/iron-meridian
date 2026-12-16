@@ -79,11 +79,13 @@ export function siteTier(G,p,s) {
     const pop=S.prov.pop[p];
     return Math.max(level('infra'),pop>=5e6?3:pop>=1e6?2:1);
   }
-  if (s.kind==='town') return level('infra');
+  if (s.kind==='town' || s.kind==='resource' || (s.kind==='economy' && s.art!=='industry')) return level('infra');
   return BLD_ORDER.includes(s.art)?level(s.art):1;
 }
 
 const tierNames={
+  steelmill:['Steel mill','Steel works','Integrated steel mill'],
+  munitions:['Munitions factory','Munitions works','Munitions complex'],
   hospital:['Community hospital','General hospital','Regional medical center'],
   industry:['Workshop','Factory','Industrial complex'],
   infra:['Rail station','Rail junction','Logistics hub'],
@@ -110,6 +112,12 @@ export function districtLayers(s,tier) {
     if (tier===3) layers.push(['town',1,.23,.13,.53]);
     layers.push([core,1,tier===2 ? .10 : 0,0,tier===2 ? .71 : .8]);
     return layers;
+  }
+  if(s.kind==='resource' || (s.kind==='economy' && key!=='industry')) {
+    const rows=[[key,1,0,0,tier===1 ? .89 : .72]];
+    if(tier>=2) rows.unshift([key==='farm'?'farm':'industry',1,.24,.17,.49]);
+    if(tier===3) rows.unshift(['infra',1,-.25,.21,.48]);
+    return rows;
   }
   if(key==='hospital') {
     const campus=[['hospital',1,0,0,.95]];

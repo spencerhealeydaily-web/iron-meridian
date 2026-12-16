@@ -52,6 +52,9 @@ export const BUILDINGS = {
   port:     { name: 'Naval Port',      desc: 'Build naval groups and submarines',       cost: 0.8, days: 4, coast: true },
   silo:     { name: 'Missile Silo',    desc: 'Hardened launch site for strategic missiles', cost: 2.0, days: 6, tech: 'icbm' },
   renew:    { name: 'Wind and Solar',  desc: 'Covers part of the nation\'s energy demand: less oil to buy', cost: 0.7, days: 4, tech: 'energy1' },
+  // Append only. Older saves store a flat, fixed-width row for each province.
+  steelmill: { name: 'Steel mill', desc: '+0.5 base steel per day per level', cost: 0.7, days: 3, steel: 0.5 },
+  munitions: { name: 'Munitions factory', desc: '+1 domestic munitions capacity per day per level. Uses steel and money until reserves are full.', cost: 0.8, days: 4, capacity: 1 },
 };
 export const BLD_ORDER = Object.keys(BUILDINGS);
 

@@ -125,3 +125,17 @@ body:has(#drawer:not(.hidden)) #dispatch{visibility:hidden}
 .service-card button {width:100%;margin-top:6px;min-height:38px}
 .territory .control-site .site-use {color:#a0d3bd;font-size:12px;line-height:1.3}
 #unitbar .ub-n,#unitbar .ub-cn{background:#111b22df;border:1px solid #b49a59;border-radius:4px;padding:1px 4px;font-variant-numeric:tabular-nums}
+.territory .site-icon{grid-row:span 3;align-self:center;padding:0;background:#182224;border:1px solid #998159;border-radius:5px;overflow:hidden}
+.territory .site-icon img{display:block;max-width:100%}
+.site-management{clear:both;padding:14px 16px;margin:14px 0}
+.site-management .actions,.planning .actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:12px}
+.site-management p,.planning p{line-height:1.45;margin:6px 0;color:#d2dedb}
+.site-management .actions span{font-weight:600;color:#ffe3ae}
+.site-management progress{max-width:40%;accent-color:#8ccbb3}
+.plan-fields{display:grid;grid-template-columns:2fr 1fr 1.5fr;gap:10px;margin:18px 0}
+.plan-fields label,.plan-new{color:#ffe1a0;font-weight:600}
+.plan-fields select{display:block;width:100%;padding:9px;margin-top:5px;background:#142327;color:#fff4db;border:1px solid #94784d;border-radius:4px}
+.plan-new input{accent-color:#88c8a8}
+.plan-list{max-height:22vh;overflow:auto;padding:0 12px;background:#101c20;border-radius:6px}
+.planning summary{cursor:pointer;margin:12px 0;color:#ffe1a0}
+@media(max-width:620px){.plan-fields{grid-template-columns:1fr 1.5fr}.plan-fields label:first-child{grid-column:1/-1}.site-management{padding:10px}}

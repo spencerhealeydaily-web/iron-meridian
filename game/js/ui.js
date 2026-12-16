@@ -1,6 +1,10 @@
+import { legislationHTML, legislationClick } from './legislation.js';
+import { integrity } from './integrity.js';
+import { marchPlan } from './march.js';
+import { projectFor, held, quote, submitPlan } from './development.js';
 import { hospital, benefit, operation, serviceRules } from './services.js';
 import { armyStrength, recovery } from "./sim.js";
-import { sites, rules, operates } from './territory.js';
+import { sites, rules, operates, marchStep } from './territory.js';
 import { moraleOf } from './empire.js';
 // DOM UI: top bar, dossier panels, drawer tabs, modals.
 import { UNITS, UNIT_ORDER, BUILDINGS, BLD_ORDER, TECHS, BRANCHES, TECH_BY_ID, RES_LABEL } from './data.js';
@@ -212,7 +216,7 @@ export class UI {
       this.setBoxMode(false); if (e?.shiftKey) list = [...new Set([...this.selected(), ...list])];
       if (!list.length) { this.toast('No armies of yours inside the lasso'); return; } this.openGroup(list); sfx('click');
     };
-    document.addEventListener('keydown', e => { if (e.target.closest('input,textarea')) return; if (!this.front?.on && !e.ctrlKey && !e.metaKey) { const st = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (st) { e.preventDefault(); if (this.map.globeMain) this.map.turnGlobe(st[0] * 10, st[1] * 8); else { const c = this.map.cam; c.x -= st[0] * this.map.vw * 0.12; c.y += st[1] * this.map.vh * 0.12; this.map.clampCam(); this.map.camMoved(); } return; } } if (e.key === 'Escape') { if(this.moveMode) { this.setMove(false); return; } this.setBoxMode(false); this.close(); } if (e.key === 'm' || e.key === 'M') { sound.setOn(!sound.on); this.toast(sound.on ? 'Sound on' : 'Sound muted'); } });
+    document.addEventListener('keydown', e => { if (e.target.closest('input,textarea,select')) return; if (!this.front?.on && !e.ctrlKey && !e.metaKey) { const st = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (st) { e.preventDefault(); if (this.map.globeMain) this.map.turnGlobe(st[0] * 10, st[1] * 8); else { const c = this.map.cam; c.x -= st[0] * this.map.vw * 0.12; c.y += st[1] * this.map.vh * 0.12; this.map.clampCam(); this.map.camMoved(); } return; } } if (e.key === 'Escape') { if(this.moveMode) { this.setMove(false); return; } this.setBoxMode(false); this.close(); } if (e.key === 'm' || e.key === 'M') { sound.setOn(!sound.on); this.toast(sound.on ? 'Sound on' : 'Sound muted'); } });
     document.addEventListener('click', e => { if (e.target.closest('button:not([disabled])')) sfx('click'); }, true);
   }
   setG(G) { this.G = G; this.dip = null; this.view = null; this.close(); if (this.front) { this.front.layers = {}; this.front.masks = {}; this.front.views = {}; this.front.sel = null; if (this.front.on) this.front.toggle(false); } }
@@ -246,6 +250,16 @@ export class UI {
 
   // ---------- periodic refresh ----------
   refresh() {
+    const district=$('#modal:not(.hidden) .district-order');
+    if(district && Number(district.dataset.tick)!==this.G.S.t && !this.focusInside(district)) {
+      const p=Number(district.dataset.province), i=Number(district.dataset.site);
+      const pick=$('#district-army')?.value, scroll=$('#modalCard').scrollTop;
+      if(this.map.siteList(p)[i]?.kind===district.dataset.kind) {
+        this.siteOrders(p,i);
+        if(pick && $('#district-army')) $('#district-army').value=pick;
+        $('#modalCard').scrollTop=scroll;
+      } else this.closeModal();
+    }
     this.renderTop(); this.renderTicker(); this.renderBadges(); this.renderPlay();
     if (this.view && !this.focusInside($('#side'))) this.renderSide();
     if (this.tab && !this.focusInside($('#drawer')) && !this.busy) this.renderDrawer();
@@ -290,8 +304,8 @@ export class UI {
     const dest = hit.army ? hit.army.loc : hit.prov;
     if (this.missionMode && this.view?.type === 'army' && dest != null && dest >= 0) { const r = setMission(this.G, this.view.a, this.missionMode, dest); sfx(r.ok ? 'order' : 'error'); this.toast(r.msg, !r.ok); if (r.ok) this.setMove(false); this.renderSide(); return; }
     if (this.moveMode && this.selected().length && dest != null && dest >= 0) {
-      if (this.attackMode && !this.map.hostile(dest) && hit.site==null && !S.fronts[dest]) { sfx('error'); this.toast('Not an enemy target: pick a province or army of a nation you are at war with, or use Move', true); return; }
-      this.command(this.selected(), hit, e?.shiftKey);
+      if (this.attackMode && !this.map.hostile(dest) && hit.site==null && !S.fronts[dest] && (dest>=this.G.W.P || S.prov.o[dest]===this.P) && (!hit.army || hit.army.o===this.P)) { sfx('error'); this.toast('Not an enemy target: pick a province or army of a nation you are at war with, or use Move', true); return; }
+      this.command(this.selected(), hit, e?.shiftKey, this.attackMode);
       this.setMove(false); return;
     }
     if(hit.site!=null) return this.siteOrders(dest,hit.site);
@@ -303,18 +317,93 @@ export class UI {
     if (hit.army) { this.openArmy(hit.army); return; }
     if (hit.prov >= 0) this.openProvince(hit.prov); else this.close();
   }
+  developmentPlan(key='steelmill',back=null) {
+    const G=this.G;
+    const options={key,target:3,percent:25,includeNew:false};
+    let shown;
+    this.modal(`<div class="planning">
+      <div class="kick">National construction</div><h2 class="ttl">Upgrade across provinces</h2>
+      <p>Fund the lowest levels first, starting with the largest economies. Each province works on one level at a time.</p>
+      <div class="plan-fields">
+        <label>Building<select id="plan-key">${BLD_ORDER.map(k=>`<option value="${k}" ${k===key?'selected':''}>${esc(BUILDINGS[k].name)}</option>`).join('')}</select></label>
+        <label>Target<select id="plan-level"><option value="3">Level 3</option><option value="2">Level 2</option><option value="1">Level 1</option></select></label>
+        <label>Spending limit<select id="plan-limit">${[10,25,50,100].map(v=>`<option value="${v}" ${v===25?'selected':''}>${v}% of each stock</option>`).join('')}</select></label>
+      </div>
+      <label class="plan-new"><input id="plan-new" type="checkbox"> Include new construction where this building is missing</label>
+      <div id="plan-quote"></div>
+      <div class="actions"><button class="btn-green" data-m="fund">Queue projects</button><button data-m="back">${back?'Back to site':'Close'}</button></div></div>`,k=>{
+        if(k==='fund') {
+          const result=submitPlan(G,options,shown);
+          this.toast(result.msg,!result.ok);
+          if(!result.ok) { update(); return; }
+          sfx('build'); this.map.invalidate(); this.refresh();
+        }
+        this.closeModal();
+        if(back) this.siteOrders(back.p,back.i);
+      });
+    const update=()=>{
+      options.key=$('#plan-key').value;
+      options.target=+$('#plan-level').value;
+      options.percent=+$('#plan-limit').value;
+      options.includeNew=$('#plan-new').checked;
+      shown=quote(G,options);
+      const {locations,jobs,costs,skipped,unfunded}=shown;
+      const levels=new Map(jobs.map(j=>[j.p,j.next]));
+      $('#plan-quote').innerHTML=`<section class="field-status">
+        <header>${jobs.length} projects · ${locations.size} provinces</header>
+        <p>${esc(BUILDINGS[options.key].desc)}</p>
+        <b>Pay now &nbsp; $${fmtB(costs.money)} · ${costs.steel} steel</b>
+        <p class="note">After orders &nbsp; $${fmtB(this.me.money-costs.money)} · ${fmtN(this.me.steel-costs.steel)} steel</p>
+        ${jobs.length?`<details open><summary>Selected provinces</summary><div class="plan-list">${[...locations].map(p=>`<div class="row"><span>${esc(pn(G,p))}</span><span>Level ${getB(G.S,p,options.key)} → ${levels.get(p)}</span></div>`).join('')}</div></details>`:
+          '<p>No projects fit. Include new construction, raise the spending limit or change the target.</p>'}
+        <p class="note">${skipped} busy, contested or unavailable · ${unfunded} below target due to budget</p>
+        </section>`;
+      $('#modalCard [data-m=fund]').disabled=!jobs.length;
+    };
+    $('#modalCard .planning').onchange=update;
+    update();
+  }
+
+  siteManagement(p,s,key,job) {
+    const {G,P}=this, {S}=G, B=BUILDINGS[key];
+    if(S.prov.o[p]!==P) return '';
+    if(!held(S,p,P,s)) return '<p class="note">Regain control of this site to manage construction.</p>';
+    const lvl=getB(S,p,key), cost=bCost(G,P,p,key);
+    const reason=canBuild(G,P,p,key), need=missing(this.me,cost);
+    const blocked=reason || (need.length?'Need more '+need.join(' and '):'');
+    const group=key==='infra'?'Shared by local settlements, rural districts and the transport network.':key==='fort'?'Fortifications also strengthen the regional garrison.':'';
+    let controls='';
+    if(job) {
+      const q=S.prov.q[p], index=q.indexOf(job);
+      const waiting=q.find(x=>x.k==='b')!==job;
+      controls=`<div class="row"><b>Level ${lvl+1} · ${waiting?'Waiting':this.realDur(job.left)+' left'}</b><progress max="${job.tot}" value="${job.tot-job.left}"></progress></div>
+        <div class="actions"><button data-m="site-rush">Rush $${fmtB(rushCost(G,P,p,index))}</button>
+        <button data-m="site-cancel">Cancel · ${job.left<job.tot?'half':'full'} refund</button></div>`;
+    } else if(lvl<3) {
+      controls=`<div class="actions"><button data-m="site-build" class="btn-green" ${blocked?'disabled':''}>${lvl?'Upgrade to level '+(lvl+1):'Build level 1'}</button>
+        <span>$${fmtB(cost.money)} · ${cost.steel} steel · ${this.realDur(B.days*24)}</span></div>
+        ${blocked?`<small>${esc(blocked)}</small>`:S.prov.q[p].some(q=>q.k==='b')?'<small>Starts after current construction.</small>':''}`;
+    }
+    return `<section class="field-status site-management"><header>${esc(B.name)} · ${lvl===3?'Fully upgraded':'Level '+lvl+' / 3'}</header>
+      <p>${esc(B.desc)} ${group}</p>${controls}
+      <div class="actions"><button data-m="plan" class="mini">Upgrade across provinces</button><button data-m="construction" class="mini">All construction</button>
+      ${['port','airbase','military','city'].includes(s.kind)?'<button data-m="training" class="mini">Recruit</button>':''}</div></section>`;
+  }
+
   siteOrders(p,i) {
     const {G,map}=this, {S,W}=G, s=map.siteList(p)[i];
     if(!s) return;
+    const key=projectFor(s), level=getB(S,p,key);
+    const job=S.prov.q[p].find(q=>q.k==='b' && q.id===key);
     const selected=this.selected().filter(a=>armyDomain(a)==='land');
     const candidates=S.armies.filter(a=>a.o===this.P && armyDomain(a)==='land' && a.u.length)
       .sort((a,b)=>W.dist(a.loc,p)-W.dist(b.loc,p));
     const friendly=s.owner===this.P || allied(G,this.P,s.owner);
     const present=candidates.filter(a=>a.loc===p && !a.march && (a.site??0)===i);
     const action=friendly ? (present.length?'Reinforce':'Hold position') : S.prov.o[p]===this.P?'Counterattack':'Attack and hold';
-    const pick=selected.length ? `<p>${selected.length} selected · ${esc(this.mix(selected.flatMap(a=>a.u)))}</p>` :
+    const pick=selected.length ? `<p>${orderStrength(selected)} selected · ${esc(this.mix(selected.flatMap(a=>a.u)))}</p>` :
       `<label>Choose a land army<select id="district-army">${candidates.map(a=>`<option value="${a.id}">#${a.id} · ${esc(pn(G,a.loc))} · ${esc(this.sizeLabel(a.u))}${present.includes(a)?' · Here':''}</option>`).join('')}</select></label>`;
-    this.modal(`<div class="district-order">
+    this.modal(`<div class="district-order" data-tick="${S.t}" data-province="${p}" data-site="${i}" data-kind="${esc(s.kind)}">
       <img alt="" src="${buildingImgSrc(s.art,s.art==='hospital'?1:s.tier||1,W.provinces[p])}">
       <div class="kick">${esc(pn(G,p))} · Tier ${s.tier||1}</div>
       <h2 class="ttl">${esc(s.name)}</h2>
@@ -322,44 +411,90 @@ export class UI {
       ${s.by!=null?`<progress max="1" value="${s.progress}"></progress> ${Math.floor(s.progress*100)}% · ${esc(nm(G,s.by))}`:''}
       <section class="service-card"><strong>${esc(benefit(s))}</strong><p>${esc(operation(G,p,s))}</p>
         ${s.loss?`<small>Occupation cuts local output by ${Math.round(100*s.loss)} percentage points.</small>`:''}</section>
+      ${this.siteManagement(p,s,key,job)}
       <p class="note">Hold this location or let the army advance between sites. Securing a province requires multiple sites and ${rules.threshold}% control. Troop presence adds up to ${rules.presenceCap}%.</p>
       ${candidates.length?pick:'No land army available.'}
       <div class="actions">${candidates.length?`<button class="${friendly?'btn-blue':'btn-red'}" data-m="site">${action}</button>
       <button data-m="auto">${S.prov.o[p]===this.P?'Defend':'Capture'} province</button>`:''}
       <button data-m="view">View province</button><button data-m="no">Cancel</button></div></div>`,k=>{
+      if(k==='plan') return this.developmentPlan(key,{p,i});
+      if(k==='construction' || k==='training') {
+        this.closeModal(); this.openProvince(p);
+        const target=$(k==='construction'?'#pc':'#pr');
+        if(target) $('#side').scrollTop=target.offsetTop-60;
+        return;
+      }
+      if(['site-build','site-rush','site-cancel'].includes(k)) {
+        const current=map.siteList(p)[i], q=S.prov.q[p];
+        const now=q.find(x=>x.k==='b' && x.id===key);
+        if(!current || current.kind!==s.kind || projectFor(current)!==key || !held(S,p,this.P,current) ||
+            now!==job || getB(S,p,key)!==level || (k==='site-build')!==!job) {
+          this.toast('Site changed. Review the current orders.',true);
+          this.closeModal(); return this.siteOrders(p,i);
+        }
+        const result=k==='site-build'?build(G,this.P,p,key):
+          k==='site-rush'?rush(G,this.P,p,q.indexOf(job)):cancelItem(G,this.P,p,q.indexOf(job));
+        sfx(result.ok?'build':'error');
+        if(result.msg) this.toast(result.msg,!result.ok);
+        map._siteTime=-1; map.invalidate(); this.refresh();
+        return this.siteOrders(p,i);
+      }
       const list=selected.length?selected:candidates.filter(a=>a.id===+$('#district-army')?.value);
       this.closeModal();
       if(k==='view') return this.openProvince(p);
       if(k!=='site' && k!=='auto') return;
-      this.command(list.filter(a=>S.armies.includes(a) && a.o===this.P),{prov:p,site:k==='site'?i:undefined},false);
+      if(!list.length) return this.toast('Choose an available land army',true);
+      this.command(list.filter(a=>S.armies.includes(a) && a.o===this.P),{prov:p,site:k==='site'?i:undefined},false,!friendly);
     });
   }
   selected() { const g = this.groupList(); if (g) return g; return this.view?.type === 'army' && this.view.a.o === this.P ? [this.view.a] : []; }
   onMapRight(hit, e) { if (e?.ctrlKey || e?.metaKey) return this.forceAttack(this.selected(), hit); this.command(this.selected(), hit, e?.shiftKey); }
   // Ctrl + right click (or the long-press menu): attack even an ally or a country that gave us access
-  forceAttack(list, hit) { const G = this.G; const dest = hit.army ? hit.army.loc : hit.prov; const o = hit.army && hit.army.o !== this.P ? hit.army.o : dest != null && dest >= 0 && dest < G.W.P ? G.S.prov.o[dest] : null; if (!list.length || o == null || o === this.P) return this.command(list, hit); if (atWar(G, this.P, o)) return this.orderMoves(list, dest,false,hit.site); this.warPrompt(o, () => this.orderMoves(list, dest,false,hit.site)); }
-  // every way of ordering a move (right click, drag, move mode, long-press menu) comes through here
-  command(list, hit, add) {
-    const dest = hit.army ? hit.army.loc : hit.prov; const e = { shiftKey: add };
-    if (!list.length || dest == null || dest < 0) return;
-    // as in Call of War: ordering an attack on a country you are not at war with asks whether to declare war
-    const G = this.G, S = G.S, P = this.P; const target = hit.army && hit.army.o !== P ? hit.army.o : dest < G.W.P ? S.prov.o[dest] : null;
-    const enter = dest < G.W.P && target != null && target !== P && !atWar(G, P, target) && !hasTreaty(G, P, target, 'access') && !allied(G, P, target);
-    const strike = hit.army && hit.army.o !== P && !atWar(G, P, hit.army.o);
+  forceAttack(list,hit) { return this.command(list,hit,false,true); }
+  // All map inputs use the same read-only border forecast as Move preview.
+  command(list,hit,add=false,attack=false) {
+    const G=this.G, S=G.S, P=this.P, dest=hit.army?.loc??hit.prov;
+    if(!list.length || dest==null || dest<0) return;
     const site=hit.site ?? (hit.army?.o===P && armyDomain(hit.army)==='land' && dest<G.W.P ? (hit.army.march?.to ?? hit.army.site ?? 0) : undefined);
-    if (target != null && S.nations[target]?.alive && (enter || strike)) return this.warPrompt(target, () => this.orderMoves(list, dest, e?.shiftKey, site));
-    this.orderMoves(list, dest, e?.shiftKey, site);
+    const objective=site!=null?this.map.siteList(dest)[site]:null;
+    const strike=hit.army?.o ?? (attack ? objective?.owner??S.prov.o[dest] : undefined);
+    const options={site,add,strike};
+    const plan=marchPlan(G,list,dest,options);
+    if(!plan.reachable.length) {
+      this.map.preview=null;
+      const why=plan.items.find(it=>it.why)?.why;
+      sfx('error'); return this.toast(why?.msg || why?.short || 'Choose another crossing',true);
+    }
+    if(!plan.wars.length) return this.orderMoves(list,dest,add,site);
+    const units=plan.reachable.map(it=>it.a);
+    const name=objective?.name||pn(G,dest);
+    const eta=Math.max(...plan.reachable.map(it=>it.days));
+    const detail=`<div class="field-status"><header>${esc(name)} · ${orderStrength(units)}</header>
+      <p>${eta?'Estimated travel '+this.realDur(eta*24):'Local advance'}${plan.reachable.some(it=>it.transport)?' · Includes sea transport':''} · Fighting can delay arrival.</p>
+      ${list.length!==units.length?`<p>${list.length-units.length} armies cannot join this order.</p>`:''}</div>`;
+    const valid=()=>{
+      if(hit.army && (hit.army.loc!==dest || !S.armies.includes(hit.army))) return false;
+      if(units.some(a=>!S.armies.includes(a) || a.o!==P) || S.prov.o[dest]!==plan.owner ||
+         (objective && (this.map.siteList(dest)[site]?.kind!==objective.kind || this.map.siteList(dest)[site]?.owner!==strike && attack))) return false;
+      const check=marchPlan(G,units,dest,options);
+      return check.reachable.length===units.length && check.wars.join()===plan.wars.join();
+    };
+    this.warPrompt(plan.wars[0],()=>this.orderMoves(units,dest,add,site),{detail,valid,wars:plan.wars});
   }
-  warPrompt(t, then) {
+  warPrompt(t,then,{detail='',valid,wars=[t]}={}) {
     const G = this.G, S = G.S, P = this.P; const ally = allied(G, P, t); const nap = hasTreaty(G, P, t, 'nap');
     const joins = S.nations.map((n, j) => j).filter(j => j !== P && j !== t && S.nations[j].alive && allied(G, j, t) && !allied(G, j, P)).slice(0, 8);
     const just = justified(G, P, t);
-    const body = `<h2 class="ttl">Declare war on ${esc(nm(G, t))}?</h2><p>${ally ? `<b>${esc(nm(G, t))} is your ally.</b> Attacking ends the alliance and is seen everywhere as betrayal. ` : nap ? 'You have a non-aggression pact with them: breaking it is seen as betrayal. ' : ''}Your armies will move in as soon as war is declared.</p>
+    const names=wars.map(j=>esc(nm(G,j))).join(', ');
+    const extra=wars.length>1?`<p class="note">This route requires ${wars.length} declarations. The estimates below concern ${esc(nm(G,t))}. Cancel to seek military access instead.</p>`:'';
+    const body = `<h2 class="ttl">Declare war on ${names}?</h2>${detail}${extra}<p>${ally ? `<b>${esc(nm(G, t))} is your ally.</b> Attacking ends the alliance and is seen everywhere as betrayal. ` : nap ? 'You have a non-aggression pact with them: breaking it is seen as betrayal. ' : ''}Your armies will move in as soon as war is declared.</p>
       <div class="sec"><div class="row"><span>Their strength</span><b>${Math.round(nationStrength(G, t))} vs your ${Math.round(nationStrength(G, P))}</b></div>
       <div class="row"><span>Likely to join them</span><span>${joins.length ? joins.map(j => esc(nm(G, j))).join(', ') : 'no one we know of'}</span></div>
       <div class="row"><span>The world's view</span><span>${just ? 'justified by the recent incident' : ally || nap ? 'a betrayal' : 'unprovoked aggression'}</span></div>${S.nations[t].warheads ? `<div class="row"><span>Nuclear weapons</span><b style="color:var(--red)">${S.nations[t].warheads} warheads</b></div>` : ''}</div>
-      <div class="actions"><button class="btn-red" data-m="ok">Declare war and attack</button><button data-m="no">Cancel</button></div>`;
-    this.modal(body, k => { this.closeModal(); if (k !== 'ok') { sfx('click'); return; } if (ally) for (const ty of ['alliance', 'access', 'nap']) if (hasTreaty(G, P, t, ty)) cancelTreaty(G, P, t, ty); declareWar(G, P, t); sfx('alert'); this.map.ownersChanged?.(); then?.(); this.renderTop?.(); this.renderBadges(); });
+      <div class="actions"><button class="btn-red" data-m="ok">${wars.length>1?'Declare all '+wars.length+' wars and march':'Declare war and attack'}</button><button data-m="no">Cancel</button></div>`;
+    this.modal(body, k => { this.closeModal(); if (k !== 'ok') { sfx('click'); return; } if(valid && !valid()) return this.toast('The route changed. Choose the destination again.',true);
+      for(const country of wars) declareWar(G,P,country);
+      sfx('alert'); this.map.ownersChanged?.(); then?.(); this.renderTop?.(); this.renderBadges(); });
   }
   orderMoves(list, p, add, site) {
     if(site!=null && list.some(a=>armyDomain(a)==='land')) {
@@ -368,8 +503,16 @@ export class UI {
       const accepted=[];
       for(const a of list) {
         if(armyDomain(a)!=='land') continue;
+        const local=a.loc===p && !(add && a.path.length);
+        const ongoing=local && a.march?.to===site ? a.march : null;
         const r=add && a.path.length ? extendMove(this.G,a,p) : moveArmy(this.G,a,p,{noSea:true,seaFallback:true});
-        if(r.ok) { a.priority={p,i:site}; accepted.push(a); }
+        if(r.ok) {
+          a.priority={p,i:site};
+          if(local && (a.site??0)!==site) {
+            a.march=ongoing || {to:site,progress:0,step:marchStep(this.G,p,a,this.map.siteList(p),site)};
+          }
+          accepted.push(a);
+        }
       }
       const sent=accepted.length;
       sfx(sent?'order':'error');
@@ -412,7 +555,7 @@ export class UI {
     el.classList.remove('hidden'); const r = this.map.cv.getBoundingClientRect(); const w = el.offsetWidth, h = el.offsetHeight;
     el.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + x - w / 2)) + 'px'; el.style.top = Math.max(r.top + 6, Math.min(innerHeight - h - 6, r.top + y - h - 18)) + 'px';
     el.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; const k = b.dataset.c; this.closeCtx();
-      if (k === 'atk') this.warPrompt(o, () => this.orderMoves(sel, p, false)); else if (k === 'move') this.command(sel, { prov: p }, false); else if (k === 'wp') this.command(sel, { prov: p }, true);
+      if (k === 'atk') this.forceAttack(sel,{prov:p}); else if (k === 'move') this.command(sel, { prov: p }, false); else if (k === 'wp') this.command(sel, { prov: p }, true);
       else if (k === 'sel') mineHere.length > 1 ? this.openGroup(mineHere) : this.openArmy(mineHere[0]);
       else if (k === 'rep') this.battleReport(S.battles[p].id); else if (k === 'prov') this.openProvince(p); else if (k === 'dip') this.openDiplo(o); };
   }
@@ -498,7 +641,7 @@ export class UI {
       <button class="district-focus" data-act="locate" data-p="${p}">View buildings on map ↗</button>
       <div>Owner · ${esc(nm(G,owner))}</div><div>Control · ${esc(nm(G,control))}</div>
       ${f ? `<progress aria-label="Occupation" max="1" value="${S.prov.occ[p]}"></progress><div>${esc(nm(G,S.prov.occBy[p]))} holds ${f.held} sites · ${f.share}% + ${Math.floor(f.presence||0)}% presence · Need ${f.required}+ sites and ${rules.threshold}%</div><div>Consolidation · ${Math.floor(f.timer*10)/10}/${rules.secureHours} h · Output ${Math.round(f.output*100)}%</div>` : ''}
-      ${list.map((s,i)=>`<div class="control-site"><img width="46" height="42" alt="" src="${buildingImgSrc(s.art, s.art==='hospital'?1:s.tier||1,G.W.provinces[p])}">${pick(i,esc(s.name))}<b>${s.weight}%</b>${report(s)}</div>`).join('')}
+      ${list.map((s,i)=>`<div class="control-site"><button class="site-icon" data-act="manage-site" aria-label="Manage ${esc(s.name)}" data-p="${p}" data-i="${i}"><img width="46" height="42" alt="" src="${buildingImgSrc(s.art, s.art==='hospital'?1:s.tier||1,G.W.provinces[p])}"></button>${pick(i,esc(s.name))}<b>${s.weight}%</b>${report(s)}</div>`).join('')}
     </section>`;
   }
   provHTML(p) {
@@ -813,10 +956,12 @@ export class UI {
       case 'mission': this.setMove(true, b.dataset.k); return;
       case 'msl': r = launchMissiles(G, this.P, b.dataset.k, v.p, +b.dataset.n, b.dataset.mode); if (r.ok) { sfx('order'); this.toast(r.msg); } break;
       case 'mend': clearMission(v.a); break;
+      case 'national-build': return this.developmentPlan();
+      case 'manage-site': return this.siteOrders(+b.dataset.p,+b.dataset.i);
       case 'locate': {
         const p=+b.dataset.p, i=b.dataset.i==null?undefined:+b.dataset.i;
         this.close(); this.map.sel=p; this.map.focusDistrict(p,i);
-        this.toast('Tap a building for army orders'); return;
+        this.toast('Tap a building for upgrades or orders'); return;
       }
       case 'recover': {
         const a=v.a;
@@ -857,6 +1002,7 @@ export class UI {
       case 'gmerge': { const list = this.groupList(); const keep = []; for (const a of list) { if (!G.S.armies.includes(a)) continue; for (const o of list) if (G.S.armies.includes(o) && canMerge(a, o, G)) mergeInto(G, a, o); keep.push(a); } this.openGroup(keep.filter(a => G.S.armies.includes(a))); return; }
     }
     if (r && !r.ok) { sfx('error'); this.toast(r.msg, true); } else if (r && (act === 'build' || act === 'recruit' || act === 'rush')) sfx('build');
+    if(r?.ok && ['rush','rushI','cancelI','build'].includes(act)) { this.map._siteTime=-1; this.map.invalidate(); }
     this.renderSide(); this.renderTop();
   }
 
@@ -948,6 +1094,12 @@ export class UI {
     const S = this.G.S; if (!S.brief || S.brief.day !== Math.floor(S.t / 24)) dailyBrief(this.G, govCtx(this.G)); // first morning, or a new day
     const br = S.brief; if (br) br.read = true;
     let h = `<div class="kick">Daily brief</div><h2 class="ttl">${br ? esc(fmtDate(br.t).replace(/ \d\d:\d\d$/, '')) : 'No brief yet'}</h2><p class="note">Prepared each morning by your agencies and ministries. Intelligence can be wrong: weigh the confidence and the source.</p>`;
+    const review=integrity(this.G);
+    if(review) {
+      const waiting=review.actors.filter(a=>a.status==='documented').length;
+      const open=review.actors.filter(a=>a.status==='investigating').length;
+      h+=`<div class="sec"><h3>Legislative report · Fictional scenario</h3><div class="row">${open} inquiries · ${waiting} documented cases <button class="mini" data-act="lawmaking">Review</button></div><p class="note">${esc(review.history[0])}</p></div>`;
+    }
     if (!br || !br.items.length) return h + '<p class="note">Nothing that needs your attention today.</p>';
     const CAT = { intel: 'Intelligence', home: 'Home front', econ: 'Economy', world: 'World' };
     for (const [c, label] of Object.entries(CAT)) {
@@ -963,6 +1115,7 @@ export class UI {
     const G = this.G, S = G.S, P = this.P; const x = socOf(G, P); if (!x) return '<p class="note">No data.</p>'; const reg = S.nations[P].gov?.regime;
     const cat = this._lcat || 'social';
     let h = `<div class="kick">Laws and society</div><h2 class="ttl">The law book</h2><p class="note">${reg === 'democracy' ? 'Parliament votes on every change (about three weeks) and may refuse; the courts can strike down laws that curb rights' + (x.packed ? ' (they are packed: rarely now)' : '') + '.' : reg === 'hybrid' ? 'Parliament votes within a week and rarely refuses.' : 'You rule by decree: changes take effect at once.'} A law far from what your society believes costs you with the blocs that disagree; abroad, like-minded countries warm to you and opposed ones cool.</p>`;
+    h += legislationHTML(this);
     h += `<div class="rtabs" style="grid-template-columns:repeat(4,1fr)">${Object.entries(LAW_CATS).map(([k, l]) => `<button class="rtab${k === cat ? ' on' : ''}" data-act="lcat" data-k="${k}"><b>${esc(l)}</b></button>`).join('')}</div>`;
     for (const [k, L] of Object.entries(LAWS).filter(([, L]) => L.cat === cat)) {
       const cur = x.laws[k]; const pend = x.pending.find(p => p.k === k); const fit = lawFit(G, P, k);
@@ -1286,6 +1439,7 @@ export class UI {
     const bar = (v, col) => `<div class="hp"><i style="width:${Math.round(v)}%;background:${col || (v >= 55 ? 'var(--green)' : v >= 40 ? 'var(--amber)' : 'var(--red)')}"></i></div>`;
     let h = `<div class="kick">Government</div><h2 class="ttl">${esc(R.name)}</h2><p class="note">${esc(R.desc)}</p>`;
     h += `<div class="sec"><div class="row"><span>Public approval</span><b>${g.approval}%</b></div>${bar(g.approval)}<div class="row"><span title="How far the blocs that matter accept your right to rule">Legitimacy</span><b>${g.legit}</b></div>${bar(g.legit)}${cr > 0.005 ? `<div class="row"><span>Coup risk this week</span><b style="color:${cr > 0.03 ? 'var(--red)' : 'var(--amber)'}">${(cr * 100).toFixed(1)}%</b></div>` : ''}</div>`;
+    h+=`<div class="sec"><h3>Constitution &amp; oversight</h3><div class="row"><span>Public ${Math.round(g.approval)}% · Military ${Math.round(g.blocs.military)}%</span><button class="mini" data-act="lawmaking">Laws and society</button></div><p class="note">${integrity(G)?'Draft amendments and investigate documented influence in the fictional scenario.':'Open the law book to enable the optional influence scenario and write bills.'}</p></div>`;
     h += `<div class="sec"><h3>Power blocs</h3><p class="note">Approval of the government. Influence (the weight in legitimacy) depends on the regime.</p>`;
     for (const k of Object.keys(BLOCS).sort((a, b) => W8[b] - W8[a])) {
       const v = g.blocs[k]; const busy = g.placated?.[k] > S.t;
@@ -1310,7 +1464,7 @@ export class UI {
     h += `<label class="chk"><input type="checkbox" data-act="gorder" data-k="defend" ${g.orders.defend ? 'checked' : ''}> Defence moves idle armies toward threatened borders each week</label><br>`;
     h += `<label class="chk"><input type="checkbox" data-act="gorder" data-k="solvent" ${g.orders.solvent ? 'checked' : ''}> Finance cuts research and development before the treasury runs dry</label></div>`;
     const op = reformProblem(G, P, 'open'), cl = reformProblem(G, P, 'close');
-    h += `<div class="sec"><h3>Change the system</h3><p class="note">A crisis either way: stability −15 and the blocs reshuffle. Opening up pleases the young, the media and business and angers the security services. Closing down does the reverse.</p><div class="actions"><button data-act="greform" data-d="open" ${op ? `disabled title="${esc(op)}"` : ''}>Open up</button><button data-act="greform" data-d="close" ${cl ? `disabled title="${esc(cl)}"` : ''}>Tighten control</button></div></div>`;
+    if(!integrity(G)) h += `<div class="sec"><h3>Change the system</h3><p class="note">A crisis either way: stability −15 and the blocs reshuffle. Opening up pleases the young, the media and business and angers the security services. Closing down does the reverse.</p><div class="actions"><button data-act="greform" data-d="open" ${op ? `disabled title="${esc(op)}"` : ''}>Open up</button><button data-act="greform" data-d="close" ${cl ? `disabled title="${esc(cl)}"` : ''}>Tighten control</button></div></div>`;
     return h;
   }
   // research by category, laid out the way Call of War does it: a row of category tabs, and inside each a grid
@@ -1663,6 +1817,8 @@ export class UI {
       case 'lpack': r = packCourts(G, P); if (r.ok) { sfx('alert'); this.toast(r.msg); } break;
       case 'lmove': r = answerMove(G, P, +b.dataset.id, b.dataset.how); if (r.ok) { sfx('order'); this.toast(r.msg); } break;
       case 'lrel': r = setReligion(G, P, b.dataset.k, b.dataset.v); if (r.ok && r.msg) this.toast(r.msg); break;
+      case 'legislation': return legislationClick(this,b);
+      case 'lawmaking': this.openTab('laws'); $('#drawer').scrollTop=0; return;
       case 'lcat': this._lcat = b.dataset.k; break;
       case 'dset': { const m = mediaOf(G, P); const k = b.dataset.k; const v = b.dataset.v != null ? b.dataset.v : m[k] + +b.dataset.d; r = setMedia(G, P, k, k === 'theme' || k === 'lic' || k === 'plat' ? v : +v); if (r.ok && r.msg) this.toast(r.msg); break; }
       case 'dcamp': { const tgt = b.dataset.k === 'war' ? (mediaOf(G, P).enemy ?? +($('#drawer select[data-in=denemy]')?.value ?? -1)) : null; r = campaign(G, P, b.dataset.k, tgt); if (r.ok) { sfx('order'); this.toast(r.msg); } break; }
@@ -1828,15 +1984,15 @@ export class UI {
   costChips(c) { return Object.entries(c).filter(([, v]) => v > 0).map(([r, v]) => `<span class="cc" title="${esc(RES_LABEL[r] || r)}">${RES_ICON[RES_NAME[r]] ? `<i class="ri" style='background-image:${RES_ICON[RES_NAME[r]]}'></i>` : ''}${r === 'money' ? '$' + fmtB(v) : fmtN(v)}</span>`).join(''); }
   constructionHTML(p, mine) {
     const { S } = this.G; const busy = S.prov.q[p].find(x => x.k === 'b');
-    let h = `<div class="sec"><h3>Construction</h3>${busy ? '<p class="note">One building at a time here; more wait their turn.</p>' : ''}<div class="bgrid">`;
+    let h = `<div class="sec"><h3>Construction</h3>${mine?'<button class="district-focus" data-act="national-build">Upgrade across provinces</button>':''}${busy ? '<p class="note">One building at a time here; more wait their turn.</p>' : ''}<div class="bgrid">`;
     for (const k of BLD_ORDER) {
       const lvl = getB(S, p, k); const B = BUILDINGS[k]; if (!mine && !lvl) continue;
       const err = mine ? canBuild(this.G, this.P, p, k) : 'x'; const c = bCost(this.G, this.P, p, k); const queued = S.prov.q[p].filter(x => x.k === 'b' && x.id === k).length;
       if (mine && err && err !== 'Max level' && !lvl && /^Needs/.test(err)) continue; // not available here yet (coastline, research)
-      const status=!operates(S,p,({industry:'economy',infra:'transport',fort:'fort',port:'port'})[k])?'Occupied':queued?'Upgrading':'Operational';
+      const status=!operates(S,p,({industry:'economy',infra:'transport'})[k] || k)?'Occupied':queued?'Upgrading':'Operational';
       const max = lvl >= 3; const next = Math.min(3, lvl + 1 + queued);
       h += `<div class="bcard${max ? ' max' : ''}"><div class="bart">${buildingArt(k, Math.max(1, lvl),this.G.W.provinces[p])}<span class="lv">${lvl}</span>${lvl ? '' : '<span class="new">new</span>'}</div><div class="bcb"><div class="bct"><b>${esc(B.name)}</b><span class="pips">${[1, 2, 3].map(i => `<i class="${lvl >= i ? 'on' : i <= lvl + queued ? 'q' : ''}"></i>`).join('')}</span></div><small>${esc(B.desc)}</small>${lvl ? '<small>'+status+' · Level '+lvl+'</small>' : ''}`;
-      if (mine) h += max ? `<small class="note">Fully built</small>` : `<div class="bcc">${this.costChips(c)}<span class="cc">⏱ ${this.realDur(B.days * 24)}</span></div><button class="${err ? '' : 'btn-green'}" data-act="build" data-k="${k}" ${err ? `disabled title="${esc(err)}"` : ''}>${err && err !== 'Max level' ? esc(err) : `Build level ${next}`}</button>`;
+      if (mine) h += max || lvl+queued>=3 ? `<small class="note">${max?'Fully built':'Final level queued'}</small>` : `<div class="bcc">${this.costChips(c)}<span class="cc">⏱ ${this.realDur(B.days * 24)}</span></div><button class="${err ? '' : 'btn-green'}" data-act="build" data-k="${k}" ${err ? `disabled title="${esc(err)}"` : ''}>${err && err !== 'Max level' ? esc(err) : `Build level ${next}`}</button>`;
       h += `</div></div>`;
     }
     return h + `</div></div>`;

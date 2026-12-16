@@ -36,7 +36,7 @@ export function placeSites(list,candidates,inside,shore,centre) {
       if(s.kind==='port' && cities.length) {
         // Favor shoreline near a large coastal settlement, with room for docks.
         score=-Math.min(...cities.map(c=>dist(c,pt)))/scale-2*Math.max(0,.12-gap);
-      } else if(s.art==='industry' && cities.length) {
+      } else if(['industry','steelmill','munitions'].includes(s.art) && cities.length) {
         score-=Math.min(...cities.map(c=>dist(c,pt)))/scale+.24*hub;
       } else if(rural) score+=Math.min(city,.75)+gap*.55;
       else if(s.kind==='transport') score-=city*.9+dist(pt,centre)/scale*.55;

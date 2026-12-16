@@ -1,5 +1,6 @@
 // Operating rights follow the flag at a site. A capture attempt suspends
 // service, even if nobody is currently exchanging fire there.
+import {BUILDINGS} from './data.js';
 import {getB} from './state.js';
 
 export const serviceRules={care:4,admission:4,power:2,release:.9,exportShare:.5};
@@ -27,12 +28,16 @@ export function exportLink(front,site) {
     (s.kind==='transport' || s.kind==='port')) || null;
 }
 
+const exportsViaLink=art=>['industry','mine','lab','steelmill','munitions'].includes(art);
+export const garrisonDefense=s=>.10+.05*((s.tier||1)-1);
 export function occupiedProduction(front) {
   const result=[];
   for(const site of front.sites) {
-    if(!['industry','mine','lab'].includes(site.art) || !exportLink(front,site)) continue;
+    if(!exportsViaLink(site.art) || !exportLink(front,site)) continue;
     const share=serviceRules.exportShare*(site.tier||1);
-    result.push({o:site.owner,labs:site.art==='lab'?share:0,steel:site.art==='lab'?0:share*.5});
+    const steel=site.art==='lab' || site.art==='munitions' ? 0 : share*(site.art==='steelmill'?BUILDINGS.steelmill.steel:.5);
+    result.push({o:site.owner,labs:site.art==='lab'?share:0,steel,
+      capacity:site.art==='munitions'?share*BUILDINGS.munitions.capacity:0});
   }
   return result;
 }
@@ -40,13 +45,15 @@ export function occupiedProduction(front) {
 export function benefit(s) {
   const level=s.tier||1;
   if(s.settlement || s.kind==='city' || s.kind==='town') return 'Local control · '+Math.round(s.loss*100)+'% output at stake';
-  if(s.kind==='military') return 'Garrison · 10% less damage for the holder here';
+  if(s.kind==='military') return 'Garrison · '+Math.round(100*garrisonDefense(s))+'% less damage for the holder here';
   switch(s.art) {
     case 'hospital': return 'Care · +'+level*serviceRules.care+'% HP/day across the province';
     case 'road': case 'infra': return 'Supply route · connects occupied facilities';
     case 'port': return 'Sea supply · connects occupied facilities';
     case 'industry': return 'Production · up to '+level*.25+' base steel/day when connected';
-    case 'mine': return 'Extraction · +0.25 base steel/day when connected';
+    case 'mine': return 'Extraction · +'+level*.25+' base steel/day when connected';
+    case 'steelmill': return 'Steel · +'+level*BUILDINGS.steelmill.steel+' base steel/day for the owner';
+    case 'munitions': return 'Munitions · +'+level*BUILDINGS.munitions.capacity+' domestic capacity/day for the owner';
     case 'lab': return 'Research · '+level*serviceRules.exportShare+' lab capacity when connected';
     case 'renew': return 'Power · +2% HP/day for hospital patients';
     case 'fort': return 'Defense · denies the owner its fort bonus';
@@ -64,9 +71,9 @@ export function operation(G,p,s) {
     const h=hospital(G,p,s.owner);
     return h?.care ? 'Open · +'+h.care+'% HP/day for the holder and allies. Patients here receive another '+h.admission+'%'+(h.powered?' with local power.':'. Hold local power for another 2%.')+' Requires 50% supply and no battle at the unit’s location.' : 'Care unavailable.';
   }
-  if(['industry','mine','lab'].includes(s.art)) {
+  if(exportsViaLink(s.art)) {
     const link=f && exportLink(f,s);
-    if(link) return 'Shipping via '+link.name+'.';
+    if(link) return 'Shipping via '+link.name+'. '+Math.round(100*serviceRules.exportShare)+'% of base output available to the holder.';
     if(f && s.owner!==f.owner) return 'Disconnected · hold the junction or harbor to resume production.';
     return 'Local production active. Capturing this site cuts the owner’s output. Hold a junction or harbor too for partial production.';
   }
