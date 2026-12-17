@@ -11,6 +11,7 @@ import { badge, orderStrength } from './forces.js';
 import { UNITS } from './data.js';
 import { fmtDate } from './state.js';
 import { sfx } from './sound.js';
+import { MISSIONS, setMission, canPatrol, expendables, droneTargets, launchDrones, airRange, isAir, kmScale } from './airwar.js';
 
 const TAU = Math.PI * 2;
 const clamp = (x, l, r) => Math.max(l, Math.min(r, x));
@@ -165,7 +166,8 @@ export class WallMap {
         case 'in': return this.zoom(1.5);
         case 'out': return this.zoom(1 / 1.5);
         case 'home': { const c = this.G.W.provinces[S.nations[S.player].cap]; this.cx = c.x; this.cy = c.y; this.clampCam(); return; }
-        case 'move': case 'attack': if (this.selected().length) { this.mode = this.mode === b.dataset.wall ? null : b.dataset.wall; sfx('click'); } this.panel(); return;
+        case 'move': case 'attack': case 'patrol': case 'drones': if (this.selected().length) { this.mode = this.mode === b.dataset.wall ? null : b.dataset.wall; this.plan = null; sfx('click'); } this.panel(); return;
+        case 'endmis': for (const a of this.selected()) a.mis = null; sfx('click'); return this.panel();
         case 'hold': return this.hold();
         case 'clear': this.sel.clear(); this.mode = null; this.plan = null; return this.panel();
         case 'mine': return this.selectAllHere(+b.dataset.p);
@@ -177,7 +179,7 @@ export class WallMap {
   onHover(sx, sy) {
     const sel = this.selected();
     const drop = () => { if (this.plan) { this.plan = null; this.panel(); } };
-    if (!sel.length) return drop();
+    if (!sel.length || this.mode === 'patrol' || this.mode === 'drones') return drop();
     const hit = this.pick(sx, sy), dest = hit.prov;
     if (dest == null || dest < 0 || (hit.army && hit.army.o === this.G.S.player)) return drop();
     if (this.plan?.dest === dest && this.plan.t === this.G.S.t && this.plan.mode === this.mode) return;
@@ -193,6 +195,8 @@ export class WallMap {
       else this.sel = new Set([hit.army]);
       sfx('click'); this.plan = null; this.focusProv = null; return this.panel();
     }
+    if (sel.length && this.mode === 'patrol') return this.patrol(hit.prov);
+    if (sel.length && this.mode === 'drones') return this.drones(hit.army);
     if (sel.length && (this.mode || (hit.army && hit.army.o !== P && side(this.G, hit.army.o) === 'war'))) return this.order(hit, e.shiftKey, this.mode === 'attack');
     if (sel.length && hit.prov >= 0) return this.order(hit, e.shiftKey, false);
     this.focusProv = hit.prov >= 0 ? hit.prov : null; this.panel();
@@ -205,6 +209,31 @@ export class WallMap {
     this.ui.command(list, target, add, attack);
     // An order that went through clears the pending mode; the war prompt keeps it until answered.
     if (list.some(a => a.path.join() !== before.get(a))) { this.mode = null; this.plan = null; }
+    this.panel();
+  }
+  // [Claude] Patrol: every selected wing able to intercept covers the chosen province.
+  patrol(p) {
+    const wings = this.selected().filter(canPatrol);
+    if (p == null || p < 0 || !wings.length) return;
+    const results = wings.map(a => setMission(this.G, a, 'patrol', p));
+    const ok = results.filter(r => r.ok).length;
+    sfx(ok ? 'order' : 'error');
+    this.ui.toast(ok ? `${ok} wing${ok > 1 ? 's' : ''} patrolling ${this.G.W.provinces[p].n}` : results[0].msg, !ok);
+    if (ok) this.mode = null;
+    this.panel();
+  }
+  // Drone strike: the expendable drones of the selected forces go after one enemy force.
+  drones(target) {
+    if (!target || target.o === this.G.S.player) return;
+    let sent = 0, why = '';
+    for (const a of this.selected()) {
+      if (!expendables(a).length) continue;
+      const r = launchDrones(this.G, a, target);
+      if (r.ok) sent++; else why = r.msg;
+    }
+    sfx(sent ? 'order' : 'error');
+    this.ui.toast(sent ? `Drones launched at ${this.G.W.codes[target.o]} forces in ${this.G.W.provinces[target.loc].n}` : why || 'No drones can reach that force', !sent);
+    if (sent) this.mode = null;
     this.panel();
   }
   hold() {
@@ -228,6 +257,8 @@ export class WallMap {
     const hint = this.el.querySelector('[data-wall=hint]');
     hint.textContent = this.mode === 'move' ? 'Move · choose a destination. Shift adds a waypoint. Esc cancels.' :
       this.mode === 'attack' ? 'Attack · choose a hostile province or force. Esc cancels.' :
+      this.mode === 'patrol' ? 'Patrol · choose one of your or an allied province within range. Esc cancels.' :
+      this.mode === 'drones' ? 'Drone strike · choose a highlighted enemy force. Esc cancels.' :
       sel.length ? 'Click a province to move there, an enemy force to attack it, or right-click to move.' :
       'Select one of your forces (green). Drag to pan, scroll or pinch to zoom.';
     let h = '';
@@ -235,13 +266,15 @@ export class WallMap {
       h += `<h3>${sel.length > 1 ? sel.length + ' forces selected' : 'Force #' + sel[0].id}</h3><p class="wm-big">${esc(orderStrength(sel) || 'No troops')}</p>`;
       for (const a of sel.slice(0, 6)) {
         const to = a.path.length ? W.provinces[a.path.at(-1)].n : null;
-        h += `<div class="wm-row"><b>${esc(W.provinces[a.loc].n)}</b><span>${esc(ui.mix(a))}</span><small>${to ? '→ ' + esc(to) : a.mis ? 'On patrol' : 'Holding'}</small></div>`;
+        h += `<div class="wm-row"><b>${esc(W.provinces[a.loc].n)}</b><span>${esc(ui.mix(a))}</span><small>${to ? '→ ' + esc(to) : a.mis ? esc(MISSIONS[a.mis.k].verb) + ' ' + esc(W.provinces[a.mis.p].n) : 'Holding'}</small></div>`;
       }
       if (this.plan?.items) {
         const ok = this.plan.items.filter(it => it.path), days = ok.length ? Math.max(...ok.map(it => it.days || 0)) : null;
         h += `<div class="wm-plan ${this.plan.wars?.length ? 'warn' : ''}">${esc(W.provinces[this.plan.dest].n)} · ${ok.length ? (days ? 'ETA ' + ui.realDur(days * 24) : 'Local') : 'No route'}${this.plan.wars?.length ? ' · Requires war with ' + esc(this.plan.wars.map(j => nm(G, j)).join(', ')) : ''}</div>`;
       }
-      h += `<div class="wm-btns"><button data-wall="move" class="${this.mode === 'move' ? 'on' : ''}">Move</button><button data-wall="attack" class="${this.mode === 'attack' ? 'on' : ''} red">Attack</button><button data-wall="hold">Hold</button><button data-wall="clear">Deselect</button></div>`;
+      const patrol = sel.some(canPatrol), spend = sel.reduce((t, a) => t + expendables(a).length, 0), flying = sel.some(a => a.mis);
+      if (spend) h += `<p class="wm-muted">${spend} expendable drone${spend > 1 ? 's' : ''} ready · ${sel.flatMap(a => droneTargets(G, a, x => seen(G, P, x))).length} targets in range</p>`;
+      h += `<div class="wm-btns"><button data-wall="move" class="${this.mode === 'move' ? 'on' : ''}">Move</button><button data-wall="attack" class="${this.mode === 'attack' ? 'on' : ''} red">Attack</button>${patrol ? `<button data-wall="patrol" class="${this.mode === 'patrol' ? 'on' : ''}">Patrol</button>` : ''}${spend ? `<button data-wall="drones" class="${this.mode === 'drones' ? 'on' : ''} red">Drone strike</button>` : ''}${flying ? '<button data-wall="endmis">End mission</button>' : ''}<button data-wall="hold">Hold</button><button data-wall="clear">Deselect</button></div>`;
     } else if (this.focusProv != null) {
       const p = this.focusProv, o = p < W.P ? S.prov.o[p] : null;
       const here = S.armies.filter(a => a.loc === p && a.u.length && seen(G, P, a));
@@ -372,6 +405,7 @@ export class WallMap {
       rects.push({ a, x, y, r: r + 4 });
     }
     this.rects = rects.reverse();
+    this.drawAir(c, now, rects);
     if (sel.length && this.plan) this.drawPlan(c, now);
     const clock = this.el.querySelector('[data-wall=clock]'); const ts = fmtDate(S.t);
     if (clock.textContent !== ts) { clock.textContent = ts; this.panel(); }
@@ -379,6 +413,33 @@ export class WallMap {
     const hostile = S.armies.filter(a => a.u.length && a.o !== P && side(G, a.o) === 'war' && seen(G, P, a)).length;
     const txt = `${S.wars.filter(w => w.includes(P)).length} wars · ${hostile} hostile contacts`;
     if (count.textContent !== txt) count.textContent = txt;
+  }
+  // The player's own air missions, the range of selected wings and drone targets.
+  drawAir(c, now, rects) {
+    const { G } = this, { W, S } = G, P = S.player, sel = this.selected();
+    for (const a of S.armies) {
+      if (a.o !== P || !a.mis) continue;
+      const b = W.provinces[a.loc], t = W.provinces[a.mis.p];
+      const [bx, by] = this.toScreen(b.x, b.y), [tx, ty] = this.toScreen(t.x, t.y);
+      const col = a.mis.k === 'patrol' ? NEON.ally : a.mis.target != null ? NEON.war : '#ffb54a';
+      c.save(); c.strokeStyle = col; c.globalAlpha = this.sel.has(a) ? 1 : 0.65; c.lineWidth = 1.3;
+      c.setLineDash([2, 4]); c.lineDashOffset = -(now / 40) % 6; c.beginPath(); c.moveTo(bx, by); c.lineTo(tx, ty); c.stroke(); c.setLineDash([]);
+      if (a.mis.k === 'patrol') { const r = 16, ang = now / 700; c.beginPath(); c.arc(tx, ty, r, 0, TAU); c.stroke(); c.fillStyle = col; c.beginPath(); c.arc(tx + Math.cos(ang) * r, ty + Math.sin(ang) * r, 3, 0, TAU); c.fill(); }
+      else { c.beginPath(); c.arc(tx, ty, 8, 0, TAU); c.moveTo(tx - 12, ty); c.lineTo(tx + 12, ty); c.moveTo(tx, ty - 12); c.lineTo(tx, ty + 12); c.stroke(); }
+      c.restore();
+    }
+    for (const a of sel) {
+      if (a.path.length) continue;
+      const air = isAir(a), spend = expendables(a);
+      if (!air && !spend.length) continue;
+      const km = air ? airRange(a) : Math.min(...spend.map(u => ({ swarm: 800, loiter: 700 })[u.t]));
+      const b = W.provinces[a.loc], [x, y] = this.toScreen(b.x, b.y), r = km * kmScale(W, a.loc) * this.k;
+      c.save(); c.strokeStyle = '#ffd24a'; c.globalAlpha = 0.6; c.setLineDash([6, 5]); c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); c.restore();
+    }
+    if (this.mode === 'drones') {
+      const ok = new Set(sel.flatMap(a => droneTargets(G, a, x => seen(G, P, x)).map(t => t.army)));
+      for (const r of rects) if (ok.has(r.a)) { c.save(); c.strokeStyle = NEON.war; c.lineWidth = 2; c.globalAlpha = 0.6 + 0.4 * Math.sin(now / 180); c.beginPath(); c.arc(r.x, r.y, r.r + 7, 0, TAU); c.stroke(); c.restore(); }
+    }
   }
   // A committed route: dashes run from the force toward each waypoint until it arrives.
   drawRoute(c, a, x, y, now, selected) {

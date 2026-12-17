@@ -1185,7 +1185,7 @@ export class MapView {
     }
     for (const a of S.armies) {
       if (!a.mis) continue; const mine = a.o === S.player; const vsMe = !mine && S.prov.o[a.mis.p] === S.player;
-      if (!mine && !vsMe && !this.isSel(a)) continue;
+      if (!mine && !vsMe) continue; // [Claude] selecting a foreign wing no longer reveals its orders
       const b = W.provinces[a.loc], t = W.provinces[a.mis.p]; const col = mine ? (a.mis.k === 'patrol' ? '120,200,255' : a.mis.k === 'superiority' ? '160,230,160' : '255,170,60') : '255,90,80';
       ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(t.x, t.y); ctx.strokeStyle = `rgba(${col},${this.isSel(a) ? 0.95 : 0.55})`; ctx.lineWidth = 1.4 / k; ctx.setLineDash([2 / k, 4 / k]); ctx.lineDashOffset = -now / 40 / k; ctx.stroke(); ctx.setLineDash([]);
       const rr = (a.mis.k === 'patrol' ? 9 : 5) / k; ctx.beginPath(); ctx.arc(t.x, t.y, rr, 0, TAU); ctx.strokeStyle = `rgba(${col},0.9)`; ctx.lineWidth = 1.6 / k; ctx.stroke();
