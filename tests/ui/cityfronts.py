@@ -55,12 +55,57 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         page.tap('#atlasNav [data-room]')
         assert js('(()=>{const {map}=__im;return original===JSON.stringify([map.cam,map.gv,map.globeMain,localStorage.getItem("im-mapview")])})()')
     page.locator('[data-office=world]').last.tap()
+    js('__im.map.setFlat(true);__im.map.focus(tex,10)')
+    page.wait_for_timeout(1100)
+    assert js('''()=>{
+      const m=__im.map;
+      m.targetSites=true;
+      const pins=m.objectives.filter(o=>o.p===tex);
+      const center=m.anchors[tex];
+      const ground=m.toScreen(center.x-4,center.y+2);
+      const picks=[...pins.map(o=>[o.x,o.y]),ground].map(([x,y])=>m.pick(x,y));
+      m.targetSites=false;
+      return pins.some(o=>o.half) && pins.some(o=>!o.half) &&
+        picks.every(hit=>hit.prov===tex && hit.site==null);
+    }''')
     for w,h in [(1400,850),(390,844)]:
         page.set_viewport_size(dict(width=w,height=h))
         js('__im.map.focus(tex,11)')
         page.wait_for_timeout(900)
         page.screenshot(path=out/f'quiet-{w}.png')
         assert js('!__im.map.siteHits.length && !__im.ui.localCity')
+    js("""async()=>{
+      const {G,ui}=__im,{W,S}=G;
+      const {declareWar,armyDomain,transfer}=await import('./js/sim.js');
+      const {newArmy}=await import('./js/state.js');
+      const {tickFronts}=await import('./js/territory.js');
+      S.paused=true;
+      declareWar(G,W.cidx.CAN,S.player,'test');
+      newArmy(S,W.cidx.CAN,tex,['infantry']);
+      tickFronts(G,armyDomain,transfer);
+      ui.refresh();
+    }""")
+    page.wait_for_selector('.front-alert button')
+    assert not js('__im.ui.localCity')
+    page.check('.front-alert input')
+    page.click('.front-alert button')
+    assert '70 points' in page.text_content('.lc-strip strong')
+    assert page.is_checked('.lc-follow input')
+    page.screenshot(path=out/'texas-front-mobile.png')
+    page.click('[data-cmd=back]')
+    js("""async()=>{
+      const {G,ui}=__im,{W,S}=G;
+      const {armyDomain,transfer}=await import('./js/sim.js');
+      const {newArmy}=await import('./js/state.js');
+      const {tickFronts}=await import('./js/territory.js');
+      window.second=W.provinces.find(q=>q.n==='Pennsylvania').id;
+      newArmy(S,W.cidx.CAN,second,['infantry']);
+      newArmy(S,W.cidx.CAN,tex,['infantry']);
+      tickFronts(G,armyDomain,transfer);
+      ui.close(); ui.openTab(null); ui.refresh();
+    }""")
+    assert js('__im.ui.localCity?.p===second')
+    assert not page.locator('.front-alert').count()
     assert not errors,errors
     print('Wall projection, stack picker, camera restore and strategic zoom OK')
     browser.close()

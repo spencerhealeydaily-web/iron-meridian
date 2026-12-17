@@ -6,7 +6,7 @@ import { marchPlan } from './march.js';
 import { projectFor, held, quote, submitPlan } from './development.js';
 import { hospital, benefit, operation, serviceRules } from './services.js';
 import { armyStrength, recovery } from "./sim.js";
-import { rules, operates, marchStep } from './territory.js';
+import { rules, operates, marchStep, captureSummary, holdHours } from './territory.js';
 import { moraleOf } from './empire.js';
 // DOM UI: top bar, dossier panels, drawer tabs, modals.
 import { PACE, UNITS, UNIT_ORDER, BUILDINGS, BLD_ORDER, TECHS, BRANCHES, TECH_BY_ID, RES_LABEL } from './data.js';
@@ -178,6 +178,8 @@ const _depth = {}; function techDepth(id) { if (_depth[id] != null) return _dept
 
 export class UI {
   constructor(G, map, hooks) {
+    this.announcedFronts=new WeakSet(Object.values(G.S.fronts||{}));
+    this.followBattles=false;
     this.G = G; this.map = map; this.hooks = hooks; this.tab = null; this.view = null; this.dip = null; this.moveMode = false; this.logFilter = 'all'; this.deltas = null; this.busy = false;
     // home affairs on the left, the world on the right; each panel opens beside its buttons
     const btn = ([k, l]) => `<button data-tab="${k}" title="${l}" aria-label="${l}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span class="badge hidden"></span></button>`;
@@ -223,7 +225,7 @@ export class UI {
     document.addEventListener('keydown', e => { if(this.residence?.active || this.localCity) return; if (e.target.closest('input,textarea,select')) return; if (!this.front?.on && !e.ctrlKey && !e.metaKey) { const st = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (st) { e.preventDefault(); if (this.map.globeMain) this.map.turnGlobe(st[0] * 10, st[1] * 8); else { const c = this.map.cam; c.x -= st[0] * this.map.vw * 0.12; c.y += st[1] * this.map.vh * 0.12; this.map.clampCam(); this.map.camMoved(); } return; } } if (e.key === 'Escape') { if(this.moveMode) { this.setMove(false); return; } this.setBoxMode(false); this.close(); } if (e.key === 'm' || e.key === 'M') { sound.setOn(!sound.on); this.toast(sound.on ? 'Sound on' : 'Sound muted'); } });
     document.addEventListener('click', e => { if (e.target.closest('button:not([disabled])')) sfx('click'); }, true);
   }
-  setG(G) { this.residence?.resetRadar(); this.localCity?.close(); this.G = G; this.dip = null; this.view = null; this.close(); if (this.front) { this.front.layers = {}; this.front.masks = {}; this.front.views = {}; this.front.sel = null; if (this.front.on) this.front.toggle(false); } }
+  setG(G) { this.announcedFronts=new WeakSet(Object.values(G.S.fronts||{})); this.residence?.resetRadar(); this.localCity?.close(); this.G = G; this.dip = null; this.view = null; this.close(); if (this.front) { this.front.layers = {}; this.front.masks = {}; this.front.views = {}; this.front.sel = null; if (this.front.on) this.front.toggle(false); } }
 
   // ---------- helpers ----------
   get P() { return this.G.S.player; }
@@ -253,7 +255,40 @@ export class UI {
   }
 
   // ---------- periodic refresh ----------
+  announceFronts() {
+    const {S}=this.G;
+    if(this.residence?.active || !$('#modal').classList.contains('hidden')) return;
+    for(const [key,f] of Object.entries(S.fronts||{})) {
+      const p=+key;
+      if(this.announcedFronts.has(f) || !(f.owner===this.P || S.prov.occBy[p]===this.P || f.support?.includes(this.P))) continue;
+      this.announcedFronts.add(f);
+      if(this.localCity?.p===p) continue;
+      if(this.followBattles && !this.localCity && !this.moveMode && !this.tab && !this.view) {
+        this.openLocalCity(p);
+        continue;
+      }
+      const notice=document.createElement('div');
+      notice.className='front-alert';
+      notice.textContent='Battle for '+pn(this.G,p)+' ';
+      const enter=document.createElement('button');
+      enter.textContent='Enter battle';
+      enter.onclick=()=>{
+        notice.remove();
+        if(S.fronts[p]!==f) return this.toast('This battle has ended');
+        this.residence?.leave();
+        this.openLocalCity(p);
+      };
+      const label=document.createElement('label'), input=document.createElement('input');
+      input.type='checkbox'; input.checked=this.followBattles;
+      input.onchange=()=>{ this.followBattles=input.checked; };
+      label.append(input,' Follow automatically');
+      notice.append(enter,label);
+      $('#toast').append(notice);
+      setTimeout(()=>notice.remove(),14000);
+    }
+  }
   refresh() {
+    this.announceFronts();
     this.localCity?.refresh();
     const district=$('#modal:not(.hidden) .district-order');
     if(district && Number(district.dataset.tick)!==this.G.S.t && !this.focusInside(district)) {
@@ -448,6 +483,7 @@ export class UI {
         <div class="kick">${esc(pn(G,p))} &nbsp; / &nbsp; Tier ${s.tier||1}</div>
         <h2 class="ttl">${esc(s.name)}</h2>
         <span class="${friendly?'friendly':'hostile'}">${s.contested?'Contested · ':''}Held by ${esc(nm(G,s.owner))}</span>
+        ${s.flank!=null?'<p>'+esc(nm(G,s.flank))+' · Two approaches · +20% firepower</p>':''}
         <b>${s.weight}% control</b>${s.population?' · '+fmtPop(s.population)+' residents':''}
         ${s.by!=null?`<div><progress max="1" value="${s.progress}"></progress> ${Math.floor(s.progress*100)}% · ${esc(nm(G,s.by))}</div>`:''}
       </header>
@@ -460,7 +496,7 @@ export class UI {
       <div class="dispatch-forecast" aria-live="polite"></div>
       ${candidates.length?`<button class="${friendly?'btn-blue':'btn-red'}" data-m="site">${action}</button>
       <button data-m="auto">${S.prov.o[p]===this.P?'Defend':'Capture'} province · Auto</button>`:''}
-      <p class="note">A site order holds this location. Auto advances between objectives. Securing the province requires multiple sites and ${rules.threshold}% control.</p>
+      <p class="note">A site order holds this location. Auto advances between objectives. ${S.fronts[p]?.cityRules?'Hold the civic center, logistics junction and 70 points for six uninterrupted hours. Arrive via two streets within four hours for +20% firepower.':'Secure multiple sites and '+rules.threshold+'% control.'}</p>
       </section></div>
       <footer><button data-m="view">View province</button><button data-m="no">Close</button></footer></div>`,k=>{
       if(k==='plan') return this.developmentPlan(key,{p,i});
@@ -716,8 +752,8 @@ export class UI {
       ${a?`<button class="mini" data-act="priority" data-i="-1" data-p="${p}" aria-pressed="${target===-1}">${owner===this.P?'Auto defend':'Capture province'}</button>`:''}
       <button class="district-focus" data-act="locate" data-p="${p}">View map ↗</button></header>
       ${f && S.nations[S.prov.occBy[p]] && f.held!=null ? `<div class="front-summary">Control · ${esc(nm(G,control))}<progress aria-label="Occupation" max="1" value="${S.prov.occ[p]}"></progress>
-        ${esc(nm(G,S.prov.occBy[p]))} holds ${f.held} sites · ${f.share}% + ${Math.floor(f.presence||0)}% presence · Need ${f.required}+ sites and ${rules.threshold}%<br>
-        Consolidation · ${Math.floor(f.timer*10)/10}/${rules.secureHours} h · Output ${Math.round(f.output*100)}%</div>`:''}
+        ${esc(nm(G,S.prov.occBy[p]))} holds ${f.held} sites · ${esc(captureSummary(f))}<br>
+        Consolidation · ${Math.floor(f.timer*10)/10}/${holdHours(f)} h · Output ${Math.round(f.output*100)}%</div>`:''}
       <div class="atlas-index"><b>Objectives · ${list.length}</b><span>${a?'Prioritize':'Manage'} &nbsp; / &nbsp; Weight</span></div>
       <div class="district-list">${list.map((s,i)=>{
         const active=s.contested || s.by!=null || s.owner!==owner;

@@ -201,7 +201,8 @@ export class MapView {
   zoomAt(sx, sy, f) { const c = this.cam; if (this.globeMain) { const ll = gInvert(this.gview(), sx, sy); c.k *= f; this.clampCam(); if (ll) this.grab(ll, sx, sy); this.camMoved(); return; } const [wx, wy] = this.toWorld(sx, sy); c.k *= f; this.clampCam(); c.x = sx - wx * c.k; c.y = sy - wy * c.k; this.clampCam(); this.camMoved(); }
 
   pick(sx, sy) {
-    const pin=this.objectives?.find(o=>Math.abs(sx-o.x)<(o.half||9)&&Math.abs(sy-o.y)<9);
+    const pin=this.objectives?.find(o=>Math.abs(sx-o.x)<(o.half||9)&&Math.abs(sy-o.y)<9)
+      || this.objectives?.find(o=>o.dot && Math.hypot(sx-o.dot[0],sy-o.dot[1])<5);
     if(pin && this.targetSites) return {prov:pin.p};
     for (const r of this.battleRects) if (Math.hypot(sx - r.x, sy - r.y) <= r.r) return { battle: r.p, prov: r.p };
     for (const r of this.armyRects) if (sx >= r.x && sx <= r.x + r.w && sy >= r.y && sy <= r.y + r.h) return { army: r.a, stack:r.stack };
@@ -747,6 +748,7 @@ export class MapView {
     ctx.shadowBlur=3; ctx.strokeStyle='#fff8db'; ctx.lineWidth=1/k; ctx.stroke(this.paths[this.sel].path); ctx.restore();
   }
   draw(now) {
+    if(this.wall && matchMedia('(prefers-reduced-motion: reduce)').matches) now=0;
     const fronts=this.G.S.fronts;
     if(this._frontTick!==this.G.S.t || this._fronts!==fronts) {
       const key=Object.keys(fronts||{}).map(p=>p+'/'+fronts[p].sites.map(s=>[s.owner,s.by,+s.contested].join(':')).join('|')).join(',');
@@ -782,7 +784,7 @@ export class MapView {
         const [x,y]=route.at(-1), last={x,y}, [px,py]=route.at(-2)||[sx,sy], prev={x:px,y:py}; const ang = Math.atan2(last.y - prev.y, last.x - prev.x); const L = (sel ? 9 : 7) / k;
         ctx.beginPath(); ctx.moveTo(last.x + Math.cos(ang) * L * 0.4, last.y + Math.sin(ang) * L * 0.4); ctx.lineTo(last.x - Math.cos(ang - 0.5) * L, last.y - Math.sin(ang - 0.5) * L); ctx.lineTo(last.x - Math.cos(ang + 0.5) * L, last.y - Math.sin(ang + 0.5) * L); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = 'rgba(15,15,12,0.6)'; ctx.lineWidth = 1 / k; ctx.stroke();
       }
-      this.drawAir(ctx, k, now);
+      if(!this.wall) this.drawAir(ctx, k, now);
       if ((S.nw || 0) > 20) { ctx.save(); ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.fillStyle = `rgba(60,58,55,${Math.min(0.45, ((S.nw || 0) - 20) / 200)})`; ctx.fillRect(0, 0, this.vw, this.vh); ctx.restore(); } // nuclear winter darkens the world
       if (S.prot) for (const [p, x] of Object.entries(S.prot)) { if (x.until <= S.t) continue; const q = W.provinces[+p]; ctx.beginPath(); ctx.arc(q.x, q.y + 6 / k, 4 / k, 0, TAU); ctx.fillStyle = x.riot ? '#d2473b' : '#e0a526'; ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `700 ${6 / k}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', q.x, q.y + 6.3 / k); } // protests and riots
       // screen space overlays
@@ -883,11 +885,9 @@ export class MapView {
   drawBattles(ctx, now) {
     const { S, W } = this.G; const P = S.player; if (!this._wrapI) this.battleRects = [];
     for (const p of this.G.btl) {
-      {
-      const index=null,point=null;
-      const [x0, y] = this.toScreen(...(point || [W.provinces[p].x,W.provinces[p].y])); const x = x0 - 44; // left of the unit stack
+      const [x0,y]=this.toScreen(...this.routePoint(null,p)); const x = x0 - 44; // left of the unit stack
       if (x < -30 || y < -30 || x > this.vw + 30 || y > this.vh + 30) continue;
-      const here = S.armies.filter(a => a.loc === p && (index==null || (!a.march && (a.site??0)===index))); const mineIn = here.some(a => a.o === P);
+      const here = S.armies.filter(a => a.loc === p); const mineIn = here.some(a => a.o === P);
       const far = this.cam.k < 0.8; if (far && !mineIn) continue;
       if (!mineIn && !inSight(this.G, P, p)) continue; // fog of war
       for (let i = 0; i < 4; i++) { const ph = ((now / 900 + i * 0.25 + p * 0.137) % 1); const h1 = Math.sin(p * 12.9898 + i * 78.233 + Math.floor(now / 900 + i * 0.25 + p * 0.137) * 3.1) * 43758.5453; const ox = ((h1 - Math.floor(h1)) - 0.5) * 46, oy = ((h1 * 7 - Math.floor(h1 * 7)) - 0.5) * 26; // shell bursts around the fight
@@ -905,7 +905,6 @@ export class MapView {
         ctx.fillStyle = '#c8322b'; ctx.fillRect(bx, by, bw, 4); ctx.fillStyle = '#2f6fd6'; ctx.fillRect(bx, by, bw * f, 4); ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1; ctx.strokeRect(bx, by, bw, 4);
       }
       this.battleRects.push({ x, y, r: R + (this.coarse ? 10 : 4), p });
-      }
     }
   }
   // passes snowed shut this season: a snowflake on the crossing (named ones at their real spot)
@@ -996,7 +995,7 @@ export class MapView {
   focusDistrict(p,i) {
     const q=this.G.W.provinces[p];
     const pts=this.siteList(p).map((_,n)=>sitePoint(this,p,n)).filter(Boolean);
-    const [x,y]=pts[i] || [q.x,q.y];
+    const [x,y]=pts[i] || this.routePoint(null,p);
     const dx=Math.max(1,...pts.map(pt=>Math.abs(pt[0]-x)));
     const dy=Math.max(1,...pts.map(pt=>Math.abs(pt[1]-y)));
     const k=i==null ? Math.max(7,Math.min(this.vw*.39/dx,this.vh*.37/dy))

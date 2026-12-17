@@ -82,7 +82,7 @@ export function strategicLabels(map,c,placed=[]) {
       c.strokeStyle=map.wall?'#03131c':'#25271fdb'; c.lineWidth=3;c.lineJoin='round';
       c.strokeText(label,sx,sy); c.fillText(label,sx,sy);
       c.beginPath();c.arc(x,y,1.7,0,Math.PI*2);c.fill();
-      if(p!=null) map.objectives.push({x:sx,y:sy,p,half});
+      if(p!=null && p>=0 && p<W.P) map.objectives.push({x:sx,y:sy,p,half,dot:[x,y]});
       break;
     }
   }

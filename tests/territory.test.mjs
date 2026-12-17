@@ -123,7 +123,8 @@ for(let i=0;i<W.P;i++) {
   const list=sites(game,i);
   assert.equal(new Set(list.map(s=>s.kind)).size,list.length,W.provinces[i].n);
   assert.equal(list.reduce((n,s)=>n+s.weight,0),100);
-  assert.ok(list.every(s=>s.weight>0));
+  if(i===texas) assert.equal(list.filter(s=>s.weight>0).length,5);
+  else assert.ok(list.every(s=>s.weight>0));
 }
 function duration(count,manual=false,sup=1) {
   state.armies=[]; state.fronts={}; state.prov.o[texas]=B;

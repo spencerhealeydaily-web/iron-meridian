@@ -1,9 +1,19 @@
 // Sites are stable for the duration of a campaign in a province. Only active
 // fronts need serialized records. The province graph remains the travel graph.
+import {cityPlan} from './cityplan.js';
 import { getB } from './state.js';
 import { siteTier, districtName } from './architecture.js';
 import { PACE, BUILDINGS, UNITS } from './data.js';
 
+// The Texas pilot applies only to new battles. A serialized front without
+// this tag keeps its original rules, including through a save/load cycle.
+const pilot=q=>q.c==='USA' && q.n==='Texas';
+const objectives={city:30,transport:20,depot:20,military:15,economy:15};
+export const holdHours=f=>f.cityRules===1?6:rules.secureHours;
+export function captureSummary(f) {
+  if(f.cityRules!==1) return f.share+'% + '+Math.floor(f.presence||0)+'% presence · Need '+f.required+'+ sites and '+rules.threshold+'%';
+  return f.share+'/'+rules.threshold+' points · '+(f.reason||'Hold center and junction');
+}
 export const rules = {
   threshold: 70, contested:30, minSites:2, maxRequired:4, presenceCap:20, presenceHours:72, marchHours:2, secureHours: 5, captureHours: 4,
   weights: { city:40, transport:23, economy:17, town:10, fort:10, port:15, hospital:5, lab:6, airbase:9, silo:6, renew:5, resource:9, military:12, steelmill:8, munitions:9 },
@@ -107,10 +117,12 @@ export function sites(G, p) {
   const farmland=q.t?.lc?.[W.terrain.cover.indexOf('farmland')]||0;
   if(industry && (rocky || farmland>=20))
     add('resource',rocky?'Mineral works':'Agricultural estate',rocky?'mine':'farm',.08,.08);
-  if(S.siteOrder?.[p]?.includes('military') || q.cap || (q.area>50000 && S.prov.pop[p]>1e6 && q.nb.some(i=>W.provinces[i].c!==q.c)))
+  if(pilot(q) || S.siteOrder?.[p]?.includes('military') || q.cap || (q.area>50000 && S.prov.pop[p]>1e6 && q.nb.some(i=>W.provinces[i].c!==q.c)))
     add('military','Regional garrison','fort',.03,.04);
   for(const k of ['steelmill','munitions'])
     if(level(k)) add(k,BUILDINGS[k].name,k,0,.06);
+  if(pilot(q) && (!S.fronts?.[p] || S.fronts[p].cityRules===1))
+    add('depot','Supply depot','road',.25,.06);
   for(const site of result) {
     site.tier=siteTier(G,p,site);
     if(site.kind==='resource' || (site.kind==='economy' && !industry))
@@ -123,6 +135,14 @@ export function sites(G, p) {
   if(order) {
     const rank=s=>order.includes(s.kind)?order.indexOf(s.kind):order.length;
     result.sort((a,b)=>rank(a)-rank(b));
+  }
+  if(result.some(s=>s.kind==='depot')) {
+    for(const s of result) {
+      s.weight=objectives[s.kind]??0;
+      if(s.kind==='military') s.name='Bunker line';
+      if(s.kind==='depot') s.name='Supply depot';
+    }
+    return result;
   }
   const total=result.reduce((n,s)=>n+s.weight,0);
   // Largest remainders distribute rounding fairly without penalizing the capital.
@@ -173,7 +193,7 @@ export function refreshSites(G,p) {
 }
 export function newFront(G,p) {
   const owner = G.S.prov.o[p];
-  return {owner,controller:owner,sites:sites(G,p),timer:0,status:'Contested',share:0,output:1};
+  return {...(pilot(G.W.provinces[p])?{cityRules:1}:{}),owner,controller:owner,sites:sites(G,p),timer:0,status:'Contested',share:0,output:1};
 }
 export function clearFront(S,p) {
   delete S.fronts[p]; S.prov.occ[p]=0; S.prov.occBy[p]=-1;
@@ -183,11 +203,22 @@ export function clearFront(S,p) {
 function summarize(f, by) {
   f.share=0; f.output=1; f.held=0;
   f.required=Math.min(f.sites.length,rules.maxRequired,Math.max(rules.minSites,Math.ceil(f.sites.length/4)));
+  const secured=s=>(s.owner===by || f.support?.includes(s.owner)) &&
+    (!f.cityRules || (!s.contested && s.by==null));
   for(const s of f.sites) {
-    if(s.owner===by || f.support?.includes(s.owner)) { f.share+=s.weight; f.held++; }
+    if(secured(s)) { f.share+=s.weight; f.held++; }
     if(s.owner!==f.owner) f.output-=s.loss;
   }
   f.output=Math.max(.05,f.output);
+  if(f.cityRules===1) {
+    f.presence=0; f.required=3;
+    const held=k=>f.sites.some(s=>s.kind===k && secured(s));
+    const disputed=f.sites.find(s=>s.weight && (s.contested || s.by===f.owner));
+    f.reason=!held('city')?'Secure civic center':!held('transport')?'Open the junction':
+      f.share<rules.threshold?(disputed?disputed.name+' contested':'Take another objective'):'Consolidating';
+    f.controller=held('city') && held('transport') && f.share>=rules.threshold?by:f.owner;
+    return;
+  }
   f.controller=f.held>=f.required && f.share+(f.presence||0)>=rules.threshold?by:f.owner;
 }
 export function initFronts(G) {
@@ -247,7 +278,7 @@ export function reconcile(G) {
 function progress(f,by) {
   const partial=f.sites.reduce((n,s)=>n+(s.by===by?s.progress*s.weight:0),0);
   return (rules.contested+(rules.threshold-rules.contested)*Math.min(f.held<f.required ? .975 : 1,(f.share+partial+(f.presence||0))/rules.threshold)
-    +(100-rules.threshold)*Math.min(1,f.timer/rules.secureHours))/100;
+    +(100-rules.threshold)*Math.min(1,f.timer/holdHours(f)))/100;
 }
 function readiness(a) { return .35+.65*(a.sup??1); }
 
@@ -264,6 +295,19 @@ export function marchStep(G,p,a,list,to) {
 
 // A manual order lasts after the flag changes. Automatic detachments reserve
 // different objectives and defenders can intercept them or retake empty sites.
+// Count the final street into a position, not the number of army records.
+// The same road remains one approach even when a column is split.
+export function arrivalStreet(points,from,to) {
+  const road=points.network.paths[from]?.[to];
+  return road?.at(-3)?.join(',');
+}
+export function flankBonus(column,group,now) {
+  const route=column.approach;
+  if(!route || column.march || route.p!==column.loc || route.site!==column.site || now>=route.until) return 0;
+  return group.some(a=>a.o===column.o && a.loc===column.loc && a.site===column.site && !a.march &&
+    a.approach?.p===route.p && a.approach.site===route.site && a.approach.until>now &&
+    a.approach.street!==route.street) ? .2 : 0;
+}
 function maneuver(G,p,troops,f) {
   const {S,W}=G, list=f?.sites || sites(G,p);
   const reserved=new Set();
@@ -292,7 +336,7 @@ function maneuver(G,p,troops,f) {
         const logistics=(a.sup??1)<.7 ? s.supply*75 : s.supply*12;
         const service=(s.kind==='hospital' && wounded?26:0)+
           (hasExport && (s.kind==='transport' || s.kind==='port')?12:0);
-        const score=service+(reserved.has(a.o+'|'+i)?-500:0)+(s.by===a.o?200:0)
+        const score=(f.cityRules && ['city','transport'].includes(s.kind)?65:0)+service+(reserved.has(a.o+'|'+i)?-500:0)+(s.by===a.o?200:0)
           +(danger && a.o===f.owner?100:0)+(a.site===i && hostile?55:0)+s.weight+logistics+(s.kind==='fort'?8:0);
         candidates.push({i,score});
       }
@@ -304,7 +348,13 @@ function maneuver(G,p,troops,f) {
     if(a.march?.to!==to) a.march={to,progress:0};
     a.march.step=marchStep(G,p,a,list,to);
     a.march.progress+=a.march.step;
-    if(a.march.progress>=1) { a.site=to; a.march=null; }
+    if(a.march.progress>=1) {
+      if(f?.cityRules===1) {
+        const street=arrivalStreet(cityPlan(W.provinces[p]).points(list),a.site,to);
+        if(street) a.approach={p,site:to,street,until:S.t+4};
+      }
+      a.site=to; a.march=null;
+    }
   }
 }
 
@@ -321,6 +371,10 @@ export function tickFronts(G,domain,transfer,fight) {
   for(const [p,troops] of groups) {
     const f=S.fronts[p];
     if(f || troops.some(a=>a.march || a.priority?.p===p)) maneuver(G,p,troops,f);
+    if(f?.cityRules===1) {
+      for(const site of f.sites) delete site.flank;
+      for(const a of troops) if(flankBonus(a,troops,S.t)) f.sites[a.site].flank=a.o;
+    }
   }
   fight?.();
   for(const key of Object.keys(S.fronts)) {
@@ -359,16 +413,20 @@ export function tickFronts(G,domain,transfer,fight) {
     const holding=attackers.filter(a=>a.o===by && !a.march);
     const supply=holding.length?Math.max(...holding.map(readiness)):0;
     f.presence??=0;
-    if(!blocked && supply) f.presence=Math.min(rules.presenceCap,f.presence+
+    if(!f.cityRules && !blocked && supply) f.presence=Math.min(rules.presenceCap,f.presence+
       rules.threshold*PACE*supply/(rules.presenceHours*(1+.2*getB(S,p,'fort'))));
     if(!attackers.length || reclaimed) f.presence=0;
     summarize(f,by);
-    if(!attackers.length || f.controller!==by || reclaimed) f.timer=0;
+    if(f.cityRules===1) {
+      const interrupted=blocked || !supply || f.controller!==by;
+      f.timer=interrupted?0:f.timer+1;
+      if(f.controller===by && interrupted) f.reason=blocked?'Fighting in progress':'Station troops to hold';
+    } else if(!attackers.length || f.controller!==by || reclaimed) f.timer=0;
     else if(!blocked) f.timer+=supply*(1+Math.max(0,f.share-rules.threshold)/100);
     f.status=blocked || f.controller!==by?'Contested':'Under occupation';
     S.prov.occBy[p]=by;
     S.prov.occ[p]=progress(f,by);
-    if(f.timer>=rules.secureHours && !blocked && supply) transfer(G,p,by);
+    if(f.timer>=holdHours(f) && !blocked && supply) transfer(G,p,by);
     else if(!attackers.length && f.sites.every(s=>s.owner===owner)) clearFront(S,p);
   }
 }

@@ -45,6 +45,7 @@ export function occupiedProduction(front) {
 export function benefit(s) {
   const level=s.tier||1;
   if(s.settlement || s.kind==='city' || s.kind==='town') return 'Local control · '+Math.round(s.loss*100)+'% output at stake';
+  if(s.kind==='depot') return 'Supply depot · +25% local supply';
   if(s.kind==='military') return 'Garrison · '+Math.round(100*garrisonDefense(s))+'% less damage for the holder here';
   switch(s.art) {
     case 'hospital': return 'Care · +'+level*serviceRules.care+'% HP/day across the province';

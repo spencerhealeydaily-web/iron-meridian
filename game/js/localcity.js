@@ -1,3 +1,4 @@
+import {captureSummary,holdHours} from './territory.js';
 import { streetLife } from "./streetlife.js";
 // Province camera. All coordinates, work orders and fronts belong to the
 // campaign. This view keeps only its own camera and transient hit boxes.
@@ -39,6 +40,7 @@ export function openLocalCity(ui,p,onReturn) {
     <nav><button data-cmd="in" aria-label="Zoom in">+</button>
       <button data-cmd="out" aria-label="Zoom out">−</button>
       <button data-cmd="fit" aria-label="Fit province" title="Fit province">⛶</button></nav>
+    <label class="lc-follow" hidden><input type="checkbox"> Follow automatically</label>
     <canvas class="lc-inset" width="320" height="216" aria-label="Province overview"></canvas>
     <footer><div class="lc-strip"><strong></strong><span>Select a site to manage it or issue orders</span>
       <button data-cmd="prev" aria-label="Previous sites">‹</button><button data-cmd="next" aria-label="More sites">›</button></div>
@@ -52,6 +54,7 @@ export function openLocalCity(ui,p,onReturn) {
   let lot=null, available=[];
   let pendingArt=true, rendered='';
   const mini=Math.min(300/(r-l),196/(b-t)), mx=(l+r)/2,my=(t+b)/2;
+  $('.lc-follow input').onchange=e=>{ui.followBattles=e.target.checked;};
   const vehicles=new Map();
   const screen=([x,y])=>[width/2+(x-cx)*k,midY+(y-cy)*k];
   function schedule() {
@@ -166,7 +169,7 @@ export function openLocalCity(ui,p,onReturn) {
       const captured=i>=0 && s.owner!==S.prov.o[p];
       const suffix=s.contested?' · Battle':s.by!=null?' · '+Math.floor(s.progress*100)+'%':captured?' · '+W.codes[s.owner]:work?' · '+Math.floor(100*(1-work.left/work.tot))+'%':'';
       if(!suffix && h.w<50 && i!==focus && !(s.population>1e6)) continue;
-      const text=s.name+suffix;
+      const text=s.name+suffix+(s.flank!=null?' · Flank +20%':'');
       c.font=s.settlement==='city'?'bold 15px Georgia':'600 13px Arial';
       const half=c.measureText(text).width/2+11;
       if(x-half<1 || x+half>=width || y+25>height-$('footer').offsetHeight) continue;
@@ -180,8 +183,17 @@ export function openLocalCity(ui,p,onReturn) {
       c.textAlign='center'; c.fillStyle='#fff0cb'; c.fillText(text,x,y+18);
     }
     const armies=S.armies.filter(a=>a.loc===p && a.u.length && armyDomain(a)==='land' && seen(G,ui.P,a));
-    const offset=new Map();
+    // Keep both sides visible at a crowded intersection. Moving columns
+    // keep individual routes. Stationary troops share one badge per nation.
+    const offset=new Map(),stationary=new Map();
+    for(const a of armies) if(!a.march) {
+      const key=(a.site??0)+'/'+a.o;
+      if(!stationary.has(key)) stationary.set(key,[]);
+      stationary.get(key).push(a);
+    }
     for(const a of armies) {
+      const same=stationary.get((a.site??0)+'/'+a.o);
+      if(!a.march && same[0]!==a) continue;
       const origin=a.site??0,route=a.march?routeFrom(pts,origin,a.march.to,a.march.progress):[pts[origin]||pts[0]];
       const positions=route.map(screen);
       let [x,y]=positions[0];
@@ -190,14 +202,14 @@ export function openLocalCity(ui,p,onReturn) {
         c.beginPath(); for(const pt of positions) c.lineTo(...pt); c.stroke(); c.restore();
       } else {
         const n=offset.get(origin)||0; offset.set(origin,n+1);
-        x+=42+n*65; y-=23;
+        x+=(n%2===0?39:-39); y-=23+54*Math.floor(n/2);
       }
       const src=unitImgSrc(a.u[0].t);
       if(src && !vehicles.has(src)) { const image=new Image(); image.onload=schedule; image.src=src; vehicles.set(src,image); }
       const img=vehicles.get(src);
       if(img?.naturalWidth) c.drawImage(img,x-33,y-46,66,42);
       c.fillStyle=a.o===ui.P?'#163959':'#4b2419'; c.fillRect(x-32,y-12,64,17);
-      c.fillStyle='white'; c.font='bold 11px Arial'; c.fillText(W.codes[a.o]+' '+badge(a.u),x,y+1,62);
+      c.fillStyle='white'; c.font='bold 11px Arial'; c.fillText(W.codes[a.o]+' '+badge(a.march?a.u:same.flatMap(b=>b.u)),x,y+1,62);
     }
     drawInset(pts,list);
     life.update(pts,list,visible,screen,width,height,k,path,[k,0,0,k,width/2-cx*k,midY-cy*k]);
@@ -216,8 +228,11 @@ export function openLocalCity(ui,p,onReturn) {
   function refresh() {
     const owner=S.prov.o[p], mine=owner===ui.P, list=map.siteList(p);
     const f=S.fronts[p];
+    $('.lc-follow').hidden=!f;
+    $('.lc-follow input').checked=ui.followBattles;
     $('.lc-title small').textContent=nm(G,owner)+'  /  '+(f?f.status+' '+Math.floor(S.prov.occ[p]*100)+'%':'Province');
     $('.lc-data').textContent=fmtPop(S.prov.pop[p])+' residents   ·   '+(mine?'$'+fmtB(ui.me.money)+'   ·   '+Math.floor(ui.me.steel)+' steel':list.filter(s=>s.owner===ui.P).length+' sites held');
+    if(f?.cityRules) $('.lc-data').textContent=captureSummary(f)+' · '+f.timer+'/'+holdHours(f)+' h';
     const btn=$('[data-cmd=build]');
     btn.textContent=mine?'Build'+(S.prov.q[p].length?' · '+S.prov.q[p].length:''):'Army orders';
     if(!$('aside').hidden) construct(true);
@@ -250,8 +265,9 @@ export function openLocalCity(ui,p,onReturn) {
         deck.append(el);
       }
       deck.scrollLeft=left;
-      $('.lc-strip strong').textContent=list.length+' objectives'+(available.length?' · '+available.length+' lots':'');
     }
+    $('.lc-strip strong').textContent=f?.cityRules?captureSummary(f)+' · '+f.timer+'/'+holdHours(f)+' h':
+      list.length+' objectives'+(available.length?' · '+available.length+' lots':'');
     // Preserve the canvas across HUD refreshes while the campaign is idle.
     const revision=JSON.stringify([S.t,key,owner,S.prov.q[p],list.map(s=>s.progress),
       S.armies.filter(a=>a.loc===p).map(a=>[a.id,a.site,a.march,a.u.length])]);
@@ -351,5 +367,5 @@ export function openLocalCity(ui,p,onReturn) {
   window.addEventListener('resize',resize);
   window.addEventListener('keydown',keys,true);
   refresh(); resize();
-  return {close,refresh,construct,get active(){return root.isConnected;}};
+  return {p,close,refresh,construct,get active(){return root.isConnected;}};
 }

@@ -3,12 +3,12 @@
 import {transportNetwork} from './districts.js';
 
 const blocks={
-  city:[0,0], transport:[-1,0], economy:[-1,-1], town:[1,0],
+  depot:[-2,2],city:[0,0], transport:[-1,0], economy:[-1,-1], town:[1,0],
   hospital:[0,1],fort:[-2,0],port:[2,-1],lab:[1,-1],airbase:[-2,1],
   silo:[-2,-1],renew:[-1,2],resource:[0,-2],military:[1,1],
   steelmill:[0,-1],munitions:[-1,1]
 };
-const suburbs=[[0,2],[1,-2],[2,0],[-1,-2],[2,1],[1,2],[-2,2],[2,-2]];
+const suburbs=[[0,2],[1,-2],[2,0],[-1,-2],[2,1],[1,2],[-2,-2],[2,-2]];
 export function cityPlan(q) {
   const port=q.n==='Massachusetts', brick=q.n==='Pennsylvania', rail=q.n==='Texas';
   const dry=rail||q.t?.lc?.[4]>38, coast=port||(!brick&&q.coast);

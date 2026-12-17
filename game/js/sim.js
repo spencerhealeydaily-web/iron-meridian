@@ -602,7 +602,7 @@ function moveArmies(G) {
       if (dom === 'land' && next < W.P && !canPass(G, a.o, owner)) { a.path = []; a.prog = 0; continue; }
       const index=dom==='land'?entrySite(G,a,a.loc,next):0;
       const foesThere = dom === 'land' && S.armies.some(b => b.loc === next && (b.site??0)===index && !b.march && atWar(G, a.o, b.o) && armyDomain(b) !== 'air');
-      a.loc = next; a.site=index; a.march=null; a.path.shift(); a.prog = 0;
+      delete a.approach; a.loc = next; a.site=index; a.march=null; a.path.shift(); a.prog = 0;
       if (foesThere) riverAssault(G, a, e, true); // straight off the river bank into defenders
       if (S.armies.some(b => b.loc === next && atWar(G, a.o, b.o) && !hiddenSubs(b))) a.path = []; // stop to fight (submarines lie hidden: ships sail on into them)
     }
@@ -656,6 +656,7 @@ function combat(G) {
         if (UNITS[u.t].cls === 'air' && hasT(S.nations[B.o], 'jet2')) d *= 0.8;
         if (assaulting(G, B) && UNITS[u.t].cls !== 'air') d *= 1.5;
         const post=S.fronts[loc]?.sites[B.site??0];
+        if(A.approach?.until>S.t && A.approach.site===A.site && post?.flank===A.o && !A.march && A.site===B.site && armyDomain(A)==='land') d*=1.2;
         if(post?.kind==='military' && post.owner===B.o && !B.march && armyDomain(B)==='land') d*=1-garrisonDefense(post);
         d /= cmdGuard(G, B, loc); // reserves committed, and the general's experience
         d *= PACE; // PACE: see data.js
