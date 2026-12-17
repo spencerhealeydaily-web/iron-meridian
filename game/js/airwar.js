@@ -9,7 +9,7 @@
 //                 and take losses; enemy supply through it costs twice as much
 // Missions resolve every hour. Aircraft are lost to air defense and to enemy fighters.
 import { UNITS } from './data.js';
-import { addLog, newArmy } from './state.js';
+import { addLog } from './state.js';
 
 export const MISSIONS = {
   patrol: { name: 'Patrol', verb: 'patrolling over', own: true, desc: 'Fighters intercept enemy aircraft over this province and its neighbours' },
@@ -37,8 +37,6 @@ export function missionProblem(G, a, kind, p) {
   if (MISSIONS[kind].own && !(o === a.o || G.allied(a.o, o))) return 'Patrols fly over your own or allied ground';
   if (MISSIONS[kind].enemy && !G.atWar(a.o, o) && !S.armies.some(x => x.loc === p && G.atWar(a.o, x.o))) return 'Nothing to strike there: no enemy forces or enemy territory';
   if (kind === 'superiority' && !a.u.some(u => UNITS[u.t].atk[2] > 3)) return 'Needs fighters';
-  // [Claude] Only aircraft that can intercept are suitable for a patrol.
-  if (kind === 'patrol' && !canPatrol(a)) return 'Needs fighters: these aircraft cannot intercept';
   return null;
 }
 export function setMission(G, a, kind, p) {
@@ -47,57 +45,11 @@ export function setMission(G, a, kind, p) {
 }
 export function clearMission(a) { if (a.mis) a.mis = null; }
 
-// [Claude] Release 1 · patrols and expendable drones.
-// Suitable for a patrol: a wing with aircraft that fight other aircraft.
-export const canPatrol = a => isAir(a) && a.u.some(u => UNITS[u.t].atk[2] > 3);
-// Expendable drones are spent on their target: loitering munitions and swarms.
-export const EXPENDABLE = new Set(['loiter', 'swarm']);
-export const expendables = a => a.u.filter(u => EXPENDABLE.has(u.t) && u.hp > 0.5);
-const expRange = units => Math.min(...units.map(u => RANGE[u.t] ?? 700));
-// Enemy forces a launch from this army can reach. visible(x) is the caller's fog check.
-export function droneTargets(G, a, visible = () => true) {
-  const { S, W } = G, list = expendables(a); if (!list.length || a.path.length) return [];
-  const r = expRange(list);
-  return S.armies.filter(x => x.u.length && G.atWar(a.o, x.o) && x.loc < W.P && visible(x))
-    .map(x => ({ army: x, km: W.dist(a.loc, x.loc), value: Math.max(...x.u.map(u => PRIORITY[u.t] || 1)) }))
-    .filter(t => t.km <= r).sort((p, q) => q.value - p.value || p.km - q.km);
-}
-export function launchProblem(G, a, target) {
-  const { S, W } = G;
-  if (!expendables(a).length) return 'No expendable drones in this force';
-  if (a.path.length) return 'Halt the force before launching';
-  if (a.loc >= W.P) return 'Drones launch from land';
-  const base = S.prov.o[a.loc]; if (!(base === a.o || G.allied(a.o, base))) return 'Launch from your own or allied territory';
-  if (!target || !S.armies.includes(target) || !target.u.length) return 'Target lost';
-  if (!G.atWar(a.o, target.o)) return 'Only forces you are at war with';
-  const d = W.dist(a.loc, target.loc), r = expRange(expendables(a));
-  if (d > r) return `Out of range: ${Math.round(d).toLocaleString()} km, the drones reach ${r.toLocaleString()} km`;
-  return null;
-}
-// Detach the expendable drones into their own flight and send it at one force.
-// The flight follows its target while in range and is spent on it.
-export function launchDrones(G, a, target) {
-  const why = launchProblem(G, a, target); if (why) return { ok: false, msg: why };
-  const { S } = G, spend = expendables(a);
-  let flight = a;
-  if (spend.length < a.u.length) {
-    flight = newArmy(S, a.o, a.loc, []);
-    flight.u = spend; a.u = a.u.filter(u => !spend.includes(u));
-  }
-  flight.mis = { k: 'strike', p: target.loc, t: S.t, target: target.id };
-  return { ok: true, army: flight, msg: `${spend.length} drone${spend.length > 1 ? 's' : ''} launched at ${nm(G, target.o)} forces in ${pn(G, target.loc)}` };
-}
-
 // hourly
 export function airMissions(G) {
   const { S, W } = G; const hits = new Map(); const hit = (p, o, d) => { const k = p + '|' + o; hits.set(k, (hits.get(k) || 0) + d); };
   const M = [];
   for (const a of S.armies) if (a.mis) {
-    if (a.mis.target != null) { // [Claude] a drone flight follows its target, or stands down when it is gone
-      const t = S.armies.find(x => x.id === a.mis.target && x.u.length);
-      if (!t || !G.atWar(a.o, t.o) || W.dist(a.loc, t.loc) > airRange(a)) { if (a.o === S.player) addLog(S, 'war', `Drone flight from ${pn(G, a.loc)} lost its target and stood down.`, { p: a.loc }); a.mis = null; continue; }
-      a.mis.p = t.loc;
-    }
     if (missionProblem(G, a, a.mis.k, a.mis.p)) { if (a.o === S.player) addLog(S, 'war', `An air wing broke off its ${MISSIONS[a.mis.k].name.toLowerCase()} mission over ${pn(G, a.mis.p)}: ${missionProblem(G, a, a.mis.k, a.mis.p)}.`, { p: a.mis.p }); a.mis = null; continue; }
     M.push(a);
   }
@@ -128,8 +80,7 @@ export function airMissions(G) {
   // strikes and interdiction
   for (const a of M) {
     const k = a.mis.k; if (k !== 'strike' && k !== 'interdict') continue; const p = a.mis.p;
-    const aimed = a.mis.target != null ? S.armies.find(x => x.id === a.mis.target && x.loc === p) : null;
-    const foes = aimed ? [aimed] : S.armies.filter(x => x.loc === p && G.atWar(a.o, x.o)); // [Claude] a drone flight hits only its target
+    const foes = S.armies.filter(x => x.loc === p && G.atWar(a.o, x.o));
     // drone swarms over the target saturate its air defense for everyone on our side striking there
     const swarms = M.filter(b => b.mis.p === p && (b.mis.k === 'strike' || b.mis.k === 'interdict') && (b.o === a.o || G.allied(a.o, b.o))).reduce((t, b) => t + b.u.filter(u => u.t === 'swarm').length, 0);
     const lasers = G.hasT(S.prov.o[p], 'laser1') && airUnits(a).some(u => ['drone', 'swarm', 'loiter'].includes(u.t)) ? 1.6 : 1; // lasers shred drones

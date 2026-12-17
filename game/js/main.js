@@ -1,4 +1,3 @@
-import { installSheets } from './sheets.js';
 import { Residence } from './residence.js';
 import { mountAtlas,updateAtlas } from './atlas.js';
 import './web.js'; // website mode: accounts, cloud saves and Claude via /api (does nothing elsewhere)
@@ -163,7 +162,6 @@ function attach(S) {
   if (!map) map = new MapView($('#map'), G); else map.setG(G);
   if (!ui) ui = new UI(G, map, hooks); else ui.setG(G);
   ui.residence ??= new Residence(ui);
-  if (!ui.closeTopSheet) installSheets(ui); // [Claude] shared Escape / outside-click rule
   ui.residence.leave();
   mountAtlas(map,ui);
   ui.deltas = G.S.flow?.[G.S.player] || null;
