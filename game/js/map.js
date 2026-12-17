@@ -1035,6 +1035,16 @@ export class MapView {
       }
       return pts.plan.point;
     };
+    // [Claude] Empty building lots: where each not-yet-built building would stand,
+    // placed together with the same rules so lots never overlap each other or a site.
+    pts.lots=arts=>{
+      const want=arts.join();
+      if(pts._lots?.want!==want) {
+        const placed=placeSites(list.concat(arts.map(art=>({art,kind:art}))),candidates,inside,shore,[q.x,q.y]);
+        pts._lots={want,points:placed.slice(list.length)};
+      }
+      return pts._lots.points;
+    };
     pts.key=key; pts.list=list;
     return cache[p]=pts;
   }

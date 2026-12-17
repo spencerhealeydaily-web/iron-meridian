@@ -5,11 +5,16 @@ import { paintAtlas } from './atlas.js';
 import { drawRoads, drawWater, drawControl, routeFrom } from './districts.js';
 import { drawDistrict, siteTier } from './architecture.js';
 import { buildingImgSrc, unitImgSrc } from './art.js';
-import { nm, armyDomain, fmtB, fmtPop } from './sim.js';
+import { nm, armyDomain, fmtB, fmtPop, canBuild, bCost, atWar, allied } from './sim.js';
+import { getB } from './state.js';
+import { projectFor } from './development.js';
 import { badge } from './forces.js';
 import { seen } from './spy.js';
 import { benefit } from './services.js';
-import { BUILDINGS } from './data.js';
+import { BUILDINGS, BLD_ORDER } from './data.js';
+// [Claude] Release 1 · open lots for new buildings in your provinces, attack markers on enemy objectives.
+const lotKinds=(G,P,p)=>G.S.prov.o[p]!==P||G.S.fronts[p]?[]:BLD_ORDER.filter(k=>!getB(G.S,p,k) &&
+  !G.S.prov.q[p].some(j=>j.k==='b'&&j.id===k) && !canBuild(G,P,p,k));
 
 const clamp=(x,l,r)=>Math.max(l,Math.min(r,x));
 export function openLocalCity(ui,p) {
@@ -39,7 +44,7 @@ export function openLocalCity(ui,p) {
   const field=$('.lc-field'),c=field.getContext('2d'), inset=$('.lc-inset'), deck=$('.lc-sites');
   $('h2').textContent=q.n;
   let width,height,cx,cy,k,fit,midY,frame=0,focus=-1,hits=[],last='',lastBuild='',jobs=[];
-  let pendingArt=true, rendered='';
+  let pendingArt=true, rendered='', lotHits=[], lotFocus=null, lotAnim=0;
   const mini=Math.min(300/(r-l),196/(b-t)), mx=(l+r)/2,my=(t+b)/2;
   const vehicles=new Map();
   // Nearby land extends beyond the political border. Leave open water
@@ -166,7 +171,32 @@ export function openLocalCity(ui,p) {
       c.globalAlpha=1;
       hits.push({i,x,y,w});
     }
+    // [Claude] Lots: a surveyed concrete pad with corner stakes, ready for a new building.
+    const kinds=lotKinds(G,ui.P,p), lotPts=kinds.length?pts.lots(kinds):[];
+    lotHits=[];
+    kinds.forEach((kind,j)=>{
+      const pt=lotPts[j]; if(!pt) return;
+      const [x,y]=screen(pt), w=clamp(70*Math.sqrt(k/fit),34,150);
+      if(x<-w||x>width+w||y<-w||y>height+w) return;
+      drawLot(c,x,y,w,lotFocus===kind,performance.now());
+      lotHits.push({kind,x,y,w});
+    });
+    // Enemy-held objectives carry a target marker: red when at war, amber when attacking means war.
+    if(S.prov.o[p]!==ui.P || S.fronts[p]) for(const {i,x,y,size:w,s} of visible) {
+      if(i<0 || s.owner===ui.P || allied(G,ui.P,s.owner)) continue;
+      drawTarget(c,x,y-w*.12,clamp(w*.2,13,30),atWar(G,ui.P,s.owner)||s.contested,performance.now());
+    }
     const labels=[];
+    for(const h of lotHits) {
+      const text='+ '+BUILDINGS[h.kind].name;
+      c.font='600 12px Arial';
+      const half=c.measureText(text).width/2+10;
+      if(h.w<40 && lotFocus!==h.kind) continue;
+      c.fillStyle='#10202bdd'; c.strokeStyle='#ffd24a'; c.lineWidth=1; c.setLineDash([4,3]);
+      c.beginPath(); c.roundRect(h.x-half,h.y+h.w*.2,half*2,22,3); c.fill(); c.stroke(); c.setLineDash([]);
+      c.fillStyle='#ffe9a6'; c.textAlign='center'; c.fillText(text,h.x,h.y+h.w*.2+15);
+      labels.push({x:h.x,y:h.y+h.w*.2,half});
+    }
     for(const h of [...hits].sort((a,b)=>(b.i===focus)-(a.i===focus)||b.w-a.w)) {
       const {i,x,y}=h, {s,work}=items[i<0?items.length-1:i];
       const captured=i>=0 && s.owner!==S.prov.o[p];
@@ -206,10 +236,13 @@ export function openLocalCity(ui,p) {
       c.fillStyle='white'; c.font='bold 11px Arial'; c.fillText(W.codes[a.o]+' '+badge(a.u),x,y+1,62);
     }
     drawInset(pts,list);
+    // Lots and target markers pulse gently: redraw a few times a second, not every frame.
+    if(!lotAnim && (lotHits.length || S.prov.o[p]!==ui.P)) lotAnim=setTimeout(()=>{ lotAnim=0; if(root.isConnected) schedule(); },140);
     life.update(pts,list,visible,screen,width,height,k,path,[k,0,0,k,width/2-cx*k,midY-cy*k]);
 
   }
   function construct(show) {
+    lotFocus=null; schedule();
     const panel=$('aside');
     panel.hidden=!show||S.prov.o[p]!==ui.P;
     if(panel.hidden) return;
@@ -219,16 +252,30 @@ export function openLocalCity(ui,p) {
       $('aside div').innerHTML=lastBuild=markup;
     }
   }
+  // [Claude] A lot card: what the building does, its cost and time, and Build.
+  function openLot(kind) {
+    const panel=$('aside');
+    if(S.prov.o[p]!==ui.P) return;
+    lotFocus=kind; lastBuild=''; panel.hidden=false;
+    const B=BUILDINGS[kind], err=canBuild(G,ui.P,p,kind), cost=bCost(G,ui.P,p,kind);
+    $('aside div').innerHTML=`<div class="sec lc-lot"><div class="kick">Open lot · ${q.n}</div>
+      <img alt="" src="${buildingImgSrc(kind,1,q)}"><h3>${B.name}</h3><p>${B.desc}</p>
+      <div class="bcc">${ui.costChips(cost)}<span class="cc">⏱ ${ui.realDur(B.days*24)}</span></div>
+      <button class="btn-green" data-act="build" data-k="${kind}" ${err?'disabled':''}>${err||'Build here'}</button>
+      <button data-cmd="all">All construction</button></div>`;
+    jobs=S.prov.q[p].slice();
+    schedule();
+  }
   function refresh() {
-    const owner=S.prov.o[p], mine=owner===ui.P, list=map.siteList(p);
+    const owner=S.prov.o[p], mine=owner===ui.P, list=map.siteList(p), open=lotKinds(G,ui.P,p);
     const f=S.fronts[p];
     $('.lc-title small').textContent=nm(G,owner)+'  /  '+(f?f.status+' '+Math.floor(S.prov.occ[p]*100)+'%':'Province');
     $('.lc-data').textContent=fmtPop(S.prov.pop[p])+' residents   ·   '+(mine?'$'+fmtB(ui.me.money)+'   ·   '+Math.floor(ui.me.steel)+' steel':list.filter(s=>s.owner===ui.P).length+' sites held');
     const btn=$('[data-cmd=build]');
     btn.textContent=mine?'Build'+(S.prov.q[p].length?' · '+S.prov.q[p].length:''):'Army orders';
-    if(!$('aside').hidden) construct(true);
-    $('.lc-strip strong').textContent=list.length+' objectives';
-    const key=JSON.stringify(list.map(s=>[s.name,s.tier,s.owner,s.contested,s.weight,s.art]));
+    if(!$('aside').hidden) { if(lotFocus && lotKinds(G,ui.P,p).includes(lotFocus)) {} else construct(true); }
+    $('.lc-strip strong').textContent=list.length+' objectives'+(open.length?' · '+open.length+' open lots':'');
+    const key=JSON.stringify([list.map(s=>[s.name,s.tier,s.owner,s.contested,s.weight,s.art]),open]);
     if(last!==key) {
       last=key;
       const left=deck.scrollLeft;
@@ -241,6 +288,13 @@ export function openLocalCity(ui,p) {
         el.lastChild.textContent=(s.contested?'Battle':W.codes[s.owner]+'  ·  '+['','I','II','III'][s.tier||1])+'  ·  '+s.weight+'%';
         el.title=benefit(s);
         if(s.owner!==owner||s.contested) el.classList.add('disputed');
+        return el;
+      }),...open.map(kind=>{
+        const el=document.createElement('button');
+        el.dataset.lot=kind; el.className='lot';
+        el.innerHTML='<img alt=""><span></span><small>Open lot · Build</small>';
+        el.firstChild.src=buildingImgSrc(kind,1,q);
+        el.children[1].textContent=BUILDINGS[kind].name;
         return el;
       }));
       deck.scrollLeft=left;
@@ -258,8 +312,9 @@ export function openLocalCity(ui,p) {
   }
   root.onclick=e=>{
     const btn=e.target.closest('button'); if(!btn) return;
-    const {site,cmd,act,i}=btn.dataset;
+    const {site,cmd,act,i,lot}=btn.dataset;
     if(site!=null) return select(+site);
+    if(lot) { const at=lotHits.find(h=>h.kind===lot); if(!at) { const pts=map.districtPoints(p), j=lotKinds(G,ui.P,p).indexOf(lot); const pt=pts.lots(lotKinds(G,ui.P,p))[j]; if(pt) { [cx,cy]=pt; k=Math.max(k,fit*2.4); } } return openLot(lot); }
     if(act) {
       if(S.prov.o[p]!==ui.P || i!=null && jobs[i]!==S.prov.q[p][i]) { refresh(); return; }
       ui.onSide(e,{type:'prov',p}); refresh(); return;
@@ -267,6 +322,7 @@ export function openLocalCity(ui,p) {
     switch(cmd) {
       case 'build': return S.prov.o[p]===ui.P?construct($('aside').hidden):select(focus>=0?focus:0);
       case 'done':return construct(false);
+      case 'all':return construct(true);
       case 'back':return close(true);
       case 'in':return zoom(1.5);
       case 'out':return zoom(1/1.5);
@@ -305,6 +361,8 @@ export function openLocalCity(ui,p) {
     fingers.delete(e.pointerId);
     if(dragged) return;
     const x=e.clientX,y=e.clientY;
+    const lot=lotHits.find(h=>Math.abs(x-h.x)<h.w*.5 && Math.abs(y-h.y)<h.w*.3+12);
+    if(lot) return openLot(lot.kind);
     const h=hits.find(h=>Math.abs(y-h.y-13)<13 && Math.abs(x-h.x)<h.half)
       || [...hits].reverse().find(h=>Math.abs(x-h.x)<h.w*.44 && y<h.y+3 && y>h.y-h.w*.67);
     if(h) select(h.i);
@@ -327,7 +385,7 @@ export function openLocalCity(ui,p) {
     life.stop();
     window.removeEventListener('resize',resize);
     window.removeEventListener('keydown',keys,true);
-    cancelAnimationFrame(frame); root.remove(); ui.localCity=null;
+    cancelAnimationFrame(frame); clearTimeout(lotAnim); root.remove(); ui.localCity=null;
     if(back) ui.returnToRoom?.(); else ui.returnRoom=null;
   }
   // [Claude] The topmost sheet inside the province view, for the shared Escape rule.
@@ -337,4 +395,37 @@ export function openLocalCity(ui,p) {
   refresh(); resize();
   if(ui.returnRoom) $('[data-cmd=back]').textContent='‹ '+({military:'Situation room',civil:'Office'}[ui.returnRoom.room]||'Back');
   return {close,refresh,construct,top,get active(){return root.isConnected;}};
+}
+
+// [Claude] A modern building lot: a concrete pad in isometric view with
+// hazard-striped corners, survey stakes and a slowly pulsing outline.
+function drawLot(c,x,y,w,focus,now) {
+  const hw=w*.5, hh=w*.25;
+  c.save();
+  c.beginPath(); c.moveTo(x,y-hh); c.lineTo(x+hw,y); c.lineTo(x,y+hh); c.lineTo(x-hw,y); c.closePath();
+  c.fillStyle='#6b6f6acc'; c.fill();
+  c.strokeStyle='#d9dcd4'; c.lineWidth=1; c.globalAlpha=.5;
+  for(let i=1;i<4;i++){ const t=i/4; c.beginPath(); c.moveTo(x-hw*(1-t),y-hh*t); c.lineTo(x+hw*t,y+hh*(1-t)); c.stroke(); }
+  c.globalAlpha=1;
+  c.setLineDash([6,4]); c.lineDashOffset=-(now/80)%10;
+  c.strokeStyle=focus?'#fff3b0':'#ffd24a'; c.lineWidth=focus?2.4:1.6;
+  c.beginPath(); c.moveTo(x,y-hh); c.lineTo(x+hw,y); c.lineTo(x,y+hh); c.lineTo(x-hw,y); c.closePath(); c.stroke();
+  c.setLineDash([]);
+  for(const [px,py] of [[x,y-hh],[x+hw,y],[x,y+hh],[x-hw,y]]) {
+    c.fillStyle='#ffd24a'; c.fillRect(px-2,py-9,4,9); c.fillStyle='#1b1b1b'; c.fillRect(px-2,py-6,4,2);
+  }
+  const r=Math.max(7,w*.09);
+  c.fillStyle='#ffd24a'; c.beginPath(); c.arc(x,y,r,0,Math.PI*2); c.fill();
+  c.strokeStyle='#1b1b1b'; c.lineWidth=2; c.beginPath(); c.moveTo(x-r*.55,y); c.lineTo(x+r*.55,y); c.moveTo(x,y-r*.55); c.lineTo(x,y+r*.55); c.stroke();
+  c.restore();
+}
+function drawTarget(c,x,y,size,war,now) {
+  const r=size*(1+.06*Math.sin(now/260)), col=war?'#ff4b3e':'#ffb54a';
+  const ring=()=>{ c.beginPath(); c.arc(x,y,r,0,Math.PI*2);
+    for(const [a,b] of [[0,1],[0,-1],[1,0],[-1,0]]) { c.moveTo(x+a*r*.55,y+b*r*.55); c.lineTo(x+a*r*1.35,y+b*r*1.35); } };
+  c.save();
+  c.strokeStyle='#140604d0'; c.lineWidth=5; ring(); c.stroke();
+  c.strokeStyle=col; c.lineWidth=2.2; c.shadowColor=col; c.shadowBlur=8; ring(); c.stroke();
+  c.fillStyle=col; c.beginPath(); c.arc(x,y,2.5,0,Math.PI*2); c.fill();
+  c.restore();
 }
