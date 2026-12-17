@@ -13,7 +13,7 @@ import { PACE, UNITS, UNIT_ORDER, BUILDINGS, BLD_ORDER, TECHS, BRANCHES, TECH_BY
 import { getB, fmtDate, fmtCal, nowCal, hourFrac, RATE, calMs } from './state.js';
 import {
   op, atWar, allied, hasTreaty, enemiesOf, treatiesOf, nationStrength, armyDomain, armySpeed, moveArmy, extendMove, pathDays, build, recruit, canBuild, canRecruit,
-  bCost, uCost, rush, rushCost, cancelItem, provOutput, buyTech, splitArmy, splitCounts, splitByType, canMerge, mergeInto, mergeAt, declareWar, makePeace, addTreaty, cancelTreaty, gift, sanction, launchNukes,
+  bCost, uCost, station, formation, trainingHours, rush, rushCost, cancelItem, provOutput, buyTech, splitArmy, splitCounts, splitByType, canMerge, mergeInto, mergeAt, declareWar, makePeace, addTreaty, cancelTreaty, gift, sanction, launchNukes,
   nukeDelivery, mdLevel, dailyIncome, hasT, nm, pn, fmtB, fmtPop, maxHP, TREATY_NAME, missing, findPath,
 } from './sim.js';
 import { neighborsOf } from './ai.js';
@@ -62,8 +62,9 @@ import { buildingArt, buildingImgSrc, unitArt } from './art.js';
 import { WORKS, WORK_ORDER, workProblem, startWork, cancelWork, strikeWork, buildTime } from './works.js';
 import { provSeason } from './seasons.js';
 import { depotProblem, buildDepot, DEPOT } from './supply.js';
-import { MISSILES as MSL, MSL_ORDER, stock, launchMissiles, launchProblem, buyMissiles, buyProblem, coverage } from './missiles.js';
-import { MISSIONS, setMission, clearMission, missionProblem, airRange, isAir } from './airwar.js';
+import {defense,magazine,platforms} from './strategic.js';
+import { adNear, MISSILES as MSL, MSL_ORDER, stock, launchMissiles, launchProblem, buyMissiles, buyProblem, coverage } from './missiles.js';
+import { droneTargets, dispatchDrone, MISSIONS, setMission, clearMission, missionProblem, airRange, isAir } from './airwar.js';
 import { opProblem, opEstimate, startOp, cancelOp, opProgress, STAGES, opThreats, threatLevel, pushThrough } from './ops.js';
 import { PLAYER_COLOR } from './map.js';
 import { FrontView } from './frontview.js';
@@ -236,7 +237,7 @@ export class UI {
     if (m === 'migration') { const sw = (c, t) => `<span><i style="background:${c}"></i>${t}</span>`; el.innerHTML = `<b>Migration</b><div class="k">${sw('hsl(28 80% 52%)', 'People leaving')}${sw('hsl(28 25% 80%)', 'Little change')}${sw('hsl(205 75% 45%)', 'People arriving')}</div><div style="margin-top:4px;color:var(--mute)">Arrows are the largest flows a year. Policy and migration diplomacy: the Borders and migration tab.</div>`; el.classList.remove('hidden'); return; }
     if (m === 'crime') { const sw = (c, t) => `<span><i style="background:${c}"></i>${t}</span>`; el.innerHTML = `<b>Organised crime</b><div class="k">${sw('hsl(45 30% 82%)', 'Little')}${sw('hsl(25 55% 64%)', 'Strong')}${sw('hsl(0 85% 40%)', 'Cartels rule')}</div><div style="margin-top:4px;color:var(--mute)">Dashed lines are the drug routes: thicker where more gets through, red where more is seized. Policies and action abroad: the Crime and drugs tab.</div>`; el.classList.remove('hidden'); return; }
     if (m !== 'terrain' && m !== 'supply' && m !== 'airdef') { el.classList.add('hidden'); return; }
-    if (m === 'airdef') { const sw = (c, t) => `<span><i style="background:${c}"></i>${t}</span>`; el.innerHTML = `<b>Missile defense</b><div class="k">${sw('#d9d6cf', 'Open sky')}${sw('hsl(205 45% 70%)', 'Some air defense')}${sw('hsl(205 75% 40%)', 'Dense air defense')}${sw('hsl(255 55% 60%)', 'Plus missile defense')}</div><div style="margin-top:4px;color:var(--mute)">Chance to shoot down cruise missiles comes from Air Defense units within 300 km; ballistic missiles need national Missile Defense. Hypersonics mostly get through. Tap a province for exact odds.</div>`; el.classList.remove('hidden'); return; }
+    if (m === 'airdef') { const sw = (c, t) => `<span><i style="background:${c}"></i>${t}</span>`; el.innerHTML = `<b>Missile defense</b><div class="k">${sw('#d9d6cf', 'Open sky')}${sw('hsl(205 45% 70%)', 'Some air defense')}${sw('hsl(205 75% 40%)', 'Dense air defense')}${sw('hsl(255 55% 60%)', 'Plus missile defense')}</div><div style="margin-top:4px;color:var(--mute)">Chance to shoot down cruise missiles comes from Air Defense units within 300 km; ballistic missiles need national Missile Defense. Hypersonics mostly get through. Gray indicates unknown coverage. Select your own or allied provinces for odds.</div>`; el.classList.remove('hidden'); return; }
     const sw = (c, t) => `<span><i style="background:${c}"></i>${t}</span>`, ln = (c, t) => `<span><i class="ln" style="border-color:${c}"></i>${t}</span>`;
     el.innerHTML = m === 'terrain'
       ? `<b>Terrain</b><div class="k">${sw('rgb(28,96,44)', 'Jungle')}${sw('rgb(62,128,66)', 'Forest')}${sw('rgb(178,202,118)', 'Farmland')}${sw('rgb(206,186,128)', 'Steppe')}${sw('rgb(236,214,160)', 'Desert')}${sw('rgb(170,188,186)', 'Tundra')}${sw('rgb(246,249,252)', 'Ice / snow')}${sw('rgb(146,136,128)', 'Rock')}${sw('rgb(176,72,150)', 'Urban')}${sw('rgb(130,100,70)', 'Mud now')}</div><div class="k" style="margin-top:4px">${ln('rgba(122,32,24,.9)', 'Mountains')}${ln('rgba(160,130,90,.9)', 'Hills')}${ln('rgba(40,110,210,.9)', 'River')}</div>`
@@ -634,7 +635,7 @@ export class UI {
   }
 
   // ---------- side dossier ----------
-  openLocalCity(p) { this.localCity?.close(); this.localCity=openLocalCity(this,p); }
+  openLocalCity(p,onReturn) { this.localCity?.close(); this.localCity=openLocalCity(this,p,onReturn); }
   openProvince(p) { this.residence?.leave(); this.view = { type: 'prov', p }; this.map.sel = p; this.map.selArmy = null; this.map.selArmies = new Set(); this.map.preview = null; this.setMove(false); this.renderSide(); this.keepVisible(p); }
   openArmy(a) { this.residence?.leave(); this.setMove(false); this.view = { type: 'army', a, take: {} }; this.map.selArmies = new Set(); this.map.selArmy = a; this.map.sel = a.loc; this.renderSide(); this.keepVisible(a.loc); }
   close() { this.setMove(false); this._sideView=null; this._sideHTML=null; this.view = null; this.map.sel = null; this.map.selArmy = null; this.map.selArmies = new Set(); this.map.preview = null; $('#side').classList.add('hidden'); this.ubar?.hide(); }
@@ -746,7 +747,7 @@ export class UI {
         const U = UNITS[t]; const err = canRecruit(this.G, this.P, p, t); if (err && /^Needs/.test(err) && U.tech && !hasT(this.me, U.tech)) continue;
         const c = uCost(this.G, this.P, t); const miss = missing(this.me, c);
         const why = err || (miss.length ? 'Not enough ' + miss.map(m => RES_LABEL[m] || m).join(', ') : '');
-        h += `<button class="unitbtn" data-act="recruit" data-t="${t}" ${why ? `disabled title="${esc(why)}"` : `title="${esc((U.desc ? U.desc + '. ' : '') + costStr(c))} · ${U.days} days"`}><span class="uart">${unitArt(t)}</span><b>${esc(U.name)}</b>${this.miniBars(t)}<small>${esc(why || costStr(c))}</small></button>`;
+        h += `<button class="unitbtn" data-act="recruit" data-t="${t}" ${why ? `disabled title="${esc(why)}"` : `title="${esc((U.desc ? U.desc + '. ' : '') + costStr(c))} · ${Math.ceil(trainingHours(this.G,p,t))} hours"`}><span class="uart">${unitArt(t)}</span><b>${formation(t).map(k=>esc(UNITS[k].name)).join(' + ')}</b><small>${Math.ceil(trainingHours(this.G,p,t))} h · ${(c.manpower*1000).toLocaleString()} personnel</small>${this.miniBars(t)}<small>${esc(why || costStr(c))}</small></button>`;
       }
       h += `</div></div>`;
     } else {
@@ -783,6 +784,11 @@ export class UI {
     const G = this.G; const { S } = G; const o = S.prov.o[p]; const cv = coverage(G, p); const kinds = MSL_ORDER.filter(k => hasT(this.me, MSL[k].tech));
     const pct = x => Math.round(x * 100) + '%';
     let h = `<div class="sec"><h3>Missile defense</h3><div class="row"><span>Shoots down</span><span>cruise ${pct(cv.cruise)} · ballistic ${pct(cv.ballistic)} · hypersonic ${pct(cv.hyper)}</span></div>`;
+    if(o===this.P) {
+      const site=platforms(G,p), d=defense(G,p);
+      h+=`<p class="note">Ready capacity · ${site.fixed*50} fixed / ${site.mobile*24} mobile. Upgrade silos and munitions plants in Construction.</p>
+        <p class="note">${d.left} national interceptors ready · ${adNear(G,o,p)} local air defense equivalents within 300 km${d.degraded?' · Contested, half protection':''}</p>`;
+    } else if(!allied(G,this.P,o)) h='<div class="sec"><h3>Missile defense</h3><p class="note">Foreign coverage unavailable.</p>';
     if (atWar(G, this.P, o) && kinds.length) {
       const st = stock(this.me);
       h += `<div class="note" style="margin:6px 0 4px">Fire from your arsenal at the forces here, or at its air bases, ports and industry.</div>`;
@@ -873,7 +879,7 @@ export class UI {
   armyHTML(a) {
     const { S, W } = this.G; const mine = a.o === this.P; const n = S.nations[a.o];
     if (!seen(this.G, this.P, a)) return `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">Unidentified force · ${esc(nm(this.G, a.o))}</div><h2 class="ttl">Forces in ${esc(pn(this.G, a.loc))}</h2><div>${this.relPill(a.o)}</div><p class="note">Size and make-up unknown. You see foreign forces in detail only near your own ground and armies, with Recon Satellites, or with a spy network of 40+ in ${esc(nm(this.G, a.o))} (Diplomacy → Intelligence).</p><div class="actions"><button data-act="prov" data-p="${a.loc}">Open ${a.loc >= W.P ? 'sea zone' : 'province'}</button></div>`;
-    const dom = armyDomain(a); const dest = a.path.length ? a.path[a.path.length - 1] : null;
+    const dom = armyDomain(a); const dest = mine && a.path.length ? a.path[a.path.length - 1] : null;
     let eta = ''; if (dest != null) { const hrs = pathDays(this.G, a, a.path) * 24; eta = hrs < 48 ? `~${Math.max(1, Math.round(hrs))} game hours` : `~${(hrs / 24).toFixed(1)} game days`; }
     let h = `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">${dom === 'air' ? 'Air wing' : dom === 'naval' ? 'Fleet' : 'Army'} · ${esc(nm(this.G, a.o))}</div><h2 class="ttl">${this.sizeLabel(a.u)} in ${esc(pn(this.G, a.loc))}</h2><p class="note">${a.u.length} formation${a.u.length > 1 ? 's' : ''}: ${esc(this.mix(a))}</p>`;
     if (mine) { const g = CMD.genOf(this.G, a); const r = CMD.rankOf(g.xp); const nx = CMD.RANKS[r + 1]; h += `<p class="note">Commander: <b>${esc(CMD.genTitle(g))}</b> · ${g.xp} xp${nx ? ` (${nx[0]} at ${nx[1]})` : ''} · +${r * 5}% fire</p>`; }
@@ -926,10 +932,17 @@ export class UI {
     if (mine) {
       if (isAir(a)) {
         h += `<div class="sec"><h3>Air missions</h3><p class="note">Range ${airRange(a).toLocaleString()} km from its base in ${esc(pn(this.G, a.loc))} (the ring on the map). ${a.mis ? `Now <b>${esc(MISSIONS[a.mis.k].verb)} ${esc(pn(this.G, a.mis.p))}</b>.` : 'No mission: the wing is grounded at its base.'}</p><div class="actions">`;
-        for (const [k, M] of Object.entries(MISSIONS)) h += `<button class="mini${a.mis?.k === k ? ' btn-blue' : ''}" data-act="mission" data-k="${k}" title="${esc(M.desc)}">${esc(M.name)}</button>`;
+        for (const [k, M] of Object.entries(MISSIONS)) if(!['superiority','patrol'].includes(k) || a.u.some(u=>UNITS[u.t].atk[2]>3)) h += `<button class="mini${a.mis?.k === k ? ' btn-blue' : ''}" data-act="mission" data-k="${k}" title="${esc(M.desc)}">${esc(M.name)}</button>`;
+        if(a.u.some(u=>u.t==='loiter') && a.mis?.targetId==null) {
+          const targets=droneTargets(this.G,a);
+          h+=`</div><h3>Single drone · 700 km</h3><div class="actions">`;
+          if(!targets.length) h+='<small>No visible enemy force in reach from this base.</small>';
+          for(const x of targets) h+=`<button class="mini" data-act="sortie" data-id="${x.id}">Launch 1 · ${W.codes[x.o]} #${x.id} · ${esc(pn(this.G,x.loc))}</button>`;
+        }
         if (a.mis) h += `<button class="mini" data-act="mend">End mission</button>`;
         h += `</div></div>`;
       }
+      if(a.u.some(u=>u.formation)) h+='<p class="note">Attached support moves and splits with its formation.</p>';
       if (a.u.length > 1) h += `<div class="sec"><h3>Split</h3><div class="actions"><button data-act="split" ${nTake && nTake < a.u.length ? '' : 'disabled'}>Split off ${nTake || ''} ${nTake === 1 ? 'unit' : 'units'}</button><button data-act="half">Split in half</button>${types.length > 1 ? '<button data-act="bytype">One army per type</button>' : ''}</div>${a.path.length ? '<p class="note">Split-off units keep the current orders.</p>' : ''}</div>`;
       const mates = S.armies.filter(b => canMerge(a, b, this.G));
       if (mates.length) {
@@ -1035,6 +1048,9 @@ export class UI {
       case 'prov': this.openProvince(+b.dataset.p); return;
       case 'move': this.setMove(true); return;
       case 'attack': this.setMove(true, null, true); return;
+      case 'sortie':
+        r=dispatchDrone(G,v.a,+b.dataset.id);
+        this.toast(r.msg,!r.ok); this.renderSide(); return;
       case 'mission': this.setMove(true, b.dataset.k); return;
       case 'msl': r = launchMissiles(G, this.P, b.dataset.k, v.p, +b.dataset.n, b.dataset.mode); if (r.ok) { sfx('order'); this.toast(r.msg); } break;
       case 'mend': clearMission(v.a); break;
@@ -1737,6 +1753,10 @@ export class UI {
     const { S, W } = this.G; const mine = S.armies.filter(a => a.o === this.P);
     const all = mine.flatMap(a => a.u); const landU = all.filter(u => !['air', 'naval'].includes(UNITS[u.t].cls));
     let h = `<div class="kick">Military</div><h2 class="ttl">${fmtK(personnel(landU))} troops, ${fmtK(aircraftOf(all))} aircraft, ${shipsOf(all)} ships</h2><p class="note">${all.length} formations in ${mine.length} armies, wings and fleets. A formation is a brigade group of thousands of troops, an air wing or a naval group: each lists what it holds.</p>`;
+    const posts=mine.map(a=>[a,station(this.G,a)]).filter(([,post])=>post);
+    h+=`<div class="sec"><h3>Foreign garrisons · ${posts.length}</h3><p class="note">Station land forces by moving into an allied country or one granting military access. Losing consent triggers withdrawal.</p>`;
+    for(const [a,post] of posts) h+=`<div class="row"><span>${esc(pn(this.G,a.loc))} · ${W.codes[post.host]}<small> ${post.agreement} · $${fmtB(post.fee)}/day</small></span><span>${post.ready?'Ready':'Low readiness'} · ${Math.round((a.sup??1)*100)}% supply</span></div>`;
+    h+='</div>';
     h += this.commanderHTML();
     const en = enemiesOf(this.G, this.P);
     h += `<div class="row"><span>Your strength</span><span>${Math.round(nationStrength(this.G, this.P))}</span></div>`;
@@ -1753,8 +1773,10 @@ export class UI {
     let h = `<div class="kick">Strategic forces</div><h2 class="ttl">${n.warheads ? n.warheads + ' warheads' : 'No nuclear arsenal'}</h2>`;
     h += `<div class="row"><span>Delivery systems</span><span>${[hasT(n, 'icbm') && 'ICBMs', hasT(n, 'slbm') && 'SLBMs', S.armies.some(a => a.o === this.P && a.u.some(u => u.t === 'bomber')) && 'Bombers'].filter(Boolean).join(', ') || 'None'}</span></div>`;
     h += `<div class="row"><span>Missile defense</span><span>${mdLevel(n) ? `Level ${mdLevel(n)} · ${15 * mdLevel(n)}% intercept` : 'None'}</span></div>`;
+    const mag=magazine(n);
+    if(mag.level) h+=`<p class="note">Interceptors · ${mag.left} / ${mag.capacity} ready. Automatic resupply up to ${mag.level} per day at $50M and 1 steel each. Contested provinces receive half protection.</p>`;
     if (n.warheads > 0) { const B = basing(this.G, this.P); const sv = { ...SURVIVE, silo: siloSurvival(this.G, this.P) };
-      h += `<div class="sec"><h3>Basing and second strike</h3>` + [['sea', 'Missile submarines at sea'], ['mobile', 'Road-mobile launchers'], ['silo', 'Silos'], ['stored', 'Stored (vulnerable)']].map(([k, l]) => `<div class="row"><span>${l}</span><span>${B[k]}${k !== 'stored' ? ` / ${B.caps[k]} capacity` : ''} · ${Math.round(sv[k] * 100)}% survive</span></div>`).join('') + `<div class="row"><span><b>Secure second strike</b></span><span><b>${secondStrike(this.G, this.P)} warheads</b></span></div><p class="note">Submarines count only while at sea (Sea-Launched Deterrent research), and road-mobile launchers need research. Build missile silos and Hardened Silos research for more. Enemies weigh this when deciding whether to risk war, or a disarming first strike.</p></div>`; }
+      h += `<div class="sec"><h3>Basing and second strike</h3>` + [['sea', 'Missile submarines at sea'], ['mobile', 'Road-mobile launchers'], ['silo', 'Silos'], ['stored', 'Stored (vulnerable)']].map(([k, l]) => `<div class="row"><span>${l}</span><span>${B[k]}${k !== 'stored' ? ` / ${B.caps[k]} capacity` : ''} · ${Math.round(sv[k] * 100)}% survive</span></div>`).join('') + `<div class="row"><span><b>Secure second strike</b></span><span><b>${secondStrike(this.G, this.P)} warheads</b></span></div><p class="note">Submarines count only while at sea (Sea-Launched Deterrent research), and road-mobile launchers require research and operating munitions plants (24 per level). Build missile silos and Hardened Silos research for more. Enemies weigh this when deciding whether to risk war, or a disarming first strike.</p></div>`; }
     h += `<div class="sec"><h3>Non-proliferation</h3><div class="row"><span>NPT</span><span>${n.npt ? 'member' : 'outside the treaty'}</span></div>${n.prog ? `<p class="note">${n.prog.secret ? '<b>Your weapons program is secret.</b> IAEA inspections every 90 days, and foreign spies with deep networks, may uncover it. Then the world condemns you and a UN sanctions vote follows.' : 'Your weapons program is public knowledge.'}</p>` : `<p class="note">${n.npt ? 'As a member, any weapons program you start (Research → Nuclear Program) has to stay secret.' : ''}</p>`}${n.npt ? `<div class="actions"><button class="mini btn-red" data-act="leavenpt">Withdraw from the NPT</button></div>` : ''}</div>`;
     { const at = armsOf(this.G, this.P); if (at.length) h += `<div class="sec"><h3>Arms control</h3>` + at.map(t => { const o = t.a === this.P ? t.b : t.a; return `<div class="row"><span>${esc(ARMS[t.k])} with ${esc(nm(this.G, o))}</span><span>caps: you ${t.a === this.P ? t.capA : t.capB}, them ${t.a === this.P ? t.capB : t.capA} · next inspection ${esc(fmtDate(t.next))}</span></div>`; }).join('') + `</div>`; else if (n.warheads > 0) h += `<p class="note">Arms control: propose an arms cap or a reduction to another nuclear power in a deal (Diplomacy → Negotiate). Every warhead costs upkeep.</p>`; }
     h += `<div class="row"><span>Early warning</span><span>${[hasT(n, 'ew1') && 'radar', hasT(n, 'ews') && 'satellites'].filter(Boolean).join(' + ') || 'none'} · detects ${Math.round(detection(this.G, this.P) * 100)}% of launches</span></div>`;
@@ -2147,7 +2169,7 @@ export class UI {
     let h = `<div class="sec"><h3>Under way</h3><p class="note">Construction and production run side by side.</p>`;
     q.forEach((it, i) => {
       const head = q.find(x => (x.k === 'b') === (it.k === 'b')) === it; const pct = Math.round((1 - it.left / it.tot) * 100);
-      const name = it.k === 'b' ? `${BUILDINGS[it.id].name} → level ${getB(S, p, it.id) + 1 + q.slice(0, i).filter(x => x.k === 'b' && x.id === it.id).length}` : UNITS[it.id].name;
+      const name = it.k === 'b' ? `${BUILDINGS[it.id].name} → level ${getB(S, p, it.id) + 1 + q.slice(0, i).filter(x => x.k === 'b' && x.id === it.id).length}` : (it.members||[it.id]).map(k=>UNITS[k].name).join(' + ');
       h += `<div class="qcard${head ? ' on' : ''}"><div class="bart sm">${it.k === 'b' ? buildingArt(it.id, getB(S, p, it.id) + 1,this.G.W.provinces[p]) : unitArt(it.id)}</div><div class="qb"><div class="row"><span><b>${esc(name)}</b> <small class="note">${lineOf(it)}${head ? '' : ' · waiting'}</small></span><span>${head ? this.realDur(it.left) + ' left' : ''}</span></div><div class="bar"><i style="width:${pct}%"></i></div><div class="actions"><button class="mini" data-act="rushI" data-i="${i}">Rush $${fmtB(rushCost(this.G, this.P, p, i))}</button><button class="mini" data-act="cancelI" data-i="${i}" title="${pct > 0 ? 'Half refund: work has started' : 'Full refund'}">Cancel</button></div></div></div>`;
     });
     return h + `</div>`;
@@ -2169,7 +2191,7 @@ export class UI {
       const st = this.unitStats(t); const best = st.atk.indexOf(Math.max(...st.atk)); const own = !UNITS[t].tech || hasT(n, UNITS[t].tech);
       h += `<div class="ug${own ? '' : ' locked'}"><span class="uart big">${unitArt(t)}</span><div class="ugh"><b>${esc(st.U.name)}</b><small>${esc({ soft: 'Infantry-type', hard: 'Armored', air: 'Aircraft', naval: 'Ship' }[st.U.cls])}${own ? '' : ' · not researched'}</small></div>
         ${UNIT_VS.map(([lbl], i) => this.hbar(lbl, st.atk[i], ATK_MAX, 'c' + i)).join('')}${this.hbar('Toughness', st.tough, TOUGH_MAX, 'ct', Math.round(st.tough))}
-        <small class="note">${st.atk[best] > 0 ? `Best against ${UNIT_VS[best][0].replace('vs ', '').toLowerCase()} · ` : ''}speed ${st.spd} km/day</small><div class="bcc">${this.costChips(uCost(this.G, this.P, t))}<span class="cc">⏱ ${this.realDur(st.U.days * 24)}</span></div></div>`;
+        <small class="note">${st.atk[best] > 0 ? `Best against ${UNIT_VS[best][0].replace('vs ', '').toLowerCase()} · ` : ''}speed ${st.spd} km/day</small><div class="bcc">${this.costChips(uCost(this.G, this.P, t))}<span class="cc">⏱ ${this.realDur(trainingHours(this.G,null,t))}</span></div></div>`;
     }
     return h + `</div></div>`;
   }
@@ -2270,7 +2292,7 @@ export class UI {
     const { S, W } = this.G; const n = this.me; const o = S.prov.o[p]; const tn = S.nations[o];
     const deliv = nukeDelivery(this.G, this.P);
     this.modal(`<div class="kick" style="color:var(--red)">Nuclear release authority</div><h2 class="ttl">Strike ${esc(pn(this.G, p))}, ${esc(nm(this.G, o))}</h2>
-      <div class="row"><span>Population at target</span><span>${fmtPop(S.prov.pop[p])}</span></div><div class="row"><span>Their missile defense</span><span>${mdLevel(tn) ? `${Math.min(60, 15 * mdLevel(tn))}% intercept per warhead` : 'None'}</span></div><div class="row"><span>Their arsenal</span><span>${tn.warheads ? `${tn.warheads} warheads — retaliation likely` : 'None'}</span></div>
+      <div class="row"><span>Population at target</span><span>${fmtPop(S.prov.pop[p])}</span></div><div class="row"><span>Their missile defense</span><span>Unknown</span></div><div class="row"><span>Their arsenal</span><span>${tn.warheads ? `${tn.warheads} warheads — retaliation likely` : 'None'}</span></div>
       ${!deliv ? '<p style="color:var(--red)">You have no delivery system (Ballistic Missiles, SLBMs or bombers).</p>' : ''}
       <div class="slider"><label for="nw"><span>Warheads</span><span id="nwv">1</span></label><input type="range" id="nw" min="1" max="${Math.max(1, Math.min(50, n.warheads))}" value="1"></div>
       <div class="actions"><label class="chk"><input type="radio" name="ny" value="tactical" checked> Tactical: the forces in ${esc(pn(this.G, p))}</label><label class="chk"><input type="radio" name="ny" value="strategic"> Strategic: the province itself</label></div>

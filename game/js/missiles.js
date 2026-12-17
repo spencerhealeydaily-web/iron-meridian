@@ -19,7 +19,7 @@ const TARGET_BLD = ['airbase', 'port', 'silo', 'industry', 'fort', 'infra', 'lab
 const nm = (G, i) => G.W.countries[G.W.codes[i]]?.name || '?';
 const pn = (G, p) => G.W.provinces[p].n;
 let emitFn = null; export function setMissileEmitter(f) { emitFn = f; }
-const md = (G, o) => ['md1', 'md2', 'md3'].filter(t => G.hasT(o, t)).length;
+import {defense,expend,platforms} from './strategic.js';
 
 export const stock = n => (n.msl ||= { cruise: 0, ballistic: 0, hypersonic: 0 });
 export function mslRange(G, o, k) { return k === 'ballistic' && G.hasT(o, 'icbm') ? 20000 : MISSILES[k].range; }
@@ -27,20 +27,25 @@ export function mslRange(G, o, k) { return k === 'ballistic' && G.hasT(o, 'icbm'
 // Air-defense units of the province's owner and its allies within 300 km
 export function adNear(G, owner, p) {
   const { S, W } = G; let n = 0;
-  for (const a of S.armies) { if (!(a.o === owner || G.allied(a.o, owner))) continue; const k = a.u.filter(u => u.t === 'airdef').length; if (!k) continue; const q = a.loc < W.P ? a.loc : null; if (q == null) continue; if (q === p || W.dist(q, p) <= 300) n += k; }
+  for (const a of S.armies) { if (!(a.o === owner || G.allied(a.o, owner))) continue; const k = a.u.filter(u => u.t === 'airdef').length; if (!k) continue; const q = a.loc < W.P ? a.loc : null; if (q == null) continue; if (q === p || W.dist(q, p) <= 300) n += G.S.fronts[q] ? k*.5 : k; }
   return n;
 }
 // chance that one missile of kind k aimed at province p is shot down
-export function interceptChance(G, k, p) {
-  const owner = G.S.prov.o[p]; const M = MISSILES[k]; const ad = adNear(G, owner, p);
+export function interceptChance(G, k, p, ad=adNear(G,G.S.prov.o[p],p), md=defense(G,p).active) {
+  const owner = G.S.prov.o[p]; const M = MISSILES[k];
   const laser = G.hasT(owner, 'laser1') ? { cruise: 0.25, ballistic: 0.08, hypersonic: 0.05 }[k] : 0; // directed-energy defense
-  return Math.min(M.cap + (laser ? 0.1 : 0), ad * M.vsAD + md(G, owner) * M.vsMD + laser);
+  return Math.min(M.cap + (laser ? 0.1 : 0), Math.min(12,ad) * M.vsAD + md * M.vsMD + laser);
 }
 // coverage for the map: interception chance against cruise and ballistic missiles
 export function coverage(G, p) { return { cruise: interceptChance(G, 'cruise', p), ballistic: interceptChance(G, 'ballistic', p), hyper: interceptChance(G, 'hypersonic', p) }; }
 
 // nearest launch site: any province the nation holds (mobile launchers), or for ballistic with ICBMs, anywhere
-export function launchSite(G, o, p) { const { S, W } = G; let best = null, bd = Infinity; for (let q = 0; q < W.P; q++) if (S.prov.o[q] === o) { const d = W.dist(q, p); if (d < bd) { bd = d; best = q; } } return [best, bd]; }
+export function launchSite(G, o, p, kind) { const { S, W } = G; let best = null, bd = Infinity; for (let q = 0; q < W.P; q++) if (S.prov.o[q] === o) {
+    if(kind==='ballistic' && G.hasT(o,'icbm')) {
+      const site=platforms(G,q);
+      if(!site.fixed && !site.mobile) continue;
+    }
+    const d = W.dist(q, p); if (d < bd) { bd = d; best = q; } } return [best, bd]; }
 
 export function buyProblem(G, o, k, n = 1) {
   const N = G.S.nations[o]; const M = MISSILES[k]; if (!M) return 'Unknown missile';
@@ -58,13 +63,15 @@ export function launchProblem(G, o, k, p, n = 1) {
   if (!MISSILES[k]) return 'Unknown missile';
   if (!G.atWar(o, to) && !S.armies.some(x => x.loc === p && G.atWar(o, x.o))) return 'You can only fire on a nation you are at war with';
   if ((stock(N)[k] || 0) < n) return `Not enough ${MISSILES[k].name.toLowerCase()}s in the arsenal`;
-  const [site, d] = launchSite(G, o, p); if (site == null || d > mslRange(G, o, k)) return `Out of range: ${Math.round(d).toLocaleString()} km from your nearest launch site (${MISSILES[k].name.toLowerCase()}s reach ${mslRange(G, o, k).toLocaleString()} km)`;
+  const [site, d] = launchSite(G, o, p,k);
+  if(site==null) return 'Build a missile silo or research mobile launchers and operate a munitions plant';
+  if (d > mslRange(G, o, k)) return `Out of range: ${Math.round(d).toLocaleString()} km from your nearest launch site (${MISSILES[k].name.toLowerCase()}s reach ${mslRange(G, o, k).toLocaleString()} km)`;
   return null;
 }
 // mode: 'forces' (armies in the province) or 'infra' (buildings)
 export function launchMissiles(G, o, k, p, n = 1, mode = 'forces') {
   const why = launchProblem(G, o, k, p, n); if (why) return { ok: false, msg: why };
-  const { S } = G; stock(S.nations[o])[k] -= n; const [site] = launchSite(G, o, p);
+  const { S } = G; stock(S.nations[o])[k] -= n; const [site] = launchSite(G, o, p,k);
   const m = { k, a: o, from: site, to: p, n, mode, t1: S.t + MISSILES[k].hrs };
   (S.cmsl ||= []).push(m); S.fx.push({ type: 'launch', from: site, to: p, at: Date.now(), conv: true });
   if (G.S.prov.o[p] === S.player && o !== S.player) addLog(S, 'war', `Incoming: ${n} ${MISSILES[k].name.toLowerCase()}${n > 1 ? 's' : ''} from ${nm(G, o)} aimed at ${pn(G, p)}.`, { p });
@@ -77,8 +84,9 @@ export function tickMissiles(G) {
   for (const m of due) if (!m.done) impact(G, m);
 }
 function impact(G, m) {
-  const { S } = G; m.done = true; const M = MISSILES[m.k]; const p = m.to; const pi = interceptChance(G, m.k, p);
-  let hits = 0; for (let i = 0; i < m.n; i++) if (G.rnd() >= pi) hits++;
+  const { S } = G; m.done = true; const M = MISSILES[m.k]; const p = m.to; const ad=adNear(G,S.prov.o[p],p), md=defense(G,p).active;
+  const pi = interceptChance(G,m.k,p,ad,md), depleted=interceptChance(G,m.k,p,ad,0);
+  let hits = 0; for (let i = 0; i < m.n; i++) if (G.rnd() >= (md && expend(G,p) ? pi : depleted)) hits++;
   const owner = S.prov.o[p]; const lines = [];
   if (hits && m.mode === 'infra') {
     const lost = [];

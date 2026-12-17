@@ -107,7 +107,7 @@ export function newArmy(S, owner, loc, units) {
 export function createGame(W, playerCode, seed = Date.now() % 1e9, scn = null) {
   const N = W.N, P = W.P;
   const S = {
-    v: VERSION, seed, t: 0, speed: 1, paused: false, player: W.cidx[playerCode], lastReal: Date.now(),
+    v: VERSION, nextFormation:1, seed, t: 0, speed: 1, paused: false, player: W.cidx[playerCode], lastReal: Date.now(),
     nations: [], prov: { o: new Array(P), b: new Array(P * BLD_ORDER.length).fill(0), pop: [], gdp: [], fall: new Array(P).fill(0), occ: new Array(P).fill(0), occBy: new Array(P).fill(-1), q: Array.from({ length: P }, () => []) },
     armies: [], nextArmy: 1, wars: [], treaties: [], op: new Array(N * N).fill(0),
     log: [], msgs: {}, missiles: [], fx: [], stats: { battles: 0 }, ai: { enabled: false, lastCall: 0, calls: 0 },
@@ -228,6 +228,8 @@ export const MIGRATIONS = {
     if (S.mkt?.p) { const f = { steel: 0.0015 / 0.03, oil: 0.003 / 0.04, uranium: 0.04 / 0.6 }; for (const k of Object.keys(f)) { if (S.mkt.p[k] != null) S.mkt.p[k] *= f[k]; if (S.mkt.h?.[k]) S.mkt.h[k] = S.mkt.h[k].map(x => +(x * f[k]).toFixed(5)); } } }, // world prices were rescaled in the balance pass
   // v2 → v3: per-province morale, score and ranking, the daily newspaper (empire.js). Morale starts at national stability;
   // the first game day moves it toward its proper target.
+  // Existing orders retain the original quote and deliver one unit.
+  3: S => { S.nextFormation=1; },
   2: S => { if (!Array.isArray(S.prov.mor)) S.prov.mor = S.prov.o.map(o => Math.round(S.nations[o]?.stab ?? 50)); S.score ||= S.nations.map(() => 0); S.scoreH ||= []; S.papers ||= []; },
 };
 export function migrateState(S) {

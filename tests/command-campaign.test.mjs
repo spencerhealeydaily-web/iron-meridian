@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {buildWorld,createGame,getB,setB,newArmy,packState,unpackState,migrateState} from '../game/js/state.js';
+import {makeG,recruit,cancelItem,rush,splitArmy,mergeInto,formation,trainingHours,uCost,station,addTreaty,cancelTreaty,refreshWars,moveArmy} from '../game/js/sim.js';
+import {SUPPORT,UNITS} from '../game/js/data.js';
+import {airMissions,dispatchDrone,missionProblem} from '../game/js/airwar.js';
+import {defense,expend,magazine,replenish,platforms} from '../game/js/strategic.js';
+import {interceptChance,adNear} from '../game/js/missiles.js';
+const W=buildWorld(JSON.parse(fs.readFileSync(new URL('../game/data/world.json',import.meta.url))));
+const S=createGame(W,'USA',42),G=makeG(W,S),o=S.player;
+const legacy=structuredClone(S);
+legacy.v=3; delete legacy.nextFormation;
+assert.ok(migrateState(legacy).ok);
+assert.equal(legacy.nextFormation,1);
+for(const owner of [o,W.cidx.CAN]){
+  const n=S.nations[owner],p=W.coreProvs[owner].find(p=>W.provinces[p].coast);
+  setB(S,p,'port',1);
+  Object.assign(n,{steel:1e5,oil:1e5,money:1e5,manpower:1e5});
+  n.techs.push(...Object.values(UNITS).map(u=>u.tech).filter(Boolean));
+  for(const t of Object.keys(SUPPORT)){
+    const before=n.manpower,c=uCost(G,owner,t);
+    assert.equal(c.manpower,formation(t).reduce((s,k)=>s+UNITS[k].cost.manpower,0));
+    assert.ok(recruit(G,owner,p,t).ok,t);
+    assert.equal(S.prov.q[p][0].tot,trainingHours(G,p,t));
+    assert.equal(n.manpower,before-c.manpower);
+    cancelItem(G,owner,p,0);
+    assert.equal(n.manpower,before);
+    assert.ok(recruit(G,owner,p,t).ok);
+    const id=S.nextFormation;
+    assert.ok(rush(G,owner,p).ok);
+    const army=S.armies.find(a=>a.u.some(u=>u.formation===id));
+    assert.deepEqual(army.u.filter(u=>u.formation===id).map(u=>u.t),formation(t));
+    army.u.push({t:t==='carrier'?'sub':'militia',hp:50});
+    const part=splitArmy(G,army,[army.u.findIndex(u=>u.formation===id)]);
+    assert.deepEqual(part.u.map(u=>u.t),formation(t));
+    assert.equal(splitArmy(G,part,[1]),null);
+    if(t==='engineer') {
+      const dest=W.edges[p].find(e=>S.prov.o[e.to]===owner)?.to;
+      if(dest!=null) {
+        assert.ok(moveArmy(G,part,dest).ok);
+        assert.ok(part.path.length);
+        moveArmy(G,part,p);
+      }
+    }
+    assert.ok(mergeInto(G,army,part));
+  }
+}
+const copy=await unpackState(await packState(S));
+assert.equal(copy.nextFormation,S.nextFormation);
+assert.equal(copy.armies.flatMap(a=>a.u).filter(u=>u.formation).length,20);
+const host=W.cidx.MEX, p=S.nations[host].cap, a=newArmy(S,o,p,['infantry']);
+assert.equal(station(G,a),null);
+addTreaty(G,o,host,'access');
+assert.equal(station(G,a).agreement,'Military access');
+addTreaty(G,o,host,'alliance');
+cancelTreaty(G,o,host,'access');
+assert.equal(station(G,a).agreement,'Alliance');
+cancelTreaty(G,o,host,'alliance');
+assert.ok(a.path.length || a.loc!==p);
+S.wars.push([o,host,S.t]); refreshWars(G);
+assert.equal(station(G,{...a,loc:p,path:[]}),null);
+const home=S.nations[o].cap, n=S.nations[o];
+const wing=newArmy(S,o,home,['fighter','loiter']);
+assert.equal(missionProblem(G,wing,'patrol',home),null);
+assert.ok(missionProblem(G,{...wing,u:[{t:'loiter'}]},'patrol',home));
+const enemy=newArmy(S,host,home,['infantry']),other=newArmy(S,host,home,['armor']);
+assert.equal(dispatchDrone(G,wing,wing.id).ok,false);
+assert.ok(dispatchDrone(G,wing,enemy.id).ok);
+assert.deepEqual(wing.u.map(u=>u.t),['fighter']);
+airMissions(G);
+assert.ok(enemy.u[0].hp<100);
+assert.equal(other.u[0].hp,150);
+n.techs.push('mobile1','icbm','md1','md2');
+setB(S,home,'silo',2);setB(S,home,'munitions',3);
+assert.deepEqual(platforms(G,home),{fixed:2,mobile:3});
+const ad=adNear(G,o,home);
+newArmy(S,o,home,['airdef','airdef']);
+assert.equal(adNear(G,o,home),ad+2);
+assert.ok(interceptChance(G,'cruise',home,80)<=.85);
+const normal=defense(G,home);
+S.fronts[home]={sites:[{kind:'silo',owner:o,contested:true}]};
+assert.equal(defense(G,home).active,normal.active/2);
+assert.equal(platforms(G,home).fixed,0);
+delete S.fronts[home];
+n.interceptors=1;
+assert.ok(expend(G,home));assert.ok(!expend(G,home));
+assert.equal(defense(G,home).active,0);
+const money=n.money;
+assert.equal(replenish(n,money),0);
+const count=replenish(n);
+assert.equal(n.money,money-count*.05);
+assert.equal(magazine(n).left,count);
+console.log('Formation orders, saves, consent, drones, infrastructure and interception OK');

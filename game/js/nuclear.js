@@ -4,6 +4,7 @@
 //  - flex (flexible response): it keeps the option to strike first if losing badly
 //  - low  (launch on warning): it fires back as soon as missiles are detected, before they land. The
 //         strongest deterrent, but a false alarm can start a nuclear war
+import {platforms} from './strategic.js';
 import { addLog, addNews, getB } from './state.js';
 
 export const DOCTRINES = {
@@ -73,9 +74,13 @@ export function alarmTick(G, ctx) { const A = G.S.alarm; if (A && G.S.t >= A.due
 export const SURVIVE = { sea: 0.95, mobile: 0.8, silo: 0.25, stored: 0.1 };
 export function basing(G, i) {
   const { S, W } = G; const n = S.nations[i]; let left = Math.max(0, n.warheads || 0); const out = { sea: 0, mobile: 0, silo: 0, stored: 0 };
-  let silos = 0; for (let p = 0; p < W.P; p++) if (S.prov.o[p] === i) silos += getB(S, p, 'silo') || 0;
+  let silos=0,depots=0;
+  for(let p=0;p<W.P;p++) if(S.prov.o[p]===i) {
+    const site=platforms(G,p);
+    silos+=site.fixed; depots+=site.mobile;
+  }
   const subsAtSea = G.hasT(i, 'slbm') ? S.armies.filter(a => a.o === i && a.loc >= W.P).reduce((t, a) => t + a.u.filter(u => u.t === 'sub').length, 0) : 0;
-  const caps = { sea: subsAtSea * 16, mobile: G.hasT(i, 'mobile1') ? 40 + Math.round(W.coreProvs[i].length * 2) : 0, silo: silos * 20 + (G.hasT(i, 'icbm') ? 30 : 0) };
+  const caps = { sea: subsAtSea * 16, mobile: depots*24, silo:silos*50 };
   for (const k of ['sea', 'mobile', 'silo']) { const x = Math.min(left, caps[k]); out[k] = x; left -= x; }
   out.stored = left; out.caps = caps; return out;
 }

@@ -214,7 +214,11 @@ export function tickOps(G) {
       if (!plan.length) { op.stage++; op.left = Math.round(STAGES[op.stage].h * op.k); continue; }
       if (typeof op.acc !== 'object') op.acc = {};
       let miss = null; const r = haulHour(op.acc, lifters(a), op.k, plan, () => !(miss = pay(n, HAUL_COST, op)));
-      for (const { u } of r.out) { a.u.splice(a.u.indexOf(u), 1); op.cargo.push(u); op.moved++; } // on the mountain now
+      for (const {u} of r.out) {
+        const party=u.formation?a.u.filter(v=>v.formation===u.formation):[u];
+        for(const v of party) { a.u.splice(a.u.indexOf(v),1); op.cargo.push(v); }
+        op.moved++;
+      } // on the mountain now
       if (r.stalled) op.wait = `Waiting for ${miss}`;
       continue;
     }

@@ -9,7 +9,8 @@
 //                 and take losses; enemy supply through it costs twice as much
 // Missions resolve every hour. Aircraft are lost to air defense and to enemy fighters.
 import { UNITS } from './data.js';
-import { addLog } from './state.js';
+import {seen} from './spy.js';
+import { addLog, newArmy } from './state.js';
 
 export const MISSIONS = {
   patrol: { name: 'Patrol', verb: 'patrolling over', own: true, desc: 'Fighters intercept enemy aircraft over this province and its neighbours' },
@@ -36,7 +37,7 @@ export function missionProblem(G, a, kind, p) {
   const o = S.prov.o[p];
   if (MISSIONS[kind].own && !(o === a.o || G.allied(a.o, o))) return 'Patrols fly over your own or allied ground';
   if (MISSIONS[kind].enemy && !G.atWar(a.o, o) && !S.armies.some(x => x.loc === p && G.atWar(a.o, x.o))) return 'Nothing to strike there: no enemy forces or enemy territory';
-  if (kind === 'superiority' && !a.u.some(u => UNITS[u.t].atk[2] > 3)) return 'Needs fighters';
+  if ((kind === 'patrol' || kind === 'superiority') && !a.u.some(u => UNITS[u.t].atk[2] > 3)) return 'Needs fighters';
   return null;
 }
 export function setMission(G, a, kind, p) {
@@ -45,11 +46,32 @@ export function setMission(G, a, kind, p) {
 }
 export function clearMission(a) { if (a.mis) a.mis = null; }
 
+// Detach a single expendable aircraft. The parent keeps its existing orders.
+export function droneTargets(G,a) {
+  if(!a || !isAir(a) || !a.u.some(u=>u.t==='loiter' && u.hp>.5) || a.mis?.targetId!=null) return [];
+  const flight={...a,u:[{t:'loiter'}]};
+  return G.S.armies.filter(x=>x.u.length && G.atWar(a.o,x.o) && seen(G,a.o,x)
+    && !missionProblem(G,flight,'strike',x.loc));
+}
+export function dispatchDrone(G,a,id) {
+  const target=droneTargets(G,a).find(x=>x.id===id);
+  if(!target || !G.S.armies.includes(a)) return {ok:false,msg:'Target or aircraft unavailable'};
+  const flight=a.u.length===1?a:newArmy(G.S,a.o,a.loc,[]);
+  if(flight!==a) flight.u=a.u.splice(a.u.findIndex(u=>u.t==='loiter' && u.hp>.5),1);
+  flight.mis={k:'strike',p:target.loc,t:G.S.t,targetId:id};
+  return {ok:true,msg:'Drone dispatched to '+pn(G,target.loc)};
+}
+
 // hourly
 export function airMissions(G) {
   const { S, W } = G; const hits = new Map(); const hit = (p, o, d) => { const k = p + '|' + o; hits.set(k, (hits.get(k) || 0) + d); };
   const M = [];
   for (const a of S.armies) if (a.mis) {
+    if(a.mis.targetId!=null && !S.armies.some(x=>x.id===a.mis.targetId && x.loc===a.mis.p && G.atWar(a.o,x.o) && seen(G,a.o,x))) {
+      if(a.o===S.player) addLog(S,'war','Drone recalled. Target lost.',{p:a.loc});
+      clearMission(a);
+      continue;
+    }
     if (missionProblem(G, a, a.mis.k, a.mis.p)) { if (a.o === S.player) addLog(S, 'war', `An air wing broke off its ${MISSIONS[a.mis.k].name.toLowerCase()} mission over ${pn(G, a.mis.p)}: ${missionProblem(G, a, a.mis.k, a.mis.p)}.`, { p: a.mis.p }); a.mis = null; continue; }
     M.push(a);
   }
@@ -100,7 +122,7 @@ export function airMissions(G) {
     // loitering munitions: each one picks a single high-value target and is used up
     if (k === 'strike' && foes.length) for (const u of a.u) {
       if (u.t !== 'loiter' || u.hp <= 0.5) continue;
-      const pool = foes.flatMap(x => x.u).filter(v => v.hp > 0.5); if (!pool.length) break;
+      const pool = foes.filter(x=>a.mis.targetId==null || x.id===a.mis.targetId).flatMap(x => x.u).filter(v => v.hp > 0.5); if (!pool.length) break;
       const best = Math.max(...pool.map(v => PRIORITY[v.t] || 1)); const cand = pool.filter(v => (PRIORITY[v.t] || 1) === best); const v = cand[Math.floor(G.rnd() * cand.length)];
       u.hp = 0; if (G.rnd() < Math.min(0.6, 0.08 * ad)) continue; // shot down on the way in
       const d = 45 * (UNITS.loiter.atk[UNITS[v.t].cls === 'hard' ? 1 : 0] / 11) * UNITS[v.t].def; v.hp -= d; hit(p, a.o, d);

@@ -50,3 +50,4 @@
  .lc-sites span{font-size:14px}
 }
 .lc-traffic{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
+.lc-sites [data-lot]{border:1px dashed #73e6bc!important;background:#0e3935!important}.lc-sites [data-lot] small{color:#98f6c8!important}

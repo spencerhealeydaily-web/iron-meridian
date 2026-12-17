@@ -8,7 +8,7 @@ export const AMMO = { use: { soft: 3, hard: 4, air: 3, naval: 4 }, arty: 2, rese
 export const FUEL = { hard: 0.012, air: 0.03, naval: 0.02 };
 // Static game tables. Pure data — no DOM.
 
-export const VERSION = 3; // save format version: bump it and add a step to MIGRATIONS (state.js) whenever saved state changes shape
+export const VERSION = 4; // save format version: bump it and add a step to MIGRATIONS (state.js) whenever saved state changes shape
 export const RES = ['money', 'manpower', 'steel', 'oil', 'uranium', 'rp'];
 export const RES_LABEL = { money: 'Money', manpower: 'Manpower', steel: 'Steel', oil: 'Oil', uranium: 'Uranium', rp: 'Research' };
 
@@ -36,6 +36,12 @@ export const UNITS = {
   crane:    { name: 'Crane & Winch Rig',  cls: 'hard',  hp: 80,  atk: [0, 0, 0, 0],     def: 0.8,  spd: 90,  cost: { money: 0.9, manpower: 3, steel: 16, oil: 4 }, days: 4, upkeep: 0.004, tech: 'crane1', sym: 'CRN', mob: 'vehicle', desc: 'Hauls vehicles over roadless mountains in a crossing operation' },
   ropeway:  { name: 'Ropeway Rig',        cls: 'soft',  hp: 60,  atk: [0, 0, 0, 0],     def: 0.9,  spd: 90,  cost: { money: 0.4, manpower: 3, steel: 6 }, days: 3, upkeep: 0.002, tech: 'rope1', sym: 'RPW', mob: 'foot', desc: 'Mule-portable cableway: no exposure losses on high crossings; moves light loads in operations' },
   heli:     { name: 'Heavy-Lift Helicopters', cls: 'air', hp: 80, atk: [0, 0, 0, 0],    def: 1.0,  spd: 900, cost: { money: 2.2, manpower: 1, steel: 6, oil: 6 }, days: 5, upkeep: 0.012, tech: 'hlift1', sym: 'HLC', base: 'airbase', desc: 'Flies vehicles over mountains in a crossing operation, one or two per day' },
+};
+// Attached support is delivered with the lead. A specialist rig already
+// includes its own crew, so attachments are deliberately non-recursive.
+export const SUPPORT = {
+  engineer:['infantry'], bridging:['engineer'], crane:['engineer'],
+  ropeway:['engineer'], carrier:['navy']
 };
 export const UNIT_ORDER = Object.keys(UNITS);
 const CLS_IDX = { soft: 0, hard: 1, air: 2, naval: 3 };

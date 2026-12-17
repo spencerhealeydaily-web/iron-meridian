@@ -16,8 +16,8 @@ const offices={
   // The conference room uses the rightmost 16:9 of the original panorama.
   military:[
     ['civilRoom','Executive office',13,25,20,28],
-    ['world','World map',51,25,41,29],
-    ['incidents','Intelligence',83,24,12,21],
+    ['radar','Tactical map',51,25,41,29],
+    ['monitor','Intelligence',83,24,12,21],
     ['audience','Call military adviser',48,56,20,12],
     ['brief','Daily brief',13,76,18,15],
     ['operations','Operations table',49,79,45,16],
@@ -45,18 +45,46 @@ export class Residence {
       if(!b) return;
       if(b.dataset.sector!=null) {
         const p=+b.dataset.sector;
-        this.leave();
-        ui.map.focus(p,5);
-        ui.openProvince(p);
-        ui.openLocalCity(p);
+        // Keep the search, focus and scroll position behind the province camera.
+        this.el.hidden=true;
+        document.body.classList.remove('in-office');
+        ui.openLocalCity(p,()=>{
+          this.el.hidden=false;
+          document.body.classList.add('in-office');
+          this.refresh();
+          b.focus({preventScroll:true});
+        });
       } else if(b.dataset.office) this.act(b.dataset.office);
     };
+    window.addEventListener('keydown',e=>{
+      if(e.key!=='Escape' || $('audience')) return;
+      const modal=$('modal');
+      if(!modal.classList.contains('hidden')) {
+        if(modal.onclick) ui.closeModal();
+        e.stopImmediatePropagation();
+      } else if(ui.tab && !ui.localCity) {
+        ui.openTab(null);
+        e.stopImmediatePropagation();
+      } else if(this.radar && !ui.localCity && !ui.view && !ui.moveMode) {
+        this.show('military');
+        e.stopImmediatePropagation();
+      }
+    },true);
+    document.addEventListener('click',e=>{
+      if($('audience') || !$('modal').classList.contains('hidden') || ui.localCity) return;
+      if(ui.tab && !e.target.closest('#drawer,#toast,[data-tab],#side,#unitbar')) {
+        e.stopImmediatePropagation();
+        ui.openTab(null);
+      } else if(!ui.tab && this.active && this.station && !e.target.closest('.agencyScreen')) {
+        e.stopImmediatePropagation();
+        this.show(this.room);
+      }
+    },true);
     document.addEventListener('keydown',e=>{
       if(!this.active || !$('modal').classList.contains('hidden') || $('audience')) return;
       if(e.key==='Escape') {
         e.stopImmediatePropagation();
-        if(ui.tab) ui.openTab(null);
-        else if(this.station) this.show(this.room);
+        if(this.station) this.show(this.room);
         else this.leave();
       } else if(e.key.startsWith('Arrow')) e.stopImmediatePropagation();
     },true);
@@ -76,6 +104,9 @@ export class Residence {
   }
   show(room='civil'){
     const ui=this.ui;
+    this.radar=false;
+    document.body.classList.remove('radar-mode');
+    $('atlasNav').querySelector('[data-room] span').textContent='Desk';
     dismissAdvisor();
     ui.close(); ui.openTab(null); ui.closeCtx();
     this.station=null; this.room=room;
@@ -112,6 +143,15 @@ export class Residence {
     $('officePulse').textContent=this.room==='military'?wars+' active wars   ·   '+Math.round(n.ammo||0)+' munitions   ·   '+Math.round(n.oil)+' oil':
       '$'+fmtB(n.money)+' treasury   ·   '+Math.round(n.gov?.approval??n.stab)+'% '+(n.gov?.approval!=null?'approval':'stability');
     const threats=(S.ult?.length||0)+Object.keys(S.fronts).filter(p=>S.prov.o[p]===P).length;
+    const monitor=this.el.querySelector('[data-office=monitor] i');
+    if(monitor) monitor.textContent=String(wars).padStart(2,'0')+' WARS  /  '+threats+' ALERTS';
+    if(this.station==='monitor'){
+      const lines=this.el.querySelectorAll('.signals strong');
+      const own=S.armies.filter(a=>a.o===P);
+      const values=[wars,threats,own.length,own.filter(a=>a.path.length||a.march||a.mis).length,Math.floor(n.ammo||0),Math.floor(n.oil)];
+      lines.forEach((el,i)=>el.textContent=values[i].toLocaleString());
+      this.el.querySelector('.signals time').textContent=fmtDate(S.t);
+    }
     const aide=this.el.querySelector('[data-office=audience] i');
     // Interrupt only for a new crisis while the player is at an idle desk.
     // Returning from government paperwork never opens the same report twice.
@@ -137,6 +177,24 @@ export class Residence {
       case 'civilRoom':return this.show('civil');
       case 'militaryRoom':return this.show('military');
       case 'back':return this.show(this.room);
+      case 'radar':
+        this.leave();
+        this.radar=true;
+        document.body.classList.add('radar-mode');
+        $('atlasNav').querySelector('[data-room] span').textContent='Situation room';
+        ui.map.focus(ui.me.cap,4);
+        return;
+      case 'monitor': {
+        this.station='monitor';
+        const labels=['Active wars','Home alerts','Formations','On orders','Munitions','Oil reserves'];
+        this.el.insertAdjacentHTML('beforeend',`<section class="agencyScreen signals">
+          <nav>${button('back','‹ Situation room')}<time></time></nav>
+          <div>${labels.map(l=>`<article>${l}<strong></strong></article>`).join('')}</div>
+          <nav>${button('incidents','Intelligence reports')}${button('military','Force roster')}</nav>
+        </section>`);
+        this.refresh();
+        return;
+      }
       case 'world':return this.leave();
       case 'menu':return ui.menu();
       case 'audience':return receiveAdvisor(ui,this.room,k=>this.act(k));

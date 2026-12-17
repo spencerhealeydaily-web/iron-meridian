@@ -20,7 +20,7 @@ import { UNITS, BUILDINGS, NUKES, TECHS } from './data.js';
 import { getB, addLog } from './state.js';
 import {
   op, addOp, atWar, allied, hasTreaty, enemiesOf, nationStrength, armyDomain, moveArmy, recruit, build, canRecruit, canBuild,
-  declareWar, makePeace, addTreaty, launchNukes, nukeDelivery, dailyIncome, hasT, nm, mergeAt, maxHP, splitArmy, buyTech,
+  station, formation, uCost, declareWar, makePeace, addTreaty, launchNukes, nukeDelivery, dailyIncome, hasT, nm, mergeAt, maxHP, splitArmy, buyTech,
 } from './sim.js';
 
 
@@ -65,7 +65,7 @@ export function aiDaily(G, i) {
     if (wantArmy && raised < maxRaise && upkeepShare < (war ? 0.35 : 0.15) * trait(G, i, 'mil')) { // hawks keep bigger armies
       const t = pickUnit(G, i); if (!t) break;
       const p = pickRecruitProv(G, i, t, myProvs); if (p == null) break;
-      if (!recruit(G, i, p, t).ok) break; raised++; upkeepShare += UNITS[t].upkeep / income; if (peaceBuild && !war && threat <= 0.9) break; // one unit at a time in peacetime
+      if (!recruit(G, i, p, t).ok) break; raised++; upkeepShare += formation(t).reduce((s,k)=>s+UNITS[k].upkeep,0) / income; if (peaceBuild && !war && threat <= 0.9) break; // one unit at a time in peacetime
     } else {
       const choice = pickBuilding(G, i, myProvs, pol?.build); if (!choice) break;
       if (!build(G, i, choice[0], choice[1]).ok) break;
@@ -146,8 +146,19 @@ export function aiDaily(G, i) {
     }
   } else {
     // bring armies home, then keep the garrisons where the threats are (forces.js): a weekly rebalance
-    for (const a of mine) if (!a.path.length && S.prov.o[a.loc] !== i && armyDomain(a) === 'land') moveArmy(G, a, n.cap, { quiet: true, noSea: true, seaFallback: true });
-    if ((Math.floor(S.t / 24) + i) % 7 === 0) redeploy(G, i, mine);
+    for (const a of mine) if (!a.path.length && S.prov.o[a.loc] !== i && armyDomain(a) === 'land' && (!station(G,a)?.ready || n.money<reserve)) moveArmy(G, a, n.cap, { quiet: true, noSea: true, seaFallback: true });
+    if ((Math.floor(S.t / 24) + i) % 7 === 0) {
+      redeploy(G,i,mine);
+      // Offer one nearby detachment to a threatened partner if affordable.
+      if(n.money>reserve+1 && mine.length>4 && !mine.some(a=>station(G,a)||a.path.length)) {
+        const a=mine.find(x=>x.loc!==n.cap && !x.march && x.u.length<=4 && armyDomain(x)==='land'
+          && W.edges[x.loc].some(e=>e.to<W.P && allied(G,i,S.prov.o[e.to]) && S.prov.o[e.to]!==i && enemiesOf(G,S.prov.o[e.to]).length));
+        if(a) {
+          const dest=W.edges[a.loc].find(e=>e.to<W.P && allied(G,i,S.prov.o[e.to]) && S.prov.o[e.to]!==i && enemiesOf(G,S.prov.o[e.to]).length);
+          moveArmy(G,a,dest.to,{quiet:true});
+        }
+      }
+    }
     if (n.money > 30 && G.rnd() < 0.2) for (const a of mine) if (!upgradeProblem(G, a) && G.rnd() < 0.3) upgradeArmy(G, a); // refit the army in peacetime
     // repair blown bridges at home with whatever engineers are around
     for (const a of mine) { if (a.path.length || !a.u.some(u => u.t === 'engineer')) continue; for (const e of W.edges[a.loc]) if (e.blown && S.prov.o[e.to] === i && !workProblem(G, i, a.loc, e.to, 'bridge')) { startWork(G, i, a.loc, e.to, 'bridge'); break; } }
@@ -227,7 +238,7 @@ function pickUnit(G, i) {
   if (bf?.river) w.bridging = 1.5;
   if (G.W.coreProvs[i].some(p => getB(G.S, p, 'port') > 0)) { w.navy = 0.5; w.sub = 0.35; w.carrier = n.money > 40 ? 0.2 : 0; } // a navy, if we have ports to build it in
   const avail = Object.entries(w).filter(([t, v]) => v > 0 && (!UNITS[t].tech || hasT(n, UNITS[t].tech)));
-  const affordable = avail.filter(([t]) => { const c = UNITS[t].cost; return n.manpower >= c.manpower && n.steel >= (c.steel || 0) && n.oil >= (c.oil || 0); });
+  const affordable = avail.filter(([t]) => { const c = uCost(G,i,t); return n.money>=c.money && formation(t).every(k=>!UNITS[k].tech||hasT(n,UNITS[k].tech)) && n.manpower >= c.manpower && n.steel >= (c.steel || 0) && n.oil >= (c.oil || 0); });
   if (!affordable.length) return null;
   const tot = affordable.reduce((s, [, v]) => s + v, 0); let r = G.rnd() * tot;
   for (const [t, v] of affordable) if ((r -= v) <= 0) return t; return affordable[0][0];
@@ -245,6 +256,8 @@ function pickBuilding(G, i, provs, prefer) {
   const enemies = enemiesOf(G, i);
   if (enemies.length && r < 0.35) { for (const p of chokePoints(G, i, enemies).slice(0, 4)) if (!canBuild(G, i, p, 'fort') && S.prov.q[p].length < 1) return [p, 'fort']; } // fortify the passes and river lines
   const order = prefer?.length && r < 0.8 ? [...prefer] : r < 0.45 ? ['industry', 'infra', 'lab', 'hospital'] : r < 0.75 ? ['infra', 'industry', 'hospital'] : r < 0.9 ? ['lab', 'industry'] : ['hospital', 'fort'];
+  if(hasT(n,'icbm') && n.money>20 && !provs.some(p=>getB(S,p,'silo'))) order.unshift('silo');
+  if(hasT(n,'mobile1') && n.money>20 && !provs.some(p=>getB(S,p,'munitions'))) order.unshift('munitions');
   if (enemies.length && n.ammo < 20 && n.steel >= 20 && r < .65) order.unshift('munitions');
   if (n.steel < 24 && r < .45) order.unshift('steelmill');
   if (n.techs.includes('energy1') && (n.flow?.oil ?? 0) < 0 && r < 0.3) order.unshift('renew'); // oil importers build wind and solar
