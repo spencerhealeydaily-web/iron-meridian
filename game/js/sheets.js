@@ -15,6 +15,7 @@ export function installSheets(ui) {
     if (!back) return false;
     res().show(back.room);
     if (back.station === 'wallmap') res().openWallMap?.(back.view);
+    else if (back.station === 'intel') res().openIntel?.();
     else if (back.station) {
       res().computer(back.station);
       const input = res().el.querySelector('.agencyScreen input');
@@ -34,6 +35,7 @@ export function installSheets(ui) {
     if (ui.tab) return () => ui.openTab(null);
     const r = res();
     if (r.wall) return () => r.closeWallMap();
+    if (r.intel) return () => r.closeIntel();
     if (r.station) return () => r.closeComputer();
     return null;
   }
@@ -63,6 +65,7 @@ export function installSheets(ui) {
     if (t.closest('#modal,#ctx,#toast,#audience')) return;
     let close = null;
     if (ui.tab) { if (!t.closest('#drawer')) close = () => ui.openTab(null); }
+    else if (res().intel) { if (!t.closest('.im-screen')) close = () => res().closeIntel(); }
     else if (res().station && !res().wall) { if (!t.closest('.agencyScreen')) close = () => res().closeComputer(); }
     if (!close) return;
     e.preventDefault(); e.stopPropagation();

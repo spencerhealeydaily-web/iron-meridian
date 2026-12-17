@@ -3,6 +3,7 @@ import {fmtDate} from './state.js';
 import {nm,fmtB} from './sim.js';
 import {receiveAdvisor,dismissAdvisor} from './audience.js';
 import {WallMap} from './wallmap.js';
+import {IntelMonitor} from './intelmon.js';
 
 const offices={
   civil:[
@@ -68,7 +69,7 @@ export class Residence {
   get active(){ return !this.el.hidden; }
   leave(){
     if(!this.active) return;
-    this.wall?.close(); this.wall=null;
+    this.wall?.close(); this.wall=null; this.intel?.close(); this.intel=null;
     dismissAdvisor();
     this.el.hidden=true;
     this.el.replaceChildren();
@@ -83,7 +84,7 @@ export class Residence {
     const ui=this.ui;
     dismissAdvisor();
     ui.close(); ui.openTab(null); ui.closeCtx();
-    this.wall?.close(); this.wall=null;
+    this.wall?.close(); this.wall=null; this.intel?.close(); this.intel=null;
     this.station=null; this.room=room;
     this.threats=null;
     this.el.inert=false;
@@ -131,6 +132,7 @@ export class Residence {
     const badge=this.el.querySelector('[data-office=diplo] i');
     if(badge) badge.textContent=mail?' · '+mail:'';
     if(this.station==='operations' && this.stamp!==S.t) this.list();
+    this.intel?.render();
   }
   act(key){
     const ui=this.ui;
@@ -146,6 +148,8 @@ export class Residence {
       // [Claude] In the Situation Room the wall map zooms in; the office keeps the world-map exit.
       case 'world':return this.room==='military'?this.openWallMap():this.leave();
       case 'fullmap':return this.leave();
+      // [Claude] The Situation Room's intelligence screens open as live monitors.
+      case 'incidents':if(this.room==='military') return this.openIntel(); break;
       case 'menu':return ui.menu();
       case 'audience':return receiveAdvisor(ui,this.room,k=>this.act(k));
       case 'operations':case 'terminal':return this.computer(key);
@@ -174,6 +178,12 @@ export class Residence {
     setTimeout(()=>scene.classList.remove('unzoomWall'),450);
     this.el.querySelector('[data-office=world]')?.focus({preventScroll:true});
   }
+  openIntel(){
+    this.el.querySelector('.agencyScreen')?.remove();
+    this.station='intel';
+    this.intel=new IntelMonitor(this); this.intel.open();
+  }
+  closeIntel(){ this.intel?.close(); this.intel=null; this.station=null; }
   // [Claude] Close only the computer screen; the room behind it stays as it was.
   closeComputer(){
     this.el.querySelector('.agencyScreen')?.remove();
