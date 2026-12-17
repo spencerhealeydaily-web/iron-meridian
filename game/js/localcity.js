@@ -267,7 +267,7 @@ export function openLocalCity(ui,p) {
     switch(cmd) {
       case 'build': return S.prov.o[p]===ui.P?construct($('aside').hidden):select(focus>=0?focus:0);
       case 'done':return construct(false);
-      case 'back':return close();
+      case 'back':return close(true);
       case 'in':return zoom(1.5);
       case 'out':return zoom(1/1.5);
       case 'fit':return fitAll();
@@ -313,7 +313,7 @@ export function openLocalCity(ui,p) {
   function keys(e) {
     if(!document.getElementById('modal').classList.contains('hidden')) return;
     e.stopPropagation();
-    if(e.key==='Escape') return $('aside').hidden?close():construct(false);
+    if(e.key==='Escape') return $('aside').hidden?close(true):construct(false);
     if(e.key==='+' || e.key==='=') zoom(1.35);
     if(e.key==='-') zoom(1/1.35);
     if(e.key.startsWith('Arrow')) {
@@ -322,14 +322,19 @@ export function openLocalCity(ui,p) {
       schedule();
     }
   }
-  function close() {
+  // [Claude] back: the player left with Back or Escape, so return to the room they came from.
+  function close(back=false) {
     life.stop();
     window.removeEventListener('resize',resize);
     window.removeEventListener('keydown',keys,true);
     cancelAnimationFrame(frame); root.remove(); ui.localCity=null;
+    if(back) ui.returnToRoom?.(); else ui.returnRoom=null;
   }
+  // [Claude] The topmost sheet inside the province view, for the shared Escape rule.
+  const top=()=>!$('aside').hidden?()=>construct(false):()=>close(true);
   window.addEventListener('resize',resize);
   window.addEventListener('keydown',keys,true);
   refresh(); resize();
-  return {close,refresh,construct,get active(){return root.isConnected;}};
+  if(ui.returnRoom) $('[data-cmd=back]').textContent='‹ '+({military:'Situation room',civil:'Office'}[ui.returnRoom.room]||'Back');
+  return {close,refresh,construct,top,get active(){return root.isConnected;}};
 }

@@ -45,7 +45,10 @@ export class Residence {
       if(!b) return;
       if(b.dataset.sector!=null) {
         const p=+b.dataset.sector;
+        // [Claude] Remember the room and the open computer so the province view returns here.
+        const back={room:this.room,station:this.station,query:this.el.querySelector('.agencyScreen input')?.value||''};
         this.leave();
+        ui.returnRoom=back;
         ui.map.focus(p,5);
         ui.openProvince(p);
         ui.openLocalCity(p);
@@ -136,7 +139,7 @@ export class Residence {
     switch(key){
       case 'civilRoom':return this.show('civil');
       case 'militaryRoom':return this.show('military');
-      case 'back':return this.show(this.room);
+      case 'back':return this.closeComputer();
       case 'world':return this.leave();
       case 'menu':return ui.menu();
       case 'audience':return receiveAdvisor(ui,this.room,k=>this.act(k));
@@ -144,6 +147,12 @@ export class Residence {
       case 'diplo':ui.dip=null;break;
     }
     ui.openTab(key);
+  }
+  // [Claude] Close only the computer screen; the room behind it stays as it was.
+  closeComputer(){
+    this.el.querySelector('.agencyScreen')?.remove();
+    this.station=null;
+    this.el.querySelector('.roomWindow')?.focus({preventScroll:true});
   }
   computer(key){
     this.station=key;
