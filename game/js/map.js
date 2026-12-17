@@ -358,13 +358,14 @@ export class MapView {
     gl.render(this.vw, this.vh, terrainDpr, o, { earth: true, glow: [0.55, 0.78, 1] }); // composited by the page under this canvas
     // routes of our armies (and of a selected one), on the globe
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (const a of S.armies) { if (!a.path.length || !this.isSel(a)) continue; const [sx, sy] = this.armyPos(a); const pts = [[sx, sy], ...a.path.map((p,i)=>this.routePoint(a,p,a.path[i-1]??a.loc))]; const atk = this.hostile(a.path[a.path.length - 1]); const sel = this.isSel(a);
+    this.trackArrivals(now); // [Claude] own routes only, kept until arrival or cancellation
+    for (const a of S.armies) { if (!a.path.length || a.o !== S.player) continue; const [sx, sy] = this.armyPos(a); const pts = [[sx, sy], ...a.path.map((p,i)=>this.routePoint(a,p,a.path[i-1]??a.loc))]; const atk = this.hostile(a.path[a.path.length - 1]); const sel = this.isSel(a);
       ctx.beginPath(); this.gLine(ctx, pts); ctx.strokeStyle = 'rgba(15,15,12,0.45)'; ctx.lineWidth = sel ? 4.6 : 3.6; ctx.stroke(); ctx.strokeStyle = atk ? '#ff8a72' : '#f4f1e0'; ctx.lineWidth = sel ? 2.4 : 1.8; ctx.setLineDash([7, 4]); ctx.lineDashOffset = -now / 50; ctx.stroke(); ctx.setLineDash([]);
       const [ex, ey] = this.toScreen(pts.at(-1)[0], pts.at(-1)[1]); const [px, py] = this.toScreen(pts.at(-2)[0], pts.at(-2)[1]); if (ex > -5e4 && px > -5e4) { const ang = Math.atan2(ey - py, ex - px), L = sel ? 9 : 7; ctx.beginPath(); ctx.moveTo(ex + Math.cos(ang) * L * 0.4, ey + Math.sin(ang) * L * 0.4); ctx.lineTo(ex - Math.cos(ang - 0.5) * L, ey - Math.sin(ang - 0.5) * L); ctx.lineTo(ex - Math.cos(ang + 0.5) * L, ey - Math.sin(ang + 0.5) * L); ctx.closePath(); ctx.fillStyle = atk ? '#ff8a72' : '#f4f1e0'; ctx.fill(); } }
     for (const a of S.armies) { if (!a.mis) continue; const mine = a.o === S.player; if (!mine && S.prov.o[a.mis.p] !== S.player && !this.isSel(a)) continue; const b = W.provinces[a.loc], t = W.provinces[a.mis.p]; ctx.beginPath(); this.gLine(ctx, [[b.x, b.y], [(b.x * 2 + t.x) / 3, (b.y * 2 + t.y) / 3], [(b.x + t.x * 2) / 3, (b.y + t.y * 2) / 3], [t.x, t.y]]); ctx.strokeStyle = mine ? 'rgba(255,190,90,.7)' : 'rgba(255,90,80,.7)'; ctx.lineWidth = 1.4; ctx.setLineDash([2, 4]); ctx.stroke(); ctx.setLineDash([]); }
     // everything else is drawn in screen space and lands on the globe through toScreen
     this.armyRects = []; this.battleRects = []; this.ghostRects = []; this._wrapI = 0;
-    this.drawLabels(ctx); this.drawSnow(ctx); this.drawWorks(ctx, now); drawSites(this,ctx); this.drawBlown(ctx); this.drawOps(ctx, now); this.drawFront(ctx, now); this.drawArmies(ctx); this.drawEtas(ctx); this.drawBattles(ctx, now); this.drawFloats(ctx, now); this.drawPreview(ctx);
+    this.drawLabels(ctx); this.drawSnow(ctx); this.drawWorks(ctx, now); drawSites(this,ctx); this.drawBlown(ctx); this.drawOps(ctx, now); this.drawFront(ctx, now); this.drawArmies(ctx); this.drawEtas(ctx); this.drawArrivals(ctx, now); this.drawBattles(ctx, now); this.drawFloats(ctx, now); this.drawPreview(ctx);
     if (this.mode === 'crime') this.drawDrugRoutes(ctx); if (this.mode === 'migration') this.drawMigrationFlows(ctx);
     ctx.setTransform(d, 0, 0, d, 0, 0); this.drawFx(ctx);
     ctx.font = '600 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(230,240,245,.55)'; ctx.fillText('DRAG OR ARROW KEYS TO TURN THE GLOBE · WHEEL TO ZOOM', 72, this.vh - 50);
@@ -649,6 +650,29 @@ export class MapView {
     }
     return sitePoint(this,p,site??entrySite(this.G,a,from,p,this.siteList(p)));
   }
+  // [Claude] Notice when one of the player's routes ends at its destination and
+  // flash a short ring there; a cancelled route just disappears.
+  trackArrivals(now) {
+    const S = this.G.S, P = S.player, seen = this._routes ||= new Map(), live = new Set();
+    for (const a of S.armies) {
+      if (a.o !== P) continue;
+      if (a.path.length) { seen.set(a.id, a.path.at(-1)); live.add(a.id); continue; }
+      const dest = seen.get(a.id);
+      if (dest != null && a.loc === dest) (this.arrivals ||= []).push({ p: dest, t: now });
+    }
+    for (const id of seen.keys()) if (!live.has(id)) seen.delete(id);
+    if (this.arrivals?.length) this.arrivals = this.arrivals.filter(x => now - x.t < 1400);
+  }
+  drawArrivals(ctx, now) {
+    if (!this.arrivals?.length) return;
+    const W = this.G.W;
+    for (const x of this.arrivals) {
+      const q = W.provinces[x.p], [sx, sy] = this.toScreen(q.x, q.y), f = (now - x.t) / 1400;
+      if (sx < -60 || sy < -60 || sx > this.vw + 60 || sy > this.vh + 60) continue;
+      ctx.save(); ctx.globalAlpha = 1 - f; ctx.strokeStyle = '#f4f1e0'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(sx, sy, 8 + 26 * f, 0, TAU); ctx.stroke(); ctx.restore();
+    }
+  }
   armyPos(a) {
     const W = this.G.W; const p = W.provinces[a.loc];
     if(this.cam.k>=4 && (!a.path.length || a.march) && a.loc<W.P && armyDomain(a)==='land' &&
@@ -779,8 +803,11 @@ export class MapView {
       if (this.hover >= 0 && this.hover !== this.sel) { ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.2 / k; ctx.stroke(this.hover >= W.P ? zr(this.hover) : this.paths[this.hover].path); }
       // paths of player armies
       ctx.lineCap = 'round';
+      // [Claude] Every committed route of the player's own forces stays animated until
+      // it arrives or is cancelled; other nations' orders are never drawn, even when selected.
+      if (wi === 0) this.trackArrivals(now);
       for (const a of S.armies) {
-        if (!a.path.length || !this.isSel(a)) continue;
+        if (!a.path.length || a.o !== S.player) continue;
         const [sx, sy] = this.armyPos(a); ctx.beginPath(); ctx.moveTo(sx, sy);
         const route=a.path.map((p,i)=>this.routePoint(a,p,a.path[i-1]??a.loc));
         for (const pt of route) ctx.lineTo(...pt);
@@ -802,7 +829,7 @@ export class MapView {
       this.drawBlown(ctx);
       this.drawOps(ctx, now);
       this.drawArmies(ctx);
-      this.drawFront(ctx, now); this.drawEtas(ctx); this.drawBattles(ctx, now);
+      this.drawFront(ctx, now); this.drawEtas(ctx); this.drawArrivals(ctx, now); this.drawBattles(ctx, now);
       this.drawFloats(ctx, now);
       this.drawPreview(ctx);
       if (this.mode === 'crime') this.drawDrugRoutes(ctx);
