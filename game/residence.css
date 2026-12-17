@@ -1,0 +1,108 @@
+#residence:not([hidden]){
+ position:fixed;inset:0;z-index:28;isolation:isolate;
+ display:grid;grid-template-rows:clamp(58px,8vh,78px) minmax(0,1fr) 55px;
+ background:#090f12;color:#f6e6bd;overflow:hidden;
+}
+#residence>header,#residence>footer{
+ position:relative;display:flex;align-items:center;gap:18px;padding:0 3vw;
+ background:linear-gradient(115deg,#14232a,#090f12);border-bottom:1px solid #876c3e;
+}
+#residence h1{font:400 clamp(17px,2vw,26px) Georgia,serif;margin:3px 0;color:#fff0cf}
+#residence small,#residence>footer button,#residence>header button{
+ font:600 12px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.15em;color:#e3bd78;
+}
+#officeDate{margin-left:auto;font:15px Georgia,serif;color:#ebdfc7}
+#residence>footer{border:0;border-top:1px solid #886638;justify-content:center}
+#officePulse{flex:1;text-align:center;font-size:15px;font-variant-numeric:tabular-nums;white-space:pre;color:#e9dabe}
+#residence button{border:1px solid #564930;background:#101f25;color:#f1d7a5;box-shadow:none;border-radius:3px}
+#residence button:hover,#residence button:focus-visible{background:#233940;color:#fff;border-color:#e4b869}
+.roomWindow{position:relative;overflow:auto;overscroll-behavior:contain;scrollbar-color:#ad905c #131d21;scrollbar-width:thin}
+.roomScene{
+ position:relative;min-width:760px;width:100%;height:100%;min-height:355px;
+ background:linear-gradient(#090e1733,transparent 33%,#0c080440),url(assets/office.webp) center/100% 100% no-repeat;
+ box-shadow:inset 0 0 100px #04070c9c;animation:sit-down .7s ease-out;
+}
+#residence[data-room=military] .roomScene{
+ background:linear-gradient(0deg,#01080e3b,transparent 46%),url(assets/chamber.webp) 100% center/169% 100% no-repeat;
+}
+#residence .roomScene button{
+ position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;
+ background:none;border:0;white-space:nowrap;font:15px Georgia,serif;
+}
+#residence .roomScene button span{
+ display:flex;align-items:center;padding:7px 11px;color:#fff1ce;line-height:1.1;
+ border:1px solid #c4a46488;border-radius:2px;background:#07151ac9;box-shadow:0 3px 14px #03080ca8;
+ transition:background .2s,transform .2s,border-color .2s
+}
+.roomScene span:before{content:"";border:1px solid #ffde9b;background:#eab76155;transform:rotate(45deg);margin-right:10px;width:6px;height:6px}
+#residence .roomScene button:hover span,#residence .roomScene button:focus-visible span{background:#132a31;transform:translateY(-4px);border-color:#ffdb92;box-shadow:0 8px 26px #05090dc2,0 0 20px #f8ae344d}
+.roomScene i{font:600 14px Barlow,sans-serif;color:#ffde7c}
+#residence .roomScene [data-office=audience] span{background:#341c0ece}
+#residence .roomScene [data-office=world] span{background:#0b252aea;border-color:#f1cd84}
+#residence .agencyScreen{
+ position:absolute;inset:9% 10%;border:9px solid #0c1114;outline:1px solid #6a7478;
+ background:radial-gradient(ellipse at 40% 20%,#0f313a,#07151c 76%);display:flex;flex-direction:column;
+ gap:15px;box-shadow:0 0 0 100vmax #05090bc9,0 16px 64px black,inset 0 0 25px #0005;
+ padding:clamp(12px,2vw,32px);border-radius:12px;animation:open-terminal .32s ease-out;
+}
+.agencyScreen nav{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.agencyScreen strong,.agencyResults h3{font:600 13px monospace;text-transform:uppercase;letter-spacing:.12em;color:#aadad5}
+#residence .agencyScreen input{width:100%;padding:12px;background:#021318cf;color:#acf3df;border:1px solid #457577;font:16px monospace}
+.agencyResults{overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:16px;scrollbar-color:#386063 #102226}
+.agencyResults h3{margin:8px 0 10px}
+#residence .agencyResults button{display:flex;align-items:center;justify-content:space-between;background:#213f4559;text-align:left;color:#edfff9;width:100%;min-height:42px;border:none;border-bottom:1px solid #79b5b63d;padding:9px 12px}
+#residence .agencyResults button:hover{background:#315960}
+#residence .agencyResults button:after{content:"›";font:20px Georgia;color:#e2c695}
+#residence .sectorList small{margin:0 12px 0 auto;white-space:nowrap}
+.in-office #drawer:not(.hidden){position:fixed;z-index:32;left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%);width:min(990px,93vw);max-height:88dvh;box-shadow:0 0 0 100vmax #04080bbe,0 16px 42px #0009}
+.in-office #drawer.wide:not(.hidden){width:min(1220px,95vw)}
+.in-office #drawer:is([data-desk=laws],[data-desk=borders]):not(.hidden){
+ --ink:#201d18;--mute:#514637;--rule:#ac957265;--amber:#8c420d;--red:#a33522;--green:#18553d;
+ color:#2d261e;border:6px solid #513320;outline:1px solid #a9875a;
+ background:linear-gradient(88deg,#c6b08a,#f9efd5 2%,#f5e7c7 92%,#dac49e);
+}
+.in-office #drawer:is([data-desk=laws],[data-desk=borders]) :is(.kick,.ttl,.agency,.reports h3){color:#433b2d}
+.in-office #drawer:is([data-desk=laws],[data-desk=borders]) .ttl{font:normal 28px Georgia,serif;border-bottom:3px double #846744;padding-bottom:8px}
+.in-office #drawer[data-desk=borders] .reports>div{background:#fcf2d875}
+.in-office #drawer:is([data-desk=laws],[data-desk=borders]) button:not(.btn-blue){color:#ffebc5}
+.in-office #drawer[data-desk=laws] .legislation{--mute:#d0cec2;--ink:#feeedb;--red:#ff8f7d;--green:#a1deaf}
+.in-office #drawer .legislation textarea[data-draft]{background:#f1ead6;color:#222;font:17px/1.6 Georgia,serif;min-height:140px}
+.in-office #drawer .rtab :is(b,small){color:inherit}
+.in-office #drawer .rtab.on :is(b,small){color:#272015}
+.in-office #drawer .deskNav{border-color:#a17d43}
+.in-office:has(#drawer:not(.hidden),#audience) #residence{pointer-events:none}
+.quiet-map .dock,.quiet-map #ticker{display:none}
+body.in-office :is(#ticker,#atlasNav,#newsband,#dispatch,#side,.dock){visibility:hidden}
+@keyframes sit-down{from{opacity:.15;filter:brightness(.55)}to{opacity:1;filter:brightness(1)}}
+@keyframes open-terminal{from{opacity:0;transform:scale(.8) translateY(10%)}to{opacity:1;transform:none}}
+@media(max-width:850px){
+ #officePulse{display:none}
+ #residence>header,#residence>footer{gap:6px;padding:0 8px}
+ #residence>header button,#residence>footer button{padding:6px;letter-spacing:.05em}
+ #officeDate{font-size:11px;max-width:105px}
+ #residence .agencyScreen{inset:4%}
+ .agencyResults{grid-template-columns:1fr 1fr}
+ .roomScene{min-width:max(760px,135vh)}
+ #residence .roomScene button span{font-size:13px}
+}
+@media(max-height:500px){
+ #residence:not([hidden]){grid-template-rows:41px minmax(0,1fr) 40px}
+ #residence h1{font-size:15px}
+ #residence small{font-size:10px}
+ .roomScene{min-height:270px;min-width:690px}
+ #residence>header button,#residence>footer button{min-height:30px}
+}
+@media(prefers-reduced-motion:reduce){#residence *{animation:none!important;transition:none!important}}
+.leg-extra{font-size:13px;color:#e9d7aa;border-top:1px solid #847452;margin-top:14px;padding-top:10px}
+.leg-extra summary{cursor:pointer}
+.lookAround{position:absolute;bottom:64px;left:50%;transform:translateX(-50%);background:#0a151de0;border:1px solid #bf9859;color:#ffe7b1;padding:7px 12px;white-space:nowrap;pointer-events:none;font-size:13px}
+body.in-office:has(#audience) .roomScene span{opacity:0}
+@keyframes dossier-in{from{opacity:.3;top:56%}to{opacity:1;top:50%}}
+@media(prefers-reduced-motion:no-preference){body.in-office #drawer:not(.hidden){animation:dossier-in .24s ease-out}}
+@media(prefers-reduced-motion:reduce){body.in-office #drawer:not(.hidden){animation:none}}
+@media(max-width:620px){
+ #residence .agencyScreen{inset:6% 2%}
+ .agencyResults{grid-template-columns:1fr}
+ .startbar{gap:4px;justify-content:center}
+ .startbar .go{padding:7px 14px}
+}

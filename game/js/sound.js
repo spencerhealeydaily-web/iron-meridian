@@ -36,6 +36,20 @@ function hiss(t, dur, peak, lp, hp = 20, q = 0.7) {
 }
 
 const FX = {
+  steps(t) {
+    for(const [delay,volume] of [[.26,.045],[.56,.085],[.84,.12]]) {
+      tone('sine',105,51,t+delay,.17,volume); hiss(t+delay,.14,volume*.6,1150,100);
+    }
+  },
+  knock(t) {
+    for(const delay of [0,.19]) { tone('sine',160,83,t+delay,.13,.37); hiss(t+delay,.07,.16,970,180); }
+  },
+  paper(t) {
+    for(const delay of [0,.08,.17]) hiss(t+delay,.21,.038,5500,1300,.65);
+  },
+  phone(t) {
+    for(const f of [440,480]) tone('sine',f,f,t,.42,.09);
+  },
   click(t) { tone('triangle', 1800, 1200, t, 0.04, 0.08); },
   order(t) { tone('square', 880, 880, t, 0.05, 0.05); tone('square', 1320, 1320, t + 0.07, 0.06, 0.05); hiss(t, 0.16, 0.03, 4000, 1500); },
   build(t) { tone('triangle', 520, 520, t, 0.08, 0.12); tone('triangle', 780, 780, t + 0.09, 0.12, 0.12); },

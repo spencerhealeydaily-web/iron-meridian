@@ -106,6 +106,7 @@ export function drawSites(map,ctx) {
     const pad=100+k*Math.max(r-l,b-t)*1.6;
     if(sx>=-pad && sy>=-pad && sx<=map.vw+pad && sy<=map.vh+pad) active.add(p);
   }
+  const overview=document.body.classList.contains('quiet-map') && !map.targetSites;
   const visible=[];
   for(const p of active) {
     const f=S.fronts[p], q=W.provinces[p], [cx,cy]=map.toScreen(q.x,q.y);
@@ -137,6 +138,7 @@ export function drawSites(map,ctx) {
       if(x < -235 || y < -30 || x>map.vw+235 || y>map.vh+385) return;
       const s=list[i];
       const city=s.settlement==='city' || s.kind==='city';
+      if(overview && !city && !s.settlement && !s.contested && !s.progress && s.owner===S.prov.o[p]) return;
       if(k<6 && !important && !city && !map.targetSites) return;
       let space=Math.min(city?460:250,(city?16:10)*k);
       const fade=Math.max(0,Math.min(1,(k-4)/4));

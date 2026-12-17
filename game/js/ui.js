@@ -1,3 +1,4 @@
+import { openLocalCity } from './localcity.js';
 import { arrangeDesk } from './desk.js';
 import { legislationHTML, legislationClick } from './legislation.js';
 import { integrity } from './integrity.js';
@@ -218,10 +219,10 @@ export class UI {
       this.setBoxMode(false); if (e?.shiftKey) list = [...new Set([...this.selected(), ...list])];
       if (!list.length) { this.toast('No armies of yours inside the lasso'); return; } this.openGroup(list); sfx('click');
     };
-    document.addEventListener('keydown', e => { if (e.target.closest('input,textarea,select')) return; if (!this.front?.on && !e.ctrlKey && !e.metaKey) { const st = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (st) { e.preventDefault(); if (this.map.globeMain) this.map.turnGlobe(st[0] * 10, st[1] * 8); else { const c = this.map.cam; c.x -= st[0] * this.map.vw * 0.12; c.y += st[1] * this.map.vh * 0.12; this.map.clampCam(); this.map.camMoved(); } return; } } if (e.key === 'Escape') { if(this.moveMode) { this.setMove(false); return; } this.setBoxMode(false); this.close(); } if (e.key === 'm' || e.key === 'M') { sound.setOn(!sound.on); this.toast(sound.on ? 'Sound on' : 'Sound muted'); } });
+    document.addEventListener('keydown', e => { if(this.residence?.active || this.localCity) return; if (e.target.closest('input,textarea,select')) return; if (!this.front?.on && !e.ctrlKey && !e.metaKey) { const st = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (st) { e.preventDefault(); if (this.map.globeMain) this.map.turnGlobe(st[0] * 10, st[1] * 8); else { const c = this.map.cam; c.x -= st[0] * this.map.vw * 0.12; c.y += st[1] * this.map.vh * 0.12; this.map.clampCam(); this.map.camMoved(); } return; } } if (e.key === 'Escape') { if(this.moveMode) { this.setMove(false); return; } this.setBoxMode(false); this.close(); } if (e.key === 'm' || e.key === 'M') { sound.setOn(!sound.on); this.toast(sound.on ? 'Sound on' : 'Sound muted'); } });
     document.addEventListener('click', e => { if (e.target.closest('button:not([disabled])')) sfx('click'); }, true);
   }
-  setG(G) { this.G = G; this.dip = null; this.view = null; this.close(); if (this.front) { this.front.layers = {}; this.front.masks = {}; this.front.views = {}; this.front.sel = null; if (this.front.on) this.front.toggle(false); } }
+  setG(G) { this.localCity?.close(); this.G = G; this.dip = null; this.view = null; this.close(); if (this.front) { this.front.layers = {}; this.front.masks = {}; this.front.views = {}; this.front.sel = null; if (this.front.on) this.front.toggle(false); } }
 
   // ---------- helpers ----------
   get P() { return this.G.S.player; }
@@ -252,6 +253,7 @@ export class UI {
 
   // ---------- periodic refresh ----------
   refresh() {
+    this.localCity?.refresh();
     const district=$('#modal:not(.hidden) .district-order');
     if(district && Number(district.dataset.tick)!==this.G.S.t && !this.focusInside(district)) {
       const p=Number(district.dataset.province), i=Number(district.dataset.site);
@@ -452,7 +454,9 @@ export class UI {
       <footer><button data-m="view">View province</button><button data-m="no">Close</button></footer></div>`,k=>{
       if(k==='plan') return this.developmentPlan(key,{p,i});
       if(k==='construction' || k==='training') {
-        this.closeModal(); this.openProvince(p);
+        this.closeModal();
+        if(k==='construction' && this.localCity) return this.localCity.construct(true);
+        this.localCity?.close(); this.openProvince(p);
         const target=$(k==='construction'?'#pc':'#pr');
         if(target) $('#side').scrollTop=target.offsetTop-60;
         return;
@@ -474,7 +478,7 @@ export class UI {
       }
       const list=selected.length?selected:candidates.filter(a=>a.id===+$('#district-army')?.value);
       this.closeModal();
-      if(k==='view') return this.openProvince(p);
+      if(k==='view') { this.localCity?.close(); return this.openProvince(p); }
       if(k!=='site' && k!=='auto') return;
       if(!list.length) return this.toast('Choose an available land army',true);
       this.command(list.filter(a=>S.armies.includes(a) && a.o===this.P),{prov:p,site:k==='site'?i:undefined},false,!friendly);
@@ -630,8 +634,9 @@ export class UI {
   }
 
   // ---------- side dossier ----------
-  openProvince(p) { this.view = { type: 'prov', p }; this.map.sel = p; this.map.selArmy = null; this.map.selArmies = new Set(); this.map.preview = null; this.setMove(false); this.renderSide(); this.keepVisible(p); }
-  openArmy(a) { this.setMove(false); this.view = { type: 'army', a, take: {} }; this.map.selArmies = new Set(); this.map.selArmy = a; this.map.sel = a.loc; this.renderSide(); this.keepVisible(a.loc); }
+  openLocalCity(p) { this.localCity?.close(); this.localCity=openLocalCity(this,p); }
+  openProvince(p) { this.residence?.leave(); this.view = { type: 'prov', p }; this.map.sel = p; this.map.selArmy = null; this.map.selArmies = new Set(); this.map.preview = null; this.setMove(false); this.renderSide(); this.keepVisible(p); }
+  openArmy(a) { this.residence?.leave(); this.setMove(false); this.view = { type: 'army', a, take: {} }; this.map.selArmies = new Set(); this.map.selArmy = a; this.map.sel = a.loc; this.renderSide(); this.keepVisible(a.loc); }
   close() { this.setMove(false); this._sideView=null; this._sideHTML=null; this.view = null; this.map.sel = null; this.map.selArmy = null; this.map.selArmies = new Set(); this.map.preview = null; $('#side').classList.add('hidden'); this.ubar?.hide(); }
   renderSide() {
     const el = $('#side'); if (!this.view) { el.classList.add('hidden'); this.ubar?.hide(); return; }
@@ -724,6 +729,7 @@ export class UI {
       <canvas class="province-outline" width="220" height="158" aria-hidden="true"></canvas>
       <div class="kick">${esc(nm(this.G,o))}</div><h2 class="ttl">${esc(pr.n)}</h2>
       <div class="province-census">${fmtPop(S.prov.pop[p])} people &nbsp; · &nbsp; $${fmtB(S.prov.gdp[p]/1000)} GDP</div></div>`;
+    h+=`<button class="local-enter" data-act="localcity" data-p="${p}"><span>${mine || allied(this.G,this.P,o)?'Inspect inside':'Attack inside'}</span><small>Province view &nbsp; ↗</small></button>`;
     if (mine) h += `<div class="ptabs">${[['po','Sites',1],['pq', 'Under way', S.prov.q[p].length], ['pc', 'Build', 1], ['pr', 'Recruit', 1], ['pw', 'Roads', 1], ['pi', 'Info', 1]].filter(x => x[2]).map(([id, l]) => `<button data-act="pjump" data-s="${id}">${l}</button>`).join('')}</div>`; // quick jumps, like Call of War's province tabs
     h+='<span id="po"></span>';
     h += this.territoryHTML(p);
@@ -1010,8 +1016,8 @@ export class UI {
     this.view = { type: 'group', list }; this.map.selArmy = null; this.map.selArmies = new Set(list); this.map.sel = null; this.map.preview = null; this.setMove(false); this.renderSide();
   }
   groupList() { return this.view?.type === 'group' ? this.view.list.filter(a => this.G.S.armies.includes(a)) : null; }
-  onSide(e) {
-    const b = e.target.closest('[data-act]'); if (!b) return; const act = b.dataset.act; const v = this.view; const G = this.G;
+  onSide(e,v=this.view) {
+    const b = e.target.closest('[data-act]'); if (!b) return; const act = b.dataset.act; const G = this.G;
     let r;
     switch (act) {
       case 'upgrade': r = upgradeArmy(G, v.a); sfx(r.ok ? 'build' : 'error'); this.toast(r.msg, !r.ok); this.renderSide(); this.renderTop(); return;
@@ -1033,6 +1039,7 @@ export class UI {
       case 'msl': r = launchMissiles(G, this.P, b.dataset.k, v.p, +b.dataset.n, b.dataset.mode); if (r.ok) { sfx('order'); this.toast(r.msg); } break;
       case 'mend': clearMission(v.a); break;
       case 'national-build': return this.developmentPlan();
+      case 'localcity': return this.openLocalCity(+b.dataset.p);
       case 'site-detail': case 'manage-site': return this.siteOrders(+b.dataset.p,+b.dataset.i);
       case 'locate': {
         const p=+b.dataset.p, i=b.dataset.i==null?undefined:+b.dataset.i;
@@ -1083,7 +1090,7 @@ export class UI {
   }
 
   // ---------- drawer ----------
-  openTab(t) { this.tab = t; $('#drawer').classList.toggle('hidden', !t); const home = !!t && HOME_TABS.has(t); $('#drawer').classList.toggle('home', home); document.body.classList.toggle('homeopen', home); if (t) { $('#drawer').scrollTop = 0; this.renderDrawer(); } this.renderBadges(); }
+  openTab(t) { this.tab = t; if(this.residence?.active) this.residence.el.inert=!!t; $('#drawer').classList.toggle('hidden', !t); const home = !!t && HOME_TABS.has(t); $('#drawer').classList.toggle('home', home); document.body.classList.toggle('homeopen', home); if (t) { $('#drawer').scrollTop = 0; this.renderDrawer(); } this.renderBadges(); }
   openDiplo(i) { this.dip = i; const k = this.G.W.codes[i]; if (this.G.S.unread) delete this.G.S.unread[k]; this.openTab('diplo'); }
   renderDrawer() {
     const el = $('#drawer'); const st = el.scrollTop; const f = { ops: this.opsHTML, brief: this.briefHTML, gov: this.govHTML, crime: this.crimeHTML, borders: this.bordersHTML, laws: this.lawsHTML, media: this.mediaHTML, incidents: this.incidentsHTML, frontier: this.frontierHTML, space: this.spaceHTML, interv: this.intervHTML, security: this.securityHTML, econ: this.econHTML, nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, news: this.newsHTML, un: this.unHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, stats: this.statsHTML, log: this.logHTML, help: this.helpHTML }[this.tab];
@@ -1837,7 +1844,7 @@ export class UI {
   sizeLabel(units) { const cls = units.map(u => UNITS[u.t].cls); if (cls.length && cls.every(c => c === 'air')) return `${fmtK(aircraftOf(units))} aircraft`; if (cls.length && cls.every(c => c === 'naval')) return `${shipsOf(units)} ships, ${fmtK(personnel(units))} crew`; return `${fmtK(personnel(units))} troops`; }
   helpHTML() { return handbookHTML(this._hbq || '', this._hbOpen || null); }
   natName() { return this.G.W.countries[this.G.W.codes[this.P]].name; }
-  tour() { if (this.front?.on) this.front.toggle(false); this.close(); this.openTab(null); (this._tour ||= new Tour(this)).start(); }
+  tour() { this.residence?.leave(); if (this.front?.on) this.front.toggle(false); this.close(); this.openTab(null); (this._tour ||= new Tour(this)).start(); }
   tourCapital() { this.close(); this.openTab(null); const c = this.G.S.nations[this.P].cap; this.map.focus(c, 3); this.map.sel = c; this.map.dirty = true; }
   tourArmy() { this.openTab(null); const a = this.G.S.armies.filter(a => a.o === this.P && a.loc < this.G.W.P).sort((x, y) => y.u.length - x.u.length)[0]; this.close(); if (a) this.map.focus(a.loc, 3); }
   offerTour() {
@@ -1965,7 +1972,7 @@ export class UI {
       case 'mslbuy': { const r = buyMissiles(this.G, this.P, b.dataset.k, +b.dataset.n); sfx(r.ok ? 'build' : 'error'); this.toast(r.msg, !r.ok); this.renderDrawer?.(); return; }
       case 'nat': this.openDiplo(+b.dataset.n); return;
       case 'back': this.dip = null; break;
-      case 'focus': this.map.focus(S.nations[i].cap, 2.5); return;
+      case 'focus': this.residence?.leave(); this.map.focus(S.nations[i].cap, 2.5); return;
       case 'armyF': { const a = S.armies.find(x => x.id === +b.dataset.id); if (a) { this.openArmy(a); this.map.focus(a.loc); } return; }
       case 'lf': this.logFilter = b.dataset.f; break;
       case 'cancelT': cancelTreaty(G, P, i, b.dataset.t); break;
@@ -2319,8 +2326,9 @@ export class UI {
       <div class="row"><span>Unit markers</span><button data-m="ustyle">${({ figures: 'Figures', token: 'Plates', nato: 'NATO symbols' })[unitStyle()]}</button></div>
       <div class="row"><span>World</span><span>${esc(scenarioLabel(S.scn))}</span></div>
       ${S.scn?.creative ? `<div class="row"><span>Creative: instant building and training</span><button data-m="instant">${S.cre?.instant === false ? 'Off' : 'On'}</button></div><p class="note">Creative world: your treasury, troops, steel, oil, uranium, research points and munitions never run out. Achievements are off.</p>` : ''}
-      <div class="actions"><button class="btn-blue" data-m="home">Home</button><button data-m="save">Save now</button><button data-m="slots">Saved worlds…</button><button data-m="tour">Guided tour</button><button data-m="export">Copy save code</button><button data-m="import">Load save code</button><button class="btn-red" data-m="new">New game…</button><button data-m="no">Close</button></div><textarea id="saveCode" class="hidden" aria-label="Save code"></textarea>`, async (k) => {
+      <div class="actions"><button class="btn-blue" data-m="residence">Executive office</button><button data-m="home">Home</button><button data-m="save">Save now</button><button data-m="slots">Saved worlds…</button><button data-m="tour">Guided tour</button><button data-m="export">Copy save code</button><button data-m="import">Load save code</button><button class="btn-red" data-m="new">New game…</button><button data-m="no">Close</button></div><textarea id="saveCode" class="hidden" aria-label="Save code"></textarea>`, async (k) => {
       if (k === 'snd') { sound.setOn(!sound.on); this.menu(); return; }
+      if (k === 'residence') { this.closeModal(); if(this.front?.on) this.front.toggle(false); this.residence.show(); return; }
       if (k === 'home') { this.closeModal(); this.hooks.home(); return; }
       if (k === 'amb') { ambience.set(!ambience.on); this.menu(); return; }
       if (k === 'endsess') { this.closeModal(); this.endSession(); return; }
@@ -2413,7 +2421,7 @@ export function startScreen(W, opts, onPick, onContinue) {
         <div class="row"><label for="sca">AI aggression</label><select id="sca">${AGGR.map(([v, l]) => `<option value="${v}" ${scn.aggr === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="tens">${Object.entries(TENSION).map(([k, t]) => `<button data-ten="${k}" class="${scn.tension === k ? 'on' : ''}"><b>${esc(t.name)}</b><small>${esc(t.desc)}</small></button>`).join('')}</div>
         <p class="note">${scn.year > 2026 ? `A projected ${scn.year}: every economy and population has grown at its own pace for ${scn.year - 2026} years, and every nation has kept researching (no one is handed nuclear weapons). ` : ''}${scn.tension === 'brink' ? 'Wars are already under way between the bitterest rivals.' : ''}</p></div>
-      <div class="startbar"><span class="note">Starting as <b>${esc(W.countries[pick].name)}</b> · ${esc(scenarioLabel(scn))}. ${saves.length ? 'A new world gets its own save slot.' : ''}</span>${o.inGame ? '<button data-act="back">Back</button>' : ''}<button class="btn-blue go" data-act="start">Begin</button></div></div>`;
+      <div class="startbar"><span class="note">Starting as <b>${esc(W.countries[pick].name)}</b> · ${esc(scenarioLabel(scn))}. ${saves.length ? 'A new world gets its own save slot.' : ''}</span>${o.inGame ? '<button data-act="back">Back</button>' : ''}<button data-act="start">Start on map</button><button class="btn-blue go" data-act="deskStart">Take office</button></div></div>`;
     const inp = card.querySelector('#nq'); inp.oninput = () => { q = inp.value; const pos = inp.selectionStart; draw(); const n = card.querySelector('#nq'); n.focus(); n.setSelectionRange(pos, pos); };
     card.querySelector('#scy').onchange = e => { scn.year = +e.target.value; redraw(); };
     card.querySelector('#sca').onchange = e => { scn.aggr = +e.target.value; redraw(); };
@@ -2429,7 +2437,7 @@ export function startScreen(W, opts, onPick, onContinue) {
     if (b.dataset.c) { pick = b.dataset.c; if (scn.challenge && CHALLENGES[scn.challenge].country !== pick) delete scn.challenge; redraw(); return; }
     if (b.dataset.ten) { scn.tension = b.dataset.ten; redraw(); return; }
     if (b.dataset.slot) { card.onclick = null; m.classList.add('hidden'); onContinue(b.dataset.slot); return; }
-    if (b.dataset.act === 'start') { card.onclick = null; m.classList.add('hidden'); onPick(pick, { ...scn }); }
+    if (['start','deskStart'].includes(b.dataset.act)) { card.onclick = null; m.classList.add('hidden'); onPick(pick, { ...scn },b.dataset.act==='deskStart'); }
     if (b.dataset.act === 'back') { card.onclick = null; m.classList.add('hidden'); }
   };
   draw();

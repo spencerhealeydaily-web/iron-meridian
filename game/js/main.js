@@ -1,3 +1,4 @@
+import { Residence } from './residence.js';
 import { mountAtlas,updateAtlas } from './atlas.js';
 import './web.js'; // website mode: accounts, cloud saves and Claude via /api (does nothing elsewhere)
 // Bootstrap: load world, storage, game loop, real-time catch-up.
@@ -118,6 +119,7 @@ async function loadSlot(id) {
   if (G) await save(); active = id; await writeIndex(); attach(S);
   const info = await catchUp(); ui.deltas = G.S.flow?.[G.S.player]; map.focus(G.S.nations[G.S.player].cap, 1.4); await save(); // the open world is the most recent
   resumeSession(); ambience.sync();
+  ui.residence.show();
   return { ok: true, info };
 }
 
@@ -159,6 +161,8 @@ function attach(S) {
   });
   if (!map) map = new MapView($('#map'), G); else map.setG(G);
   if (!ui) ui = new UI(G, map, hooks); else ui.setG(G);
+  ui.residence ??= new Residence(ui);
+  ui.residence.leave();
   mountAtlas(map,ui);
   ui.deltas = G.S.flow?.[G.S.player] || null;
   ui.refresh();
@@ -212,7 +216,7 @@ const hooks = {
   async loadSlot(id) { const r = await loadSlot(id); if (r.ok) { if (r.info && r.info.days >= 1) ui.briefing(r.info); else ui.toast(`Loaded ${slots.find(x => x.id === id)?.name || 'save'}.`); } return r; },
 };
 
-async function begin(code, scn) {
+async function begin(code, scn, desk) {
   if (G) await save(); // the world you were playing stays in its slot
   if (G || slots.length) active = claimSlot(); else active = 'main';
   if (!slots.length && !G) active = 'main';
@@ -225,7 +229,8 @@ async function begin(code, scn) {
   G.S.lastReal = Date.now(); ui.deltas = G.S.flow?.[G.S.player]; ui.refresh();
   map.focus(G.S.nations[G.S.player].cap, code === 'USA' ? 1.2 : 3);
   save();
-  if (!navigator.webdriver) setTimeout(() => ui.offerTour(), 900); // first game: offer the guided tour (not to automated test browsers)
+  if(desk) ui.residence.show();
+  else if (!navigator.webdriver) setTimeout(() => { if(!ui.residence.active) ui.offerTour(); }, 900); // first game: offer the guided tour (not to automated test browsers)
 }
 
 // ---- Real-world news wire ----
@@ -245,7 +250,7 @@ async function pullFeed(force) {
 }
 
 function showStart(note) {
-  startScreen(W, { slots: slots.slice().sort((a, b) => b.t - a.t), active, inGame: !!G && !!active, note, onDelete: async id => { await deleteSlot(id); if (!(G && !active)) showStart('Deleted.'); } }, (code, scn) => begin(code, scn), async id => {
+  startScreen(W, { slots: slots.slice().sort((a, b) => b.t - a.t), active, inGame: !!G && !!active, note, onDelete: async id => { await deleteSlot(id); if (!(G && !active)) showStart('Deleted.'); } }, (code, scn, desk) => begin(code, scn, desk), async id => {
     if (G && id === active) return; const r = await loadSlot(id); if (!r.ok) { showStart(r.reason); return; }
     if (r.info && r.info.days >= 1) ui.briefing(r.info); else ui.toast(`Welcome back. ${nm(G, G.S.player)} awaits your orders.`); threatsWaiting();
   });
@@ -263,8 +268,8 @@ function frame(now) {
     }
     S.lastReal = Date.now();
     map.frac = S.paused || S.over ? 0 : Math.max(0, Math.min(1, hourFrac(S))); // how far into the current hour
-    if (ui.front?.on) ui.front.draw(now); else map.draw(now);
-    if (now - lastUi > 500) { lastUi = now; updateAtlas(map); ui.refresh(); ui.front?.refresh(); }
+    if (ui.front?.on) ui.front.draw(now); else if(!ui.residence.active && !ui.localCity) map.draw(now);
+    if (now - lastUi > 500) { lastUi = now; updateAtlas(map); ui.residence.refresh(); ui.refresh(); ui.front?.refresh(); }
     if (Date.now() - lastSave > 90000) save();
     if (Date.now() - lastFeed > 15 * 60000) pullFeed();
     setSite(aiIsSite()); if (G.S.strat || aiAsk()) (G.S.strat ||= { plans: {}, queue: {}, last: {}, log: [], rejected: {}, calls: 0, lastT: -1e9 }).live = isLive(G, aiAsk(), aiStore); tickStrategist(G, aiAsk(), aiStore, r => { if (r.done?.length) { ui.refresh(); ui.renderBadges?.(); map.ownersChanged?.(); } }); // AI leaders' strategic reviews

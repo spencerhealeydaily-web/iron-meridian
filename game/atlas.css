@@ -40,3 +40,10 @@ body.frontier #atlasNav,body:has(#unitbar:not(.hidden),#modes:not(.shut),#movehi
 .start .pick.on{border-color:#eabf64;box-shadow:inset 0 0 25px #caa35c30}
 .start .startbar,.start .anylist{background:#101f24}
 .start .startbar{border-top:1px solid #af8c50}
+.start .pick dl{align-self:flex-start;min-width:44%;padding:5px 9px;margin-left:-9px;background:#08171bcc;border-left:2px solid #907649;color:#f7e8c8}
+.start .pick p{max-width:64%;font-size:13px}
+.start .pick::before{background:linear-gradient(95deg,#122124 34%,#122124a8 55%,transparent 82%),var(--city) bottom right/52% auto no-repeat}
+@media(max-width:480px){
+ .start .pick p{max-width:100%;background:#102022bf;padding:4px}
+ .start .pick::before{background-position:bottom right}
+}

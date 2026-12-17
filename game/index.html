@@ -140,14 +140,14 @@ body.frontier #newsband,body.frontier #bpanel,body.frontier #dispatch{display:no
 </header>
 <canvas id="map"></canvas>
 <nav id="atlasNav" aria-label="Command and camera" hidden>
-  <button data-room title="Situation room" aria-label="Situation room">
+  <button data-room title="Executive office" aria-label="Return to desk">
     <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true">
       <circle cx="20" cy="20" r="14" stroke="currentColor" fill="none"/>
       <path d="M20 0l4 16 16 4-16 4-4 16-4-16-16-4 16-4z" fill="currentColor"/>
       <path d="M20 20V5l3 12zm0 0v15l-3-12z" fill="#14272a"/>
-    </svg><span>Situation room</span>
+    </svg><span>Desk</span>
   </button>
-  <button data-level="0">World</button><button data-level="1">Province</button><button data-level="2">City</button>
+  <button data-tools title="Toggle department shortcuts">Tools</button><button data-level="0">World</button><button data-level="1">Province</button><button data-level="2">Inside</button>
 </nav>
 <style>
 /* the Frontier mode (frontview.js): a second base beside Earth */
@@ -466,6 +466,9 @@ button.btn-red:disabled,button.btn-blue:disabled{opacity:.4;filter:grayscale(.6)
 <link rel="stylesheet" href="command.css">
 <link rel="stylesheet" href="province.css">
 <link rel="stylesheet" href="atlas.css">
+<link rel="stylesheet" href="residence.css">
+<link rel="stylesheet" href="audience.css">
+<link rel="stylesheet" href="localcity.css">
 <div id="modal" class="hidden"><div class="card" id="modalCard"></div></div>
 <div id="loading">Loading the world<small id="loadMsg">Downloading map data…</small></div>
 </div>

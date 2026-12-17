@@ -533,7 +533,7 @@ export class MapView {
         ctx.drawImage(this.earth,0,0,W.w,W.h);
         ctx.restore();
       }
-      if(geo) this.biomeTiles(ctx,k,vis);
+      if(geo && (k<10 || !this._atlas?.length)) this.biomeTiles(ctx,k,vis);
       for(const i of vis) {
         const b=this.paths[i].bb;
         if (S.prov.fall[i] > 1) { ctx.fillStyle = `rgba(180,200,40,${Math.min(0.55, S.prov.fall[i] / 140)})`; ctx.fill(this.paths[i].path, 'evenodd'); }

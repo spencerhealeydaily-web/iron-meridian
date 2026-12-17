@@ -31,14 +31,14 @@ const topics=[
 const effectNames=Object.fromEntries(Object.entries(policies).map(([k,l])=>[k,l.name]));
 for(const [k,l] of Object.entries(LAWS)) for(const [v,opt] of Object.entries(l.opts))
   effectNames[k+'.'+v]=l.name+' · '+opt.name;
-const suggested=d=>topics.find(([k,re])=>effectNames[k] && re.test(d.title+' '+d.body))?.[0];
+const suggested=d=>topics.find(([k,re])=>(d.scenario || k.includes('.')) && effectNames[k] && re.test(d.title+' '+d.body))?.[0];
 function suggestion(d) {
   const match=suggested(d);
   return match && match!==d.policy ? button('suggest','Suggested effect · '+effectNames[match]) : '';
 }
 function options(d) {
   const group=(name,keys)=>`<optgroup label="${esc(name)}">${keys.map(k=>`<option value="${esc(k)}" ${k===d.policy?'selected':''}>${esc(effectNames[k])}</option>`).join('')}</optgroup>`;
-  return group('Integrity and constitution',Object.keys(policies))+
+  return (d.scenario?group('Integrity and constitution',Object.keys(policies)):'')+
     Object.entries(LAWS).map(([k,l])=>group(l.name,Object.keys(l.opts).map(v=>k+'.'+v))).join('');
 }
 function societyReview(ui,d) {
@@ -57,8 +57,7 @@ function submitSociety(ui,d) {
   const G=ui.G,i=G.S.player,[k,v]=d.policy.split('.');
   const title=d.title.trim(),body=d.body.trim();
   if(!title || !body || title.length>80 || body.length>1200) return {ok:false,msg:'Enter a title and bill text.'};
-  const state=integrity(G);
-  if(!state) return {ok:false,msg:'Scenario unavailable.'};
+  const state=integrity(G) || socOf(G,i);
   const result=propose(G,i,k,v);
   if(result.ok) {
     const due=socOf(G,i).pending.find(item=>item.k===k)?.t??null;
@@ -100,7 +99,7 @@ function review(ui,d) {
 }
 
 function bills(ui,d) {
-  return `<label>Bill title<input data-draft="title" maxlength="80" placeholder="Public Funding Disclosure Act" value="${esc(d.title)}"></label>
+  return `<label>Bill title<input data-draft="title" maxlength="80" placeholder="Education Funding Act" value="${esc(d.title)}"></label>
     <label>Bill text<textarea rows="3" maxlength="1200" data-draft="body" placeholder="State who the law covers and what it requires.">${esc(d.body)}</textarea></label>
     <div class="leg-suggest">${suggestion(d)}</div>
     <label>Game effect<select data-draft="policy">${options(d)}</select></label>
@@ -157,8 +156,18 @@ function bindDraft(ui) {
 export function legislationHTML(ui) {
   const state=integrity(ui.G), d=draftFor(ui);
   const head='<section class="legislation"><small>Fictional scenario</small><h3>Influence &amp; legislation</h3>';
-  if(!state) return head+`<p>Investigate simulated pressure on lawmakers and draft bills or constitutional amendments. Cases are invented for this campaign and make no claims about real governments.</p>${button('start','Enable scenario','class="btn-blue"')}</section>`;
   bindDraft(ui);
+  d.scenario=!!state;
+  if(!state){
+    if(!d.policy.includes('.')) d.policy='health.universal';
+    const ledger=socOf(ui.G,ui.P);
+    return `<section class="legislation"><small>Office of legislation</small><h3>Parliamentary business</h3>
+      <div class="leg-controls">${button('bills','Write a bill')}${button('records','Bill register')}</div>
+      ${d.tab==='bills'?bills(ui,d):d.tab==='records'?archive(ui,ledger)||'<p>No bills submitted.</p>':''}
+      <details class="leg-extra" ${ui.residence?.active?'':'open'}><summary>Optional scenario · Government influence</summary>
+      <p>Investigate fictional cases and draft constitutional amendments. The cases are invented for this campaign.</p>
+      ${button('start','Enable scenario','class="btn-blue"')}</details></section>`;
+  }
   const tabs=[['cases','Investigate'],['bills','Write a bill'],['records','Record']];
   return head+`<nav>${tabs.map(([id,name])=>button(id,name,'aria-pressed="'+(id===d.tab)+'"')).join('')}</nav>
     ${d.tab==='cases'?cases(ui,state):d.tab==='bills'?bills(ui,d):records(ui,state)}</section>`;
@@ -174,7 +183,18 @@ export function legislationClick(ui,b) {
   } else if(k==='enact') {
     r=d.policy.includes('.')?submitSociety(ui,d):enact(ui.G,d.policy,d.title,d.body);
     if(r.ok) { d.title=''; d.body=''; d.tab='records'; }
-  } else r=act(ui.G,k,b.dataset.code);
+  } else {
+    r=act(ui.G,k,b.dataset.code);
+    if(k==='start' && r.ok) {
+      d.tab='cases';
+      if(!d.title && !d.body) d.policy='disclosure';
+      const ledger=socOf(ui.G,ui.P);
+      if(ledger?.submissions) {
+        integrity(ui.G).submissions=ledger.submissions;
+        delete ledger.submissions;
+      }
+    }
+  }
   if(r) ui.toast(r.msg,!r.ok);
   ui._dh=null;
   ui.renderTop();

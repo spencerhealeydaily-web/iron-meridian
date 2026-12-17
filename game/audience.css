@@ -1,0 +1,62 @@
+#audience {
+  position:fixed;inset:0;z-index:33;isolation:isolate;
+  background:linear-gradient(90deg,#130d086b,#1a130e26 36%,#13110ed4),linear-gradient(0deg,#100e0ba1,transparent 38%);
+  display:flex;align-items:center;justify-content:flex-end;
+  padding:20px clamp(22px,9vw,180px);
+  color:#f4ecd9;font:16px/1.45 Barlow,sans-serif;
+  animation:aud-enter .28s ease-out both;
+}
+#audience .aud-portrait {
+  pointer-events:none;position:absolute;bottom:0;left:28%;transform:translateX(-50%);
+  height:min(90vh,82vw);max-width:60vw;object-fit:contain;object-position:center bottom;
+  filter:drop-shadow(-16px 6px 25px #170e0a77);
+  animation:aud-arrive 1s cubic-bezier(.2,.65,.3,1) both;
+}
+#audience .aud-note {
+  position:relative;width:min(45vw,460px);max-height:calc(100% - 8px);overflow:auto;
+  padding:clamp(18px,2.1vw,32px);box-sizing:border-box;
+  background:linear-gradient(145deg,#252720fa,#121919f5);
+  border:1px solid #96815d;border-top:3px solid #dab67a;border-radius:6px;
+  box-shadow:0 16px 66px #090a098c, inset 0 1px 0 #fff3;
+  animation:aud-enter .32s .14s ease-out both;
+  overscroll-behavior:contain;
+}
+#audience .aud-head {display:flex;justify-content:space-between;align-items:center;gap:8px}
+#audience small {font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:#f6cf87;font-size:13px}
+#audience time {display:block;font-size:13px;color:#c1bcae}
+#audience h2 {font:normal clamp(23px,2.4vw,34px)/1.1 Georgia,serif;margin:21px 0 10px;color:#fff0cf}
+#audience p {font-size:clamp(16px,1.18vw,20px);margin:0}
+#audience dl {display:flex;margin:18px 0;padding:12px 0;border-block:1px solid #cab07840}
+#audience dl div {flex:1 1 0;text-align:center}
+#audience dl div+div {border-left:1px solid #cab07840}
+#audience dt {color:#cdc8bb;font-size:13px}
+#audience dd {margin:0;color:#eecb8a;font-size:18px;font-variant-numeric:tabular-nums;font-weight:600}
+#audience button {display:block;width:100%;padding:9px 12px;min-height:42px;white-space:normal;font-size:15px}
+#audience button+button {margin-top:8px}
+#audience [data-audience=close] {font-size:24px;line-height:1;padding:0;width:42px}
+#audience [data-audience=done] {background:none;border:none;box-shadow:none;color:#d7ccba}
+@keyframes aud-arrive {
+  0% {opacity:0;transform:translate(-111%,6%) scale(.90)}
+  45% {opacity:1;transform:translate(-70%,2%) scale(.95)}
+  to {opacity:1;transform:translate(-50%,0) scale(1)}
+}
+@keyframes aud-enter {from {opacity:0}to {opacity:1}}
+@media (max-width:760px) and (orientation:portrait) {
+  #audience {align-items:flex-end;justify-content:center;padding:10px 10px max(10px,env(safe-area-inset-bottom))}
+  #audience .aud-portrait {height:67%;top:3%;bottom:auto;max-width:100%;left:50%;object-position:center top}
+  #audience .aud-note {width:100%;max-height:66%;padding:14px 16px 9px}
+  #audience h2 {margin:12px 0 7px}
+  #audience dl {margin:12px 0;padding:7px 0}
+  #audience dd {font-size:16px}
+  #audience button+button {margin-top:5px}
+}
+@media (max-height:570px) and (orientation:landscape) {
+  #audience {padding:8px 12px}
+  #audience .aud-portrait {height:97%;left:23%}
+  #audience .aud-note {width:54%;padding:12px}
+  #audience h2 {margin:8px 0}
+  #audience dl {margin:9px 0;padding:6px 0}
+}
+@media (prefers-reduced-motion:reduce) {
+  #audience,#audience .aud-portrait,#audience .aud-note {animation:none}
+}

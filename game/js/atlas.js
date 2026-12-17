@@ -66,11 +66,18 @@ export function paintAtlas(ctx,map,k,visible) {
 // Camera shortcuts never issue orders or mutate campaign state.
 export function mountAtlas(map,ui) {
   const nav=document.querySelector('#atlasNav');
+  document.body.classList.remove('quiet-map');
+  nav.querySelector('[data-tools]').setAttribute('aria-expanded','true');
   nav.hidden=false;
   nav.onclick=e=>{
     const button=e.target.closest('button');
     if(!button) return;
-    if(button.dataset.room!=null) { ui.openTab('brief'); return; }
+    if(button.dataset.room!=null) { ui.residence.show(); return; }
+    if(button.dataset.tools!=null) {
+      const hidden=document.body.classList.toggle('quiet-map');
+      button.setAttribute('aria-expanded',String(!hidden));
+      return;
+    }
     const {W,S}=map.G;
     const land=p=>p!=null && p>=0 && p<W.P;
     const center=map.pick(map.vw/2,map.vh/2);
@@ -83,14 +90,8 @@ export function mountAtlas(map,ui) {
       map.focus(p,1.3);
     } else if(level===1) map.focusDistrict(p);
     else {
-      // Keep the next city legible even when the capital shares a province
-      // with several other settlements.
-      const sites=map.siteList(p);
-      let i=sites.findIndex(s=>s.art==='capital');
-      if(i<0) i=sites.reduce((best,s,j)=>(s.population||0)>(sites[best].population||0)?j:best,0);
-      map.cam.k=42;
-      map.focusDistrict(p,i);
-      ui.toast(sites[i]?.settlement ? sites[i].name+' · '+W.provinces[p].n : W.provinces[p].n);
+      ui.openProvince(p);
+      ui.openLocalCity(p);
     }
     updateAtlas(map);
   };
@@ -98,7 +99,7 @@ export function mountAtlas(map,ui) {
 }
 
 export function updateAtlas(map) {
-  const k=map.cam.k, level=k<4?0:k<22?1:2;
+  const k=map.cam.k, level=document.getElementById('localcity')?2:k<4?0:1;
   const nav=document.querySelector('#atlasNav');
   if(nav.dataset.current===String(level)) return;
   nav.dataset.current=level;
