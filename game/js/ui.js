@@ -23,7 +23,7 @@ import { SCENARIO_DEFAULT, TENSION, AGGR, scenarioLabel } from './scenario.js';
 import { METRICS, nationStats, ranking, history, growth } from './stats.js';
 import { achProgress } from './achievements.js';
 import { scoreRanking, papers, numbersLine } from './empire.js';
-import { KIT, personnel, aircraftOf, shipsOf, fmtK, troopsOf, orderStrength } from './forces.js';
+import { KIT, personnel, aircraftOf, shipsOf, fmtK, troopsOf, orderStrength, badge } from './forces.js';
 import { handbookHTML } from './handbook.js';
 import { Tour, tourSeen } from './tutorial.js';
 import { realState, describe as realDescribe, problem as realProblem, applyRealItem, decidePending } from './realnews.js';
@@ -63,7 +63,7 @@ import { WORKS, WORK_ORDER, workProblem, startWork, cancelWork, strikeWork, buil
 import { provSeason } from './seasons.js';
 import { depotProblem, buildDepot, DEPOT } from './supply.js';
 import { MISSILES as MSL, MSL_ORDER, stock, launchMissiles, launchProblem, buyMissiles, buyProblem, coverage } from './missiles.js';
-import { MISSIONS, setMission, clearMission, missionProblem, airRange, isAir } from './airwar.js';
+import { MISSIONS, setMission, clearMission, missionProblem, airRange, isAir, canPatrol, expendables, droneTargets, launchDrones } from './airwar.js';
 import { opProblem, opEstimate, startOp, cancelOp, opProgress, STAGES, opThreats, threatLevel, pushThrough } from './ops.js';
 import { PLAYER_COLOR } from './map.js';
 import { FrontView } from './frontview.js';
@@ -926,9 +926,18 @@ export class UI {
     if (mine) {
       if (isAir(a)) {
         h += `<div class="sec"><h3>Air missions</h3><p class="note">Range ${airRange(a).toLocaleString()} km from its base in ${esc(pn(this.G, a.loc))} (the ring on the map). ${a.mis ? `Now <b>${esc(MISSIONS[a.mis.k].verb)} ${esc(pn(this.G, a.mis.p))}</b>.` : 'No mission: the wing is grounded at its base.'}</p><div class="actions">`;
-        for (const [k, M] of Object.entries(MISSIONS)) h += `<button class="mini${a.mis?.k === k ? ' btn-blue' : ''}" data-act="mission" data-k="${k}" title="${esc(M.desc)}">${esc(M.name)}</button>`;
+        // [Claude] Patrol is offered only to wings that can intercept; others see why.
+        for (const [k, M] of Object.entries(MISSIONS)) { const off = k === 'patrol' && !canPatrol(a); h += `<button class="mini${a.mis?.k === k ? ' btn-blue' : ''}" data-act="mission" data-k="${k}" title="${esc(off ? 'Needs fighters: these aircraft cannot intercept' : M.desc)}" ${off ? 'disabled' : ''}>${esc(M.name)}</button>`; }
         if (a.mis) h += `<button class="mini" data-act="mend">End mission</button>`;
         h += `</div></div>`;
+      }
+      // [Claude] Expendable drones carried by this force can be sent at one chosen enemy force.
+      const spend = expendables(a);
+      if (spend.length) {
+        const targets = droneTargets(this.G, a, x => seen(this.G, this.P, x)).slice(0, 5);
+        h += `<div class="sec"><h3>Expendable drones</h3><p class="note">${spend.length} ready (${esc(this.mix({ u: spend }))}). Each is spent on the force you choose; the rest of this force keeps its orders.</p>`;
+        h += targets.length ? `<div class="actions">${targets.map(t => `<button class="mini btn-red" data-act="dlaunch" data-t="${t.army.id}">Strike ${esc(W.codes[t.army.o])} ${esc(badge(t.army.u))} · ${esc(pn(this.G, t.army.loc))} · ${Math.round(t.km).toLocaleString()} km</button>`).join('')}</div>` : `<p class="note">${a.path.length ? 'Halt the force to launch.' : 'No enemy force in sight and in range.'}</p>`;
+        h += `</div>`;
       }
       if (a.u.length > 1) h += `<div class="sec"><h3>Split</h3><div class="actions"><button data-act="split" ${nTake && nTake < a.u.length ? '' : 'disabled'}>Split off ${nTake || ''} ${nTake === 1 ? 'unit' : 'units'}</button><button data-act="half">Split in half</button>${types.length > 1 ? '<button data-act="bytype">One army per type</button>' : ''}</div>${a.path.length ? '<p class="note">Split-off units keep the current orders.</p>' : ''}</div>`;
       const mates = S.armies.filter(b => canMerge(a, b, this.G));
@@ -1038,6 +1047,7 @@ export class UI {
       case 'mission': this.setMove(true, b.dataset.k); return;
       case 'msl': r = launchMissiles(G, this.P, b.dataset.k, v.p, +b.dataset.n, b.dataset.mode); if (r.ok) { sfx('order'); this.toast(r.msg); } break;
       case 'mend': clearMission(v.a); break;
+      case 'dlaunch': { const t = G.S.armies.find(x => x.id === +b.dataset.t); const r = launchDrones(G, v.a, t); sfx(r.ok ? 'order' : 'error'); this.toast(r.msg, !r.ok); if (r.ok && !v.a.u.length) this.close(); break; }
       case 'national-build': return this.developmentPlan();
       case 'localcity': return this.openLocalCity(+b.dataset.p);
       case 'site-detail': case 'manage-site': return this.siteOrders(+b.dataset.p,+b.dataset.i);

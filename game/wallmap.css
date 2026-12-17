@@ -1,0 +1,84 @@
+/* [Claude] Release 1 · Situation Room wall map and intelligence monitors */
+.roomScene.zoomWall{animation:zoom-wall .45s ease-in forwards;transform-origin:51% 25%}
+.roomScene.unzoomWall{animation:zoom-wall .45s ease-out reverse;transform-origin:51% 25%}
+@keyframes zoom-wall{from{transform:none;filter:none}to{transform:scale(2.7);filter:brightness(1.4) saturate(1.3) blur(1px)}}
+#residence .wallmap{position:absolute;inset:0;z-index:5;background:#010807;overflow:hidden;animation:wall-on .35s ease-out;
+ font-family:"Share Tech Mono",ui-monospace,SFMono-Regular,Menlo,monospace;color:#9ff8ea}
+@keyframes wall-on{from{opacity:0;filter:brightness(2.2)}to{opacity:1;filter:none}}
+.wallmap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.wallmap::after{content:"";position:absolute;inset:0;pointer-events:none;
+ background:repeating-linear-gradient(0deg,#0000 0 2px,#00140f2e 2px 3px),radial-gradient(ellipse at center,#0000 55%,#000c 100%)}
+.wallmap header{position:absolute;left:0;right:0;top:0;z-index:2;display:flex;align-items:center;gap:14px;padding:10px 16px;
+ background:linear-gradient(#010807f0,#01080700);text-shadow:0 0 8px #3fe6d6}
+.wallmap header div{display:flex;flex-direction:column;margin-right:auto}
+.wallmap header small{font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:#56d9c9}
+.wallmap header b{font-size:17px;font-weight:500;color:#d9fff6}
+.wallmap header span{font-size:13px;color:#ff9b8f;letter-spacing:.06em}
+#residence .wallmap button{font:600 12px ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:#a8fff0;
+ background:#03201ccc;border:1px solid #2fbfae;border-radius:2px;padding:7px 11px;box-shadow:0 0 10px #3fe6d633 inset}
+#residence .wallmap button:hover,#residence .wallmap button:focus-visible{background:#0a3a33;color:#fff;border-color:#7ffff0}
+#residence .wallmap button.on{background:#1b6b4f;color:#fff;border-color:#5cffb0;box-shadow:0 0 12px #5cffb088}
+#residence .wallmap button.red{border-color:#ff7466;color:#ffc1b9}
+#residence .wallmap button.red.on{background:#6a1d17;border-color:#ff5a4e;box-shadow:0 0 12px #ff5a4e88}
+.wallmap aside{position:absolute;z-index:2;right:14px;top:64px;width:min(300px,40vw);max-height:calc(100% - 140px);overflow:auto;
+ background:#011311d9;border:1px solid #1f8f83;box-shadow:0 0 18px #3fe6d622,inset 0 0 22px #3fe6d618;padding:12px 14px;scrollbar-width:thin}
+.wallmap aside h3{margin:0 0 4px;font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:#56d9c9}
+.wallmap .wm-big{margin:0 0 10px;font-size:15px;color:#e6fff9}
+.wallmap .wm-row{display:grid;grid-template-columns:1fr auto;gap:2px 8px;width:100%;text-align:left;padding:6px 0;border-bottom:1px solid #12443f;font-size:12px}
+#residence .wallmap button.wm-row{background:none;border:0;border-bottom:1px solid #12443f;box-shadow:none;text-transform:none;letter-spacing:0;font-size:12px;padding:6px 2px}
+.wallmap .wm-row b{color:#d9fff6;font-weight:600}.wallmap .wm-row span{grid-column:1/-1;color:#7fcfc3}.wallmap .wm-row small{color:#5cffb0}
+.wallmap .wm-plan{margin:10px 0 4px;padding:7px 9px;border:1px dashed #9df7d4;color:#e8fff6;font-size:12px}
+.wallmap .wm-plan.warn{border-color:#ff5a4e;color:#ffb3a9}
+.wallmap .wm-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.wallmap .wm-muted{color:#4f8f87;font-size:12px}
+.wallmap .wm-own{color:#5cffb0}.wallmap .wm-ally{color:#56c8ff}.wallmap .wm-war{color:#ff7b70}.wallmap .wm-other{color:#ffc65a}
+.wallmap nav{position:absolute;z-index:2;left:14px;bottom:52px;display:flex;flex-direction:column;gap:6px}
+#residence .wallmap nav button{width:38px;height:38px;padding:0;font-size:18px}
+.wallmap footer{position:absolute;z-index:2;left:0;right:0;bottom:0;padding:9px 16px;font-size:12px;color:#7fe9da;letter-spacing:.05em;
+ background:linear-gradient(#01080700,#010807f2);text-align:center;pointer-events:none}
+@media(max-width:700px){
+ .wallmap header{gap:8px;padding:8px}
+ .wallmap header span,.wallmap header small{display:none}
+ .wallmap header b{font-size:13px}
+ #residence .wallmap header button{padding:7px 8px;font-size:11px;letter-spacing:.04em}
+ .wallmap aside{left:8px;right:8px;top:auto;bottom:42px;width:auto;max-height:36%}
+ .wallmap nav{bottom:auto;top:58px;left:auto;right:8px}
+}
+@media(prefers-reduced-motion:reduce){.roomScene.zoomWall,.roomScene.unzoomWall,#residence .wallmap{animation:none}}
+/* Intelligence monitors: the same teal glass as the painted screens beside the wall map */
+#residence .intelmon{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:#01070acc;animation:wall-on .3s ease-out;
+ font-family:"Share Tech Mono",ui-monospace,SFMono-Regular,Menlo,monospace;color:#9ff8ea}
+.intelmon .im-screen{width:min(1180px,96%);max-height:94%;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:14px;
+ background:#050b0d;border:10px solid #101417;outline:1px solid #4d5a5f;border-radius:10px;box-shadow:0 18px 60px #000,inset 0 0 30px #000a}
+.intelmon nav{display:flex;align-items:center;gap:14px}
+.intelmon nav strong{font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:#7ffff0;text-shadow:0 0 8px #3fe6d6}
+.intelmon nav time{margin-left:auto;font-size:14px;color:#d9fff6}
+.intelmon .im-grid{display:grid;grid-template-columns:1.25fr 1fr;grid-template-rows:auto auto;gap:12px}
+.intelmon .im-trend{grid-row:span 2}
+.intelmon .im-mon{position:relative;padding:12px 14px;border:1px solid #1f6f68;border-radius:4px;overflow:hidden;
+ background:radial-gradient(ellipse at 30% 0%,#0b3a3a,#031614 75%);box-shadow:inset 0 0 26px #3fe6d61f,0 0 16px #3fe6d612}
+.intelmon .im-mon::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#0000 0 2px,#00140f33 2px 3px)}
+.intelmon h3{margin:0 0 8px;font-size:12px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:#56d9c9}
+.intelmon [data-im=chart] svg{width:100%;height:190px;display:block}
+.intelmon .im-legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;margin:6px 0 10px}
+.intelmon .im-readouts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.intelmon .im-readouts div{border:1px solid #165a54;padding:8px;background:#021614}
+.intelmon .im-readouts small{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#4fb3a7}
+.intelmon .im-readouts b{font-size:22px;font-weight:500;color:#d9fff6}
+.intelmon .war b,.intelmon b.war,.intelmon small.war{color:#ff7b70}.intelmon .other b,.intelmon b.other,.intelmon small.other{color:#ffc65a}
+.intelmon .own b,.intelmon b.own,.intelmon small.own{color:#5cffb0}
+.intelmon [data-im=net] svg{width:100%;height:auto;max-height:230px;display:block}
+.intelmon [data-im=net] text{font-size:10px;text-anchor:middle;font-family:inherit}
+.intelmon [data-watch]{cursor:pointer}.intelmon [data-watch]:hover circle,.intelmon [data-watch]:focus circle{stroke-width:3}
+.intelmon .im-focus{font-size:13px;border-top:1px solid #165a54;padding-top:8px}
+.intelmon .im-focus p{margin:6px 0}.intelmon .im-focus small{color:#6fbfb4}
+.intelmon .im-muted{color:#4f8f87;font-size:12px}
+.intelmon .im-rep{display:grid;gap:2px;padding:7px 0;border-bottom:1px solid #12443f;font-size:12px}
+.intelmon .im-rep b{color:#d9fff6}.intelmon .im-rep span{color:#9fd8cf}
+.intelmon .im-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#residence .intelmon button{font:600 11px ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:#a8fff0;background:#03201ccc;border:1px solid #2fbfae;border-radius:2px;padding:7px 10px}
+#residence .intelmon button:hover,#residence .intelmon button:focus-visible{background:#0a3a33;color:#fff;border-color:#7ffff0}
+@media(max-width:760px){.intelmon .im-grid{grid-template-columns:1fr}.intelmon .im-trend{grid-row:auto}.intelmon .im-readouts{grid-template-columns:repeat(2,1fr)}#residence .intelmon .im-screen{width:100%;border-width:4px;padding:10px}}
+.intelmon .im-sub{margin-top:14px}
+#residence .intelmon .im-contact{display:grid;grid-template-columns:48px 1fr auto;gap:8px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #12443f;text-transform:none;letter-spacing:0;font-size:12px;padding:7px 2px}
+.intelmon .im-contact b{color:#ff7b70}.intelmon .im-contact span{color:#d9fff6}.intelmon .im-contact small{color:#7fcfc3}
