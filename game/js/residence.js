@@ -2,6 +2,7 @@ import {sfx} from './sound.js';
 import {fmtDate} from './state.js';
 import {nm,fmtB} from './sim.js';
 import {receiveAdvisor,dismissAdvisor} from './audience.js';
+import {WallMap} from './wallmap.js';
 
 const offices={
   civil:[
@@ -16,7 +17,7 @@ const offices={
   // The conference room uses the rightmost 16:9 of the original panorama.
   military:[
     ['civilRoom','Executive office',13,25,20,28],
-    ['world','World map',51,25,41,29],
+    ['world','Wall map',51,25,41,29],
     ['incidents','Intelligence',83,24,12,21],
     ['audience','Call military adviser',48,56,20,12],
     ['brief','Daily brief',13,76,18,15],
@@ -67,6 +68,7 @@ export class Residence {
   get active(){ return !this.el.hidden; }
   leave(){
     if(!this.active) return;
+    this.wall?.close(); this.wall=null;
     dismissAdvisor();
     this.el.hidden=true;
     this.el.replaceChildren();
@@ -81,6 +83,7 @@ export class Residence {
     const ui=this.ui;
     dismissAdvisor();
     ui.close(); ui.openTab(null); ui.closeCtx();
+    this.wall?.close(); this.wall=null;
     this.station=null; this.room=room;
     this.threats=null;
     this.el.inert=false;
@@ -140,13 +143,36 @@ export class Residence {
       case 'civilRoom':return this.show('civil');
       case 'militaryRoom':return this.show('military');
       case 'back':return this.closeComputer();
-      case 'world':return this.leave();
+      // [Claude] In the Situation Room the wall map zooms in; the office keeps the world-map exit.
+      case 'world':return this.room==='military'?this.openWallMap():this.leave();
+      case 'fullmap':return this.leave();
       case 'menu':return ui.menu();
       case 'audience':return receiveAdvisor(ui,this.room,k=>this.act(k));
       case 'operations':case 'terminal':return this.computer(key);
       case 'diplo':ui.dip=null;break;
     }
     ui.openTab(key);
+  }
+  // [Claude] Zoom into the painted wall map, then hand over to the live display.
+  openWallMap(view){
+    if(this.room!=='military') this.show('military');
+    this.el.querySelector('.agencyScreen')?.remove();
+    this.station='wallmap';
+    const scene=this.el.querySelector('.roomScene');
+    const instant=!!view||matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.wall=new WallMap(this);
+    if(instant) return this.wall.open(view);
+    sfx('order');
+    scene.classList.add('zoomWall');
+    setTimeout(()=>{ if(this.station==='wallmap' && this.wall && !this.wall.el) this.wall.open(); },430);
+  }
+  closeWallMap(){
+    const scene=this.el.querySelector('.roomScene');
+    this.wall?.close(); this.wall=null; this.station=null;
+    if(!scene) return;
+    scene.classList.remove('zoomWall'); scene.classList.add('unzoomWall');
+    setTimeout(()=>scene.classList.remove('unzoomWall'),450);
+    this.el.querySelector('[data-office=world]')?.focus({preventScroll:true});
   }
   // [Claude] Close only the computer screen; the room behind it stays as it was.
   closeComputer(){

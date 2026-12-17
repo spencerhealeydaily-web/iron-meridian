@@ -44,8 +44,10 @@ export function installSheets(ui) {
   window.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     if (!res()?.active && !ui.localCity?.active) return;
-    // Inside the wall map the first Escape cancels a pending move or attack order.
-    if (res()?.wall?.cancelOrder?.() && !ui.tab && !shown('modal') && !$('audience')) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    // Inside the wall map, with nothing on top of it, Escape first drops a pending
+    // order and then the selection before it closes the display.
+    const bare = !ui.tab && !shown('modal') && !shown('ctx') && !$('audience') && !ui.localCity?.active;
+    if (bare && res()?.wall?.cancelOrder()) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     const close = topmost();
     if (!close) return;
     e.preventDefault(); e.stopImmediatePropagation();
