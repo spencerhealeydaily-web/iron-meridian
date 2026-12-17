@@ -119,3 +119,5 @@ body.in-office:has(#audience) .roomScene span{opacity:0}
 .signals article{padding:16px;border:1px solid #397788;background:#0d334566;text-transform:uppercase}
 .signals article strong{display:block;color:#98ffe0;font-size:clamp(19px,3vw,34px);margin-top:10px}
 @media(prefers-reduced-motion:reduce){.radar-mode #gearth,.radar-mode #map{animation:none}}
+/* An inert room otherwise passes pointer events through to the campaign. */
+body.in-office:has(#drawer:not(.hidden))::after{content:"";position:fixed;inset:0;z-index:30;pointer-events:auto}

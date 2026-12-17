@@ -102,11 +102,15 @@ export class Residence {
     document.querySelector('[data-tools]').setAttribute('aria-expanded','false');
     this.ui.map.dirty=true;
   }
-  show(room='civil'){
-    const ui=this.ui;
+  resetRadar(){
     this.radar=false;
     document.body.classList.remove('radar-mode');
     $('atlasNav').querySelector('[data-room] span').textContent='Desk';
+    $('atlasNav').querySelector('[data-room]').setAttribute('aria-label','Return to desk');
+  }
+  show(room='civil'){
+    const ui=this.ui;
+    this.resetRadar();
     dismissAdvisor();
     ui.close(); ui.openTab(null); ui.closeCtx();
     this.station=null; this.room=room;
@@ -182,6 +186,7 @@ export class Residence {
         this.radar=true;
         document.body.classList.add('radar-mode');
         $('atlasNav').querySelector('[data-room] span').textContent='Situation room';
+        $('atlasNav').querySelector('[data-room]').setAttribute('aria-label','Return to Situation Room');
         ui.map.focus(ui.me.cap,4);
         return;
       case 'monitor': {

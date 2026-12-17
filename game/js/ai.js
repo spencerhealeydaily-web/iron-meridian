@@ -151,10 +151,14 @@ export function aiDaily(G, i) {
       redeploy(G,i,mine);
       // Offer one nearby detachment to a threatened partner if affordable.
       if(n.money>reserve+1 && mine.length>4 && !mine.some(a=>station(G,a)||a.path.length)) {
-        const a=mine.find(x=>x.loc!==n.cap && !x.march && x.u.length<=4 && armyDomain(x)==='land'
-          && W.edges[x.loc].some(e=>e.to<W.P && allied(G,i,S.prov.o[e.to]) && S.prov.o[e.to]!==i && enemiesOf(G,S.prov.o[e.to]).length));
+        const partner=e=>{
+          const host=S.prov.o[e.to];
+          return e.to<W.P && host!==i && allied(G,i,host) && !atWar(G,i,host) && enemiesOf(G,host).length;
+        };
+        const a=mine.find(x=>x.loc!==n.cap && S.prov.o[x.loc]===i && !x.march && x.u.length<=4
+          && armyDomain(x)==='land' && !S.ops?.some(op=>op.army===x.id && !op.done) && W.edges[x.loc].some(partner));
         if(a) {
-          const dest=W.edges[a.loc].find(e=>e.to<W.P && allied(G,i,S.prov.o[e.to]) && S.prov.o[e.to]!==i && enemiesOf(G,S.prov.o[e.to]).length);
+          const dest=W.edges[a.loc].find(partner);
           moveArmy(G,a,dest.to,{quiet:true});
         }
       }

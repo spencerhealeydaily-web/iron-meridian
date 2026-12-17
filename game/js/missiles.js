@@ -7,6 +7,7 @@
 //  - ballistic:  fast (1 h), mostly beyond air defense; needs missile defense to stop
 //  - hypersonic: arrives at once and almost unstoppable; expensive
 import { addLog, getB, setB } from './state.js';
+import {defense,expend,platforms} from './strategic.js';
 import { BUILDINGS } from './data.js';
 
 export const MISSILES = {
@@ -19,7 +20,6 @@ const TARGET_BLD = ['airbase', 'port', 'silo', 'industry', 'fort', 'infra', 'lab
 const nm = (G, i) => G.W.countries[G.W.codes[i]]?.name || '?';
 const pn = (G, p) => G.W.provinces[p].n;
 let emitFn = null; export function setMissileEmitter(f) { emitFn = f; }
-import {defense,expend,platforms} from './strategic.js';
 
 export const stock = n => (n.msl ||= { cruise: 0, ballistic: 0, hypersonic: 0 });
 export function mslRange(G, o, k) { return k === 'ballistic' && G.hasT(o, 'icbm') ? 20000 : MISSILES[k].range; }
@@ -39,13 +39,20 @@ export function interceptChance(G, k, p, ad=adNear(G,G.S.prov.o[p],p), md=defens
 // coverage for the map: interception chance against cruise and ballistic missiles
 export function coverage(G, p) { return { cruise: interceptChance(G, 'cruise', p), ballistic: interceptChance(G, 'ballistic', p), hyper: interceptChance(G, 'hypersonic', p) }; }
 
-// nearest launch site: any province the nation holds (mobile launchers), or for ballistic with ICBMs, anywhere
-export function launchSite(G, o, p, kind) { const { S, W } = G; let best = null, bd = Infinity; for (let q = 0; q < W.P; q++) if (S.prov.o[q] === o) {
+// Global ballistic launches require an operating platform.
+export function launchSite(G, o, p, kind) {
+  const { S, W } = G;
+  let best = null, bd = Infinity;
+  for (let q = 0; q < W.P; q++) if (S.prov.o[q] === o) {
     if(kind==='ballistic' && G.hasT(o,'icbm')) {
       const site=platforms(G,q);
       if(!site.fixed && !site.mobile) continue;
     }
-    const d = W.dist(q, p); if (d < bd) { bd = d; best = q; } } return [best, bd]; }
+    const d = W.dist(q, p);
+    if (d < bd) { bd = d; best = q; }
+  }
+  return [best, bd];
+}
 
 export function buyProblem(G, o, k, n = 1) {
   const N = G.S.nations[o]; const M = MISSILES[k]; if (!M) return 'Unknown missile';

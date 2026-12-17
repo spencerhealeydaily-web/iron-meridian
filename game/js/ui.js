@@ -223,7 +223,7 @@ export class UI {
     document.addEventListener('keydown', e => { if(this.residence?.active || this.localCity) return; if (e.target.closest('input,textarea,select')) return; if (!this.front?.on && !e.ctrlKey && !e.metaKey) { const st = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (st) { e.preventDefault(); if (this.map.globeMain) this.map.turnGlobe(st[0] * 10, st[1] * 8); else { const c = this.map.cam; c.x -= st[0] * this.map.vw * 0.12; c.y += st[1] * this.map.vh * 0.12; this.map.clampCam(); this.map.camMoved(); } return; } } if (e.key === 'Escape') { if(this.moveMode) { this.setMove(false); return; } this.setBoxMode(false); this.close(); } if (e.key === 'm' || e.key === 'M') { sound.setOn(!sound.on); this.toast(sound.on ? 'Sound on' : 'Sound muted'); } });
     document.addEventListener('click', e => { if (e.target.closest('button:not([disabled])')) sfx('click'); }, true);
   }
-  setG(G) { this.localCity?.close(); this.G = G; this.dip = null; this.view = null; this.close(); if (this.front) { this.front.layers = {}; this.front.masks = {}; this.front.views = {}; this.front.sel = null; if (this.front.on) this.front.toggle(false); } }
+  setG(G) { this.residence?.resetRadar(); this.localCity?.close(); this.G = G; this.dip = null; this.view = null; this.close(); if (this.front) { this.front.layers = {}; this.front.masks = {}; this.front.views = {}; this.front.sel = null; if (this.front.on) this.front.toggle(false); } }
 
   // ---------- helpers ----------
   get P() { return this.G.S.player; }
@@ -1749,13 +1749,47 @@ export class UI {
     h += `<div class="actions"><button class="btn-blue" data-act="unprop" ${why ? `disabled title="${esc(why)}"` : ''}>Table it</button>${why && f.a != null ? `<span class="note">${esc(why)}</span>` : ''}</div></div>`;
     return h;
   }
+  garrisonPlanner() {
+    const G=this.G,{S,W}=G;
+    const eligible=a=>a && a.o===this.P && S.prov.o[a.loc]===this.P && armyDomain(a)==='land'
+      && !a.path.length && !a.march && !G.btl.has(a.loc) && !S.ops?.some(op=>op.army===a.id && !op.done);
+    const consent=i=>i!==this.P && S.nations[i]?.alive && !atWar(G,this.P,i)
+      && S.prov.o[S.nations[i].cap]===i && (allied(G,this.P,i)||hasTreaty(G,this.P,i,'access'));
+    const hosts=S.nations.map((_,i)=>i).filter(consent);
+    const armies=S.armies.filter(eligible).sort((a,b)=>a.u.length-b.u.length);
+    if(!hosts.length || !armies.length) return this.toast('Need a consenting host and an idle land force at home.',true);
+    this.modal(`<div class="kick">Foreign garrisons</div><h2 class="ttl">Post a formation</h2>
+      <label>Host capital <select id="postHost">${hosts.map(i=>`<option value="${i}">${esc(nm(G,i))} · ${esc(pn(G,S.nations[i].cap))}</option>`).join('')}</select></label>
+      <p><label>Available force <select id="postArmy">${armies.map(a=>`<option value="${a.id}">#${a.id} · ${esc(pn(G,a.loc))} · ${orderStrength([a])}</option>`).join('')}</select></label></p>
+      <p class="note" id="postQuote"></p><div class="actions"><button data-m="send" class="btn-green">Deploy</button><button data-m="cancel">Cancel</button></div>`,k=>{
+      const order=quote();
+      this.closeModal();
+      if(k!=='send') return;
+      if(!order) return this.toast('Deployment unavailable. Check access, route and funding.',true);
+      const result=moveArmy(G,order.a,order.p);
+      this.toast(result.ok?'Deployment ordered to '+pn(G,order.p):result.msg,!result.ok);
+      this.renderDrawer();
+    });
+    const quote=()=>{
+      const i=+$('#postHost').value,a=S.armies.find(x=>x.id===+$('#postArmy').value);
+      if(!eligible(a)||!consent(i)) return null;
+      const p=S.nations[i].cap, path=findPath(G,a,p), fee=.003*a.u.length;
+      const ok=path && this.me.money>=fee;
+      $('#postQuote').textContent=!path?'No accessible route':!ok?'Insufficient funds':
+        Math.ceil(pathDays(G,a,path)*24)+' game hours · $'+fmtB(fee)+'/day while stationed, plus supply costs. Access can be withdrawn.';
+      $('#modalCard [data-m=send]').disabled=!ok;
+      return ok?{a,p}:null;
+    };
+    $('#postArmy').onchange=$('#postHost').onchange=quote;
+    quote();
+  }
   militaryHTML() {
     const { S, W } = this.G; const mine = S.armies.filter(a => a.o === this.P);
     const all = mine.flatMap(a => a.u); const landU = all.filter(u => !['air', 'naval'].includes(UNITS[u.t].cls));
     let h = `<div class="kick">Military</div><h2 class="ttl">${fmtK(personnel(landU))} troops, ${fmtK(aircraftOf(all))} aircraft, ${shipsOf(all)} ships</h2><p class="note">${all.length} formations in ${mine.length} armies, wings and fleets. A formation is a brigade group of thousands of troops, an air wing or a naval group: each lists what it holds.</p>`;
     const posts=mine.map(a=>[a,station(this.G,a)]).filter(([,post])=>post);
-    h+=`<div class="sec"><h3>Foreign garrisons · ${posts.length}</h3><p class="note">Station land forces by moving into an allied country or one granting military access. Losing consent triggers withdrawal.</p>`;
-    for(const [a,post] of posts) h+=`<div class="row"><span>${esc(pn(this.G,a.loc))} · ${W.codes[post.host]}<small> ${post.agreement} · $${fmtB(post.fee)}/day</small></span><span>${post.ready?'Ready':'Low readiness'} · ${Math.round((a.sup??1)*100)}% supply</span></div>`;
+    h+=`<div class="sec"><h3>Foreign garrisons · ${posts.length}</h3><p class="note">Station land forces by moving into an allied country or one granting military access. Losing consent triggers withdrawal.</p><button class="mini" data-act="post-force">Post a formation</button>`;
+    for(const [a,post] of posts) h+=`<div class="row"><span>${esc(pn(this.G,a.loc))} · ${W.codes[post.host]}<small> ${post.agreement} · $${fmtB(post.fee)}/day</small></span><span>${post.ready?'Ready':'Low readiness'} · ${Math.round((a.sup??1)*100)}% supply</span><button class="mini" data-act="recall-force" data-id="${a.id}">Recall</button></div>`;
     h+='</div>';
     h += this.commanderHTML();
     const en = enemiesOf(this.G, this.P);
@@ -1911,6 +1945,14 @@ export class UI {
         else if(envoy!=null) this.openDiplo(+envoy);
         else { if(dest==='diplo') this.dip=null; this.openTab(dest); }
         return;
+      }
+      case 'post-force': return this.garrisonPlanner();
+      case 'recall-force': {
+        const a=S.armies.find(x=>x.id===+b.dataset.id && x.o===P);
+        if(!a || !station(G,a)) return this.toast('This formation has moved.',true);
+        const result=moveArmy(G,a,this.me.cap);
+        this.toast(result.ok?'Returning to '+pn(G,this.me.cap):result.msg,!result.ok);
+        this.renderDrawer(); return;
       }
       case 'closeTab': this.openTab(null); return;
       case 'opcancel': { const op = (S.ops || []).find(o => o.id === +b.dataset.id); if (op) cancelOp(G, op, 'by your order'); this.renderDrawer(); return; }

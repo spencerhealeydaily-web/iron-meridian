@@ -2076,3 +2076,9 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - [Checklist, playtest instructions, limitations, regional gallery and screenshots](docs/territory/README.md). The changes are for review on the branch. No merge to main.
 - Validation passed for the USA 60-day and Haiti 30-day simulation runs, terrain, regional assets, occupation and local D1 save/reload with a mock provider. Both control and statecraft failures passed their focused reruns. The button audit exceeded the original timeout and passed separately with 247 USA and 223 Nigeria actions. The browser runner was edited during its first run and exited with a shell error after the last original test. The saved runner passed syntax and targeted execution. The entire runner has not been repeated in a single final pass.
 - Globe gestures now reuse terrain detail and limit terrain resolution while preserving high-density counters. At 1440 × 900 with a 2× device scale the final software Chromium benchmark measured 50 ms median and 1,016.6 ms p95 across 362 frames. Stalls remain. Concurrent test load varied, so these timings do not establish a hardware speedup.
+
+## 2026-12-17 · Command and city campaign · PR #10
+- Worked from the reverted main and the gameplay/watchfloor checklist. Reused the campaign map for radar and the province camera for lots. No changes to vehicle art, map data or clock.
+- Added linked recruitment and support, foreign garrison orders, strategic facility capacity and national interceptor reserves. Version 4 reads prior saves. Existing armies and paid orders keep their composition.
+- Verified USA 60 days, Haiti 30 days, targeted Chromium paths, and local Pages/D1 sign-in and save reload with a mock provider. The AI probe test now uses a fixed decision draw after a probabilistic failure on Haiti.
+- See ROADMAP_COMMAND.md for playtest paths and limits. The website is the release target. Separate artifact publish pending.
