@@ -46,12 +46,9 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     assert 'Hospital care' in page.inner_text('#side')
     page.screenshot(path=out/'recovery.png')
     js('() => {const {map,ui}=__im;ui.close();map.sel=p;map.focusDistrict(p,idx)}')
-    page.wait_for_function('__im.map.siteHits.some(h=>h.p===p && h.i===idx && Math.abs(h.x-__im.map.vw/2)<4)')
-    x,y=js("""() => {
-      const {map}=__im,h=map.siteHits.find(s=>s.p===p && s.i===idx),r=map.cv.getBoundingClientRect();
-      return [r.left+h.x,r.top+h.y-h.size*.25]
-    }""")
-    page.mouse.click(x,y)
+    assert js('!__im.map.siteHits.length')
+    js('__im.ui.openLocalCity(p)')
+    page.click('#localcity [data-site="'+str(js('idx'))+'"]')
     assert 'local power' in page.inner_text('#modalCard .service-card')
     assert js("document.querySelector('.district-order img').src.includes('america_clinic')")
     page.screenshot(path=out/'hospital.png')

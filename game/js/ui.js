@@ -248,7 +248,7 @@ export class UI {
   setMove(on, mission, attack) {
     this.map.preview = null; this.map.hoverPreview = false;
     this.moveMode = on; this.missionMode = on ? mission || null : null; this.attackMode = !!(on && attack); $('#movehint').classList.toggle('hidden', !on); $('#movehint').classList.toggle('atk', this.attackMode);
-    const h = $('#movehint'); if (h.firstChild?.nodeType === 3) h.firstChild.textContent = mission ? `Tap a province for the ${MISSIONS[mission].name.toLowerCase()} mission ` : attack ? 'Tap a building to take and hold it, or open ground for automatic capture ' : 'Tap a building to hold it or a friendly army to reinforce it ';
+    const h = $('#movehint'); if (h.firstChild?.nodeType === 3) h.firstChild.textContent = mission ? `Tap a province for the ${MISSIONS[mission].name.toLowerCase()} mission ` : attack ? 'Choose a province to attack. Direct local forces inside ' : 'Choose a province or a friendly army ';
     this.map.missionMode = this.missionMode; this.map.targetSites=this.attackMode; this.map.planning=!!on && !attack && !mission;
   }
 
@@ -321,6 +321,16 @@ export class UI {
     if (hit.army && e?.shiftKey && hit.army.o === this.P) { // Shift-click: add to or take out of the selection
       const cur = new Set(this.selected()); cur.has(hit.army) ? cur.delete(hit.army) : cur.add(hit.army); const list = [...cur];
       list.length ? this.openGroup(list) : this.close(); return;
+    }
+    if(hit.stack?.length>1) {
+      const list=hit.stack.filter(a=>S.armies.includes(a)&&seen(this.G,this.P,a));
+      const rows=list.map(a=>`<button class="row" data-m="${a.id}">${esc(nm(this.G,a.o))} · #${a.id} · ${esc(this.sizeLabel(a.u))}</button>`);
+      this.modal('<h2 class="ttl">Contacts</h2>'+rows.join('')+'<button data-m="cancel">Close</button>',k=>{
+        this.closeModal();
+        const a=list.find(a=>a.id===+k);
+        if(a&&S.armies.includes(a)&&seen(this.G,this.P,a)) this.openArmy(a);
+      });
+      return;
     }
     if (hit.army) { this.openArmy(hit.army); return; }
     if (hit.prov >= 0) this.openProvince(hit.prov); else this.close();
@@ -730,7 +740,7 @@ export class UI {
       <canvas class="province-outline" width="220" height="158" aria-hidden="true"></canvas>
       <div class="kick">${esc(nm(this.G,o))}</div><h2 class="ttl">${esc(pr.n)}</h2>
       <div class="province-census">${fmtPop(S.prov.pop[p])} people &nbsp; · &nbsp; $${fmtB(S.prov.gdp[p]/1000)} GDP</div></div>`;
-    h+=`<button class="local-enter" data-act="localcity" data-p="${p}"><span>${mine || allied(this.G,this.P,o)?'Inspect inside':'Attack inside'}</span><small>Province view &nbsp; ↗</small></button>`;
+    h+=`<button class="local-enter" data-act="localcity" data-p="${p}"><span>Inside Province</span><small>Province view &nbsp; ↗</small></button>`;
     if (mine) h += `<div class="ptabs">${[['po','Sites',1],['pq', 'Under way', S.prov.q[p].length], ['pc', 'Build', 1], ['pr', 'Recruit', 1], ['pw', 'Roads', 1], ['pi', 'Info', 1]].filter(x => x[2]).map(([id, l]) => `<button data-act="pjump" data-s="${id}">${l}</button>`).join('')}</div>`; // quick jumps, like Call of War's province tabs
     h+='<span id="po"></span>';
     h += this.territoryHTML(p);
@@ -2385,7 +2395,7 @@ export class UI {
       <div class="row"><span>War-room ambience (quiet music, with sound on)</span><span><button data-m="amb">${ambience.on ? 'On' : 'Off'}</button></span></div>
       ${S.scn?.pace === 'session' ? `<div class="row"><span>Session pace: a game day every 5 minutes, paused while you're away</span><span><button data-m="endsess">End session</button></span></div>` : ''}
       ${sound.on ? `<div class="slider"><label for="vol"><span>Volume</span><span id="volv">${Math.round(sound.vol * 100)}%</span></label><input type="range" id="vol" min="0" max="100" value="${Math.round(sound.vol * 100)}"><small>Press M any time to mute or unmute.</small></div>` : ''}
-      <div class="row"><span>Map</span><button data-m="mapview" title="The globe, or a flat map centred on your country that wraps round east–west">${this.map.forceFlat ? 'Flat, centred on you' : 'Globe'}</button></div>
+      <div class="row"><span>Map</span><button data-m="mapview" ${this.map.wall?"disabled":""} title="The globe, or a flat map centred on your country that wraps round east–west">${this.map.forceFlat ? 'Flat, centred on you' : 'Globe'}</button></div>
       <div class="row"><span>Terrain shading</span><button data-m="relief">${this.map.showRelief ? 'On' : 'Off'}</button></div>
       <div class="row"><span>Unit markers</span><button data-m="ustyle">${({ figures: 'Figures', token: 'Plates', nato: 'NATO symbols' })[unitStyle()]}</button></div>
       <div class="row"><span>World</span><span>${esc(scenarioLabel(S.scn))}</span></div>

@@ -103,6 +103,13 @@ export class Residence {
     this.ui.map.dirty=true;
   }
   resetRadar(){
+    const map=this.ui.map;
+    if(this.radar && this.savedView) {
+      Object.assign(map,this.savedView);
+      this.savedView=null; map.wall=false; map.fling=null;
+      document.body.classList.toggle('flatmap',!map.globeMain);
+      map.clampCam();map.invalidate();
+    }
     this.radar=false;
     document.body.classList.remove('radar-mode');
     $('atlasNav').querySelector('[data-room] span').textContent='Desk';
@@ -184,6 +191,13 @@ export class Residence {
       case 'radar':
         this.leave();
         this.radar=true;
+        const map=ui.map;
+        if(map.globeMain===undefined) map.initGlobe();
+        this.savedView={cam:{...map.cam},globeMain:map.globeMain,gv:map.gv && {...map.gv},sel:map.sel};
+        map.wall=true; map.globeMain=false; map.fling=null;
+        document.body.classList.add('flatmap');
+        map.cam.k=3;
+        map.invalidate();
         document.body.classList.add('radar-mode');
         $('atlasNav').querySelector('[data-room] span').textContent='Situation room';
         $('atlasNav').querySelector('[data-room]').setAttribute('aria-label','Return to Situation Room');

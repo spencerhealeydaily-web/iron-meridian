@@ -49,14 +49,9 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
       window.idx=map.siteList(p).findIndex(s=>s.kind==='steelmill');
       ui.close();map.sel=p;map.focusDistrict(p,idx);
     }""")
-    page.wait_for_function('__im.map.siteHits.some(h=>h.p===p && h.i===idx && Math.abs(h.x-__im.map.vw/2)<4)')
-    page.wait_for_timeout(900)
-    page.screenshot(path=out/'mill-map.png')
-    x,y=js("""() => {
-      const {map}=__im,h=map.siteHits.find(s=>s.p===p && s.i===idx),r=map.cv.getBoundingClientRect();
-      return [r.left+h.x,r.top+h.y-h.size*.25]
-    }""")
-    page.mouse.click(x,y)
+    assert js('!__im.map.siteHits.length')
+    js('__im.ui.openLocalCity(p)')
+    page.click('#localcity [data-site="'+str(js('idx'))+'"]')
     assert 'Steel mill' in page.inner_text('.site-management')
     page.screenshot(path=out/'mill-upgrade.png')
     page.click('[data-m=site-build]')
@@ -74,6 +69,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     page.click('[data-m=fund]')
     assert js("__im.G.S.prov.q.filter(q=>q.some(j=>j.id==='munitions')).length>1")
     page.click('[data-m=no]')
+    page.click('#localcity [data-cmd=back]')
     page.set_viewport_size(dict(width=390,height=844))
     js("__im.ui.openProvince(p)")
     page.locator('[data-act=manage-site][data-i="'+str(js('idx'))+'"]').tap()

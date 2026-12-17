@@ -46,7 +46,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     js("""() => {const {ui,map,G}=__im; window.p=G.W.provinces.find(q=>q.n==='Pennsylvania').id;
       ui.openProvince(p); map.cam.k=1; map.focus(p,18); }""")
     page.wait_for_timeout(1000)
-    assert js('__im.map.siteHits.length>0')
+    assert js('__im.map.siteHits.length===0')
     assert js("""async () => { const {buildingImgSrc}=await import('./js/art.js');
       const {BLD_ORDER}=await import('./js/data.js');
       for(const k of BLD_ORDER) {
@@ -88,17 +88,14 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
       army.loc=p; ui.openArmy(army);
       tickFronts(G,sim.armyDomain,sim.transfer); ui.renderSide();
     }""")
-    # Use the actual sprite on the canvas, with no targeting mode active.
+    # Local objectives are only clickable inside the province.
     js("() => {const {ui,map}=__im; ui.close(); map.sel=p; map.focusDistrict(p,1)}")
-    page.wait_for_function("__im.map.siteHits.some(h=>h.p===p && h.i===1 && h.size>=34 && Math.abs(h.x-__im.map.vw/2)<5)")
-    x,y=js("""() => {
-      const {map}=__im, h=map.siteHits.find(h=>h.p===p && h.i===1);
-      const r=map.cv.getBoundingClientRect();
-      return [r.left+h.x,r.top+h.y-h.size*.32];
-    }""")
-    page.mouse.click(x,y)
+    assert js('!__im.map.siteHits.length')
+    js('__im.ui.openLocalCity(p)')
+    page.click('#localcity [data-site="'+str(js('1'))+'"]')
     page.locator('#district-army').select_option(value=str(js('army.id')))
     page.locator('#modalCard [data-m=site]').click()
+    page.click('#localcity [data-cmd=back]')
     assert js('army.priority.i===1 && army.priority.p===p')
     js("""async () => {
       const {G,ui}=__im, sim=await import('./js/sim.js');
