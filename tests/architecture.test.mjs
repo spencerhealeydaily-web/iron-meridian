@@ -134,3 +134,35 @@ try {
   else globalThis.document=oldDocument;
 }
 console.log('Stable landscape and close-zoom neighborhoods OK');
+
+// The skyline is a single painted layer, geography selects the model even
+// under occupation, and city art can load independently of the old fallback.
+const {cityModel}=await import('../game/js/architecture.js');
+const metro={kind:'city',settlement:'city',art:'hall',population:1600000};
+const allCities=new Set();
+for(const q of W.provinces) {
+  for(const site of [metro,realTown]) {
+    const model=cityModel(q,site,site===metro?3:1);
+    if(model) allCities.add(districtURL('city_'+model,1,q));
+  }
+}
+assert.equal(allCities.size,12);
+for(const file of allCities) assert.ok(fs.existsSync(new URL('../game/'+file,import.meta.url)),file);
+assert.equal(cityModel({c:'USA',n:'Texas'},metro,3),'metro');
+assert.equal(cityModel({c:'USA',n:'Texas'},realTown,1),'mainstreet');
+assert.equal(cityModel(W.provinces.find(q=>q.n==='Alaska'),realTown,1),'arctic');
+assert.equal(cityModel({c:'CHE'},realTown,1),'alpine');
+assert.equal(cityModel({c:'EGY'},metro,3),'desert');
+assert.equal(cityModel({c:'JPN'},metro,3),'eastern');
+assert.equal(cityModel({c:'USA'},{kind:'hospital',art:'hospital'},3),null);
+const view={G,bImg:key=>({key,naturalWidth:504,naturalHeight:473})};
+const group=[];
+const ink={save(){},restore(){},beginPath(){},ellipse(){},fill(){},drawImage(...args){group.push(args)}};
+assert.ok(drawDistrict(ink,view,metro,0,230,360,460,3));
+assert.equal(group.length,1);
+assert.equal(group[0][0].key,'city_eastern');
+assert.ok(group[0][3]>330 && group[0][4]<=360);
+view.bImg=key=>({key,naturalWidth:key.startsWith('city_')?0:240,naturalHeight:250});
+assert.ok(drawDistrict(ink,view,metro,0,230,360,460,3));
+assert.equal(group[1][0].key,'hall');
+console.log('Painted cities, climate variants and fallback OK');

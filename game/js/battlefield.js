@@ -71,13 +71,22 @@ function paint(map,ctx,h) {
   if(focus || targeting || s.progress || s.contested || occupied ||
      (s.settlement==='city' && (w>=38 || k>=4 && (s.population>=750000 || s.art==='capital'))) || (s.settlement && w>=80) || w>=125) {
     const label=(s.contested?'Battle · ':'')+s.name+(s.progress?' · '+Math.floor(s.progress*100)+'% taken':targeting || S.fronts[p]?' · '+s.weight+'%':'');
-    ctx.font='600 12px Barlow, sans-serif';
-    const half=ctx.measureText(label).width/2+7;
+    const urban=s.settlement==='city';
+    ctx.font=urban?'bold 14px Georgia, serif':'600 12px Barlow, sans-serif';
+    const half=ctx.measureText(label).width/2+12;
     if(focus || !map.siteHits.some(a=>a!==h && (
         (a.width && Math.abs(a.x-x)<a.width+half+8 && Math.abs(a.y-y)<24) ||
         (Math.abs(a.x-x)<a.size*.44+half && a.y>y+3 && a.y-y<a.size*.78+26)))) {
       h.width=half;
-      map.tag(ctx,0,14,label,s.contested?'#81291d':s.owner!==S.prov.o[p]?'#563428':'#121d22','#ffe7b3');
+      ctx.save(); ctx.translate(0,14);
+      const height=urban?12:10;
+      ctx.fillStyle=s.contested?'#81291d':occupied?'#563428':'rgba(8,20,23,.93)';
+      ctx.strokeStyle=focus || urban?'#e7bc66':'#877750'; ctx.lineWidth=1;
+      ctx.beginPath();
+      for(const [dx,dy] of [[-half+5,-height],[half-5,-height],[half,0],[half-5,height],[-half+5,height],[-half,0]]) ctx.lineTo(dx,dy);
+      ctx.closePath(); ctx.shadowColor='#080d0e'; ctx.shadowBlur=5; ctx.fill(); ctx.stroke();
+      ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle=urban?'#fff1c7':'#f3e6cd';
+      ctx.fillText(label,0,1); ctx.restore();
     }
   }
   ctx.restore();
@@ -97,6 +106,7 @@ export function drawSites(map,ctx) {
     const pad=100+k*Math.max(r-l,b-t)*1.6;
     if(sx>=-pad && sy>=-pad && sx<=map.vw+pad && sy<=map.vh+pad) active.add(p);
   }
+  const overview=document.body.classList.contains('quiet-map') && !map.targetSites;
   const visible=[];
   for(const p of active) {
     const f=S.fronts[p], q=W.provinces[p], [cx,cy]=map.toScreen(q.x,q.y);
@@ -125,11 +135,12 @@ export function drawSites(map,ctx) {
     points.forEach((pt,i)=>{
       if(!pt) return;
       const [x,y]=pt;
-      if(x < -154 || y < -30 || x>map.vw+154 || y>map.vh+260) return;
+      if(x < -235 || y < -30 || x>map.vw+235 || y>map.vh+385) return;
       const s=list[i];
       const city=s.settlement==='city' || s.kind==='city';
+      if(overview && !city && !s.settlement && !s.contested && !s.progress && s.owner===S.prov.o[p]) return;
       if(k<6 && !important && !city && !map.targetSites) return;
-      let space=Math.min(city?306:210,(city?12:9)*k);
+      let space=Math.min(city?460:250,(city?16:10)*k);
       const fade=Math.max(0,Math.min(1,(k-4)/4));
       for(const other of points) if(other && other!==pt) space=Math.min(space,.86*Math.hypot(x-other[0],y-other[1]));
       if(k<9 && !important && !city && !map.targetSites && space<32) return;

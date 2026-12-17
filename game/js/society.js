@@ -142,7 +142,7 @@ export function weeklySociety(G, ctx) {
     // votes and court rulings
     for (const p of [...x.pending]) if (S.t >= p.t) {
       x.pending.splice(x.pending.indexOf(p), 1);
-      const bill=S.integrity?.owner===i && S.integrity.submissions?.find(b=>b.k===p.k && b.v===p.v && b.due===p.t && b.status==='submitted');
+      const bill=(S.integrity?.owner===i ? S.integrity.submissions : x.submissions)?.find(b=>b.k===p.k && b.v===p.v && b.due===p.t && b.status==='submitted');
       if (G.rnd() > voteOdds(G, i, p.k, p.v)) { if(bill) bill.status='rejected'; addNews(S, { kind: 'politics', a: i, head: `${nm(G, i)}'s parliament rejects a change to ${LAWS[p.k].name.toLowerCase()}`, text: `The proposal (${optOf(p.k, p.v).name.toLowerCase()}) failed to win a majority.` }); if (i === S.player) addLog(S, 'war', `Parliament voted down your law: ${LAWS[p.k].name}: ${optOf(p.k, p.v).name}.`); if (g) g.approval = clamp(g.approval - 2); continue; }
       if (!courtCheck(G, i, p.k, p.v)) { if(bill) bill.status='struck'; addNews(S, { kind: 'politics', a: i, head: `Courts strike down ${nm(G, i)}'s new ${LAWS[p.k].name.toLowerCase()} law`, text: 'Judges ruled it unconstitutional.' }); if (i === S.player) addLog(S, 'war', `The courts struck down your law: ${LAWS[p.k].name}: ${optOf(p.k, p.v).name}. Packing the courts would change that.`); continue; }
       if(bill) bill.status='passed';

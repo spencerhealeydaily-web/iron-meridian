@@ -1,0 +1,52 @@
+#side .local-enter,#localcity header [data-cmd=build]{background:linear-gradient(#f6da99,#be8f46);color:#22190f;border:1px solid #ffe4a8;text-shadow:none;font-weight:700}
+#side .local-enter{display:flex;width:100%;justify-content:space-between;align-items:center;padding:8px 12px;margin:8px 0;border-radius:3px}
+#localcity{position:fixed;inset:0;z-index:36;isolation:isolate;overflow:hidden;background:#10242a;color:#f9ecd1;--gold:#dfbe7a;--line:1px solid #ae905c;--head:76px;--foot:124px}
+#localcity button{border:1px solid #86724e;border-radius:3px;background:linear-gradient(#263d3d,#122528);color:#ffebc5}
+#localcity button:hover{border-color:#f4d284;filter:brightness(1.18)}
+.lc-field{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.lc-field:active{cursor:grabbing}
+#localcity::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;box-shadow:inset 0 0 95px 30px #0815169c}
+#localcity header,#localcity footer,#localcity aside,#localcity nav,.lc-inset{position:absolute;z-index:2;box-shadow:0 4px 25px #0006;background:linear-gradient(105deg,#0c1b20fa,#172e2ef5 48%,#09181cf7)}
+#localcity header,#localcity footer{left:0;right:0;padding:0 18px}
+#localcity header,.lc-strip{display:flex;align-items:center;gap:16px}
+#localcity header{top:0;height:var(--head);border-bottom:var(--line)}
+#localcity header button{font:600 16px Georgia;padding:10px 17px;white-space:nowrap}
+.lc-title{min-width:0;flex:1}
+.lc-title h2,.lc-title small,.lc-sites span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lc-title h2{font:normal 32px Georgia;margin:0;color:#ffe7b7}
+.lc-title small,.lc-strip strong{font:600 11px Arial;color:var(--gold);letter-spacing:.16em;text-transform:uppercase}
+.lc-data{font:15px Georgia;white-space:pre}
+#localcity nav{top:calc(18px + var(--head));right:16px;display:grid;gap:3px}
+#localcity nav button{width:40px;font:22px Arial}
+.lc-inset{bottom:calc(var(--foot) + 14px);left:18px;width:160px;height:108px;border:var(--line);cursor:crosshair}
+#localcity footer{bottom:0;height:var(--foot);border-top:var(--line)}
+.lc-strip{height:40px}
+.lc-strip span{color:#bed2ca;flex:1;font-size:14px}
+#localcity .lc-strip button{font-size:22px;padding:0;width:35px;min-height:28px;line-height:1}
+.lc-sites{display:flex;gap:6px;overflow:auto;padding-bottom:6px;scrollbar-width:thin}
+#localcity .lc-sites button{display:grid;align-items:center;grid-template-columns:75px auto;grid-template-rows:1fr 1fr;gap:2px 5px;text-align:left;flex:1 0 auto;height:67px;padding:2px 10px 2px 2px;max-width:245px;min-width:160px}
+#localcity .lc-sites .disputed{background:#522520;border-color:#ff9d81}
+.lc-sites img{grid-row:1/3;width:75px;height:60px;object-fit:contain}
+.lc-sites span{font:16px Georgia;align-self:end;max-width:145px}
+.lc-sites small{color:var(--gold);align-self:start}
+#localcity aside{right:0;top:var(--head);bottom:0;width:min(100%,392px);padding:8px 14px 30px;border-left:var(--line);overflow:auto;overscroll-behavior:contain;z-index:3}
+#localcity aside>button{float:right;position:sticky;top:0;z-index:2}
+#localcity aside .bcard,#localcity aside .qcard{background:#101f21;color:#eee4cd;border-color:#89734b}
+#localcity aside .btn-green{background:#397158}
+#localcity aside button:disabled{opacity:.65}
+@media(max-width:720px),(max-height:500px){
+ #localcity{--head:60px;--foot:108px}
+ #localcity header,#localcity footer{padding:0 6px;gap:6px}
+ #localcity header button{padding:8px;font-size:14px}
+ .lc-title h2{font-size:23px}
+ .lc-title small,.lc-strip strong{font-size:10px}
+ .lc-data,.lc-strip span{display:none}
+ .lc-strip{height:36px;gap:5px}
+ .lc-strip strong{flex:1}
+ .lc-inset{width:101px;height:68px;left:8px;bottom:calc(var(--foot) + 8px)}
+ #localcity nav{right:7px;top:calc(var(--head) + 8px)}
+ #localcity .lc-sites button{grid-template-columns:54px auto;height:58px;min-width:130px}
+ .lc-sites img{width:54px;height:50px}
+ .lc-sites span{font-size:14px}
+}
+.lc-traffic{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
