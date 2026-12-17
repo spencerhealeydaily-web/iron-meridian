@@ -34,7 +34,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
       ui.openTab(null);ui.openProvince(p);
     }""")
     page.click('#side [data-act=localcity]')
-    page.wait_for_function('__im.map._atlas?.length===4')
+    page.wait_for_function("document.querySelector('#localcity .lc-field')?.width>0")
     page.wait_for_timeout(900)
     page.screenshot(path=out/'localcity.png')
     page.click('#localcity [data-cmd=build]')
@@ -61,6 +61,14 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     page.screenshot(path=out/'localcity-mobile.png')
     page.click('#localcity [data-cmd=back]')
     assert page.locator('#localcity').count()==0
+    page.set_viewport_size(dict(width=1400,height=850))
+    for name in ['Pennsylvania','Massachusetts']:
+        js("name=>__im.ui.openLocalCity(__im.G.W.provinces.find(q=>q.n===name).id)",name)
+        page.wait_for_timeout(800)
+        page.screenshot(path=out/f'{name}.png')
+        page.keyboard.press('Escape')
+        assert not page.locator('#localcity').count()
+    page.set_viewport_size(dict(width=390,height=840))
     js("""() => {
       const {G,map,ui}=__im;
       const dest=G.W.provinces.find(q=>q.c==='MEX').id;

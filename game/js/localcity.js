@@ -1,8 +1,8 @@
 import { streetLife } from "./streetlife.js";
 // Province camera. All coordinates, work orders and fronts belong to the
 // campaign. This view keeps only its own camera and transient hit boxes.
-import { paintAtlas } from './atlas.js';
-import { drawRoads, drawWater, drawControl, routeFrom } from './districts.js';
+import {cityPlan,streets} from './cityplan.js';
+import { routeFrom } from './districts.js';
 import { drawDistrict, siteTier } from './architecture.js';
 import { buildingImgSrc, unitImgSrc } from './art.js';
 import { nm, armyDomain, atWar, canBuild, fmtB, fmtPop } from './sim.js';
@@ -15,7 +15,16 @@ import { BUILDINGS } from './data.js';
 const clamp=(x,l,r)=>Math.max(l,Math.min(r,x));
 export function openLocalCity(ui,p,onReturn) {
   const {map,G}=ui,{W,S}=G, q=W.provinces[p];
-  const {path,bb:[l,t,r,b]}=map.paths[p];
+  const plan=cityPlan(q),path=new Path2D();
+  let tile,groundKey;
+  const l=-890,t=-540,r=890,b=480;
+  path.rect(l,t,r-l,b-t);
+  let cached,keyOfPlan,lotHits=[];
+  function points() {
+    const list=map.siteList(p), key=list.map(s=>s.kind).join('|');
+    if(key!==keyOfPlan) {cached=plan.points(list); keyOfPlan=key;}
+    return cached;
+  }
   const root=document.createElement('section');
   root.id='localcity';
   root.setAttribute('aria-label','Province view');
@@ -44,26 +53,18 @@ export function openLocalCity(ui,p,onReturn) {
   let pendingArt=true, rendered='';
   const mini=Math.min(300/(r-l),196/(b-t)), mx=(l+r)/2,my=(t+b)/2;
   const vehicles=new Map();
-  // Nearby land extends beyond the political border. Leave open water
-  // between islands, and behind harbors, instead of filling it with fields.
-  const hinterland=new Path2D();
-  const radius=3*Math.max(r-l,b-t);
-  for(const entry of map.paths) {
-    const [x,y,x2,y2]=entry.bb;
-    if(x2>=l-radius && y2>=t-radius && x<=r+radius && y<=b+radius) hinterland.addPath(entry.path);
-  }
   const screen=([x,y])=>[width/2+(x-cx)*k,midY+(y-cy)*k];
   function schedule() {
     if(!frame && root.isConnected) frame=requestAnimationFrame(draw);
   }
   function fitAll() { cx=mx; cy=my; k=fit; focus=-1; schedule(); }
   function zoom(ratio,x=width/2,y=midY) {
-    const next=clamp(k*ratio,fit,fit*45);
+    const next=clamp(k*ratio,fit,Math.max(3,fit*6));
     cx+=(x-width/2)*(1/k-1/next); cy+=(y-midY)*(1/k-1/next);
     k=next; schedule();
   }
   function visit(i) {
-    [cx,cy]=map.districtPoints(p)[i];
+    [cx,cy]=points()[i];
     k=Math.max(k,fit*(width<700?5:3.3)); focus=i; schedule();
   }
   function resize() {
@@ -76,16 +77,7 @@ export function openLocalCity(ui,p,onReturn) {
     if(old) k*=fit/old;
     else {
       fitAll();
-      const list=map.siteList(p);
-      const major=list.map((s,i)=>[s.population||0,i]).sort((a,b)=>b[0]-a[0])[0];
-      visit(major[1]); k=fit*(width<700?3.5:2.4);
-      // Include nearby infrastructure when the main city sits on an edge.
-      if(width>=700) {
-        const pts=map.districtPoints(p), x=cx,y=cy;
-        const nearby=pts.filter(([a,b])=>Math.abs(x-a)*k<width*.6 && Math.abs(y-b)*k<height*.54);
-        cx=nearby.reduce((v,pt)=>v+pt[0],0)/nearby.length;
-        cy=nearby.reduce((v,pt)=>v+pt[1],0)/nearby.length;
-      }
+      k=fit*(width<700?3.4:1.45);
     }
     schedule();
   }
@@ -105,45 +97,26 @@ export function openLocalCity(ui,p,onReturn) {
   function draw() {
     frame=0;
     cx=clamp(cx,l,r); cy=clamp(cy,t,b);
-    const pts=map.districtPoints(p), list=map.siteList(p);
+    const pts=points(), list=map.siteList(p);
     const bounds=[cx-width/(2*k),cy-midY/k,cx+width/(2*k),cy+(height-midY)/k];
     c.save(); c.translate(width/2,midY); c.scale(k,k); c.translate(-cx,-cy);
-    // Share the four seamless painted quilts with the world map. Anchor
-    // their frequency to province extent even on very small islands.
-    if(!map._atlas) paintAtlas(c,map,6,[]);
-    const lc=q.t?.lc||[];
-    const type=lc[4]>38?2:q.t?.sl>12||lc[7]>38||Math.abs(q.lat)>59?1:lc[0]>20||Math.abs(q.lat)<23&&q.t?.cz===0?3:0;
-    const tile=map._atlas?.[type];
-    const rect=[bounds[0]-1,bounds[1]-1,width/k+2,height/k+2];
-    c.fillStyle='#174051'; c.fillRect(...rect);
-    const texture=()=>{
-      if(!tile) { c.fillStyle='#747748'; c.fillRect(...rect); return; }
-      // Infinite zoom would magnify individual painted pixels. Fade in
-      // finer frequencies while keeping patterns anchored to the terrain.
-      const depth=Math.log(Math.max(k/fit,1))/Math.log(3);
-      for(const level of [Math.floor(depth),Math.floor(depth)+1]) {
-        const pattern=c.createPattern(tile,'repeat');
-        pattern.setTransform(new DOMMatrix().scale(710/fit/tile.width/3**level));
-        c.fillStyle=pattern; c.globalAlpha=clamp(1+depth-level,0,1);
-        c.fillRect(...rect);
-      }
-      c.globalAlpha=1;
-    };
-    c.save(); c.clip(hinterland,'evenodd'); texture(); c.restore();
-    c.fillStyle='#0b202eb8'; c.fillRect(...rect);
-    c.save(); c.clip(path,'evenodd'); texture();
-    c.fillStyle='#35220b24'; c.fillRect(...rect); c.restore();
-    const water=drawWater(c,map,k,bounds);
-    drawRoads(c,map,p,k,water);
-    if(S.fronts[p]) drawControl(c,map,p,k);
-    c.shadowBlur=9; c.shadowColor='#ffad30'; c.lineWidth=2/k; c.strokeStyle='#ffdb8c'; c.stroke(path);
+    c.fillStyle=plan.dry?'#ad985d':'#728353';
+    c.fillRect(bounds[0],bounds[1],width/k,height/k);
+    const workId=S.prov.q[p].find(j=>j.k==='b')?.id;
+    const ground=[keyOfPlan,available.join(','),workId].join(';');
+    if(ground!==groundKey) {
+      // Repaint when a parcel opens. Recreate the scenery seed independently.
+      const occupied=new Set([...pts,...available.map(pts.preview),pts.preview(workId)]);
+      tile=streets({...plan,rand:cityPlan(q).rand},occupied);
+      groundKey=ground;
+    }
+    c.drawImage(tile,-1300,-840);
     c.restore();
     hits=[];
     const work=S.prov.o[p]===ui.P && S.prov.q[p].find(j=>j.k==='b');
     const items=pts.map((pt,i)=>{
       const [x,y]=screen(pt),s=list[i];
-      const nearest=Math.min(...pts.map((other,j)=>j===i?Infinity:k*Math.hypot(other[0]-pt[0],other[1]-pt[1])));
-      const size=clamp((s.settlement==='city'?115:83)*Math.sqrt(k/fit),Math.min(24,nearest),Math.max(20,Math.min(405,nearest*1.08)));
+      const size=Math.min(430,(s.kind==='city'?265:202)*k);
       return {i,x,y,s,size};
     });
     if(work) {
@@ -153,12 +126,12 @@ export function openLocalCity(ui,p,onReturn) {
         const pt=pts.preview(work.id);
         if(pt) {
           const [x,y]=screen(pt);
-          items.push({i:-2,x,y,size:110,s:{kind:work.id,art:work.id,name:BUILDINGS[work.id].name},work});
+          items.push({i:-2,x,y,size:Math.min(430,202*k),s:{kind:work.id,art:work.id,name:BUILDINGS[work.id].name},work});
         }
       }
     }
     const visible=items.filter(({x,y,size:w})=>x>-w && x<width+w && y>-40 && y<height+w).sort((a,b)=>a.y-b.y);
-    pendingArt=!tile;
+    pendingArt=false;
     for(const {i,x,y,size:w,s} of visible) {
       if(i===focus) {
         c.lineWidth=2; c.strokeStyle='#ffe193'; c.beginPath(); c.ellipse(x,y-w*.11,w*.5,w*.21,0,0,Math.PI*2); c.stroke();
@@ -168,14 +141,18 @@ export function openLocalCity(ui,p,onReturn) {
       c.globalAlpha=1;
       hits.push({i,x,y,w});
     }
-    // Preview the same anchor that construction will use.
-    if(lot && available.includes(lot)) {
-      const [x,y]=screen(pts.preview(lot));
-      c.save(); c.translate(x,y);
-      c.strokeStyle='#94ffce'; c.fillStyle='#063f37ce'; c.lineWidth=2;
-      c.beginPath(); c.moveTo(-40,0); c.lineTo(0,-22); c.lineTo(40,0); c.lineTo(0,22); c.closePath();
-      c.fill(); c.setLineDash([5,3]); c.stroke();
-      c.font='bold 22px Arial'; c.textAlign='center'; c.fillStyle='#acfbe1'; c.fillText('+',0,7);
+    lotHits=[];
+    for(const id of available) {
+      const [x,y]=screen(pts.preview(id));
+      const active=id===lot;
+      const u=x+(id==='infra'||id==='industry'?85*k:0),v=y-24*k;
+      if(u<0||v<0||u>width||v>height) continue;
+      lotHits.push({id,u,v});
+      c.save(); c.translate(u,v);
+      c.strokeStyle=active?'#fff3b0':'#a2edcc'; c.fillStyle='#063f37de'; c.lineWidth=2;
+      c.beginPath(); c.moveTo(-23,0); c.lineTo(0,-16); c.lineTo(23,0); c.lineTo(0,16); c.closePath();
+      c.fill(); c.stroke();
+      c.font='bold 20px Arial'; c.textAlign='center'; c.fillStyle='#d4ffdf'; c.fillText('+',0,7);
       c.restore();
     }
     const labels=[];
@@ -208,7 +185,7 @@ export function openLocalCity(ui,p,onReturn) {
       const origin=a.site??0,route=a.march?routeFrom(pts,origin,a.march.to,a.march.progress):[pts[origin]||pts[0]];
       const positions=route.map(screen);
       let [x,y]=positions[0];
-      if(a.march) {
+      if(a.march && a.o===ui.P) {
         c.save(); c.lineWidth=2; c.strokeStyle='#ffe9a8'; c.setLineDash([6,4]);
         c.beginPath(); for(const pt of positions) c.lineTo(...pt); c.stroke(); c.restore();
       } else {
@@ -292,7 +269,7 @@ export function openLocalCity(ui,p,onReturn) {
     const {site,cmd,act,i}=btn.dataset;
     if(btn.dataset.lot && available.includes(btn.dataset.lot)) {
       lot=btn.dataset.lot;
-      [cx,cy]=map.districtPoints(p).preview(lot);
+      [cx,cy]=points().preview(lot);
       k=Math.max(k,fit*1.4); schedule(); construct(true);
       const card=root.querySelector('aside [data-act=build][data-k="'+lot+'"]')?.closest('.bcard');
       card?.scrollIntoView({block:'center'});
@@ -348,6 +325,8 @@ export function openLocalCity(ui,p,onReturn) {
     const h=hits.find(h=>Math.abs(y-h.y-13)<13 && Math.abs(x-h.x)<h.half)
       || [...hits].reverse().find(h=>Math.abs(x-h.x)<h.w*.44 && y<h.y+3 && y>h.y-h.w*.67);
     if(!$('aside').hidden) return construct(false);
+    const parcel=lotHits.find(({u,v})=>Math.abs(u-x)<21 && Math.abs(v-y)<18);
+    if(parcel) return deck.querySelector('[data-lot="'+parcel.id+'"]')?.click();
     if(h) select(h.i);
     else construct(false);
   };
