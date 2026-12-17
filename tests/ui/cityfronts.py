@@ -25,7 +25,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
       S.paused=true;
       window.tex=W.provinces.find(q=>q.n==='Texas').id;
       const {newArmy}=await import('./js/state.js');
-      newArmy(S,S.player,tex,['infantry']);
+      window.foot=newArmy(S,S.player,tex,['infantry']);
       newArmy(S,S.player,tex,['engineer']);
       const c=document.createElement('canvas').getContext('2d');
       const bad=map.paths.flatMap(({path},p)=>{
@@ -51,23 +51,47 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         page.wait_for_selector('#modalCard [data-m=cancel]')
         page.click('#modalCard button')
         assert js('__im.ui.view.type==="army"')
+        if flat:
+            js('''()=>{
+              const {G,ui}=__im,{W,S}=G;
+              const [to,end]=W.edges[tex].filter(e=>e.to<W.P&&S.prov.o[e.to]===S.player).map(e=>e.to);
+              ui.openArmy(foot);ui.command([foot],{prov:to});
+              window.initial=foot.path.slice();
+              ui.openArmy(foot);ui.command([foot],{prov:end},true);
+              window.lastStop=end;
+            }''')
+            assert js('initial.length>0 && foot.path.length>initial.length && foot.path.at(-1)===lastStop')
+            page.click('#side [data-act=stop]')
+            assert js('!foot.path.length && foot.priority.p===tex')
         page.keyboard.press('Escape')
         page.tap('#atlasNav [data-room]')
         assert js('(()=>{const {map}=__im;return original===JSON.stringify([map.cam,map.gv,map.globeMain,localStorage.getItem("im-mapview")])})()')
     page.locator('[data-office=world]').last.tap()
     js('__im.map.setFlat(true);__im.map.focus(tex,10)')
     page.wait_for_timeout(1100)
-    assert js('''()=>{
+    diagnostics=js('''()=>{
       const m=__im.map;
       m.targetSites=true;
       const pins=m.objectives.filter(o=>o.p===tex);
       const center=m.anchors[tex];
-      const ground=m.toScreen(center.x-4,center.y+2);
-      const picks=[...pins.map(o=>[o.x,o.y]),ground].map(([x,y])=>m.pick(x,y));
+      const ground=m.toScreen(center.x-14,center.y+6);
+      const picks=[...pins.flatMap(o=>o.dot?[[o.x,o.y],o.dot]:[[o.x,o.y]]),ground].map(([x,y])=>m.pick(x,y));
       m.targetSites=false;
-      return pins.some(o=>o.half) && pins.some(o=>!o.half) &&
-        picks.every(hit=>hit.prov===tex && hit.site==null);
+      return {ground,picks:picks.map(h=>[h.prov,h.army?.loc]),ok:pins.some(o=>o.half) && pins.some(o=>!o.half) &&
+        picks.every(hit=>hit.prov===tex && hit.site==null)};
     }''')
+    assert diagnostics['ok'],diagnostics
+    js('__im.ui.openProvince(tex)')
+    page.tap('#atlasNav [data-room]')
+    page.tap('[data-office=militaryRoom]')
+    page.tap('[data-office=radar]')
+    page.tap('#atlasNav [data-room]')
+    page.locator('[data-office=world]').last.tap()
+    assert js('__im.map.sel===tex && __im.ui.view.p===tex')
+    page.click('#side [data-act=localcity]')
+    page.keyboard.press('Escape')
+    assert js('__im.map.sel===tex && __im.ui.view.p===tex && !__im.ui.localCity')
+    js('__im.ui.close()')
     for w,h in [(1400,850),(390,844)]:
         page.set_viewport_size(dict(width=w,height=h))
         js('__im.map.focus(tex,11)')

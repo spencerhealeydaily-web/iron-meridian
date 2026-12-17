@@ -2,7 +2,7 @@ import {strategicAnchors,wallBase,tracks,strategicLabels} from './strategicmap.j
 import { paintAtlas } from './atlas.js';
 import { marchPlan } from './march.js';
 import { drawLandscape } from './landscape.js';
-import { placeSites, transportNetwork, drawRoads, drawControl, drawWater } from './districts.js';
+import { placeSites, transportNetwork, drawRoads, drawWater } from './districts.js';
 import { sites, entrySite } from './territory.js';
 // Canvas map renderer: provinces, borders, armies, battles, missiles. Camera + input.
 import { globe as getGlobe, project as gProject, invert as gInvert, earthToLL, llToEarth, NE, discR } from './globe.js';
@@ -11,7 +11,7 @@ import { getB } from './state.js';
 import { BICON } from './icons.js';
 import { buildingArtSVG, unitArtSVG, unitImgSrc, buildingImgSrc, unitSprite } from './art.js';
 import { embPath } from './emblems.js';
-import { sitePoint, localRoute } from './battlefield.js';
+import { sitePoint } from './battlefield.js';
 import { OIL, STEEL, URANIUM } from './data.js';
 import { drawSymbol, drawToken, unitStyle, stackType, echelon } from './symbols.js';
 import { badge, orderStrength, columnSize } from './forces.js';
@@ -678,29 +678,6 @@ export class MapView {
     const go = items.filter(it => it.path && it.path.length), bad = items.filter(it => !it.path);
     const border=pv.wars?.length;
     const ink=border?'#ffce6c':pv.attack?'#ff7a63':'#7fe0a0';
-    if(pv.site!=null) {
-      const pt=sitePoint(this,pv.dest,pv.site);
-      if(pt) {
-        const [x,y]=this.toScreen(...pt);
-        ctx.save(); ctx.setTransform(d,0,0,d,0,0);
-        ctx.strokeStyle=pv.attack?'#ff9677':'#fff3b2'; ctx.lineWidth=2;
-        ctx.setLineDash([6,4]); ctx.beginPath(); ctx.arc(x,y-18,34,0,TAU); ctx.stroke();
-        for(const {a,path} of items) if(path) {
-          const from=path.length?null:this.armyPos(a);
-          if(from && armyDomain(a)==='land') {
-            ctx.beginPath(); ctx.moveTo(...this.toScreen(...from));
-            for(const next of localRoute(this,{...a,march:null},pv.site).slice(1)) ctx.lineTo(...this.toScreen(...next));
-            ctx.lineDashOffset=-performance.now()/55; ctx.stroke();
-          }
-        }
-        const local=items.filter(it=>it.path?.length===0 && armyDomain(it.a)==='land');
-        if(local.length && !go.length) {
-          ctx.setLineDash([]);
-          this.tag(ctx,x,y-66,orderStrength(local.map(it=>it.a)),'#191b19','#ffe099');
-        }
-        ctx.restore();
-      }
-    }
     if (!go.length && !bad.length) return; // already there
     const route=it=>it.path.map((p,i)=>this.routePoint(it.a,p,it.path[i-1]??it.a.loc,p===pv.dest?pv.site:undefined));
     const [dx,dy]=this.toScreen(...this.routePoint(items[0].a,pv.dest,items[0].path?.at(-2)??items[0].a.loc,pv.site));

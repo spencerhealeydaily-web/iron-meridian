@@ -90,7 +90,7 @@ export class Residence {
     },true);
   }
   get active(){ return !this.el.hidden; }
-  leave(){
+  leave(restore=true){
     if(!this.active) return;
     dismissAdvisor();
     this.el.hidden=true;
@@ -100,6 +100,16 @@ export class Residence {
     this.ui.openTab(null);
     document.body.classList.add('quiet-map');
     document.querySelector('[data-tools]').setAttribute('aria-expanded','false');
+    if(restore && this.worldSelection) {
+      const {G,view,sel,selArmy,selArmies}=this.worldSelection;
+      const ui=this.ui;
+      this.worldSelection=null;
+      if(G===ui.G) {
+        Object.assign(ui.map,{sel,selArmy,selArmies});
+        ui.view=view;
+        if(view) ui.renderSide();
+      }
+    }
     this.ui.map.dirty=true;
   }
   resetRadar(){
@@ -117,6 +127,10 @@ export class Residence {
   }
   show(room='civil'){
     const ui=this.ui;
+    if(!this.active && !this.radar) {
+      const {sel,selArmy,selArmies}=ui.map;
+      this.worldSelection={G:ui.G,view:ui.view,sel,selArmy,selArmies};
+    }
     this.resetRadar();
     dismissAdvisor();
     ui.close(); ui.openTab(null); ui.closeCtx();
@@ -189,7 +203,7 @@ export class Residence {
       case 'militaryRoom':return this.show('military');
       case 'back':return this.show(this.room);
       case 'radar':
-        this.leave();
+        this.leave(false);
         this.radar=true;
         const map=ui.map;
         if(map.globeMain===undefined) map.initGlobe();

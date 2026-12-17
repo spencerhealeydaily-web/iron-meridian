@@ -1012,7 +1012,7 @@ export class UI {
     if (!air) h += btn('attack', 'Attack', 'attack');
     if (one) { h += btn('half', 'Split', 'split', one.u.length > 1); h += btn('merge', 'Merge', 'merge', G.S.armies.some(b => canMerge(one, b, G))); h += btn('stop', 'Hold', 'stop'); h += btn('prov', one.loc >= G.W.P ? 'Sea zone' : 'Province', 'prov', true, `data-p="${one.loc}"`); }
     else { h += btn('gmerge', 'Merge', 'merge'); h += btn('gstop', 'Hold', 'stop'); }
-    return h + `</div><p class="hintline">Tap a building for orders · Move to a friendly army to reinforce · Attack open ground to secure a province · Esc cancels</p>`;
+    return h + `</div><p class="hintline">Open Inside Province for local orders · Move to a friendly army to reinforce · Attack a province to begin a battle · Esc cancels</p>`;
   }
   // crossing operations for one army: the active one, and roadless borders it could cross
   opsSectionHTML(a) {
