@@ -5,14 +5,15 @@ import { paintAtlas } from './atlas.js';
 import { drawRoads, drawWater, drawControl, routeFrom } from './districts.js';
 import { drawDistrict, siteTier } from './architecture.js';
 import { buildingImgSrc, unitImgSrc } from './art.js';
-import { nm, armyDomain, fmtB, fmtPop } from './sim.js';
+import { nm, armyDomain, atWar, canBuild, fmtB, fmtPop } from './sim.js';
 import { badge } from './forces.js';
 import { seen } from './spy.js';
 import { benefit } from './services.js';
+import {getB} from './state.js';
 import { BUILDINGS } from './data.js';
 
 const clamp=(x,l,r)=>Math.max(l,Math.min(r,x));
-export function openLocalCity(ui,p) {
+export function openLocalCity(ui,p,onReturn) {
   const {map,G}=ui,{W,S}=G, q=W.provinces[p];
   const {path,bb:[l,t,r,b]}=map.paths[p];
   const root=document.createElement('section');
@@ -39,6 +40,7 @@ export function openLocalCity(ui,p) {
   const field=$('.lc-field'),c=field.getContext('2d'), inset=$('.lc-inset'), deck=$('.lc-sites');
   $('h2').textContent=q.n;
   let width,height,cx,cy,k,fit,midY,frame=0,focus=-1,hits=[],last='',lastBuild='',jobs=[];
+  let lot=null, available=[];
   let pendingArt=true, rendered='';
   const mini=Math.min(300/(r-l),196/(b-t)), mx=(l+r)/2,my=(t+b)/2;
   const vehicles=new Map();
@@ -166,9 +168,24 @@ export function openLocalCity(ui,p) {
       c.globalAlpha=1;
       hits.push({i,x,y,w});
     }
+    // Preview the same anchor that construction will use.
+    if(lot && available.includes(lot)) {
+      const [x,y]=screen(pts.preview(lot));
+      c.save(); c.translate(x,y);
+      c.strokeStyle='#94ffce'; c.fillStyle='#063f37ce'; c.lineWidth=2;
+      c.beginPath(); c.moveTo(-40,0); c.lineTo(0,-22); c.lineTo(40,0); c.lineTo(0,22); c.closePath();
+      c.fill(); c.setLineDash([5,3]); c.stroke();
+      c.font='bold 22px Arial'; c.textAlign='center'; c.fillStyle='#acfbe1'; c.fillText('+',0,7);
+      c.restore();
+    }
     const labels=[];
     for(const h of [...hits].sort((a,b)=>(b.i===focus)-(a.i===focus)||b.w-a.w)) {
       const {i,x,y}=h, {s,work}=items[i<0?items.length-1:i];
+      if(i>=0 && atWar(G,ui.P,s.owner)) {
+        c.save(); c.strokeStyle='#ff825f'; c.lineWidth=2;
+        c.beginPath(); c.arc(x,y-h.w*.34,16,0,Math.PI*2); c.stroke();
+        c.restore();
+      }
       const captured=i>=0 && s.owner!==S.prov.o[p];
       const suffix=s.contested?' · Battle':s.by!=null?' · '+Math.floor(s.progress*100)+'%':captured?' · '+W.codes[s.owner]:work?' · '+Math.floor(100*(1-work.left/work.tot))+'%':'';
       if(!suffix && h.w<50 && i!==focus && !(s.population>1e6)) continue;
@@ -212,7 +229,7 @@ export function openLocalCity(ui,p) {
   function construct(show) {
     const panel=$('aside');
     panel.hidden=!show||S.prov.o[p]!==ui.P;
-    if(panel.hidden) return;
+    if(panel.hidden) { lot=null; schedule(); return; }
     const markup=(S.prov.q[p].length?ui.queueHTML(p):'')+ui.constructionHTML(p,true);
     if(markup!==lastBuild) {
       jobs=S.prov.q[p].slice();
@@ -227,8 +244,8 @@ export function openLocalCity(ui,p) {
     const btn=$('[data-cmd=build]');
     btn.textContent=mine?'Build'+(S.prov.q[p].length?' · '+S.prov.q[p].length:''):'Army orders';
     if(!$('aside').hidden) construct(true);
-    $('.lc-strip strong').textContent=list.length+' objectives';
-    const key=JSON.stringify(list.map(s=>[s.name,s.tier,s.owner,s.contested,s.weight,s.art]));
+    available=mine?Object.keys(BUILDINGS).filter(k=>!getB(S,p,k) && !canBuild(G,ui.P,p,k) && !S.prov.q[p].some(j=>j.k==='b' && j.id===k)):[];
+    const key=JSON.stringify([available,owner,list.map(s=>[s.name,s.tier,s.owner,s.contested,s.weight,s.art,atWar(G,ui.P,s.owner)])]);
     if(last!==key) {
       last=key;
       const left=deck.scrollLeft;
@@ -239,11 +256,24 @@ export function openLocalCity(ui,p) {
         el.firstChild.src=buildingImgSrc(s.art,s.art==='hospital'?1:s.tier||1,q);
         el.children[1].textContent=s.name;
         el.lastChild.textContent=(s.contested?'Battle':W.codes[s.owner]+'  ·  '+['','I','II','III'][s.tier||1])+'  ·  '+s.weight+'%';
+        if(atWar(G,ui.P,s.owner)) {
+          el.classList.add('disputed');
+          el.lastChild.textContent='Attack · '+el.lastChild.textContent;
+        }
         el.title=benefit(s);
         if(s.owner!==owner||s.contested) el.classList.add('disputed');
         return el;
       }));
+      for(const k of available) {
+        const el=document.createElement('button');
+        el.dataset.lot=k;
+        el.innerHTML='<img alt=""><span></span><small>+ Open lot</small>';
+        el.firstChild.src=buildingImgSrc(k,1,q);
+        el.children[1].textContent=BUILDINGS[k].name;
+        deck.append(el);
+      }
       deck.scrollLeft=left;
+      $('.lc-strip strong').textContent=list.length+' objectives'+(available.length?' · '+available.length+' lots':'');
     }
     // Preserve the canvas across HUD refreshes while the campaign is idle.
     const revision=JSON.stringify([S.t,key,owner,S.prov.q[p],list.map(s=>s.progress),
@@ -256,9 +286,19 @@ export function openLocalCity(ui,p) {
     if(!map.siteList(p)[i]) return;
     visit(i); ui.siteOrders(p,i);
   }
+  if(onReturn) $('[data-cmd=back]').textContent='‹ Operations';
   root.onclick=e=>{
     const btn=e.target.closest('button'); if(!btn) return;
     const {site,cmd,act,i}=btn.dataset;
+    if(btn.dataset.lot && available.includes(btn.dataset.lot)) {
+      lot=btn.dataset.lot;
+      [cx,cy]=map.districtPoints(p).preview(lot);
+      k=Math.max(k,fit*1.4); schedule(); construct(true);
+      const card=root.querySelector('aside [data-act=build][data-k="'+lot+'"]')?.closest('.bcard');
+      card?.scrollIntoView({block:'center'});
+      card?.animate([{outline:'3px solid #80f8cf'},{outline:'3px solid transparent'}],1800);
+      return;
+    }
     if(site!=null) return select(+site);
     if(act) {
       if(S.prov.o[p]!==ui.P || i!=null && jobs[i]!==S.prov.q[p][i]) { refresh(); return; }
@@ -307,6 +347,7 @@ export function openLocalCity(ui,p) {
     const x=e.clientX,y=e.clientY;
     const h=hits.find(h=>Math.abs(y-h.y-13)<13 && Math.abs(x-h.x)<h.half)
       || [...hits].reverse().find(h=>Math.abs(x-h.x)<h.w*.44 && y<h.y+3 && y>h.y-h.w*.67);
+    if(!$('aside').hidden) return construct(false);
     if(h) select(h.i);
     else construct(false);
   };
@@ -326,7 +367,7 @@ export function openLocalCity(ui,p) {
     life.stop();
     window.removeEventListener('resize',resize);
     window.removeEventListener('keydown',keys,true);
-    cancelAnimationFrame(frame); root.remove(); ui.localCity=null;
+    cancelAnimationFrame(frame); root.remove(); ui.localCity=null; onReturn?.();
   }
   window.addEventListener('resize',resize);
   window.addEventListener('keydown',keys,true);

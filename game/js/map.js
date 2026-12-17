@@ -18,7 +18,7 @@ import { supplyMapCached } from './supply.js';
 import { provSeason } from './seasons.js';
 import { opProgress, STAGES } from './ops.js';
 import { airRange, kmScale, isAir } from './airwar.js';
-import { MISSILES } from './missiles.js';
+import { MISSILES,interceptChance } from './missiles.js';
 import { seen, ghosts, inSight } from './spy.js';
 import { protestIn } from './politics.js';
 import { provCrime, CORRIDORS } from './crime.js';
@@ -356,12 +356,12 @@ export class MapView {
     // Keep the text and unit canvas sharp, including on high-density screens.
     const terrainDpr=this.interacting ? Math.min(1,d) : d;
     gl.render(this.vw, this.vh, terrainDpr, o, { earth: true, glow: [0.55, 0.78, 1] }); // composited by the page under this canvas
-    // routes of our armies (and of a selected one), on the globe
+    // committed routes of our armies, on the globe
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (const a of S.armies) { if (!a.path.length || !this.isSel(a)) continue; const [sx, sy] = this.armyPos(a); const pts = [[sx, sy], ...a.path.map((p,i)=>this.routePoint(a,p,a.path[i-1]??a.loc))]; const atk = this.hostile(a.path[a.path.length - 1]); const sel = this.isSel(a);
+    for (const a of S.armies) { if (!a.path.length || a.o!==S.player) continue; const [sx, sy] = this.armyPos(a); const pts = [[sx, sy], ...a.path.map((p,i)=>this.routePoint(a,p,a.path[i-1]??a.loc))]; const atk = this.hostile(a.path[a.path.length - 1]); const sel = this.isSel(a);
       ctx.beginPath(); this.gLine(ctx, pts); ctx.strokeStyle = 'rgba(15,15,12,0.45)'; ctx.lineWidth = sel ? 4.6 : 3.6; ctx.stroke(); ctx.strokeStyle = atk ? '#ff8a72' : '#f4f1e0'; ctx.lineWidth = sel ? 2.4 : 1.8; ctx.setLineDash([7, 4]); ctx.lineDashOffset = -now / 50; ctx.stroke(); ctx.setLineDash([]);
       const [ex, ey] = this.toScreen(pts.at(-1)[0], pts.at(-1)[1]); const [px, py] = this.toScreen(pts.at(-2)[0], pts.at(-2)[1]); if (ex > -5e4 && px > -5e4) { const ang = Math.atan2(ey - py, ex - px), L = sel ? 9 : 7; ctx.beginPath(); ctx.moveTo(ex + Math.cos(ang) * L * 0.4, ey + Math.sin(ang) * L * 0.4); ctx.lineTo(ex - Math.cos(ang - 0.5) * L, ey - Math.sin(ang - 0.5) * L); ctx.lineTo(ex - Math.cos(ang + 0.5) * L, ey - Math.sin(ang + 0.5) * L); ctx.closePath(); ctx.fillStyle = atk ? '#ff8a72' : '#f4f1e0'; ctx.fill(); } }
-    for (const a of S.armies) { if (!a.mis) continue; const mine = a.o === S.player; if (!mine && S.prov.o[a.mis.p] !== S.player && !this.isSel(a)) continue; const b = W.provinces[a.loc], t = W.provinces[a.mis.p]; ctx.beginPath(); this.gLine(ctx, [[b.x, b.y], [(b.x * 2 + t.x) / 3, (b.y * 2 + t.y) / 3], [(b.x + t.x * 2) / 3, (b.y + t.y * 2) / 3], [t.x, t.y]]); ctx.strokeStyle = mine ? 'rgba(255,190,90,.7)' : 'rgba(255,90,80,.7)'; ctx.lineWidth = 1.4; ctx.setLineDash([2, 4]); ctx.stroke(); ctx.setLineDash([]); }
+    for (const a of S.armies) { if (!a.mis || a.o!==S.player) continue; const b = W.provinces[a.loc], t = W.provinces[a.mis.p]; ctx.beginPath(); this.gLine(ctx, [[b.x, b.y], [(b.x * 2 + t.x) / 3, (b.y * 2 + t.y) / 3], [(b.x + t.x * 2) / 3, (b.y + t.y * 2) / 3], [t.x, t.y]]); ctx.strokeStyle = 'rgba(255,190,90,.7)'; ctx.lineWidth = 1.4; ctx.setLineDash([2, 4]); ctx.lineDashOffset=-now/40; ctx.stroke(); ctx.setLineDash([]); }
     // everything else is drawn in screen space and lands on the globe through toScreen
     this.armyRects = []; this.battleRects = []; this.ghostRects = []; this._wrapI = 0;
     this.drawLabels(ctx); this.drawSnow(ctx); this.drawWorks(ctx, now); drawSites(this,ctx); this.drawBlown(ctx); this.drawOps(ctx, now); this.drawFront(ctx, now); this.drawArmies(ctx); this.drawEtas(ctx); this.drawBattles(ctx, now); this.drawFloats(ctx, now); this.drawPreview(ctx);
@@ -374,6 +374,7 @@ export class MapView {
     const { S, W } = this.G; const o = S.prov.o[p]; const P = S.player;
     switch (this.mode) {
       case 'airdef': { // each province's defense against missiles: air defense within 300 km and national missile defense
+        if(!allied(this.G,P,o)) return '#727c82';
         const c = this.adCover(p); const t = c.cruise / MISSILES.cruise.cap;
         if (c.cruise < 0.01 && c.ballistic < 0.01) return '#d9d6cf';
         return c.ballistic >= 0.2 ? `hsl(${265 - t * 30} ${40 + t * 30}% ${76 - t * 34}%)` : `hsl(205 ${35 + t * 40}% ${80 - t * 40}%)`;
@@ -780,7 +781,7 @@ export class MapView {
       // paths of player armies
       ctx.lineCap = 'round';
       for (const a of S.armies) {
-        if (!a.path.length || !this.isSel(a)) continue;
+        if (!a.path.length || a.o!==S.player) continue;
         const [sx, sy] = this.armyPos(a); ctx.beginPath(); ctx.moveTo(sx, sy);
         const route=a.path.map((p,i)=>this.routePoint(a,p,a.path[i-1]??a.loc));
         for (const pt of route) ctx.lineTo(...pt);
@@ -1147,9 +1148,8 @@ export class MapView {
       ctx.setLineDash([6 / k, 5 / k]); ctx.strokeStyle = 'rgba(255,210,63,0.75)'; ctx.lineWidth = 1.6 / k; ctx.stroke(); ctx.setLineDash([]);
     }
     for (const a of S.armies) {
-      if (!a.mis) continue; const mine = a.o === S.player; const vsMe = !mine && S.prov.o[a.mis.p] === S.player;
-      if (!mine && !vsMe && !this.isSel(a)) continue;
-      const b = W.provinces[a.loc], t = W.provinces[a.mis.p]; const col = mine ? (a.mis.k === 'patrol' ? '120,200,255' : a.mis.k === 'superiority' ? '160,230,160' : '255,170,60') : '255,90,80';
+      if (!a.mis || a.o!==S.player) continue;
+      const b = W.provinces[a.loc], t = W.provinces[a.mis.p]; const col = (a.mis.k === 'patrol' ? '120,200,255' : a.mis.k === 'superiority' ? '160,230,160' : '255,170,60');
       ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(t.x, t.y); ctx.strokeStyle = `rgba(${col},${this.isSel(a) ? 0.95 : 0.55})`; ctx.lineWidth = 1.4 / k; ctx.setLineDash([2 / k, 4 / k]); ctx.lineDashOffset = -now / 40 / k; ctx.stroke(); ctx.setLineDash([]);
       const rr = (a.mis.k === 'patrol' ? 9 : 5) / k; ctx.beginPath(); ctx.arc(t.x, t.y, rr, 0, TAU); ctx.strokeStyle = `rgba(${col},0.9)`; ctx.lineWidth = 1.6 / k; ctx.stroke();
       if (a.mis.k === 'strike' || a.mis.k === 'interdict') { ctx.beginPath(); ctx.moveTo(t.x - rr * 1.4, t.y); ctx.lineTo(t.x + rr * 1.4, t.y); ctx.moveTo(t.x, t.y - rr * 1.4); ctx.lineTo(t.x, t.y + rr * 1.4); ctx.stroke(); }
@@ -1160,9 +1160,9 @@ export class MapView {
     const { S, W } = this.G; const day = Math.floor(S.t / 24);
     if (!this._ad || this._adDay !== day) { this._adDay = day; this._ad = { list: S.armies.filter(a => a.loc < W.P).map(a => [a.o, a.loc, a.u.filter(u => u.t === 'airdef').length]).filter(x => x[2]), cache: new Map() }; }
     let c = this._ad.cache.get(p); if (c) return c;
-    const o = S.prov.o[p]; let ad = 0; for (const [ao, loc, k] of this._ad.list) if ((ao === o || allied(this.G, ao, o)) && (loc === p || W.dist(loc, p) <= 300)) ad += k;
-    const md = ['md1', 'md2', 'md3'].filter(t => S.nations[o].techs.includes(t)).length; const f = k => Math.min(MISSILES[k].cap, ad * MISSILES[k].vsAD + md * MISSILES[k].vsMD);
-    c = { cruise: f('cruise'), ballistic: f('ballistic'), hyper: f('hypersonic'), ad, md }; this._ad.cache.set(p, c); return c;
+    const o = S.prov.o[p]; let ad = 0; for (const [ao, loc, k] of this._ad.list) if ((ao === o || allied(this.G, ao, o)) && (loc === p || W.dist(loc, p) <= 300)) ad += S.fronts[loc]?k*.5:k;
+    const f=k=>interceptChance(this.G,k,p,ad);
+    c = { cruise: f('cruise'), ballistic: f('ballistic'), hyper: f('hypersonic'), ad }; this._ad.cache.set(p, c); return c;
   }
   isSel(a) { return a === this.selArmy || this.selArmies.has(a); }
   // troop filter: 'all', 'foes' (ours and those at war with us) or 'mine'

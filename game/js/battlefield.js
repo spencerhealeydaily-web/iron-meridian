@@ -31,6 +31,7 @@ function link(ctx,a,b,rail=false,order=false) {
   ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b);
   ctx.lineWidth=order?5:rail?4:3; ctx.strokeStyle='#22190899'; ctx.stroke();
   ctx.lineWidth=order?2.6:1.7; ctx.strokeStyle=order?'#fff2a0':rail?'#f4dfbb':'#e3c189aa';
+  if(order) ctx.lineDashOffset=-performance.now()/50;
   if(rail || order) ctx.setLineDash(order?[8,5]:[2,4]);
   ctx.stroke(); ctx.restore();
 }

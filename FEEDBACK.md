@@ -84,3 +84,9 @@ A Germany run through a large refugee wave (start a war next door, or let Turkey
 - **Phase 23:** as the US, invade a mid-sized country, topple its government with and without the purge, and play three months of occupation. Does the insurgency feel like it responds to troops and reconstruction?
 - **Phase 24:** as a democracy, survive a major attack without losing the next election. Is the rally or blame clear enough?
 - **Phase 25:** one month as Mexico, balancing cartels, the US and elections. Do the cost of living and a captured central bank matter enough?
+
+## Playtest suggested · Command and city campaign
+- Start at the desk. Open the Situation Room, use Tactical map to order a move, and return via the compass. Try Intelligence and Operations on a phone.
+- Search for Texas in Operations, scroll the objectives to an open lot, queue construction, and back out to the search. In wartime try a marked hostile objective.
+- Recruit Engineers and inspect the attached infantry. Try Forces → Post a formation, then recall the garrison after arrival.
+- Compare the Missile defense view with the reserve in Strategic forces. Are the daily replenishment costs and the loss of contested protection clear?

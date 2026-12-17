@@ -72,7 +72,7 @@ export function mountAtlas(map,ui) {
   nav.onclick=e=>{
     const button=e.target.closest('button');
     if(!button) return;
-    if(button.dataset.room!=null) { ui.residence.show(); return; }
+    if(button.dataset.room!=null) { ui.residence.show(ui.residence.radar?'military':'civil'); return; }
     if(button.dataset.tools!=null) {
       const hidden=document.body.classList.toggle('quiet-map');
       button.setAttribute('aria-expanded',String(!hidden));

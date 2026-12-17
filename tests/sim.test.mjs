@@ -1576,7 +1576,9 @@ if (pn.warheads) {
   // F16: other universes
   give(nA, ['brane', 'terra']); K.fres[A].mat = 9000; const ak = EG.launchArk(G, A); const u = E.unis.find(q => q.o === A); const rp1 = nA.rp; S.t = u.eta; EG.dailyEnd(G); EG.dailyEnd(G);
   check(ak.ok && u.arrived && u.worlds[0].settled && nA.rp > rp1 && EG.physicsOf(u), `an ark reaches the ${u.name} (${EG.physicsOf(u).name})`);
-  const C3 = W.cidx.KOR; revive(C3); const nC = S.nations[C3]; const tC = [...nC.techs]; give(nC, ['launch1', 'probes', 'fusion', 'agi']); nC.money += 500; if (!CO.portOf(G, C3)) CO.buildPort(G, C3); for (let k = 0; k < 20; k++) EG.aiEnd(G, C3);
+  const C3 = W.cidx.KOR; revive(C3); const nC = S.nations[C3]; const tC = [...nC.techs]; give(nC, ['launch1', 'probes', 'fusion', 'agi']); nC.money += 500; if (!CO.portOf(G, C3)) CO.buildPort(G, C3); // Exercise the AI decision with a draw inside its 25% launch window.
+  // A run of 20 unlucky draws otherwise fails even for a fully equipped country.
+  EG.aiEnd({...G,rnd:()=>.2}, C3);
   check(E.probes.some(p => p.o === C3) || Object.keys(E.surv[C3] || {}).length, 'computer countries send probes');
   E.pact.members = []; E.law.regime = 'ost'; nA.techs = tA; nB.techs = tB; nC.techs = tC; G.makePeace(A, B);
 }

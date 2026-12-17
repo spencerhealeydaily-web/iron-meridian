@@ -106,3 +106,18 @@ body.in-office:has(#audience) .roomScene span{opacity:0}
  .startbar{gap:4px;justify-content:center}
  .startbar .go{padding:7px 14px}
 }
+
+/* Keep the tactical display on the campaign's interactive map surface. */
+.radar-mode #gearth,.radar-mode #map{filter:grayscale(1) sepia(1) hue-rotate(112deg) saturate(2.7) brightness(.87) contrast(1.18);animation:wall-focus .46s ease-out}
+.radar-mode::before{content:"";position:fixed;inset:0;z-index:2;pointer-events:none;background:linear-gradient(#65fff315 1px,transparent 1px),linear-gradient(90deg,#65fff315 1px,transparent 1px);background-size:54px 54px;box-shadow:inset 0 0 90px #002829aa}
+@keyframes wall-focus{from{transform:scale(.64);opacity:.4}}
+#residence .roomScene [data-office=monitor] span{display:grid;color:#acf5ed;font:600 12px monospace;text-transform:uppercase;padding:9px;background:#09202ce6;border:1px solid #458792}
+.roomScene [data-office=monitor] span::before{display:none}
+.roomScene [data-office=monitor] i{font:10px monospace;color:#71dbcf;margin-top:6px}
+#residence .signals{max-width:880px;margin:auto;height:fit-content;max-height:90%;overflow:auto;background:repeating-linear-gradient(#081d26 0 2px,#0a222c 2px 4px);color:#8cd4de;font:12px monospace}
+.signals>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,42%),1fr));gap:10px;margin:18px 0}
+.signals article{padding:16px;border:1px solid #397788;background:#0d334566;text-transform:uppercase}
+.signals article strong{display:block;color:#98ffe0;font-size:clamp(19px,3vw,34px);margin-top:10px}
+@media(prefers-reduced-motion:reduce){.radar-mode #gearth,.radar-mode #map{animation:none}}
+/* An inert room otherwise passes pointer events through to the campaign. */
+body.in-office:has(#drawer:not(.hidden))::after{content:"";position:fixed;inset:0;z-index:30;pointer-events:auto}
