@@ -134,3 +134,22 @@
  @keyframes city-smoke{from{opacity:.6;transform:scale(.45)}to{opacity:0;transform:translate(33px,-93px) scale(2.2)}}
 }
 .tactical [data-plot="12"] .squad{top:-37px}
+.threeCity{position:relative;overflow:clip;touch-action:none;cursor:grab;user-select:none}
+.threeCity:active{cursor:grabbing}
+.threeCity .townscene{position:absolute;inset:0;width:100%;height:100%;overflow:clip}
+.threeCity .townscene>:is(img,canvas:not(.ops-routes)),.threeCity .townscene button i{display:none}
+#localcity .threeCity .townscene button{width:108px;height:43px;overflow:visible}
+.threeCity .townscene span{font:600 12px/1.25 system-ui;padding:4px 9px;box-shadow:0 2px 7px #19170252;border-width:1px;top:15px}
+.threeCity .vacant span,.threeCity .locked span{background:#142519a8;font-size:11px}
+.threeCity .position .post{left:24px;top:-42px;font-size:11px;pointer-events:none}
+.threeCity .position .post svg{width:55px}
+.threeCity .position small{font-size:11px}
+.cameraControls{position:absolute;right:10px;top:50%;transform:translateY(-50%);z-index:4;display:grid;box-shadow:0 6px 18px #0006}
+#localcity .cameraControls button{border-radius:0;padding:5px;min-width:39px;font-size:18px}
+#localcity .cameraControls button:nth-last-child(-n+2){font-size:12px}
+@media(max-width:650px){
+ .threeCity .townscene span{font-size:10px;padding:3px}
+ #localcity .threeCity .townscene button{width:74px}
+ .cameraControls{right:3px}
+}
+.threeCity .position .squad{display:none}

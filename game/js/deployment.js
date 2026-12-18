@@ -59,7 +59,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     return plot?catalog[plot.id][0]:titles[i];
   }
   function drawRoutes(all,list) {
-    c.clearRect(0,0,1220,800);
+    c.clearRect(0,0,routes.width,routes.height);
     for(const a of all) {
       if(!a.march || a.o!==me)continue;
       const start=grid[slot(list,a.site)],end=grid[slot(list,a.march.to)];
@@ -172,7 +172,11 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     }
     last='';update();
   }
-  return {update,act,reset(){
+  return {update,act,project(fn,w,h){
+    point=fn;grid[gate]=[2,2];
+    if(routes.width!==w||routes.height!==h){routes.width=w;routes.height=h;}
+    if(panel.classList.contains('tactical'))drawRoutes(units(),map.siteList(p));
+  },reset(){
     editing=false;tray.hidden=true;last='';rosterKey='';pos=gate;
     buttons.forEach(b=>{b.hidden=false;b.removeAttribute('aria-label');});
   },escape(){if(!editing)return false;act('dismiss');return true;}};

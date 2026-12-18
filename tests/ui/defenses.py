@@ -53,6 +53,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         tick(G);ui.refresh(); return [a.site,S.fronts[p].sites[a.site].contested];
       };
     }""")
+    page.wait_for_selector('.threeCity')
     page.click('[data-action=defend]')
     def prepare(slot,kind):
         page.click(f'.tactical [data-plot="{slot}"]')

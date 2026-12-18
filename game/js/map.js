@@ -1,3 +1,4 @@
+import {satellite} from './satellite.js';
 import {strategicAnchors,wallBase,tracks,strategicLabels} from './strategicmap.js';
 import { paintAtlas } from './atlas.js';
 import { marchPlan } from './march.js';
@@ -194,7 +195,7 @@ export class MapView {
   minK() { return Math.min(this.vw / this.G.W.w, this.vh / this.G.W.h) * 0.6; } // zoomed out, the wrapped flat map shows more than one world across
   // offsets of the world's copies (one world-width apart) that overlap a strip of the screen [0, width]
   wrapOffs(x, width) { const mw = this.G.W.w * this.cam.k; const out = []; let o = -Math.ceil((x + mw) / mw) * mw; for (let n = 0; n < 8 && x + o < width; n++, o += mw) if (x + o + mw > 0) out.push(o); return out.length ? out : [0]; }
-  clampCam() { const W = this.G.W, c = this.cam; if (this.globeMain) { c.k = Math.max(this.vh * 0.33 / GK, Math.min(160, c.k)); c.x = this.vw / 2; c.y = this.vh / 2; return; } c.k = Math.max(this.minK(), Math.min(160, c.k)); const mw = W.w * c.k, mh = W.h * c.k; c.x = ((c.x % mw) + mw) % mw - mw; if (c.x + mw < this.vw * 0.5) c.x += mw; c.y = Math.min(this.vh * 0.6, Math.max(this.vh * 0.4 - mh, c.y)); }
+  clampCam() { const W = this.G.W, c = this.cam; if (this.globeMain) { c.k = Math.max(this.vh * 0.33 / GK, Math.min(320, c.k)); c.x = this.vw / 2; c.y = this.vh / 2; return; } c.k = Math.max(this.minK(), Math.min(320, c.k)); const mw = W.w * c.k, mh = W.h * c.k; c.x = ((c.x % mw) + mw) % mw - mw; if (c.x + mw < this.vw * 0.5) c.x += mw; c.y = Math.min(this.vh * 0.6, Math.max(this.vh * 0.4 - mh, c.y)); }
   toWorld(sx, sy) { if (this.globeMain) { const ll = gInvert(this.gview(), sx, sy); return ll ? llToEarth(ll[0], ll[1]) : [NaN, NaN]; } return [(sx - this.cam.x) / this.cam.k, (sy - this.cam.y) / this.cam.k]; }
   toScreen(x, y) { if (this.globeMain) { const [lon, lat] = earthToLL(x, y); const [sx, sy, z] = gProject(this.gview(), lon, lat); return z > 0.03 ? [sx, sy] : [-1e5, -1e5]; } return [x * this.cam.k + this.cam.x, y * this.cam.k + this.cam.y]; }
   focus(p, k) { const pr = this.anchors[p] || this.G.W.provinces[p]; const c = this.cam; if (this.globeMain) { const [lon, lat] = earthToLL(pr.x, pr.y); this.gv.lon0 = lon; this.gv.lat0 = Math.max(-80, Math.min(80, lat)); c.k = Math.max(c.k, k || 3); c.x = this.vw / 2; c.y = this.vh / 2; this.clampCam(); this.camMoved(); return; } c.k = Math.max(c.k, k || 3); c.x = this.vw / 2 - pr.x * c.k; c.y = this.vh / 2 - pr.y * c.k; this.clampCam(); this.camMoved(); }
@@ -509,7 +510,8 @@ export class MapView {
     ctx.setTransform(d, 0, 0, d, 0, 0);
     const geo = this.mode === 'geo';
     const far=geo ? Math.max(0,Math.min(1,(7-k)/5)) : 0;
-    const natural=this.earth && this.showRelief ? far*far*(3-2*far) : 0;
+    const orbit=geo && this.showRelief && !this.wall;
+    const natural=orbit && this.earth?1:0;
     const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, '#5f7c86'); g.addColorStop(1, '#55717b');
     ctx.fillStyle = this.wall?'#03111c':g; ctx.fillRect(0, 0, VW, VH);
     const fs = geo ? this.forestShare() : null; const rl = this.relief && this.showRelief ? this._rl : null; // built off the first frame, once the relief image loads
@@ -539,7 +541,8 @@ export class MapView {
         ctx.drawImage(this.earth,0,0,W.w,W.h);
         ctx.restore();
       }
-      if(geo && (k<10 || !this._atlas?.length)) this.biomeTiles(ctx,k,vis);
+      if(orbit)satellite(this,ctx,k,[x0,y0,x1,y1]);
+      if(!orbit && geo && (k<10 || !this._atlas?.length)) this.biomeTiles(ctx,k,vis);
       for(const i of vis) {
         const b=this.paths[i].bb;
         if (S.prov.fall[i] > 1) { ctx.fillStyle = `rgba(180,200,40,${Math.min(0.55, S.prov.fall[i] / 140)})`; ctx.fill(this.paths[i].path, 'evenodd'); }
@@ -552,7 +555,7 @@ export class MapView {
         }
       }
       // forests: a stipple of little trees, as thick as the province is wooded
-      if (geo && k<10) { const tp = this.pattern(ctx, 'tree', k); if (tp) { ctx.save(); ctx.fillStyle = tp;
+      if (!orbit && geo && k<10) { const tp = this.pattern(ctx, 'tree', k); if (tp) { ctx.save(); ctx.fillStyle = tp;
         for (const i of vis) { const f = fs[i]; if (f < 0.1) continue; ctx.globalAlpha = Math.min(.68, .18 + (f-.1)) * Math.min(1,Math.max(0,(k-.8)/3),(10-k)/3); ctx.fill(this.paths[i].path, 'evenodd'); }
         ctx.restore(); } }
       if (rl) { // the hillshade: a soft shadow pass and a light pass, strongest at the zooms the 4000px relief suits
@@ -561,17 +564,17 @@ export class MapView {
       } else if (this.relief && this.showRelief) {
         ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.6; ctx.drawImage(this.relief, 0, 0, W.w, W.h); ctx.restore();
       }
-      if (geo) { const pp = this.pattern(ctx, 'paper', k); if (pp) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = pp; ctx.fillRect(0, 0, W.w, W.h); ctx.restore(); } } // a faint paper grain over it all
-      if(geo) paintAtlas(ctx,this,k,vis);
-      if(geo && k>6 && !this._atlas?.length) for(const i of vis) {
+      if (!orbit && geo) { const pp = this.pattern(ctx, 'paper', k); if (pp) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = pp; ctx.fillRect(0, 0, W.w, W.h); ctx.restore(); } } // a faint paper grain over it all
+      if(!orbit && geo) paintAtlas(ctx,this,k,vis);
+      if(!orbit && geo && k>6 && !this._atlas?.length) for(const i of vis) {
         ctx.save(); ctx.clip(this.paths[i].path,'evenodd'); drawLandscape(ctx,this,i,k); ctx.restore();
       }
-      const water=geo ? drawWater(ctx,this,k,[x0,y0,x1,y1]) : [];
-      if(geo && k>4) for(const i of vis) drawRoads(ctx,this,i,k,water);
+      const water=geo && !orbit ? drawWater(ctx,this,k,[x0,y0,x1,y1]) : [];
+      if(!orbit && geo && k>4) for(const i of vis) drawRoads(ctx,this,i,k,water);
 
-      if (k > 1.2) { ctx.strokeStyle = `rgba(52,40,26,${Math.min(0.5, 0.18 + (k - 1.2) * 0.12)})`; ctx.lineWidth = 0.8 / k; ctx.stroke(this.bProv); } // thin inked province lines, as on a campaign map
+      if (k > 1.2) { ctx.strokeStyle = orbit?"#ffedc499":`rgba(52,40,26,${Math.min(0.5, 0.18 + (k - 1.2) * 0.12)})`; ctx.lineWidth = 0.8 / k; ctx.stroke(this.bProv); } // thin inked province lines, as on a campaign map
       if (k > 2 && this.mode !== 'terrain' && (!geo || k<10)) this.drawLinks(ctx,k);
-      if(geo && k>2 && !W.rivers) {
+      if(!orbit && geo && k>2 && !W.rivers) {
         ctx.strokeStyle='rgba(52,121,151,'+Math.min(.78,(k-2)*.14)+')';
         ctx.lineWidth=1.7/k; ctx.stroke(this.terrainBorders().riv);
       }

@@ -88,6 +88,7 @@ const every = G => Math.max(1, Math.round((G.S.scn?.pace === 'session' ? 4 / 60 
 
 export function cardsTick(G, ctx) {
   const { S } = G; const C = cardsOf(G); const P = S.player; const n = S.nations[P]; if (!n?.alive) return;
+  followUp(G,C,n);
   for (const c of [...C.open]) if (S.t >= c.exp) decide(G, c.id, DECK.find(d => d.k === c.k).opts.length - 1, ctx, true);
   if (S.t < C.next) return; C.next = S.t + every(G);
   if (C.open.length >= 3) return;
@@ -102,6 +103,8 @@ export function cardsTick(G, ctx) {
 export function decide(G, id, k, ctx, auto = false) {
   const C = cardsOf(G); const i = C.open.findIndex(c => c.id === id); if (i < 0) return { ok: false, msg: 'That matter has been settled' };
   const c = C.open[i]; const d = DECK.find(x => x.k === c.k); const o = d.opts[k]; if (!o) return { ok: false, msg: 'No such choice' };
+  const outcome=finding(G,c,k);
+  if(outcome)(C.pending??=[]).push({...outcome,auto,choice:o.label});
   C.open.splice(i, 1); const n = G.S.nations[G.S.player];
   try { o.fx(G, c, n); } catch (e) { /* a stale subject: nothing happens */ }
   n.money = Math.max(n.money, -1e9); C.made++;
@@ -109,3 +112,60 @@ export function decide(G, id, k, ctx, auto = false) {
   return { ok: true, msg: `${c.title}: ${o.label}.` };
 }
 export const cardOpts = c => DECK.find(d => d.k === c.k)?.opts || [];
+
+// A delayed finding belongs to the original decision, including its fiscal
+// baseline. Reopening a save or changing the tax rate can't rewrite the bill.
+const inquiries={
+  strike:['labor',['Overtime resumed and the union signed a new contract.',6],['Other factories joined a sympathy strike.',-10],['The stoppage spread to suppliers.',-5]],
+  protest:['labor',['Commuters welcomed lower fuel bills.',5],['Footage of the crackdown brought unions into the streets.',-11],['The marches grew after ministers stayed silent.',-6]],
+  loan:['business',['The first repayment came due. Creditors collected a day of income.',-4],['The treasury avoided new debt.',2]],
+  skirmish:['military',['Reserve crews were called up for a second night on the border.',-5],['Field commanders objected to the apology.',-4],['A liaison reopened the border hotline.',3]],
+  allyhelp:['military',['Pilots returned with experience but the crews need rest.',4],['A joint supply office opened.',3],['Partner officers pulled out of a joint exercise.',-6]],
+  flood:['labor',['Relief crews reopened the valley road.',6],['Local shelters ran out of beds.',-8]],
+  leak:['media',['Editors walked out of the press briefing.',-8],['Revised plans reassured the oversight committee.',3],['Unanswered questions kept the leak in the headlines.',-5]],
+  smuggling:['business',['Legitimate fuel traders returned to the ports.',6],['Receipts linking officials to the ring reached the press.',-10]],
+  winter:['labor',['Heating reserves covered the first cold snap.',4],['Heating bills surged during the cold snap.',-5]],
+  reinforce:['military',['The front line rotated exhausted units home.',5],['The commander reported mounting fatigue.',-6]]
+};
+export function needsMeeting(c,k){
+  return ({protest:1,strike:1,skirmish:0,allyhelp:0,loan:0,reinforce:0,leak:0})[c.k]===k;
+}
+function finding(G,c,k){
+  const row=inquiries[c.k],effect=row?.[k+1];
+  if(!effect)return;
+  const [story,delta]=effect;
+  const bill=c.k==='loan'&&k===0?inc(G):0;
+  const stability=delta<=-8?-3:delta<0?-1:1;
+  const summary=story+' '+row[0]+' support '+(delta>0?'+':'')+delta+', stability '+(stability>0?'+':'')+stability+'.';
+  return {title:c.title,at:G.S.t+48,bloc:row[0],delta,bill,stability,summary};
+}
+export function cabinetReview(G,c,k){
+  const opts=cardOpts(c),choice=opts[k],future=finding(G,c,k);
+  const title=future.bloc==='military'?'Chief of Staff':future.bloc==='business'?'Treasury Secretary':'Chief of Staff for Domestic Policy';
+  const alternative=opts.find((o,i)=>i!==k);
+  return {title,opening:c.text+' You chose “'+choice.label+'”. Ask about the cost, the risks or an alternative.',
+    turn(stage,text){
+      if(/\b(cancel|stop|withdraw|reconsider|stand down)\b/i.test(text))return {cancel:true};
+      if(stage===1 && /^(i )?(approve|confirm|proceed|go ahead|accept|authorize)( the (decision|plan|order|risks?))?[.!]?$/i.test(text))
+        return {stage:2,line:'I’ll brief the cabinet when you sign. We will review the outcome in two days.'};
+      const n=G.S.nations[G.S.player];
+      const answer=/alternative|instead|else|other|option/i.test(text)?'We could choose “'+alternative.label+'”. The tradeoff is '+alternative.hint+'.':
+        /price|cost|risk|impact|happen|why|consequence|afford|effect|support|recommend|approval|danger|concern/i.test(text)?
+        'The immediate tradeoff is '+choice.hint+'. Stability is '+Math.round(n.stab)+'%. Our two-day forecast is “'+future.summary+'”':'';
+      return answer?{stage:1,line:answer+' Say “proceed” to prepare the decision, or “reconsider” to go back.'}:
+        {stage,line:stage?'Say “proceed”, ask another question, or say “reconsider”.':'Before signing, ask about the risks or another option.'};
+    }};
+}
+function followUp(G,C,n){
+  if(!C.pending?.length)return;
+  const later=[];
+  for(const item of C.pending){
+    if(item.at>G.S.t){later.push(item);continue;}
+    const blocs=n.gov?.blocs;
+    if(blocs)blocs[item.bloc]=Math.min(100,Math.max(0,blocs[item.bloc]+item.delta));
+    n.money-=item.bill;stab(n,item.stability);
+    addLog(G.S,'decision',item.title+' · '+item.summary);
+    (C.reports??=[]).unshift(item);C.reports.length=Math.min(6,C.reports.length);
+  }
+  C.pending=later;
+}

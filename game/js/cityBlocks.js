@@ -1,0 +1,200 @@
+import {sectors} from './strongpoints.js';
+// Model units are metres. Batch repeating masonry, glass, foliage and street
+// furniture by geometry so increasing the detail doesn't add a draw per window.
+import * as T from '../vendor/three.js';
+const masonry=['#d3b99c','#e9dbbf','#bb8975','#b3af9e','#a87559','#ccb8a0'];
+const slate='#45535a',stone='#e8dec7',glass='#344c59',copper='#638c82';
+export function blocks(world,q,city,plots){
+  let seed=9001+q.id*317;
+  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+  const pick=a=>a[Math.floor(random()*a.length)];
+  const brick=q.n==='Pennsylvania',harbor=q.n==='Massachusetts'||q.coast&&q.n!=='Texas';
+  const dry=q.n==='Texas'||q.t?.lc?.[4]>38;
+  const grass=dry?'#a4a35b':'#739051',roof=brick?'#384a55':harbor?'#59656a':pick(['#993e28','#944933','#925537']);
+  const shapes=[new T.BoxGeometry(),new T.CylinderGeometry(.5,.5,1,16),new T.SphereGeometry(.5,16,10),new T.DodecahedronGeometry(.5,0),new T.CylinderGeometry(.05,.7,1,4,1,false,Math.PI/4)];
+  const groups=shapes.map(()=>[]),obj=new T.Object3D();
+  function part(x,y,z,w,h,d,color,kind=0,ry=0,rz=0){
+    obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.set(0,ry,rz);obj.updateMatrix();
+    groups[kind].push([obj.matrix.clone(),color]);
+  }
+  function tree(x,z,h=3+random()*3){
+    part(x,h*.32,z,.32,h*.66,.32,'#58402a',1);
+    const tint=pick(['#486033','#537339','#59702a','#365634','#6c8739']);
+    for(let i=0;i<3;i++)part(x+Math.sin(i*2)*h*.16,h*(.64+i*.1),z+Math.cos(i*2)*h*.16,h*.61,h*.68,h*.57,tint,3,i);
+  }
+  function house(x,z,w,d,floors,col,top=slate,pitched=false){
+    const h=floors*2.85+.45;
+    part(x,h/2,z,w,h,d,col);
+    part(x,h,z,w+.4,.34,d+.4,stone);
+    part(x,h+.25,z,w+.14,.23,d+.14,top);
+    if(pitched)part(x,h+1.46,z,w+.85,2.6,d+.85,top,4);
+    else {
+      part(x+w*.2,h+.68,z,1.7,.8,2.1,'#b6b6a8');
+      part(x+w*.2,h+1.1,z,.9,.1,.9,slate,1);
+      part(x-w*.25,h+.5,z-d*.22,w*.3,.22,d*.28,glass);
+    }
+    for(let j=0;j<floors;j++){
+      const y=1.88+j*2.85;
+      for(let i=0;i<Math.floor(w/2);i++){
+        const a=x+(i+.5)*w/Math.floor(w/2)-w/2;
+        part(a,y,z,1.08,1.58,d+.07,pick([glass,glass,'#667e88','#526067']));
+        part(a,y-.82,z,1.31,.13,d+.32,stone);
+      }
+      for(let i=0;i<Math.floor(d/2);i++){
+        const a=z+(i+.5)*d/Math.floor(d/2)-d/2;
+        part(x,y,a,w+.07,1.58,1.04,pick([glass,glass,'#566c79']));
+        part(x,y-.82,a,w+.29,.12,1.26,stone);
+      }
+    }
+    part(x,1.22,z+d/2+.09,1.65,2.44,.22,'#48382b');
+    part(x,2.56,z+d/2+.55,2.35,.22,1.4,top);
+    part(x,.16,z+d/2+.59,2.52,.32,1.23,stone);
+  }
+  function lamp(x,z){
+    part(x,1.68,z,.12,3.36,.12,slate,1);part(x,3.45,z,.45,.43,.45,'#ffedc5',1);
+    part(x,3.75,z,.56,.18,.56,slate,4);
+  }
+  function site(x,z,b,i){
+    const id=b?.id,lv=b?.level||1;
+    if(!b){
+      for(let h=-1;h<=1;h+=2){
+        part(x+h*7,.24,z,.25,.42,14,stone);
+        part(x,.24,z+h*7,14,.42,.25,stone);
+        tree(x+5*h,z-5,3.7);
+      }
+      for(let r=-2;r<=2;r++)part(x,.1,z+r*2,11,.09,1.7,dry?'#b9aa70':'#89a062');
+      part(x,.49,z+4,3,.18,.7,'#936544');return;
+    }
+    if(id===0){
+      const c=brick?'#a9533f':harbor?'#bc7158':stone;
+      for(const h of [-1,1])house(x+h*5.8,z,5,9,2+(lv>=3?1:0),c,roof,true);
+      house(x,z-1,7,9,2,c,roof);
+      for(let j=0;j<5;j++){
+        const a=x-3.24+1.62*j;
+        part(a,3.45,z+5.75,.53,5.45,.53,'#fff2d4',1);
+        part(a,5.96,z+5.75,.81,.37,.81,stone,1);
+      }
+      for(let j=0;j<5;j++)part(x,.12+j*.18,z+6.1-j*.34,8,.21,3.7-j*.48,stone);
+      part(x,6.42,z+5,8.3,.63,3.9,stone);part(x,7.58,z+5,8.7,1.75,4.35,roof,4);
+      const h=9+lv*.68;
+      part(x,(6+h)/2,z,5,h-6,5,stone,1);
+      for(let j=0;j<12;j++)part(x,h-1.46,z,.68,1.84,5.03,glass,0,j*Math.PI/12);
+      part(x,h,z,5.7,.47,5.7,stone,1);
+      part(x,h+.22,z,5.57,5.57,5.57,harbor?'#d1a54c':copper,2);
+      part(x,h+3.5,z,.95,1.64,.95,stone,1);part(x,h+5,z,.14,2,.14,'#bc9150',1);
+    }else if(id===3){
+      house(x-4,z-2,6,6,1,'#aa4e34',roof,true);
+      part(x-5,2.6,z+4,3.2,5.2,3.2,'#b3b3a5',1);part(x-5,5.2,z+4,3.3,1.7,3.3,slate,2);
+      for(let j=0;j<13;j++)part(x+3.2,.28,z-6+j,7,.38,.74,j%2?'#d7ae4a':'#8b9438');
+    }else if(id===4){
+      house(x-2,z-3,10,6,1,'#b79565',slate,true);
+      for(let j=0;j<4;j++)for(let r=0;r<4;r++)part(x-3+j*.78,.5+r*.69,z+4,.75,6,.75,r%2?'#ac7840':'#905935',1,Math.PI/2,Math.PI/2);
+      part(x+5,4,z-4,1,8,1,'#994430',1);part(x+5,7,z-4,1.05,.56,1.05,stone,1);
+    }else if(id===5||id===6){
+      for(let j=0;j<4;j++)part(x-1,.19+j*.31,z-1,14-j*2,.32,14-j*2,id===5?'#baad94':'#6a645b');
+      for(let j=0;j<20;j++)part(x+random()*8-5,1.6,z+random()*8-5,2,random()*3,2,'#8a887f',3);
+      for(let h of [-1,1])part(x+5,4,z+h*2,.5,8,.5,slate);
+      part(x+5,8,z,1,.65,6,'#e9ac30');
+    }else{
+      house(x,z-1,13,9,1+Math.ceil(lv/2),id===1?'#9d7056':id===8?'#e6e0d0':'#c2bcb0',id===1?roof:slate,id===1);
+      if(id===8){const y=(1+Math.ceil(lv/2))*2.85+1;part(x,y,z,4,.2,1,'#cf312b');part(x,y,z,1,.2,4,'#cf312b');}
+      if(id===1)for(let j=0;j<4;j++)part(x+j*2-3,.8,z+6,1.5,1.5,2.9,'#505e40');
+    }
+    for(let h of [-1,1]){tree(x+h*6.7,z+6.5);lamp(x+h*4,z+7);}
+  }
+  part(0,-.6,0,500,1,500,grass);
+  const quayside=harbor?-3: -7;
+  if(harbor){
+    part(0,-.12,-130,500,.24,145,'#397482');
+    for(let i=-4;i<=4;i++){part(i*21,.35,-65,4,.6,16,'#b38b64');part(i*21+4,.46,-67,3,.83,9,stone);part(i*21+4,1.4,-66,2,.98,4,slate);}
+  }
+  const lookup=new Map(plots.map((a,i)=>[a.join(),i]));
+  for(let i=-6;i<=6;i++)for(let j=quayside+1;j<=6;j++){
+    seed=(q.id+99)*17941+(i+7)*52711+(j+7)*1097;
+    const x=i*24,z=j*24,n=lookup.get([i,j].join());
+    part(x,-.05,z,24,.1,24,'#52565a');
+    part(x,.02,z,19,.12,19,'#bdb7a8');
+    part(x,.075,z,16.5,.05,16.5,n==null?'#9b9884':grass);
+    for(let m=-2;m<=2;m++){
+      part(x+12,.025,z+m*4,.11,.04,1.92,'#f1dfaf');
+      part(x+m*4,.025,z+12,1.92,.04,.11,'#f1dfaf');
+      part(x+9.98,.03,z+12+m*.86,1.13,.05,.41,'#d7d4c8');
+    }
+    if(n===12){part(x,2,z,13,4,6,'#868b7e');part(x,4,z,14,.54,7,slate);part(x,1.6,z+3,6,3,.2,glass);continue;}if(n!=null){site(x,z,city.plots[n],n);continue;}
+    if((i<=-2||j<=-2) && i+j<=0 && random()<(q.cap ? .46 : dry ? .21 : .28)){
+      const floors=5+Math.floor(random()*5),h=floors*2.92;
+      const wall=pick(['#55727e','#506476','#678082','#887f70']);
+      part(x,h/2,z,13,h,13,wall);
+      for(let floor=1;floor<=floors;floor++)part(x,2.92*floor,z,13.48,.48,13.48,stone);
+      for(let t=-6;t<=6;t+=2){
+        part(x+t,h/2,z,.2,h,13.1,slate);part(x,h/2,z+t,13.1,h,.2,slate);
+      }
+      part(x,h+1,z,7,2,6,'#a7a399');part(x+1,h+3,z,.18,5,.18,slate);
+      part(x,1.6,z+6.95,8,3.2,1.5,glass);
+      for(let k=-1;k<=1;k++)tree(x+k*6,z-8);
+      continue;
+    }
+    if(Math.abs(i)+Math.abs(j)>6){
+      const floors=2+Math.floor(random()*3),h=floors*3;
+      const facade=pick(masonry);
+      part(x,h/2,z,15,h,14,facade);
+      for(let f=0;f<floors;f++){
+        part(x,1.8+3*f,z,15.08,1.65,14.08,glass);
+      }
+      for(let m=-3;m<=3;m++){
+        part(x+m*2.22,h/2,z,.62,h,14.1,facade);
+        part(x,h/2,z+m*2,.66,h,15.1,facade,0,Math.PI/2);
+      }
+      part(x,h,z,15.6,.44,14.65,stone);
+      part(x,h+.34,z,15,.35,14,slate);
+      part(x+3,h+.96,z+1,2.9,1.1,4,'#bebab2');
+      tree(x-5,z+8);tree(x+4,z+8);continue;
+    }
+    if(random()<.17){
+      part(x,.1,z,16,.1,16,grass);
+      for(let j=0;j<10;j++)tree(x+random()*14-7,z+random()*14-7);
+    }else{
+      for(let k of [-1,1])for(let l of [-1,1]){
+        const f=1+Math.floor(random()*(i+j<0?4:2));
+        house(x+4.4*k,z+4.4*l,7.6,6.9,f,brick?'#ad654b':pick(masonry),pick([roof,slate,'#925445']),random()<.5);
+      }
+      for(let k=-1;k<=1;k++)tree(x+k*6,z+8.2);
+    }
+    lamp(x-8,z+8);
+  }
+  // Defensive works sit in front of their actual garrisons.
+  for(const [idx,work] of plots.map((_,i)=>[i,city.works?.[sectors[i]]])){
+    if(!work||work.type==='trap')continue;
+    const [i,j]=plots[idx],x=i*24,z=j*24+7;
+    if(work.type==='block')for(let m=-4;m<5;m++)part(x+m,1,z,1,1,.64,m%2?'#e4662d':stone);
+    else {part(x,1.2,z,6,2.4,4,'#767b6a');part(x,1.55,z+2,4,.49,.2,'#181a16');part(x,2.6,z,6.6,.62,4.5,'#939687');}
+  }
+  // World-space grain keeps nearby paving, roof surfaces and brickwork
+  // legible at street scale without stretching a bitmap across a whole plot.
+  const mat=new T.MeshLambertMaterial();
+  mat.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 positionM;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\npositionM=(instanceMatrix*vec4(position,1.)).xyz;');
+    shader.fragmentShader='varying vec3 positionM;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec3 p=positionM;
+      vec3 cell=floor(p*7.);
+      float grain=fract(sin(dot(cell,vec3(47.31,7.86,41.78)))*1526.);
+      diffuseColor.rgb *= 0.84+grain*0.24;
+      if(p.y>0.4 && diffuseColor.r>diffuseColor.g*1.15){
+        float line=fract(p.y*4.);
+        float joint=fract((p.x+p.z)*1.75+mod(floor(p.y*4.),2.)*.5);
+        diffuseColor.rgb+=vec3(.056)*max(step(.92,line),step(.955,joint));
+      }
+      if(p.y<0.12){
+        vec2 curb=abs(mod(p.xz+12.,24.)-12.);
+        diffuseColor.rgb*=.74+.26*smoothstep(0.,.85,abs(max(curb.x,curb.y)-9.5));
+      }
+    `);
+  };
+  groups.forEach((items,i)=>{
+    const mesh=new T.InstancedMesh(shapes[i],mat,items.length);
+    items.forEach(([m,c],n)=>{mesh.setMatrixAt(n,m);mesh.setColorAt(n,new T.Color(c));});
+    mesh.castShadow=mesh.receiveShadow=true;world.add(mesh);
+  });
+}

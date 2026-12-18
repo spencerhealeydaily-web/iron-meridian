@@ -1286,6 +1286,9 @@ export class UI {
       ${station('gov','Cabinet',n.gov?.approval!=null?Math.round(n.gov.approval)+'% public approval':'Meet the ministers')}
       ${station('research','Science council',next.length?next.length+' affordable projects':fmtN(n.rp)+' RP available')}
       </div>`;
+    const waitingCard=CARDS.cardsOf(this.G).open[0];
+    if(waitingCard)h+='<div class="sec"><h3>Awaiting your decision</h3>'+this.cardHTML(waitingCard)+'</div>';
+    h+=this.findings();
     const review=integrity(this.G);
     if(review) {
       const waiting=review.actors.filter(a=>a.status==='documented').length;
@@ -2150,7 +2153,7 @@ export class UI {
       case 'opsTake': { const r = MIS.accept(G, +b.dataset.id); this.toast(r.msg, !r.ok); break; }
       case 'opsDrop': { MIS.abandon(G, +b.dataset.id); this.toast('Mission abandoned', true); break; }
       case 'cvGo': { const r = MIS.launchCovert(G, +(this._cvT ?? b.dataset.j), b.dataset.k); this.toast(r.msg, !r.ok); break; }
-      case 'cardGo': { const r = CARDS.decide(G, +b.dataset.id, +b.dataset.k); this.toast(r.msg, !r.ok); break; }
+      case 'cardGo': return this.reviewCard(b);
       case 'endSession': this.endSession(); return;
       case 'secOn': { const x = SEC.secOf(G); x.on = !x.on; this.toast(x.on ? 'Security commander on' : 'Security commander off: deadlines you miss resolve on their own', !x.on); break; }
       case 'secFall': { const x = SEC.secOf(G); x.fallback = x.fallback === 'cheap' ? 'refuse' : 'cheap'; break; }
@@ -2337,6 +2340,7 @@ export class UI {
     h += o.active.length ? o.active.map(m => `<div class="offer"><b>${esc(m.title)}</b> · ${this.realLeft(m.due)} left<br><small>${esc(m.desc)}</small><div class="actions"><button data-act="opsDrop" data-id="${m.id}">Abandon</button></div></div>`).join('') : '<p class="note">None. Pick one below.</p>';
     h += `</div><div class="sec"><h3>Offered today</h3>` + (o.offers.length ? o.offers.map(m => `<div class="offer"><b>${esc(m.title)}</b> · ${m.days} game days<br><small>${esc(m.desc)} Reward: ${m.pay} days of income${m.rp ? `, ${m.rp} research` : ''}${m.xp ? ', experience for a general' : ''}.</small><div class="actions"><button class="btn-green" data-act="opsTake" data-id="${m.id}" ${o.active.length >= MIS.MAX_ACTIVE ? 'disabled' : ''}>Accept</button></div></div>`).join('') : '<p class="note">New offers arrive every game day.</p>') + `</div>`;
     h += `<div class="sec"><h3>Decisions${C.open.length ? ` (${C.open.length})` : ''}</h3>` + (C.open.length ? C.open.map(c => this.cardHTML(c)).join('') : '<p class="note">Nothing waiting. A new matter comes up every few minutes.</p>') + `</div>`;
+    h+=this.findings();
     // covert
     const tgt = this._cvT ?? S.nations.findIndex((n, i) => i !== this.P && n.alive && atWar(G, i, this.P)); const T = tgt >= 0 ? tgt : S.nations.findIndex((n, i) => i !== this.P && n.alive);
     h += `<div class="sec"><h3>Covert missions</h3>${o.covert.map(c => `<div class="offer"><b>${esc(MIS.COVERT[c.kind].name)}</b> in ${esc(nm(G, c.j))} · phase ${c.phase + 1} of 3: ${MIS.PHASES[c.phase]} (${Math.round(MIS.covertOdds(c, c.phase) * 100)}% odds)<div class="bar"><i style="width:${Math.round((c.phase + Math.max(0, Math.min(1, 1 - (c.next - S.t) / 8))) / 3 * 100)}%"></i></div></div>`).join('')}
@@ -2347,7 +2351,24 @@ export class UI {
     h += `<p class="note">Record: ${o.done} missions done, ${o.failed} failed · battles won ${st.won || 0}, lost ${st.lostB || 0}.</p>`;
     return h;
   }
-  cardHTML(c) { return `<div class="offer card"><b>${esc(c.title)}</b><br><small>${esc(c.text)}</small><div class="actions">${CARDS.cardOpts(c).map((o, k) => `<button data-act="cardGo" data-id="${c.id}" data-k="${k}" title="${esc(o.hint)}">${esc(o.label)}</button>`).join('')}</div><small class="note">${CARDS.cardOpts(c).map(o => `${esc(o.label)}: ${esc(o.hint)}`).join(' · ')} · if you don't answer: ${esc(CARDS.cardOpts(c).at(-1).label.toLowerCase())}</small></div>`; }
+  async reviewCard(b){
+    const G=this.G,C=CARDS.cardsOf(G),k=+b.dataset.k,c=C.open.find(item=>item.id===+b.dataset.id);
+    if(!c)return this.toast('That decision is already settled');
+    const valid=()=>this.G===G && C.open.includes(c) && G.S.t<c.exp;
+    if(CARDS.needsMeeting(c,k) && !await conference(this,{review:CARDS.cabinetReview(G,c,k),valid}))return;
+    if(!valid())return this.toast('This decision has expired');
+    const result=CARDS.decide(G,c.id,k);
+    this.toast(result.msg,!result.ok);this._dsp=null;this.renderPlay();this.refresh();
+    if(this.tab==='ops'||this.tab==='brief')this.openTab(this.tab);
+  }
+  findings(){
+    const C=CARDS.cardsOf(this.G);
+    const row=(r,pending)=>'<p><b>'+esc(r.title)+'</b> · '+(r.auto?'No reply · ':'')+esc(r.choice)+'<br>'+
+      (pending?'Report due in '+Math.max(0,r.at-this.G.S.t)+' h':esc(r.summary))+'</p>';
+    const rows=[...(C.pending||[]).map(r=>row(r,true)),...(C.reports||[]).slice(0,3).map(r=>row(r,false))];
+    return rows.length?'<div class="sec"><h3>Cabinet follow-up</h3>'+rows.join('')+'</div>':'';
+  }
+  cardHTML(c) { return `<div class="offer card"><b>${esc(c.title)}</b><br><small>${esc(c.text)} · ${Math.max(0,c.exp-this.G.S.t)} h left</small><div class="actions">${CARDS.cardOpts(c).map((o, k) => `<button data-act="cardGo" data-id="${c.id}" data-k="${k}" title="${esc(o.hint)}">${CARDS.needsMeeting(c,k)?"Review · ":""}${esc(o.label)}</button>`).join('')}</div><small class="note">${CARDS.cardOpts(c).map(o => `${esc(o.label)}: ${esc(o.hint)}`).join(' · ')} · if you don't answer: ${esc(CARDS.cardOpts(c).at(-1).label.toLowerCase())}</small></div>`; }
   // the floating dispatch card, the battle panel and the news ticker (called on every refresh)
   renderPlay() {
     const G = this.G; const S = G.S; if (!S) return;
@@ -2363,7 +2384,7 @@ export class UI {
   }
   playClick(e) {
     const b = e.target.closest('[data-act]'); if (!b) return; const G = this.G; const k = b.dataset.act;
-    if (k === 'cardGo') { const r = CARDS.decide(G, +b.dataset.id, +b.dataset.k); this.toast(r.msg, !r.ok); sfx('click'); }
+    if (k === 'cardGo') return this.reviewCard(b);
     else if (k === 'cardHide') { this._hideCards = true; setTimeout(() => { this._hideCards = false; }, 60000); }
     else if (k === 'bOrd') { const r = CMD.orderBattle(G, +b.dataset.p, b.dataset.k); this.toast(r.msg, !r.ok); if (r.ok) sfx(b.dataset.k === 'barrage' ? 'boom' : 'click'); }
     else return;
@@ -2473,7 +2494,7 @@ export class UI {
       ${S.scn?.pace === 'session' ? `<div class="row"><span>Session pace: a game day every 5 minutes, paused while you're away</span><span><button data-m="endsess">End session</button></span></div>` : ''}
       ${sound.on ? `<div class="slider"><label for="vol"><span>Volume</span><span id="volv">${Math.round(sound.vol * 100)}%</span></label><input type="range" id="vol" min="0" max="100" value="${Math.round(sound.vol * 100)}"><small>Press M any time to mute or unmute.</small></div>` : ''}
       <div class="row"><span>Map</span><button data-m="mapview" ${this.map.wall?"disabled":""} title="The globe, or a flat map centred on your country that wraps round east–west">${this.map.forceFlat ? 'Flat, centred on you' : 'Globe'}</button></div>
-      <div class="row"><span>Terrain shading</span><button data-m="relief">${this.map.showRelief ? 'On' : 'Off'}</button></div>
+      <div class="row"><span>Satellite terrain · NASA GIBS<br><small>Blue Marble / Landsat WELD · historical</small></span><button data-m="relief">${this.map.showRelief ? 'On' : 'Off'}</button></div>
       <div class="row"><span>Unit markers</span><button data-m="ustyle">${({ figures: 'Figures', token: 'Plates', nato: 'NATO symbols' })[unitStyle()]}</button></div>
       <div class="row"><span>World</span><span>${esc(scenarioLabel(S.scn))}</span></div>
       ${S.scn?.creative ? `<div class="row"><span>Creative: instant building and training</span><button data-m="instant">${S.cre?.instant === false ? 'Off' : 'On'}</button></div><p class="note">Creative world: your treasury, troops, steel, oil, uranium, research points and munitions never run out. Achievements are off.</p>` : ''}

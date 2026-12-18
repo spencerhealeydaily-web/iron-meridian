@@ -74,11 +74,12 @@ async function response(G,i,history,baseline,provider,signal) {
   } catch {return baseline;}
 }
 
-export function conference(ui,{country=null,defense='',proposal='',valid=()=>true}={}) {
+export function conference(ui,{country=null,defense='',proposal='',review=null,valid=()=>true}={}) {
   const G=ui.G, leader=country!=null, strict=!!defense;
-  const title=strict?'Secretary of Defense':leader?office(G,country):'Military commander';
+  const title=review?review.title:strict?'Secretary of Defense':leader?office(G,country):'Military commander';
   const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-  const provider=!strict && window.__warWeb?.signedIn && window.__warWeb?.provider;
+  const provider=!strict && !review && window.__warWeb?.signedIn && window.__warWeb?.provider;
+  const voiceOnly=strict||!!(review&&Recognition);
   const remote=['openai','gemini'].includes(provider);
   return new Promise(resolve=>{
     let stage=0,recognizer,busy=false,closed=false,request;
@@ -86,8 +87,8 @@ export function conference(ui,{country=null,defense='',proposal='',valid=()=>tru
     ui.modal(`<section class="conference">${leader?'':'<img class="callPortrait" alt="" src="assets/advisors/'+(strict?'civil':'military')+'.webp">'}<div class="kick"></div><h2 class="ttl"></h2>
       <div role="log" aria-live="polite"></div><p class="note"></p>
       <div class="actions"><button data-m="mic">Speak</button><button data-m="listen">Hear reply</button></div>
-      ${strict?'':'<form><input maxlength="500" placeholder="Ask a question…" aria-label="Meeting message"><button>Send</button></form>'}
-      <div class="actions"><button class="btn-blue" data-m="proceed" disabled>${strict?'Confirm release':proposal?'Continue negotiations':'End meeting'}</button>
+      ${voiceOnly?'':'<form><input maxlength="500" placeholder="Ask a question…" aria-label="Meeting message"><button>Send</button></form>'}
+      <div class="actions"><button class="btn-blue" data-m="proceed" disabled>${review?'Sign decision':strict?'Confirm release':proposal?'Continue negotiations':'End meeting'}</button>
       <button data-m="leave">${strict?'Stand down':'Leave'}</button></div></section>`,action=>{
         if(action==='leave')return ui.closeModal();
         if(action==='listen')return speak(history.filter(x=>x.role==='office').at(-1)?.line);
@@ -121,18 +122,22 @@ export function conference(ui,{country=null,defense='',proposal='',valid=()=>tru
     }
     const hint=Recognition?'Tap Speak for one turn. Your browser may process speech online.':'Speech recognition is unavailable. '+(strict?'Use a supported browser with microphone access. Release locked.':'Use the keyboard.');
     status.textContent=hint;get('h2').textContent=title;
-    get('.kick').textContent=strict?'Defense review · Voice required':remote?'Meeting · '+provider+' · Transcript sent for replies':'Meeting · Local campaign adviser';
-    if(!strict && !proposal)stage=2;
-    const opening=strict?defense+' I recommend restraint. What would you like to know about the risks or alternatives?':
+    get('.kick').textContent=review?(voiceOnly?'Cabinet review · Voice required':'Cabinet review · Written fallback'):strict?'Defense review · Voice required':remote?'Meeting · '+provider+' · Transcript sent for replies':'Meeting · Local campaign adviser';
+    if(!review && !strict && !proposal)stage=2;
+    const opening=review?review.opening:strict?defense+' I recommend restraint. What would you like to know about the risks or alternatives?':
       leader?(proposal?'Let’s discuss the '+proposal+' proposal. What are your terms? ':'')+agenda(G,country):
       'What should we review first? I can brief you on readiness, supplies, active wars or how to issue orders.';
-    append('office',opening);update();if(strict)speak(opening);
+    append('office',opening);update();if(voiceOnly)speak(opening);
     async function send(text,spoken) {
       text=text.trim().slice(0,500);
-      if(!text||closed||busy||ui.G!==G||strict&&!spoken)return;
+      if(!text||closed||busy||ui.G!==G||voiceOnly&&!spoken)return;
       append('player',text);busy=true;update();
       let line;
-      if(strict) {
+      if(review){
+        const result=review.turn(stage,text);
+        if(result.cancel){ui.closeModal();return;}
+        stage=result.stage;line=result.line;
+      }else if(strict) {
         const result=secretary(stage,text);
         stage=result.stage;line=result.line;
         if(result.cancel){ui.closeModal();ui.toast(line);return;}

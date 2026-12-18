@@ -82,6 +82,23 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     }""")
     page.click('[data-m=advance]')
     assert js('a.path.at(-1)===dest')
+    js("""async()=>{
+      const {G,ui}=__im;
+      const {cardsOf,DECK}=await import('./js/cards.js');
+      const C=cardsOf(G);
+      C.open=[{k:'protest',id:++C.n,exp:G.S.t+24,...DECK.find(d=>d.k==='protest').make(G)}];
+      ui.openTab('ops');
+    }""")
+    page.click('#drawer [data-act=cardGo][data-k="1"]')
+    voice('Proceed')
+    assert page.is_disabled('[data-m=proceed]')
+    voice('What are the risks?')
+    voice('Proceed')
+    page.screenshot(path=out/'review.png')
+    page.click('[data-m=proceed]')
+    assert js('__im.G.S.cards.pending.some(item=>item.choice==="Send in the police")')
+    js('__im.ui.openTab("brief")')
+    assert 'Report due' in page.inner_text('#drawer')
     assert not errors,errors
     print('Room commander, leader dialogue, simulated speech interlock, stand down and one-tap destination OK')
     browser.close()
