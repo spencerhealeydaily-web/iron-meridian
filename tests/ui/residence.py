@@ -68,7 +68,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     page.click('[data-sector]')
     page.wait_for_selector('#localcity')
     shot('inside')
-    page.click('#localcity [data-cmd=back]')
+    page.click('.borough [data-action=back]' if page.is_visible('.borough') else '#localcity [data-cmd=back]')
     assert page.input_value('.agencyScreen input')=='Texas'
     hit('back')
     hit('monitor')

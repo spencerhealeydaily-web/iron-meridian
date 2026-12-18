@@ -1,3 +1,4 @@
+import {conference} from './conference.js';
 import { openLocalCity } from './localcity.js';
 import { arrangeDesk } from './desk.js';
 import { legislationHTML, legislationClick } from './legislation.js';
@@ -17,7 +18,7 @@ import {
   nukeDelivery, mdLevel, dailyIncome, hasT, nm, pn, fmtB, fmtPop, maxHP, TREATY_NAME, missing, findPath,
 } from './sim.js';
 import { neighborsOf } from './ai.js';
-import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing, escalationPlans, chronicleClaude, chronicleAuto, headlineToItem , aiAsk, aiIsSite, siteAiState, enableClaude, disableClaude } from './claude.js';
+import { talk, consult, claudeState, PROPOSAL_LABEL, negotiate, briefing, chronicleClaude, chronicleAuto, headlineToItem , aiAsk, aiIsSite, siteAiState, enableClaude, disableClaude } from './claude.js';
 import { chronicles, dateline } from './chronicle.js';
 import { SCENARIO_DEFAULT, TENSION, AGGR, scenarioLabel } from './scenario.js';
 import { METRICS, nationStats, ranking, history, growth } from './stats.js';
@@ -225,7 +226,7 @@ export class UI {
     document.addEventListener('keydown', e => { if(this.residence?.active || this.localCity) return; if (e.target.closest('input,textarea,select')) return; if (!this.front?.on && !e.ctrlKey && !e.metaKey) { const st = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (st) { e.preventDefault(); if (this.map.globeMain) this.map.turnGlobe(st[0] * 10, st[1] * 8); else { const c = this.map.cam; c.x -= st[0] * this.map.vw * 0.12; c.y += st[1] * this.map.vh * 0.12; this.map.clampCam(); this.map.camMoved(); } return; } } if (e.key === 'Escape') { if(this.moveMode) { this.setMove(false); return; } this.setBoxMode(false); this.close(); } if (e.key === 'm' || e.key === 'M') { sound.setOn(!sound.on); this.toast(sound.on ? 'Sound on' : 'Sound muted'); } });
     document.addEventListener('click', e => { if (e.target.closest('button:not([disabled])')) sfx('click'); }, true);
   }
-  setG(G) { this.announcedFronts=new WeakSet(Object.values(G.S.fronts||{})); this.residence?.resetRadar(); this.localCity?.close(); this.G = G; this.dip = null; this.view = null; this.close(); if (this.front) { this.front.layers = {}; this.front.masks = {}; this.front.views = {}; this.front.sel = null; if (this.front.on) this.front.toggle(false); } }
+  setG(G) { if(this.endConference)this.closeModal(); this.announcedFronts=new WeakSet(Object.values(G.S.fronts||{})); this.residence?.resetRadar(); this.localCity?.close(); this.G = G; this.dip = null; this.view = null; this.close(); if (this.front) { this.front.layers = {}; this.front.masks = {}; this.front.views = {}; this.front.sel = null; if (this.front.on) this.front.toggle(false); } }
 
   // ---------- helpers ----------
   get P() { return this.G.S.player; }
@@ -350,6 +351,31 @@ export class UI {
       if (this.attackMode && !this.map.hostile(dest) && hit.site==null && !S.fronts[dest] && (dest>=this.G.W.P || S.prov.o[dest]===this.P) && (!hit.army || hit.army.o===this.P)) { sfx('error'); this.toast('Not an enemy target: pick a province or army of a nation you are at war with, or use Move', true); return; }
       this.command(this.selected(), hit, e?.shiftKey, this.attackMode);
       this.setMove(false); return;
+    }
+    // An ordinary second tap offers one contextual order. Inspect and
+    // cancel stay available, and command() still owns all war consent.
+    const ready=this.selected();
+    if(!e?.shiftKey && ready.length && dest>=0 && hit.site==null &&
+      !hit.stack?.length && (!hit.army || hit.army.o!==this.P) &&
+      ready.some(a=>a.loc!==dest) && ready.every(a=>armyDomain(a)==='land') && dest<this.G.W.P) {
+      const owner=S.prov.o[dest],strike=hit.army?.o??owner;
+      const hostile=atWar(this.G,this.P,strike);
+      const plan=marchPlan(this.G,ready,dest,{strike:hostile?strike:undefined});
+      const action=hostile?'Attack':plan.wars.length?'Review border crossing':'Move';
+      const hours=24*Math.max(0,...plan.reachable.map(it=>it.days));
+      const forecast=plan.reachable.length?orderStrength(plan.reachable.map(it=>it.a))+' · '+this.realDur(hours):
+        plan.items.find(it=>it.why)?.why?.msg||'No route available';
+      this.modal('<div class="kick">Field order</div><h2 class="ttl">'+esc(pn(this.G,dest))+'</h2><p>'+esc(forecast)+'</p>'+
+        '<div class="actions"><button class="btn-blue" data-m="advance" '+(!plan.reachable.length?'disabled':'')+'>'+action+'</button><button data-m="look">Inspect</button><button data-m="cancel">Cancel</button></div>',key=>{
+        this.closeModal();
+        if(key==='look')return hit.army?this.openArmy(hit.army):this.openProvince(dest);
+        if(key!=='advance')return;
+        if(this.G.S!==S || S.prov.o[dest]!==owner || ready.some(a=>!S.armies.includes(a)) ||
+          (hit.army && (!S.armies.includes(hit.army)||hit.army.loc!==dest||!seen(this.G,this.P,hit.army))))
+          return this.toast('Situation changed. Select the destination again.');
+        this.command(ready,hit,false,hostile);
+      });
+      return;
     }
     if(hit.site!=null) return this.siteOrders(dest,hit.site);
     if (hit.ghost && !this.moveMode) { const g = hit.ghost; const age = this.G.S.t - g.t; this.toast(`${nm(this.G, g.o)}: about ${this.sizeLabel(g.u)} in ${pn(this.G, g.loc)}, last seen ${age < 48 ? Math.round(age) + ' game hours' : Math.round(age / 24) + ' game days'} ago (${g.by === 'satellite' ? 'satellite pass' : g.by === 'agents' ? "agents' report" : 'our own eyes'}). It may have moved.`); return; }
@@ -1012,7 +1038,7 @@ export class UI {
     if (!air) h += btn('attack', 'Attack', 'attack');
     if (one) { h += btn('half', 'Split', 'split', one.u.length > 1); h += btn('merge', 'Merge', 'merge', G.S.armies.some(b => canMerge(one, b, G))); h += btn('stop', 'Hold', 'stop'); h += btn('prov', one.loc >= G.W.P ? 'Sea zone' : 'Province', 'prov', true, `data-p="${one.loc}"`); }
     else { h += btn('gmerge', 'Merge', 'merge'); h += btn('gstop', 'Hold', 'stop'); }
-    return h + `</div><p class="hintline">Open Inside Province for local orders · Move to a friendly army to reinforce · Attack a province to begin a battle · Esc cancels</p>`;
+    return h + `</div><p class="hintline">Tap a province to move or attack. Choose Inspect to look inside.</p>`;
   }
   // crossing operations for one army: the active one, and roadless borders it could cross
   opsSectionHTML(a) {
@@ -1708,7 +1734,7 @@ export class UI {
     const allies = treatiesOf(this.G, i).filter(t => t.type === 'alliance').map(t => nm(this.G, t.a === i ? t.b : t.a));
     if (allies.length) h += `<p class="note">Allied with: ${esc(allies.slice(0, 12).join(', '))}${allies.length > 12 ? '…' : ''}</p>`;
     const theirWars = enemiesOf(this.G, i).map(j => nm(this.G, j)); if (theirWars.length) h += `<p class="note">At war with: ${esc(theirWars.join(', '))}</p>`;
-    h += `</div><div class="sec"><h3>Propose</h3><div class="actions">`;
+    h += `</div><div class="sec"><button data-act="summit">Meet their leader</button><h3>Propose</h3><div class="actions">`;
     for (const t of (war ? ['peace'] : ['nap', 'trade', 'access', 'alliance'])) h += `<button data-act="propose" data-t="${t}" ${(!war && hasTreaty(this.G, i, P, t)) || this.busy ? 'disabled' : ''}>${PROPOSAL_LABEL[t]}</button>`;
     h += `<button class="btn-blue" data-act="deal" ${this.busy ? 'disabled' : ''}>Negotiate a deal…</button>`;
     h += `</div></div><div class="sec"><h3>Message <span class="ai-tag">${claudeState() === 'ready' ? (aiIsSite() ? 'Replies by the AI' : 'Replies by Claude') : 'Rule-based replies'}</span></h3><div class="thread">`;
@@ -2102,6 +2128,8 @@ export class UI {
       }
       case 'offerYes': case 'offerNo': {
         const o = (S.offers || []).find(x => x.id === +b.dataset.id); if (!o) return;
+        const important=[o.type,...(offerDeal(o)?.terms||[])].find(t=>['alliance','peace'].includes(t));
+        if(act==='offerYes' && important && !await conference(this,{country:o.from,proposal:important,valid:()=>S.offers.includes(o)}))return;
         if(offerDeal(o)) {
           const result=decideOffer(G,o.id,act==='offerYes');
           this.toast(result.msg,!result.ok); this.map.ownersChanged(); this.renderBadges(); this._scrollThread=true;
@@ -2124,9 +2152,11 @@ export class UI {
       case 'ultOpen': { const u = SEC.ultimatums(G).find(x => x.id === +b.dataset.id); if (u) this.ultimatumModal(u); return; }
       case 'payDemand': { const d = S.demands[+b.dataset.k]; if (d) { gift(G, P, d.from, d.amt); S.demands.splice(+b.dataset.k, 1); } break; }
       case 'refuseDemand': { const d = S.demands[+b.dataset.k]; if (d) { S.op[d.from * G.W.N + P] -= 10; S.demands.splice(+b.dataset.k, 1); } break; }
+      case 'summit':return conference(this,{country:i});
       case 'send': case 'propose': {
         const text = act === 'send' ? ($('#msgBox')?.value || '').trim() : ($('#msgBox')?.value || '').trim();
         const prop = act === 'propose' ? b.dataset.t : null; if (!text && !prop) return;
+        if(['alliance','peace'].includes(prop) && !await conference(this,{country:i,proposal:prop,valid:()=>S.nations[i].alive && this.dip===i}))return;
         this.busy = true; this._draft = ''; this._scrollThread = true; this._dh = null; this.renderDrawer();
         try { await talk(G, i, text, prop); } finally { this.busy = false; this._scrollThread = true; this._dh = null; this.map.ownersChanged(); this.renderDrawer(); this.renderBadges(); }
         return;
@@ -2219,6 +2249,8 @@ export class UI {
       if (k === 'adddmz') d[side].push({ k: 'dmz', p: +$(`#${side}Dmz`).value });
       if (['addpup', 'addrep', 'adddmz'].includes(k) && !d.terms.includes('peace')) d.terms.push('peace');
       if (k === 'term') { const t = b.dataset.t; if (b.checked) { if (!d.terms.includes(t)) d.terms.push(t); } else d.terms = d.terms.filter(x => x !== t); }
+      const major=(k==='takecounter'?D.resp.counter:d).terms?.find(t=>['alliance','peace'].includes(t));
+      if(major && (k==='propose'||k==='takecounter') && !await conference(this,{country:ai,proposal:major,valid:()=>G.S.nations[ai].alive && this._deal===D}))return;
       if (k === 'takecounter') { const r = acceptCounter(G, ai, D.resp.counter); sfx(r.ok ? 'build' : 'error'); this.toast(r.msg, !r.ok); if (r.ok) { this.closeModal(); this._deal = null; this.map.ownersChanged(); this._dh = null; this.renderDrawer(); this.renderTop(); return; } }
       if (k === 'editcounter') { D.d = D.resp.counter; D.resp = null; }
       if (k === 'propose') {
@@ -2363,12 +2395,14 @@ export class UI {
   }
   alarmModal() {
     const G = this.G; const A = G.S.alarm; if (!A) return;
-    const h = `<div class="kick" style="color:var(--red)">Early warning</div><h2 class="ttl">Possible launch from ${esc(nm(G, A.from))}</h2><p>Radar reports ${A.n} missile${A.n > 1 ? 's' : ''} rising from ${esc(nm(G, A.from))}. ${A.sats ? 'Our satellites <b>see no launch plumes</b>.' : 'We have no satellites to confirm it.'}</p><p class="note">Your doctrine: ${esc(DOCTRINES[doctrineOf(G, this.P)].name)}.${doctrineOf(G, this.P) === 'low' ? ' Under launch on warning, your forces fire within two game hours unless you order them to stand down.' : ''} Firing on a false alarm starts a nuclear war. Time to answer: <b>${this.realLeft(A.due)}</b>${A.held ? ' (held by your security commander)' : SEC.secOf(G).on ? '. If you don\'t answer, your security commander holds fire and waits for you' : ''}.</p><div class="actions"><button class="btn-red" data-m="fire">Retaliate now</button><button class="btn-blue" data-m="wait">Stand down and wait</button></div>`;
-    this.modal(h, k => { if (k !== 'fire' && k !== 'wait') return; const r = resolveAlarm(G, k, nukeCtx(G)); this.closeModal(); this.toast(r.msg, k === 'fire'); this.map.ownersChanged?.(); this.renderTop(); });
+    const h = `<div class="kick" style="color:var(--red)">Early warning</div><h2 class="ttl">Possible launch from ${esc(nm(G, A.from))}</h2><p>Radar reports ${A.n} missile${A.n > 1 ? 's' : ''} rising from ${esc(nm(G, A.from))}. ${A.sats ? 'Our satellites <b>see no launch plumes</b>.' : 'We have no satellites to confirm it.'}</p><p class="note">Your doctrine: ${esc(DOCTRINES[doctrineOf(G, this.P)].name)}.${doctrineOf(G, this.P) === 'low' ? ' Voice review and confirmation are required. Your forces hold fire if time expires.' : ''} Firing on a false alarm starts a nuclear war. Time to answer: <b>${this.realLeft(A.due)}</b>${A.held ? ' (held by your security commander)' : SEC.secOf(G).on ? '. If you don\'t answer, your security commander holds fire and waits for you' : ''}.</p><div class="actions"><button class="btn-red" data-m="fire">Speak to Defense</button><button class="btn-blue" data-m="wait">Stand down and wait</button></div>`;
+    this.modal(h, async k => { if (k !== 'fire' && k !== 'wait') return;
+      if(k==='fire' && !await conference(this,{defense:'The warning from '+nm(G,A.from)+' may be false.',valid:()=>G.S.alarm===A}))return;
+      const r = resolveAlarm(G, k, nukeCtx(G)); this.closeModal(); this.toast(r.msg, k === 'fire'); this.map.ownersChanged?.(); this.renderTop(); });
   }
   // ---------- modals ----------
-  modal(html, onClick) { const m = $('#modal'); $('#modalCard').innerHTML = html; m.classList.remove('hidden'); m.onclick = e => { if (e.target === m) this.closeModal(); const b = e.target.closest('[data-m]'); if (b) onClick?.(b.dataset.m, b, e); }; }
-  closeModal() { $('#modal').classList.add('hidden'); $('#modal').onclick = null; }
+  modal(html, onClick) { this.endConference?.(); const m = $('#modal'); $('#modalCard').innerHTML = html; m.classList.remove('hidden'); m.onclick = e => { if (e.target === m) this.closeModal(); const b = e.target.closest('[data-m]'); if (b) onClick?.(b.dataset.m, b, e); }; }
+  closeModal() { this.endConference?.(); $('#modal').classList.add('hidden'); $('#modal').onclick = null; }
   confirm(title, body, label, fn) { this.modal(`<h2 class="ttl">${esc(title)}</h2><p>${esc(body)}</p><div class="actions"><button class="btn-red" data-m="ok">${esc(label)}</button><button data-m="no">Cancel</button></div>`, k => { this.closeModal(); if (k === 'ok') fn(); }); }
   aidModal(i) {
     const n = this.me;
@@ -2387,10 +2421,11 @@ export class UI {
       <div class="row"><span>Escalation ladder</span><span>now: ${esc(RUNGS[escLevel(this.G, this.P, o)])}</span></div>
       <p class="note">A tactical strike is rung 2 (${esc(RUNGS[2])}); a strategic one is rung ${rungOf(this.G, o, p, 'strategic')} (${esc(RUNGS[rungOf(this.G, o, p, 'strategic')])}). ${tn.warheads ? `${esc(nm(this.G, o))}'s doctrine is ${esc(DOCTRINES[doctrineOf(this.G, o)].name.toLowerCase())}, with ${secondStrike(this.G, o)} warheads that would survive. Their advisers expect an answer at the same rung or higher.` : 'They have no nuclear weapons, but their allies may.'} ${claudeState() === 'ready' ? 'Their leaders decide their answer with Claude.' : ''}</p>
       <p class="note">Every nation will see the launch. Expect global condemnation and broken trade ties.</p>
-      <div class="actions"><button class="btn-red" data-m="ok" ${deliv && n.warheads ? '' : 'disabled'}>Launch</button><button data-m="no">Stand down</button></div>`, async k => {
+      <div class="actions"><button class="btn-red" data-m="ok" ${deliv && n.warheads ? '' : 'disabled'}>Speak to Defense</button><button data-m="no">Stand down</button></div>`, async k => {
       if (k === 'ok') {
         const w = +$('#nw').value, y = document.querySelector('input[name=ny]:checked')?.value || 'strategic';
-        if (claudeState() === 'ready') { $('#modalCard').innerHTML = '<p>Their leaders are deciding how to respond…</p>'; try { await escalationPlans(this.G, o, w, y, p); } catch {} }
+        const defense='You requested a '+y+' release over '+pn(this.G,p)+', '+nm(this.G,o)+' with '+w+' warhead'+(w===1?'':'s')+'.';
+        if(!await conference(this,{defense,valid:()=>S.prov.o[p]===o && atWar(this.G,this.P,o) && n.warheads>=w && nukeDelivery(this.G,this.P)}))return;
         const r = launchNukes(this.G, this.P, p, w, { yield: y }); if (!r.ok) this.toast(r.msg, true); else this.toast('Launch detected worldwide', true);
       }
       if (k === 'ok' || k === 'no') { this.closeModal(); this.renderTop(); }

@@ -10,7 +10,7 @@ import { addLog, addNews, getB } from './state.js';
 export const DOCTRINES = {
   nfu: { name: 'No first use', desc: 'We will never use nuclear weapons first. Others fear us less and trust us more; a conventional attack on us is less risky for them.' },
   flex: { name: 'Flexible response', desc: 'We may use nuclear weapons first if our survival is at stake. Deters attack on us; the world is wary.' },
-  low: { name: 'Launch on warning', desc: 'We retaliate the moment an attack is detected, before it lands. The strongest deterrent, but a false alarm can start a nuclear war.' },
+  low: { name: 'Launch on warning', desc: 'Signals immediate readiness to retaliate. Your forces still require a voice review and explicit release. An unanswered warning expires without firing.' },
 };
 const START = { CHN: 'nfu', IND: 'nfu', USA: 'flex', RUS: 'flex', GBR: 'flex', FRA: 'flex', PAK: 'flex', ISR: 'flex', PRK: 'low' };
 const nm = (G, i) => G.W.countries[G.W.codes[i]]?.name || '?';
@@ -58,14 +58,15 @@ export function weeklyAlarms(G, ctx) {
     else addNews(S, { kind: 'nuclear', a: i, b: r, head: `False alarm at ${nm(G, i)}'s early-warning centre`, text: `${nm(G, i)}'s forces briefly went on alert after sensors reported a launch from ${nm(G, r)}. Officers judged it a false alarm and stood down.` });
   }
 }
-// the player's answer to an alarm: 'fire' or 'wait'. Under launch on warning with no answer, forces fire on their own
+// A player must explicitly confirm release during a defense review.
 export function resolveAlarm(G, choice, ctx) {
   const { S } = G; const A = S.alarm; if (!A) return { ok: false, msg: 'No alarm' }; S.alarm = null;
   if (choice === 'fire') { const r = ctx.fire(A.from); addNews(S, { kind: 'nuclear', a: S.player, b: A.from, head: `${nm(G, S.player)} fires on a false alarm`, text: `Responding to an early-warning report that turned out to be false, ${nm(G, S.player)} launched nuclear missiles at ${nm(G, A.from)}.` }); return { ok: true, msg: 'Missiles away. There was no attack: it was a false alarm.', r }; }
   addLog(S, 'nuke', `It was a false alarm: no missiles were coming from ${nm(G, A.from)}. Forces stood down.`); return { ok: true, msg: 'Stood down. It was a false alarm.' };
 }
-export function alarmTick(G, ctx) { const A = G.S.alarm; if (A && G.S.t >= A.due) { if (doctrineOf(G, G.S.player) === 'low' && !A.held) { // the security commander's hold overrides launch on warning
-     addLog(G.S, 'nuke', 'Launch on warning: with no order to stand down, your forces fired.'); resolveAlarm(G, 'fire', ctx); } else resolveAlarm(G, 'wait', ctx); } }
+export function alarmTick(G, ctx) {
+  if(G.S.alarm && G.S.t>=G.S.alarm.due)resolveAlarm(G,'wait',ctx);
+}
 
 // ---------- second-strike survivability ----------
 // Warheads are based at sea (missile submarines on patrol), on road-mobile launchers, in silos, or stored.

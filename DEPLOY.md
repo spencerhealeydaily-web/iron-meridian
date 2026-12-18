@@ -125,3 +125,7 @@ python3 tests/web/site.py http://localhost:8788/?api   # sign up, save, sign in 
 ```
 
 On `localhost`, add `?api` to the address so the game looks for the server. On a real domain it does that by itself.
+
+### City Fronts meetings
+
+Room conversations work offline with local campaign rules. For model-generated replies, configure the Pages environment with the existing D1 database and an OPENAI_API_KEY secret. OPENAI_MODEL defaults to gpt-4.1-mini. Gemini is also supported. Signed-in players see the provider before sending a question. The meeting endpoint uses the account quota. Cloud replies can only supply dialogue. The defense review uses fixed local rules, and the browser may use its own online speech recognition service. Never put a provider key in a client file.

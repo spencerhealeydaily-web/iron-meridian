@@ -32,6 +32,11 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
       window.a=newArmy(S,o,p,['infantry']);
       ui.openArmy(a);map.setFlat(true);map.cam.k=1;map.focus(dest,3);
     }""")
+    js("__im.ui.onMapClick({prov:dest},{})")
+    page.click("[data-m=advance]")
+    assert "Declare war on Mexico?" in page.text_content("#modalCard")
+    page.click("#modal [data-m=no]")
+    assert not js("__im.G.atWar(o,mex) || a.path.length")
     page.click('#side [data-act=move]')
     js('__im.map.setPreview([a],dest,false)')
     assert js('__im.map.preview.wars.includes(mex) && __im.map.preview.items[0].path.includes(dest)')

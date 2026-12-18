@@ -498,7 +498,10 @@ export function launchNukes(G, a, target, w, opts = {}) {
   // launch on warning: the target fires back before the warheads land
   if (m.det && doctrineOf(G, to) === 'low' && S.nations[to].warheads > 0 && nukeDelivery(G, to) && !S._lowGuard) {
     S._lowGuard = true;
-    try { if (to === S.player) { const tp = S.nations[a].cap; const r = launchNukes(G, to, tp, Math.min(S.nations[to].warheads, 1 + w)); if (r.ok) addLog(S, 'nuke', `Launch on warning: your forces fired back at ${nm(G, a)} automatically.`, { a: to, b: a }); } else aiNuclearResponse(G, a, to, 1); }
+    try {
+      if(to===S.player) addLog(S,'nuke','Warning received. Automatic release is locked pending a voice review with Defense.',{a:to,b:a});
+      else aiNuclearResponse(G,a,to,1);
+    }
     finally { S._lowGuard = false; }
   }
   return { ok: true };

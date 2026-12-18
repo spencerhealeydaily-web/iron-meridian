@@ -126,3 +126,9 @@ body.in-office:has(#drawer:not(.hidden))::after{content:"";position:fixed;inset:
 .radar-mode #atlasNav{background:#031820;border-color:#388e86}
 .radar-mode #atlasNav button{color:#a6fbe0;font:600 12px monospace}
 .radar-mode #atlasNav button[aria-pressed=true]{background:#165750}
+.conference [role=log]{overflow:auto;max-height:36vh;min-height:100px;background:#102627;color:#f4e8cf;border:1px solid #9b815a;padding:12px}
+.conference [role=log] p{margin:0 0 12px;line-height:1.45;white-space:pre-line}
+.conference .player{margin-left:12%!important;color:#97dfcd;text-align:right}
+.conference form{display:flex;gap:8px;margin:10px 0}
+.conference input{flex:1;min-width:0}
+.callPortrait{width:84px;height:84px;float:right;border-radius:50%;object-fit:cover;object-position:50% 20%;border:1px solid #ac8c48;margin:0 0 8px 14px}.conference [role=log]{clear:both}

@@ -79,5 +79,5 @@ Select Texas on a clean campaign map. Austin, Dallas and Houston are labels. Tex
 - [x] One building per plot. Owned cities start with a Capitol, farm and sawmill. Tap service plots inside the walls or choose among five producers outside. Upgrade the Capitol to open land and raise the level cap. Districts & orders retains strategic facilities and troop orders.
 - [x] Real-time resource accrual, one shared builder, paid upgrades, cancellation, speed-ups, vault protection, barracks training and infirmary recovery. Verified with tests/borough.test.mjs and tests/ui/borough.py on desktop and phone.
 - [x] Original civic building sheet, region-specific scenery, walls and pedestrians. Additional visual models for each individual level remain open.
-- [ ] Verify streamlined field orders, room directory and consent before war.
-- [ ] Test command conferences, diplomatic summits and voice-only defense review.
+- [x] Verify streamlined field orders, room directory and consent before war.
+- [x] Commander, Israel summit, alliance gate and defense review tested in Chromium with simulated speech recognition. A live microphone, cloud model replies and authenticated preview saves remain unverified.

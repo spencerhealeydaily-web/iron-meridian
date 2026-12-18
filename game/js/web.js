@@ -25,7 +25,7 @@ if (!window.claude && (forced || !local)) {
 }
 
 // what the game shows about the site's AI: signed out, the leaders run on built-in rules
-window.__warWeb = { on: web.on, signedIn: !!web.me, ai: web.claude };
+window.__warWeb = { on: web.on, signedIn: !!web.me, ai: web.claude, provider:web.me?.ai };
 if (web.on && web.me) {
   const db = {
     doc(path) {

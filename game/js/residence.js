@@ -1,3 +1,4 @@
+import {conference} from './conference.js';
 import {sfx} from './sound.js';
 import {fmtDate} from './state.js';
 import {nm,fmtB} from './sim.js';
@@ -25,7 +26,7 @@ const offices={
   ]
 };
 const departments=[
- ['Domestic affairs',[['gov','Cabinet'],['nation','National accounts'],['econ','Economy & budget'],['laws','Bills & laws'],['borders','Immigration'],['media','Media'],['crime','Justice'],['security','Internal security']]],
+ ['Domestic affairs',[['brief','Daily brief'],['gov','Cabinet'],['nation','National accounts'],['econ','Economy & budget'],['laws','Bills & laws'],['borders','Immigration'],['media','Media'],['crime','Justice'],['security','Internal security']]],
  ['Foreign office',[['diplo','Diplomatic cables'],['un','United Nations'],['interv','Interventions'],['incidents','Intelligence'],['news','World news']]],
  ['High command',[['operations','Operations table'],['military','Armed forces'],['nuclear','Nuclear command'],['ops','Missions & decisions'],['world','World map']]],
  ['Analysis',[['research','Research'],['frontier','AI & automation'],['space','Space'],['stats','Statistics'],['log','Events'],['help','Handbook']]]
@@ -99,7 +100,7 @@ export class Residence {
     document.body.classList.remove('in-office');
     this.ui.openTab(null);
     document.body.classList.add('quiet-map');
-    document.querySelector('[data-tools]').setAttribute('aria-expanded','false');
+
     if(restore && this.worldSelection) {
       const {G,view,sel,selArmy,selArmies}=this.worldSelection;
       const ui=this.ui;
@@ -146,7 +147,7 @@ export class Residence {
       <div class="roomWindow" tabindex="0" aria-label="Look around the room"><section class="roomScene" aria-label="${military?'Situation room':'Executive office'}">
       ${offices[room].map(([key,label,x,y,w,h])=>`<button data-office="${key}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"><span>${label}<i></i></span></button>`).join('')}
       </section></div>
-      <footer>${button('brief','Daily brief')}${button('gov','Cabinet')}<span id="officePulse"></span>${button('terminal','Directory')}${button('world','Map ↗')}</footer>`;
+      <footer>${button('brief','Daily brief')}${military?button('commander','Talk to commander'):button('gov','Cabinet')}<span id="officePulse"></span>${button('terminal','Directory')}${button('world','Map ↗')}</footer>`;
     $('officeNation').textContent=nm(ui.G,ui.P);
     this.refresh();
     const sc=this.el.querySelector('.roomWindow');
@@ -229,6 +230,7 @@ export class Residence {
         return;
       }
       case 'world':return this.leave();
+      case 'commander':return conference(ui);
       case 'menu':return ui.menu();
       case 'audience':return receiveAdvisor(ui,this.room,k=>this.act(k));
       case 'operations':case 'terminal':return this.computer(key);

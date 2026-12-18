@@ -107,8 +107,17 @@ function extractJson(text) {
   try { return JSON.parse(t.slice(s, e + 1)); } catch { return null; }
 }
 const SYSTEM = 'You are the AI inside the browser strategy game War. Reply with valid JSON only: no prose, no code fences.';
-// Which AI answers: Gemini when GEMINI_API_KEY is set (its free tier costs nothing), otherwise Claude.
-const provider = env => env.GEMINI_API_KEY ? 'gemini' : env.ANTHROPIC_API_KEY ? 'claude' : null;
+// Meetings support OpenAI and Gemini. Retain the older route for preexisting chat clients.
+const provider = env => env.OPENAI_API_KEY ? 'openai' : env.GEMINI_API_KEY ? 'gemini' : env.ANTHROPIC_API_KEY ? 'claude' : null;
+async function askOpenAI(env,prompt,maxTokens) {
+  const r=await fetch('https://api.openai.com/v1/chat/completions',{
+    method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+env.OPENAI_API_KEY},
+    body:JSON.stringify({model:env.OPENAI_MODEL||'gpt-4.1-mini',max_completion_tokens:maxTokens,
+      response_format:{type:'json_object'},messages:[{role:'system',content:SYSTEM},{role:'user',content:prompt}]})
+  });
+  if(!r.ok)return {status:r.status};
+  return {text:(await r.json()).choices?.[0]?.message?.content};
+}
 async function askGemini(env, prompt, maxTokens) {
   const model = env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
   const r = await fetch(env.GEMINI_URL || `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
@@ -134,16 +143,17 @@ async function askClaude(env, prompt, maxTokens) {
   const out = await r.json();
   return { text: (out.content || []).filter(b => b.type === 'text').map(b => b.text).join('') };
 }
-async function claude(req, env, user) {
+async function modelReply(req, env, user, conference=false) {
   if (!user) return fail('signed_out', 401, 'Sign in to use the AI.');
   const who = provider(env); if (!who) return fail('sampling_disabled', 503, 'No AI key is set up on this server.');
-  const { prompt, max_tokens } = await body(req);
+  const { prompt, max_tokens, meeting } = await body(req);
+  if((conference||meeting) && who==='claude')return fail('meeting_provider_unavailable',503);
   if (typeof prompt !== 'string' || !prompt || prompt.length > 60000) return fail('bad_prompt');
   const day = new Date().toISOString().slice(0, 10), limit = +env.DAILY_LIMIT || 1500; // the AI leaders' reviews use most of these (strategist.js); Google's own free quota may stop us sooner
   const used = await env.DB.prepare('INSERT INTO usage (user_id, day, n) VALUES (?, ?, 1) ON CONFLICT(user_id, day) DO UPDATE SET n = n + 1 RETURNING n').bind(user.id, day).first();
   if (used && used.n > limit) return fail('rate_limited', 429, `Daily AI limit of ${limit} reached; the game uses its built-in AI until tomorrow.`);
   const maxTokens = Math.min(+max_tokens || 2000, 8000); // a strategic review answers for eight governments at once
-  const res = who === 'gemini' ? await askGemini(env, prompt, maxTokens) : await askClaude(env, prompt, maxTokens);
+  const res = who==='openai' ? await askOpenAI(env,prompt,maxTokens) : who === 'gemini' ? await askGemini(env, prompt, maxTokens) : await askClaude(env, prompt, maxTokens);
   // A full free quota upstream behaves like the daily limit: the game falls back to its built-in AI.
   if (res.status === 429) return fail('rate_limited', 429, 'The AI is busy or out of free quota; the game uses its built-in AI for now.');
   if (res.status) return fail('upstream', 502, `AI request failed (${res.status}).`);
@@ -190,7 +200,8 @@ export async function onRequest({ request: req, env, params }) {
     const user = await currentUser(req, env);
     if (route === 'me') return json(user ? { id: user.id, name: user.name, claude: !!provider(env), ai: provider(env) } : { id: null });
     if (route === 'doc') return await doc(req, env, user);
-    if (route === 'claude' && m === 'POST') return await claude(req, env, user);
+    if (route === 'meeting' && m === 'POST') return await modelReply(req, env, user,true);
+    if (route === 'claude' && m === 'POST') return await modelReply(req, env, user);
     return fail('not_found', 404);
   } catch (e) { return fail('server', 500, String(e && e.message || e).slice(0, 200)); }
 }

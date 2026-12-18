@@ -66,18 +66,12 @@ export function paintAtlas(ctx,map,k,visible) {
 // Camera shortcuts never issue orders or mutate campaign state.
 export function mountAtlas(map,ui) {
   const nav=document.querySelector('#atlasNav');
-  document.body.classList.remove('quiet-map');
-  nav.querySelector('[data-tools]').setAttribute('aria-expanded','true');
+  document.body.classList.add('quiet-map');
   nav.hidden=false;
   nav.onclick=e=>{
     const button=e.target.closest('button');
     if(!button) return;
     if(button.dataset.room!=null) { ui.residence.show(ui.residence.radar?'military':'civil'); return; }
-    if(button.dataset.tools!=null) {
-      const hidden=document.body.classList.toggle('quiet-map');
-      button.setAttribute('aria-expanded',String(!hidden));
-      return;
-    }
     const {W,S}=map.G;
     const land=p=>p!=null && p>=0 && p<W.P;
     const center=map.pick(map.vw/2,map.vh/2);

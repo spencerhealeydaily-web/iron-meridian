@@ -50,7 +50,7 @@ function civil(G) {
   return briefs;
 }
 
-function military(G) {
+export function military(G) {
   const S=G.S, i=S.player, n=S.nations[i];
   const all=S.armies.filter(a=>a.o===i && a.u.length);
   const land=all.filter(a=>armyDomain(a)==='land');
