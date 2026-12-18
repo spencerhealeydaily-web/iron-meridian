@@ -36,6 +36,25 @@ function acquire(map,url,mask){
   };
   img.src=url;
 }
+const address=(z,x,y)=>root+(z>7?landsat:blue)+z+'/'+y+'/'+x+'.jpeg';
+// Reuse imagery already in memory during wheel and pinch gestures. No
+// additional downloads for fallback layers, including on a slow connection.
+function cachedRegion(map,z,x,y){
+  for(let parent=z-1;parent>=4;parent--){
+    const d=2**(z-parent);
+    const item=map.imagery.get(address(parent,Math.floor(x/d),Math.floor(y/d)));
+    if(item?.tile)return [item.tile,(x%d)*512/d,(y%d)*512/d,512/d];
+  }
+}
+function projectRegion(ctx,lat,lon,step,[tile,sx,sy,size]){
+    for(let i=0;i<512;i+=32){
+      const a=lat-step*i/512,b=a-step/16;
+      const [x0,y0]=llToEarth(lon,a),[x1,y1]=llToEarth(lon,b);
+      const width=llToEarth(lon+step,(a+b)/2)[0]-llToEarth(lon,(a+b)/2)[0];
+      ctx.save();ctx.transform(width/512,0,(x1-x0)/32,(y1-y0)/32,x0,y0);
+      ctx.drawImage(tile,sx,sy+i*size/512,size,size/16,0,0,512.45,32.45);ctx.restore();
+    }
+}
 export function satellite(map,ctx,k,[left,top,right,bottom]){
   if(k<2.1)return;
   const z=Math.min(11,Math.max(4,Math.round(Math.log2(k*6.5))));
@@ -57,15 +76,14 @@ export function satellite(map,ctx,k,[left,top,right,bottom]){
   ctx.save();ctx.imageSmoothingEnabled=true;
   let drawn=0;
   for(const {x,y,lat,lon} of tiles.sort((a,b)=>a.dist-b.dist).slice(0,76)){
-    const tile=acquire(map,root+(z>7?landsat:blue)+z+'/'+y+'/'+x+'.jpeg',z>7);
-    if(!tile)continue;
-    drawn++;
-    for(let i=0;i<512;i+=32){
-      const a=lat-step*i/512,b=a-step/16;
-      const [x0,y0]=llToEarth(lon,a),[x1,y1]=llToEarth(lon,b);
-      const width=llToEarth(lon+step,(a+b)/2)[0]-llToEarth(lon,(a+b)/2)[0];
-      ctx.save();ctx.transform(width/512,0,(x1-x0)/32,(y1-y0)/32,x0,y0);
-      ctx.drawImage(tile,0,i,512,32,0,0,512.45,32.45);ctx.restore();
+    const exact=acquire(map,address(z,x,y),z>7);
+    const region=exact?[exact,0,0,512]:cachedRegion(map,z,x,y);
+    if(region)projectRegion(ctx,lat,lon,step,region);
+    if(exact){drawn++;continue;}
+    // Zooming out can leave only the four finer quadrants in the cache.
+    if(z<11)for(let j=0;j<2;j++)for(let i=0;i<2;i++){
+      const child=map.imagery.get(address(z+1,x*2+i,y*2+j))?.tile;
+      if(child)projectRegion(ctx,lat-j*step/2,lon+i*step/2,step/2,[child,0,0,512]);
     }
   }
   ctx.restore();

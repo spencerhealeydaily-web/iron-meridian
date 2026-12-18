@@ -5,24 +5,29 @@ import {nm,fmtB} from './sim.js';
 import {receiveAdvisor,dismissAdvisor} from './audience.js';
 
 const offices={
+  // Object bounds in the source artwork, expressed as centre and extent (%).
   civil:[
-    ['militaryRoom','Situation room',19,28,17,35],
-    ['world','World map',51,22,35,31],
-    ['diplo','Diplomatic line',12,56,15,14],
-    ['audience','Call chief of staff',48,54,18,10],
-    ['laws','Bills & laws',22,81,28,23],
-    ['borders','Immigration',53,80,29,22],
-    ['terminal','Government network',83,55,21,28]
+    ['militaryRoom','Situation room',18,29,19,57],
+    ['world','World map',51,22,36,35],
+    ['brief','Daily brief',8,48,16,40],
+    ['gov','Cabinet',88,20,24,40],
+    ['diplo','Diplomatic line',12.5,56,13,15],
+    ['audience','Call chief of staff',51,53,22,11],
+    ['laws','Bills & laws',20.5,80,37,30],
+    ['borders','Immigration',56.5,79.5,37,25],
+    ['terminal','Government network',80,58,28,33]
   ],
-  // The conference room uses the rightmost 16:9 of the original panorama.
   military:[
-    ['civilRoom','Executive office',13,25,20,28],
-    ['radar','Tactical map',51,25,41,29],
-    ['monitor','Intelligence',83,24,12,21],
-    ['audience','Call military adviser',48,56,20,12],
-    ['brief','Daily brief',13,76,18,15],
-    ['operations','Operations table',49,79,45,16],
-    ['military','Forces',83,79,16,13]
+    ['civilRoom','Executive office',6,31,12,41],
+    ['world','World map',16,43,10,18],
+    ['radar','Tactical map',51,29,50,35],
+    ['monitor','Intelligence',84,27,14,28],
+    ['audience','Call military adviser',36.5,56,17,14],
+    ['commander','Talk to commander',65,56,18,14],
+    ['brief','Daily brief',79,76,27,14],
+    ['operations','Operations table',37,76,74,19],
+    ['military','Forces',94.5,81,11,20],
+    ['terminal','Directory',82,49,18,19]
   ]
 };
 const departments=[
@@ -143,22 +148,15 @@ export class Residence {
     this.el.dataset.room=room;
     document.body.classList.add('in-office');
     this.el.innerHTML=`<header><div><small>${military?'Situation room':'Executive office'}</small><h1 id="officeNation"></h1></div>
-      <div id="officeDate"></div>${button('menu','Menu')}</header>
+      <div id="officeDate"></div><button data-office="menu" aria-label="Menu">☰</button></header>
       <div class="roomWindow" tabindex="0" aria-label="Look around the room"><section class="roomScene" aria-label="${military?'Situation room':'Executive office'}">
-      ${offices[room].map(([key,label,x,y,w,h])=>`<button data-office="${key}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"><span>${label}<i></i></span></button>`).join('')}
+      ${offices[room].map(([key,label,x,y,w,h])=>`<button data-office="${key}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%" aria-label="${label}"></button>`).join('')}
       </section></div>
-      <footer>${button('brief','Daily brief')}${military?button('commander','Talk to commander'):button('gov','Cabinet')}<span id="officePulse"></span>${button('terminal','Directory')}${button('world','Map ↗')}</footer>`;
+      <footer><span id="officePulse"></span></footer>`;
     $('officeNation').textContent=nm(ui.G,ui.P);
     this.refresh();
     const sc=this.el.querySelector('.roomWindow');
     sc.scrollLeft=(sc.scrollWidth-sc.clientWidth)/2;
-    if(sc.scrollWidth>sc.clientWidth) {
-      const note=document.createElement('aside');
-      note.textContent='‹  Swipe to look around  ›';
-      note.className='lookAround';
-      this.el.append(note);
-      setTimeout(()=>note.remove(),4200);
-    }
   }
   refresh(){
     if(!this.active) return;
@@ -169,8 +167,15 @@ export class Residence {
     $('officePulse').textContent=this.room==='military'?wars+' active wars   ·   '+Math.round(n.ammo||0)+' munitions   ·   '+Math.round(n.oil)+' oil':
       '$'+fmtB(n.money)+' treasury   ·   '+Math.round(n.gov?.approval??n.stab)+'% '+(n.gov?.approval!=null?'approval':'stability');
     const threats=(S.ult?.length||0)+Object.keys(S.fronts).filter(p=>S.prov.o[p]===P).length;
-    const monitor=this.el.querySelector('[data-office=monitor] i');
-    if(monitor) monitor.textContent=String(wars).padStart(2,'0')+' WARS  /  '+threats+' ALERTS';
+    const signal=(key,count,description)=>{
+      const el=this.el.querySelector('.roomScene [data-office='+key+']');
+      if(!el)return;
+      el.classList.toggle('signal',!!count);
+      el.setAttribute('aria-description',description);
+    };
+    signal('monitor',threats,wars+' wars, '+threats+' alerts');
+    signal('audience',threats,threats+' urgent alerts');
+    signal('diplo',mail,mail+' unread messages');
     if(this.station==='monitor'){
       const lines=this.el.querySelectorAll('.signals strong');
       const own=S.armies.filter(a=>a.o===P);
@@ -178,7 +183,6 @@ export class Residence {
       lines.forEach((el,i)=>el.textContent=values[i].toLocaleString());
       this.el.querySelector('.signals time').textContent=fmtDate(S.t);
     }
-    const aide=this.el.querySelector('[data-office=audience] i');
     // Interrupt only for a new crisis while the player is at an idle desk.
     // Returning from government paperwork never opens the same report twice.
     if(this.threats!=null && threats>this.threats && !document.hidden &&
@@ -187,9 +191,6 @@ export class Residence {
       receiveAdvisor(this.ui,'military',k=>this.act(k));
     }
     this.threats=threats;
-    aide.textContent=threats?' · Urgent':'';
-    const badge=this.el.querySelector('[data-office=diplo] i');
-    if(badge) badge.textContent=mail?' · '+mail:'';
     if(this.station==='operations' && this.stamp!==S.t) this.list();
   }
   act(key){

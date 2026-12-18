@@ -189,7 +189,8 @@ export function mountBorough(root,ui,p,exit) {
         const x=city.plots[i],busy=j?.index===i,locked=i>cap+6;
         const sprite=x?.id===0 && x.level===1?8:x?.id;
         const title=busy?'Building '+catalog[j.id][0]:x?catalog[x.id][0]+' · '+x.level:locked?'Unlock at Lv '+(i-6):i>=4?'＋ Resource':'＋ Service';
-        b.innerHTML=(x?'<i style="background-position:'+((sprite%3)*50)+'% '+(Math.floor(sprite/3)*50)+'%;width:'+(149+x.level*10)+'px"></i>':'')+'<span>'+title+'</span>';
+        b.setAttribute('aria-label',title);
+        b.innerHTML=(x?'<i style="background-position:'+((sprite%3)*50)+'% '+(Math.floor(sprite/3)*50)+'%;width:'+(149+x.level*10)+'px"></i>':'');
         if(locked)b.insertAdjacentHTML('afterbegin','<i style="width:135px;background:url(assets/districts/city_'+skyline+'.webp) center/contain no-repeat"></i>');
         if(x?.id===8)b.querySelector('i').style.background='url(assets/districts/hospital_'+Math.min(3,x.level)+'.webp) center bottom/contain no-repeat';
         b.className=busy?'working':locked?'locked':x?'built':'vacant';

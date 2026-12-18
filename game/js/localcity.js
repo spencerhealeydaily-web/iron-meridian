@@ -159,29 +159,18 @@ export function openLocalCity(ui,p,onReturn) {
       c.font='bold 20px Arial'; c.textAlign='center'; c.fillStyle='#d4ffdf'; c.fillText('+',0,7);
       c.restore();
     }
-    const labels=[];
-    for(const h of [...hits].sort((a,b)=>(b.i===focus)-(a.i===focus)||b.w-a.w)) {
-      const {i,x,y}=h, {s,work}=items[i<0?items.length-1:i];
+    // Names and effects remain in the district tray. Keep the scene clear.
+    for(const h of hits){
+      const {i,x,y}=h, {s}=items[i<0?items.length-1:i];
       if(i>=0 && atWar(G,ui.P,s.owner)) {
         c.save(); c.strokeStyle='#ff825f'; c.lineWidth=2;
         c.beginPath(); c.arc(x,y-h.w*.34,16,0,Math.PI*2); c.stroke();
         c.restore();
       }
-      const captured=i>=0 && s.owner!==S.prov.o[p];
-      const suffix=s.contested?' · Battle':s.by!=null?' · '+Math.floor(s.progress*100)+'%':captured?' · '+W.codes[s.owner]:work?' · '+Math.floor(100*(1-work.left/work.tot))+'%':'';
-      if(!suffix && h.w<50 && i!==focus && !(s.population>1e6)) continue;
-      const text=s.name+suffix+(s.flank!=null?' · Flank +20%':'');
-      c.font=s.settlement==='city'?'bold 15px Georgia':'600 13px Arial';
-      const half=c.measureText(text).width/2+11;
-      if(x-half<1 || x+half>=width || y+25>height-$('footer').offsetHeight) continue;
-      if(labels.some(a=>Math.abs(a.y-y)<28 && Math.abs(a.x-x)<half+a.half+5)) continue;
-      h.half=half; labels.push(h);
-      c.fillStyle=captured||s.contested?'#58251ced':'#08181bec';
-      c.strokeStyle=i===focus?'#fff0ae':'#cfac69';
-      c.lineWidth=i===focus?2:1; c.beginPath();
-      for(const [u,v] of [[-half+5,1],[half-5,1],[half,13],[half-5,25],[-half+5,25],[-half,13]]) c.lineTo(x+u,y+v);
-      c.closePath(); c.fill(); c.stroke();
-      c.textAlign='center'; c.fillStyle='#fff0cb'; c.fillText(text,x,y+18);
+      if(s.by!=null||s.contested){
+        c.save();c.strokeStyle=s.contested?'#ff8753':'#ffe696';c.lineWidth=3;
+        c.beginPath();c.arc(x,y-h.w*.34,20,-Math.PI/2,Math.PI*2*(s.contested?1:s.progress)-Math.PI/2);c.stroke();c.restore();
+      }
     }
     const armies=S.armies.filter(a=>a.loc===p && a.u.length && armyDomain(a)==='land' && seen(G,ui.P,a));
     // Keep both sides visible at a crowded intersection. Moving columns
@@ -345,8 +334,7 @@ export function openLocalCity(ui,p,onReturn) {
     fingers.delete(e.pointerId);
     if(dragged) return;
     const x=e.clientX,y=e.clientY;
-    const h=hits.find(h=>Math.abs(y-h.y-13)<13 && Math.abs(x-h.x)<h.half)
-      || [...hits].reverse().find(h=>Math.abs(x-h.x)<h.w*.44 && y<h.y+3 && y>h.y-h.w*.67);
+    const h=[...hits].reverse().find(h=>Math.abs(x-h.x)<h.w*.44 && y<h.y+3 && y>h.y-h.w*.67);
     if(!$('aside').hidden) return construct(false);
     const parcel=lotHits.find(({u,v})=>Math.abs(u-x)<21 && Math.abs(v-y)<18);
     if(parcel) return deck.querySelector('[data-lot="'+parcel.id+'"]')?.click();

@@ -99,3 +99,11 @@ Select Texas on a clean campaign map. Austin, Dallas and Houston are labels. Tex
 - [x] Ten decision types create a 48-hour follow-up. Support, stability and loan repayment change in the simulation. Check the daily brief for pending and completed reports, including decisions that expired.
 - [x] Exercise NASA tile loads in tests/ui/satellite.py, camera interactions in tests/ui/borough.py, speech interlocks in tests/ui/conference.py and timeouts, repayment and delayed consequences in tests/cabinet.test.mjs.
 - [ ] Further testing with a physical microphone and touch hardware. Expand the library of regional landmarks and replace generic streets with locally surveyed layouts.
+
+### Object controls, surface detail and city defenses
+- [x] Remove floating captions in the Executive Office, Situation Room, construction view and district landscape. Retain accessible button names, keyboard focus and selected position details.
+- [x] Use the desk lamp for daily briefings, window for cabinet, left and right conference chairs for adviser and commander, and the brass globe for the geographic map.
+- [x] Reuse cached NASA parent and child tiles while zooming. Exercise both directions with pending downloads in tests/satellite.test.mjs.
+- [x] Apply CC0 photographic surfaces to the 3D city, add commercial blocks, surveyed sites, trees and working cranes. Keep the 2D fallback.
+- [x] Reinforce bunkers to withstand 12, 18 or 24 combat hours. Repair damage before upgrading. Retain the original 35% protection. Test costs, repairs and saved levels.
+- [ ] Continue city realism with regional building meshes, varied road layouts and higher detail close-up vegetation. Verify physical mobile hardware.

@@ -26,7 +26,19 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     def shot(k):
         page.wait_for_timeout(1100)
         page.screenshot(path=out/(k+'.png'))
+    def check_props():
+        assert js('''() => [...document.querySelectorAll('.roomScene button')].every(b=>{
+            const r=b.getBoundingClientRect();
+            return b.ariaLabel && !b.innerText && !b.title &&
+              document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b;
+        })''')
     shot('office')
+    check_props()
+    page.focus('.roomScene [data-office=brief]')
+    page.keyboard.press('Enter')
+    page.wait_for_selector('#drawer:not(.hidden)')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('#residence[data-room=civil]:visible')
     hit('audience')
     shot('chief')
     page.click('[data-audience=next]')
@@ -60,6 +72,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     hit('back')
     hit('militaryRoom')
     shot('war-office')
+    check_props()
     hit('audience')
     shot('adviser')
     page.click('[data-audience=close]')

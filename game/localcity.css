@@ -153,3 +153,10 @@
  .cameraControls{right:3px}
 }
 .threeCity .position .squad{display:none}
+/* City names and costs belong in the selection panel. */
+#localcity .townscene button > span,
+#localcity .threeCity .position .post{display:none}
+#localcity .townscene button:focus-visible,
+#localcity .townscene button.chosen{outline:2px solid #ffdc89;outline-offset:3px;border-radius:50%}
+#localcity .townscene button.vacant:before{content:"";width:65%;height:60%;border:2px dashed #f8edcd99;transform:rotate(30deg) skew(-30deg)}
+#localcity .threeCity .townscene button.vacant:before{display:none}

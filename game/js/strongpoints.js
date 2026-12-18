@@ -8,23 +8,37 @@ export const defenses={
   trap:{name:'Trap',cost:[0,12,0,16,8],strength:1,detail:'Disrupts the first hostile column for 3 hours. Engineers disarm it.'}
 };
 
+export function endurance(type,old){
+  return defenses[type].strength+(type==='bunker'?6*((old?.tier||1)-1):0);
+}
 export function prepare(S,p,kind,type) {
-  const city=S.boroughs?.[p],d=defenses[type];
-  if(!city || S.prov.o[p]!==S.player || S.fronts[p])return 'Prepare defenses before an attack.';
+  const city=S.boroughs?.[p];
+  if(!city || S.prov.o[p]!==S.player || S.fronts?.[p])return 'Prepare defenses before an attack.';
   if(!sectors.includes(kind))return 'Select a city position.';
   const works=city.works??={},old=works[kind];
   if(type==='remove') {delete works[kind];return;}
+  if(type==='reinforce'){
+    if(old?.type!=='bunker'||old.tier>=3)return 'Select a bunker below level 3.';
+    if(old.hp!==endurance('bunker',old))return 'Repair this bunker first.';
+    const cost=workCost(type,old);
+    if(cost.some((n,i)=>city.stock[i]<n))return 'Insufficient city resources.';
+    city.stock=city.stock.map((n,i)=>n-cost[i]);
+    old.tier=(old.tier||1)+1;
+    old.hp=endurance('bunker',old);
+    return;
+  }
   if(!Object.hasOwn(defenses,type))return 'Unknown defense.';
-  if(old && (old.type!==type || old.hp>=d.strength))return 'Position occupied.';
+  if(old && (old.type!==type || old.hp>=endurance(type,old)))return 'Position occupied.';
   if(!old && Object.keys(works).length>=4)return 'All four defensive positions are in use.';
   const cost=workCost(type,old);
   if(cost.some((n,i)=>city.stock[i]<n))return 'Insufficient city resources.';
   city.stock=city.stock.map((n,i)=>n-cost[i]);
-  works[kind]={type,hp:d.strength};
+  works[kind]={...old,type,hp:endurance(type,old)};
 }
 export function workCost(type,old) {
+  if(type==='reinforce')return (old.tier||1)===1?[0,10,55,35,15]:[0,20,80,55,25];
   const d=defenses[type];
-  return d.cost.map(n=>Math.ceil(n*(old?1-old.hp/d.strength:1)));
+  return d.cost.map(n=>Math.ceil(n*(old?(endurance(type,old)-old.hp)/d.strength:1)));
 }
 export function bunker(S,p,site,side) {
   return site && site.owner===side && S.prov.o[p]===side &&

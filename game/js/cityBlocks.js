@@ -4,23 +4,29 @@ import {sectors} from './strongpoints.js';
 import * as T from '../vendor/three.js';
 const masonry=['#d3b99c','#e9dbbf','#bb8975','#b3af9e','#a87559','#ccb8a0'];
 const slate='#45535a',stone='#e8dec7',glass='#344c59',copper='#638c82';
-export function blocks(world,q,city,plots){
+export function blocks(world,q,city,plots,surfaces){
   let seed=9001+q.id*317;
   const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
   const pick=a=>a[Math.floor(random()*a.length)];
   const brick=q.n==='Pennsylvania',harbor=q.n==='Massachusetts'||q.coast&&q.n!=='Texas';
   const dry=q.n==='Texas'||q.t?.lc?.[4]>38;
-  const grass=dry?'#a4a35b':'#739051',roof=brick?'#384a55':harbor?'#59656a':pick(['#993e28','#944933','#925537']);
+  const grass=dry?'#a2a476':'#819962',roof=brick?'#384a55':harbor?'#59656a':pick(['#993e28','#944933','#925537']);
   const shapes=[new T.BoxGeometry(),new T.CylinderGeometry(.5,.5,1,16),new T.SphereGeometry(.5,16,10),new T.DodecahedronGeometry(.5,0),new T.CylinderGeometry(.05,.7,1,4,1,false,Math.PI/4)];
   const groups=shapes.map(()=>[]),obj=new T.Object3D();
   function part(x,y,z,w,h,d,color,kind=0,ry=0,rz=0){
     obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.set(0,ry,rz);obj.updateMatrix();
-    groups[kind].push([obj.matrix.clone(),color]);
+    const surface=color==='#52565a'?1:color===grass?3:kind===3&&color!=='#8a887f'?4:
+      [glass,'#667e88','#526067','#566c79','#55727e','#506476','#678082'].includes(color)?5:
+      masonry.includes(color)||[roof,'#925445','#ad654b','#aa4e34','#9d7056','#bc7158'].includes(color)?2:0;
+    groups[kind].push([obj.matrix.clone(),color,surface]);
   }
   function tree(x,z,h=3+random()*3){
     part(x,h*.32,z,.32,h*.66,.32,'#58402a',1);
     const tint=pick(['#486033','#537339','#59702a','#365634','#6c8739']);
-    for(let i=0;i<3;i++)part(x+Math.sin(i*2)*h*.16,h*(.64+i*.1),z+Math.cos(i*2)*h*.16,h*.61,h*.68,h*.57,tint,3,i);
+    for(let i=0;i<8;i++){
+      const size=h*(.34+random()*.2),a=i*2.4;
+      part(x+Math.sin(a)*h*.22,h*(.55+i*.052),z+Math.cos(a)*h*.22,size,size*1.17,size,tint,3,i,a);
+    }
   }
   function house(x,z,w,d,floors,col,top=slate,pitched=false){
     const h=floors*2.85+.45;
@@ -56,14 +62,48 @@ export function blocks(world,q,city,plots){
   }
   function site(x,z,b,i){
     const id=b?.id,lv=b?.level||1;
-    if(!b){
-      for(let h=-1;h<=1;h+=2){
-        part(x+h*7,.24,z,.25,.42,14,stone);
-        part(x,.24,z+h*7,14,.42,.25,stone);
-        tree(x+5*h,z-5,3.7);
+    if(city.job?.index===i){
+      const a=x-7;
+      for(const t of [-.35,.35]){
+        part(a+t,6,z, .16,12,.32,'#d89937');
+        part(a+4,11.9+t,z,15,.15,.35,'#d89937');
       }
-      for(let r=-2;r<=2;r++)part(x,.1,z+r*2,11,.09,1.7,dry?'#b9aa70':'#89a062');
-      part(x,.49,z+4,3,.18,.7,'#936544');return;
+      for(let m=0;m<12;m++)part(a,.5+m,z,.13,1.22,.17,'#cc8526',0,0,m%2?.59:-.59);
+      part(a-2,11.5,z,2,1.26,1.4,slate);
+      part(a+10,8.7,z,.06,6,.06,slate);
+      part(a+10,5.7,z,1.5,.48,1,'#d89937');
+    }
+    if(!b){
+      // Unreleased land stays wooded. Surveyed sites have stakes, a
+      // break in the fence for trucks and a small stack of supplies.
+      if(i>city.plots[0].level+6){
+        for(let k=0;k<9;k++)tree(x+random()*13-6.5,z+random()*13-6.5,3+random()*4);
+        for(const side of [-1,1])part(x+side*7,.55,z,1.2,1,14,'#486033',3);
+      }else{
+        const yard=i>=4?'#867862':'#ab9c82';
+        part(x,.14,z,14,.07,14,yard);
+        const sideSupply=random()<.5?-1:1;
+        if(i>=4){
+          for(let k=-2;k<=2;k++)part(x+k*1.1,.25,z,.66,.21,11,'#685443');
+        }else{
+          part(x,.21,z,7,.09,6,'#aaa699');
+          for(const v of [-3,3])part(x+v,.36,z,.23,.32,6,'#726960');
+        }
+        for(const side of [-1,1]){
+          for(let k=-7;k<=7;k+=3.5){
+            part(x+side*7,.69,z+k,.16,1.24,.16,'#785a39');
+            part(x+side*7,1.24,z+k,.18,.19,.18,'#d39344');
+          }
+          for(const y of [.48,.96]){
+            part(x+side*7,y,z,.09,.14,14,'#a88864');
+            part(x+side*4.6,y,z+7,4.8,.14,.09,'#a88864');
+          }
+          tree(x+side*6,z-6,3.3);
+        }
+        for(let k=0;k<5;k++)part(x-sideSupply*4,.29+.19*k,z+4,3.3,.16,1.5,'#b79263');
+        for(let k=0;k<3;k++)part(x+sideSupply*4,.69,z-3+k*1.16,1,3,1,'#777874',1,0,Math.PI/2);
+      }
+      return;
     }
     if(id===0){
       const c=brick?'#a9533f':harbor?'#bc7158':stone;
@@ -150,9 +190,23 @@ export function blocks(world,q,city,plots){
       part(x+3,h+.96,z+1,2.9,1.1,4,'#bebab2');
       tree(x-5,z+8);tree(x+4,z+8);continue;
     }
-    if(random()<.17){
+    const style=random();
+    if(style<.15){
       part(x,.1,z,16,.1,16,grass);
       for(let j=0;j<10;j++)tree(x+random()*14-7,z+random()*14-7);
+    }else if(style<.47){
+      // A commercial frontage with shaded bays and a short parking row.
+      house(x,z-3,14,9,2+Math.floor(random()*3),pick(masonry),slate);
+      part(x,.14,z+5,16,.09,6,'#52565a');
+      for(let m=-3;m<=3;m++){
+        const a=x+m*2.38;
+        part(a,.2,z+5,.09,.02,4.4,stone);
+        if(m<3&&random()<.68){
+          part(a+1.18,.63,z+5,1.68,.82,3.96,pick(['#853228',stone,slate,'#708d99']));
+          part(a+1.18,1.16,z+5,1.48,.59,2.46,glass);
+        }
+      }
+      for(const m of [-1,1])tree(x+8*m,z+2.5);
     }else{
       for(let k of [-1,1])for(let l of [-1,1]){
         const f=1+Math.floor(random()*(i+j<0?4:2));
@@ -166,33 +220,21 @@ export function blocks(world,q,city,plots){
   for(const [idx,work] of plots.map((_,i)=>[i,city.works?.[sectors[i]]])){
     if(!work||work.type==='trap')continue;
     const [i,j]=plots[idx],x=i*24,z=j*24+7;
+    if(work.type==='bunker'&&work.tier>=2){
+      for(const side of [-1,1]){
+        part(x+side*3.35,1,z,1,2.1,4.8,'#727265');
+        if(work.tier===3){
+          part(x+side*4.8,.62,z,2,1.25,3,'#807d70');
+          part(x+side*4.8,1.4,z,2.25,.32,3.2,'#a6a594');
+        }
+      }
+    }
     if(work.type==='block')for(let m=-4;m<5;m++)part(x+m,1,z,1,1,.64,m%2?'#e4662d':stone);
     else {part(x,1.2,z,6,2.4,4,'#767b6a');part(x,1.55,z+2,4,.49,.2,'#181a16');part(x,2.6,z,6.6,.62,4.5,'#939687');}
   }
-  // World-space grain keeps nearby paving, roof surfaces and brickwork
-  // legible at street scale without stretching a bitmap across a whole plot.
-  const mat=new T.MeshLambertMaterial();
-  mat.onBeforeCompile=shader=>{
-    shader.vertexShader='varying vec3 positionM;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\npositionM=(instanceMatrix*vec4(position,1.)).xyz;');
-    shader.fragmentShader='varying vec3 positionM;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      vec3 p=positionM;
-      vec3 cell=floor(p*7.);
-      float grain=fract(sin(dot(cell,vec3(47.31,7.86,41.78)))*1526.);
-      diffuseColor.rgb *= 0.84+grain*0.24;
-      if(p.y>0.4 && diffuseColor.r>diffuseColor.g*1.15){
-        float line=fract(p.y*4.);
-        float joint=fract((p.x+p.z)*1.75+mod(floor(p.y*4.),2.)*.5);
-        diffuseColor.rgb+=vec3(.056)*max(step(.92,line),step(.955,joint));
-      }
-      if(p.y<0.12){
-        vec2 curb=abs(mod(p.xz+12.,24.)-12.);
-        diffuseColor.rgb*=.74+.26*smoothstep(0.,.85,abs(max(curb.x,curb.y)-9.5));
-      }
-    `);
-  };
+  const mat=surfaces.material();
   groups.forEach((items,i)=>{
+    shapes[i].setAttribute('surface',new T.InstancedBufferAttribute(Float32Array.from(items,t=>t[2]),1));
     const mesh=new T.InstancedMesh(shapes[i],mat,items.length);
     items.forEach(([m,c],n)=>{mesh.setMatrixAt(n,m);mesh.setColorAt(n,new T.Color(c));});
     mesh.castShadow=mesh.receiveShadow=true;world.add(mesh);

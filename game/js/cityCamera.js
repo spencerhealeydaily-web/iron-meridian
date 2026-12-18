@@ -1,3 +1,4 @@
+import {citySurfaces} from './citySurfaces.js';
 import * as T from '../vendor/three.js';
 import {blocks} from './cityBlocks.js';
 
@@ -15,9 +16,9 @@ export function cityCamera(panel,q,city,coords,onProject){
   renderer.shadowMap.autoUpdate=false;
   const world=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,1,700);
   world.background=new T.Color('#b9cccb');
-  world.add(new T.HemisphereLight('#fff8ea','#d1ddeb',1.68));
-  const sun=new T.DirectionalLight('#fff0d1',2.45);
-  sun.position.set(-64,96,45);sun.castShadow=true;
+  world.add(new T.HemisphereLight('#dae7ff','#bda588',1.54));
+  const sun=new T.DirectionalLight('#fff0db',3.04);
+  sun.position.set(-74,83,36);sun.castShadow=true;
   Object.assign(sun.shadow.camera,{left:-104,right:104,top:104,bottom:-104,near:1,far:260});
   const resolution=software?1024:2048;sun.shadow.mapSize.set(resolution,resolution);sun.shadow.normalBias=.085;
   world.add(sun);
@@ -70,6 +71,7 @@ export function cityCamera(panel,q,city,coords,onProject){
   }
   const slate='#233039';
   let formation='',angle=Math.PI/4,tilt=.63,zoom=1,x=12,z=12,w,h,scale,last='',then=-Infinity,frame,dirty=true;
+  const surfaces=citySurfaces(q.n==='Texas'||q.t?.lc?.[4]>38,()=>{dirty=true;});
   const project=([i,j])=>{
     vec.set(i*24,0,j*24).project(camera);
     return [(1+vec.x)*w/2,(1-vec.y)*h/2];
@@ -107,9 +109,9 @@ export function cityCamera(panel,q,city,coords,onProject){
   function update(){
     const next=pins.map(b=>Number(!!b.querySelector('.friendly'))+2*Number(!!b.querySelector('.opposing'))).join('');
     if(next!==formation){formation=next;dirty=true;}
-    const key=JSON.stringify([city.plots,city.works&&Object.keys(city.works).map(k=>[k,city.works[k].type]),panel.className]);
+    const key=JSON.stringify([city.plots,city.job?.index,city.works&&Object.keys(city.works).map(k=>[k,city.works[k].type,city.works[k].tier]),panel.className]);
     if(key!==last){
-      last=key;dispose(model);blocks(model,q,city,grid);
+      last=key;dispose(model);blocks(model,q,city,grid,surfaces);
       renderer.shadowMap.needsUpdate=dirty=true;
     }
     if(!frame){dirty=true;frame=requestAnimationFrame(draw);}
@@ -152,7 +154,7 @@ export function cityCamera(panel,q,city,coords,onProject){
   };
   ground.onpointerup=ground.onpointercancel=e=>touch.delete(e.pointerId);
   ground.addEventListener('click',e=>{
-    if(moved){e.stopPropagation();return;}
+    if(moved && e.detail){e.stopPropagation();return;}
     if(e.target.closest('button'))return;
     const r=ground.getBoundingClientRect(),u=e.clientX-r.left,v=e.clientY-r.top;
     // Pick solid geometry at roof height as well as the ground label.
@@ -166,6 +168,6 @@ export function cityCamera(panel,q,city,coords,onProject){
   resize();update();
   return {resize,update,stop(){
     cancelAnimationFrame(frame);dispose(model);traffic.geometry.dispose();traffic.material.dispose();traffic.dispose();
-    sun.shadow.dispose();renderer.dispose();renderer.forceContextLoss();
+    surfaces.dispose();sun.shadow.dispose();renderer.dispose();renderer.forceContextLoss();
   }};
 }

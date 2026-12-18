@@ -1,6 +1,6 @@
 #residence:not([hidden]){
  position:fixed;inset:0;z-index:28;isolation:isolate;
- display:grid;grid-template-rows:clamp(58px,8vh,78px) minmax(0,1fr) 55px;
+ display:grid;grid-template-rows:clamp(58px,8vh,78px) minmax(0,1fr) 32px;
  background:#090f12;color:#f6e6bd;overflow:hidden;
 }
 #residence>header,#residence>footer{
@@ -29,16 +29,15 @@
  position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;
  background:none;border:0;white-space:nowrap;font:15px Georgia,serif;
 }
-#residence .roomScene button span{
- display:flex;align-items:center;padding:7px 11px;color:#fff1ce;line-height:1.1;
- border:1px solid #c4a46488;border-radius:2px;background:#07151ac9;box-shadow:0 3px 14px #03080ca8;
- transition:background .2s,transform .2s,border-color .2s
-}
-.roomScene span:before{content:"";border:1px solid #ffde9b;background:#eab76155;transform:rotate(45deg);margin-right:10px;width:6px;height:6px}
-#residence .roomScene button:hover span,#residence .roomScene button:focus-visible span{background:#132a31;transform:translateY(-4px);border-color:#ffdb92;box-shadow:0 8px 26px #05090dc2,0 0 20px #f8ae344d}
-.roomScene i{font:600 14px Barlow,sans-serif;color:#ffde7c}
-#residence .roomScene [data-office=audience] span{background:#341c0ece}
-#residence .roomScene [data-office=world] span{background:#0b252aea;border-color:#f1cd84}
+#residence .roomScene button{cursor:pointer;padding:0;min-height:0;transition:background-color .2s}
+#residence .roomScene button:hover{background:radial-gradient(ellipse,#ffedb724,transparent 72%)}
+#residence .roomScene button:focus-visible{outline:2px solid #ffe5a0;outline-offset:-4px;background:#ffdf871a}
+.roomScene .signal:after{content:"";position:absolute;right:14%;bottom:18%;width:5px;height:5px;border-radius:50%;background:#fff4bf;box-shadow:0 0 4px 2px #f97,0 0 13px 5px #ff5600aa}
+#residence[data-room=civil] .roomScene [data-office=laws]{clip-path:polygon(43% 0,100% 0,94% 96%,3% 100%)}
+.roomScene [data-office=borders]{clip-path:polygon(1% 3%,69% 0,100% 85%,0 100%)}
+#residence[data-room=civil] .roomScene [data-office=terminal]{clip-path:polygon(36% 0,100% 0,94% 76%,73% 100%,0 71%,30% 55%)}
+.roomScene [data-office=operations]{clip-path:polygon(4% 0,83% 0,100% 100%,0 100%,0 20%)}
+#residence[data-room=military] .roomScene [data-office=military]{clip-path:polygon(0 10%,100% 10%,100% 100%,50% 88%)}
 #residence .agencyScreen{
  position:absolute;inset:9% 10%;border:9px solid #0c1114;outline:1px solid #6a7478;
  background:radial-gradient(ellipse at 40% 20%,#0f313a,#07151c 76%);display:flex;flex-direction:column;
@@ -83,7 +82,6 @@ body.in-office :is(#ticker,#atlasNav,#newsband,#dispatch,#side,.dock){visibility
  #residence .agencyScreen{inset:4%}
  .agencyResults{grid-template-columns:1fr 1fr}
  .roomScene{min-width:max(760px,135vh)}
- #residence .roomScene button span{font-size:13px}
 }
 @media(max-height:500px){
  #residence:not([hidden]){grid-template-rows:41px minmax(0,1fr) 40px}
@@ -96,7 +94,6 @@ body.in-office :is(#ticker,#atlasNav,#newsband,#dispatch,#side,.dock){visibility
 .leg-extra{font-size:13px;color:#e9d7aa;border-top:1px solid #847452;margin-top:14px;padding-top:10px}
 .leg-extra summary{cursor:pointer}
 .lookAround{position:absolute;bottom:64px;left:50%;transform:translateX(-50%);background:#0a151de0;border:1px solid #bf9859;color:#ffe7b1;padding:7px 12px;white-space:nowrap;pointer-events:none;font-size:13px}
-body.in-office:has(#audience) .roomScene span{opacity:0}
 @keyframes dossier-in{from{opacity:.3;top:56%}to{opacity:1;top:50%}}
 @media(prefers-reduced-motion:no-preference){body.in-office #drawer:not(.hidden){animation:dossier-in .24s ease-out}}
 @media(prefers-reduced-motion:reduce){body.in-office #drawer:not(.hidden){animation:none}}
@@ -111,9 +108,6 @@ body.in-office:has(#audience) .roomScene span{opacity:0}
 .radar-mode #gearth,.radar-mode #map{animation:wall-focus .46s ease-out}
 .radar-mode::before{content:"";position:fixed;inset:0;z-index:2;pointer-events:none;background:linear-gradient(#65fff315 1px,transparent 1px),linear-gradient(90deg,#65fff315 1px,transparent 1px);background-size:54px 54px;box-shadow:inset 0 0 90px #002829aa}
 @keyframes wall-focus{from{transform:scale(.64);opacity:.4}}
-#residence .roomScene [data-office=monitor] span{display:grid;color:#acf5ed;font:600 12px monospace;text-transform:uppercase;padding:9px;background:#09202ce6;border:1px solid #458792}
-.roomScene [data-office=monitor] span::before{display:none}
-.roomScene [data-office=monitor] i{font:10px monospace;color:#71dbcf;margin-top:6px}
 #residence .signals{max-width:880px;margin:auto;height:fit-content;max-height:90%;overflow:auto;background:repeating-linear-gradient(#081d26 0 2px,#0a222c 2px 4px);color:#8cd4de;font:12px monospace}
 .signals>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,42%),1fr));gap:10px;margin:18px 0}
 .signals article{padding:16px;border:1px solid #397788;background:#0d334566;text-transform:uppercase}

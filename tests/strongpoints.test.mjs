@@ -69,3 +69,23 @@ assert.ok(Math.abs(await damage('trap')/base-.5)<1e-6);
   assert.equal(prepare(S,p,'depot','trap'),undefined);
 }
 console.log('Gate entry, queued orders, defense effects, engineer clearing and save continuity OK');
+
+{
+  const S=createGame(W,'USA',12345),city=borough(S,p,1000);
+  const upgrade=()=>prepare(S,p,'transport','reinforce');
+  assert.ok(upgrade());
+  assert.equal(prepare(S,p,'transport','bunker'),undefined);
+  assert.equal(upgrade(),undefined);
+  const work=city.works.transport;
+  assert.equal(work.hp,18);
+  work.hp=10;
+  assert.ok(upgrade());
+  assert.equal(prepare(S,p,'transport','bunker'),undefined);
+  assert.equal(city.works.transport.hp,18);
+  assert.equal(upgrade(),undefined);
+  const before=city.stock.slice();
+  assert.ok(upgrade());
+  assert.deepEqual(city.stock,before);
+  const saved=await unpackState(await packState(S));
+  assert.deepEqual(saved.boroughs[p].works.transport,{type:'bunker',tier:3,hp:24});
+}

@@ -1,6 +1,6 @@
 // The local roster and position buttons point at campaign armies and saved
 // site keys. No copies of an army are created for the tactical view.
-import {defenses,sectors,titles,prepare,workCost} from './strongpoints.js';
+import {endurance,defenses,sectors,titles,prepare,workCost} from './strongpoints.js';
 import {catalog,materials} from './borough.js';
 import {armyDomain,atWar} from './sim.js';
 import {captureSummary,holdHours,marchStep} from './territory.js';
@@ -85,8 +85,14 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     for(const [type,d] of Object.entries(defenses)) {
       if(old && old.type!==type)continue;
       const cost=workCost(type,old);
-      tray.insertAdjacentHTML('beforeend','<button data-work="'+type+'" '+(old?.hp===d.strength||cost.some((v,i)=>v>city.stock[i])?'disabled':'')+'>'+
-        icon(type)+'<b>'+(old?'Repair ':'')+d.name+'</b><span>'+d.detail+'</span><small>'+ (costText(cost)||'Full condition')+'</small></button>');
+      tray.insertAdjacentHTML('beforeend','<button data-work="'+type+'" '+(old?.hp===endurance(type,old)||cost.some((v,i)=>v>city.stock[i])?'disabled':'')+'>'+
+        icon(type)+'<b>'+(old?'Repair ':'')+d.name+'</b><span>'+(type==='bunker'&&old?'35% less damage · '+old.hp+'/'+endurance(type,old)+' combat hours':d.detail)+'</span><small>'+ (costText(cost)||'Full condition')+'</small></button>');
+    }
+    if(old?.type==='bunker' && (old.tier||1)<3){
+      const cost=workCost('reinforce',old),damaged=old.hp<endurance('bunker',old);
+      tray.insertAdjacentHTML('beforeend','<button data-work="reinforce" '+(damaged||cost.some((v,i)=>v>city.stock[i])?'disabled':'')+'>'+
+        icon('bunker')+'<b>Reinforce · Level '+((old.tier||1)+1)+'</b><span>Six additional combat hours</span><small>'+
+        (damaged?'Repair first':costText(cost))+'</small></button>');
     }
     if(old)tray.insertAdjacentHTML('beforeend','<button data-work="remove">Dismantle · No refund</button>');
   }
@@ -121,10 +127,12 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       const strength=group=>badge(group.flatMap(a=>a.u));
       const caption=name(i)+(s.weight?' · '+s.weight:'');
       b.insertAdjacentHTML('beforeend',(friends.length?squad(false):'')+(foes.length?squad(true):'')+
-        (s.contested?'<div class="smoke"></div>':'')+'<span>'+caption+'<small>'+state+
-        (friends.length?' · <b>◆ '+strength(friends)+'</b>':'')+(foes.length?' · <em>▲ '+strength(foes)+'</em>':'')+'</small></span>'+
-        (visible?'<div class="post">'+icon(w.type)+'<strong>'+defenses[w.type].name+' '+w.hp+'</strong></div>':''));
-      b.setAttribute('aria-label',caption+' '+state);
+        (s.contested?'<div class="smoke"></div>':'')+
+        (visible?'<div class="post">'+icon(w.type)+'</div>':''));
+      const summary=[caption,state,friends.length?'Friendly '+strength(friends):'',
+        foes.length?'Enemy '+strength(foes):'',visible?defenses[w.type].name+' '+w.hp+'/'+endurance(w.type,w):''].filter(Boolean).join(' · ');
+      b.setAttribute('aria-label',summary);
+      if(i===pos)bar.lastChild.textContent=summary+(f?' · '+bar.lastChild.textContent:'');
     }
     drawRoutes(all,list);
     const roster=JSON.stringify([own.map(a=>[a.id,badge(a.u)]),mine,!!f]);
