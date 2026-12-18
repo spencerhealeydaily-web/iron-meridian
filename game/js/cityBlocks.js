@@ -5,7 +5,7 @@ import {sectors} from './strongpoints.js';
 import * as T from '../vendor/three.js';
 const masonry=['#d3b99c','#e9dbbf','#bb8975','#b3af9e','#a87559','#ccb8a0'];
 const slate='#45535a',stone='#e8dec7',glass='#344c59',copper='#638c82';
-export function blocks(world,q,city,plots,surfaces){
+export function blocks(world,q,city,plots,surfaces,aerial,plan){
   let seed=9001+q.id*317;
   const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
   const pick=a=>a[Math.floor(random()*a.length)];
@@ -221,33 +221,47 @@ export function blocks(world,q,city,plots,surfaces){
     }
     for(let h of [-1,1]){tree(x+h*6.7,z+6.5);lamp(x+h*4,z+7);}
   }
-  part(0,-.6,0,500,1,500,grass);
-  const quayside=harbor?-3: -7;
-  if(harbor){
-    part(0,-.12,-130,500,.24,145,'#397482');
-    for(let i=-4;i<=4;i++){part(i*21,.35,-65,4,.6,16,'#b38b64');part(i*21+4,.46,-67,3,.83,9,stone);part(i*21+4,1.4,-66,2,.98,4,slate);}
-  }
-  const lookup=new Map(plots.map((a,i)=>[a.join(),i]));
-  for(let i=-6;i<=6;i++)for(let j=quayside+1;j<=6;j++){
-    seed=(q.id+99)*17941+(i+7)*52711+(j+7)*1097;
-    const x=i*24,z=j*24,n=lookup.get([i,j].join());
-    part(x,-.05,z,24,.1,24,'#52565a');
-    part(x,.02,z,19,.12,19,'#a8a49a');
-    for(const side of [-1,1]){
-      part(x+side*9.47,.065,z,.16,.14,19,'#a19e96');
-      part(x,.065,z+side*9.47,19,.14,.16,'#a19e96');
+  // The aerial survey already contains the original landmarks. Newly
+  // commissioned buildings, expansions and defenses are live geometry.
+  if(aerial){
+    for(const [i,b] of city.plots.entries()){
+      const [u,v]=plots[i],x=u*24,z=v*24;
+      seed=(q.id+1)*7793+i*541;
+      const building=city.job?.index===i;
+      if(!b&&!building)continue;
+      if(i===0||i===4||i===5){
+        if(building)part(x+8,5,z,1,10,1,'#c99a42');
+        if(b?.level>1){
+          const offset=i===0?15:10;
+          house(x+offset,z+8,8,6,Math.min(3,b.level-1),i===0?stone:'#ab8965',slate);
+        }
+        continue;
+      }
+      if(b)part(x,.04,z,16,.08,13,'#887d68');
+      site(x,z,b,i);
     }
-    part(x+10.1,.02,z+7,.46,.03,.95,'#222321');
-    part(x+12.61,.013,z-5,.74,.016,.74,'#30312e',1);
-    part(x,.075,z,16.5,.05,16.5,n==null?'#9b9884':grass);
-    for(let m=-2;m<=2;m++){
-      part(x+12,.025,z+m*4,.11,.04,1.92,'#f1dfaf');
-      part(x+m*4,.025,z+12,1.92,.04,.11,'#f1dfaf');
-      if((i+j)%2===0){
-        part(x+9.98,.03,z+12+m*.86,1.13,.05,.41,'#d7d4c8');
-        part(x+12+m*.86,.03,z+9.98,.41,.05,1.13,'#d7d4c8');
+  }else{
+    // Inspect the same streets in 3D. Work in full metres here, just as
+    // the camera does when projecting the corresponding survey pixels.
+    part(0,-.6,0,600,1,600,grass);
+    const occupied=plots.map(([u,v])=>[u*24,v*24,12]);
+    const segments=[];
+    const metric=([a,b])=>[(a-768)/6,(b-512)/4];
+    for(const road of plan.streets){
+      const line=road.map(metric);
+      for(let i=1;i<line.length;i++){
+        const [x,z]=line[i-1],[u,v]=line[i];
+        const dx=u-x,dz=v-z,len=Math.hypot(dx,dz),angle=-Math.atan2(dz,dx);
+        segments.push([x,z,dx,dz,len]);
+        part((x+u)/2,-.05,(z+v)/2,len+.2,.09,7.4,'#a8a49a',0,angle);
+        part((x+u)/2,.005,(z+v)/2,len+.15,.04,5.3,'#52565a',0,angle);
+        part(x,.004,z,5.35,.04,5.35,'#52565a',1);
+        for(let m=3;m<len-2;m+=4)part(x+dx*m/len,.04,z+dz*m/len,1.74,.024,.11,'#eddfbd',0,angle);
       }
     }
+    for(const [n,[x,z]] of occupied.entries()){
+      seed=(q.id+1)*7793+n*541;
+      part(x,.032,z,16,.08,14,'#9b9884');
     if(n===12){
       part(x,.13,z,15,.1,16,'#52565a');
       for(const side of [-1,1]){
@@ -264,62 +278,39 @@ export function blocks(world,q,city,plots,surfaces){
       for(let m=-2;m<=2;m++)part(x+m*2.6,3.98,z,.71,.31,.41,stone);
       continue;
     }
-    if(n!=null){site(x,z,city.plots[n],n);continue;}
-    if((i<=-2||j<=-2) && i+j<=0 && random()<(q.cap ? .46 : dry ? .21 : .28)){
-      const floors=5+Math.floor(random()*5),h=floors*2.92;
-      const wall=pick(['#55727e','#506476','#678082','#887f70']);
-      part(x,h/2,z,13,h,13,wall);
-      for(let floor=1;floor<=floors;floor++)part(x,2.92*floor,z,13.48,.48,13.48,stone);
-      for(let t=-6;t<=6;t+=2){
-        part(x+t,h/2,z,.2,h,13.1,slate);part(x,h/2,z+t,13.1,h,.2,slate);
-      }
-      part(x,h+1,z,7,2,6,'#a7a399');part(x+1,h+3,z,.18,5,.18,slate);
-      part(x,1.6,z+6.95,8,3.2,1.5,glass);
-      for(let k=-1;k<=1;k++)tree(x+k*6,z-8);
-      continue;
+      site(x,z,city.plots[n],n);
     }
-    if(Math.abs(i)+Math.abs(j)>6){
-      const floors=2+Math.floor(random()*3),h=floors*3;
-      const facade=pick(masonry);
-      part(x,h/2,z,15,h,14,facade);
-      for(let f=0;f<floors;f++){
-        part(x,1.8+3*f,z,15.08,1.65,14.08,glass);
-      }
-      for(let m=-3;m<=3;m++){
-        part(x+m*2.22,h/2,z,.62,h,14.1,facade);
-        part(x,h/2,z+m*2,.66,h,15.1,facade,0,Math.PI/2);
-      }
-      part(x,h,z,15.6,.44,14.65,stone);
-      part(x,h+.34,z,15,.35,14,slate);
-      part(x+3,h+.96,z+1,2.9,1.1,4,'#bebab2');
-      tree(x-5,z+8);tree(x+4,z+8);continue;
+    // Reserve each landmark and road corridor before growing frontages.
+    // A parcel inherits the bearing of its street, never a global row.
+    const free=(x,z,r)=>!occupied.some(([a,b,size])=>(a-x)**2+(b-z)**2<(size+r)**2)
+      &&!segments.some(([a,b,dx,dz,len])=>{
+        const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(len*len)));
+        return (x-a-dx*t)**2+(z-b-dz*t)**2<(3.6+r)**2;
+      });
+    seed=877+q.id*79;
+    function frontage(x,z,angle,r){
+      if(!free(x,z,r))return;
+      occupied.push([x,z,r]);
+      const start=groups.map(g=>g.length);
+      const floors=1+Math.floor(random()*(Math.hypot(x,z)<66?5:3));
+      house(0,0,r*1.34,r*1.23,floors,brick?'#ad654b':adobe?stone:pick(masonry),
+        pick(residential),!adobe&&random()<(cool?.82:.5));
+      const transform=new T.Matrix4().makeRotationY(angle).setPosition(x,0,z);
+      groups.forEach((g,k)=>{for(let j=start[k];j<g.length;j++)g[j][0].premultiply(transform);});
     }
-    const style=random();
-    if(style<.15){
-      part(x,.1,z,16,.1,16,grass);
-      for(let j=0;j<10;j++)tree(x+random()*14-7,z+random()*14-7);
-    }else if(style<.47){
-      // A commercial frontage with shaded bays and a short parking row.
-      house(x,z-3,14,9,2+Math.floor(random()*3),pick(masonry),slate);
-      part(x,.14,z+5,16,.09,6,'#52565a');
-      for(let m=-3;m<=3;m++){
-        const a=x+m*2.38;
-        part(a,.2,z+5,.09,.02,4.4,stone);
-        if(m<3&&random()<.68){
-          part(a+1.18,.63,z+5,1.68,.82,3.96,pick(['#853228',stone,slate,'#708d99']));
-          part(a+1.18,1.16,z+5,1.48,.59,2.46,glass);
-        }
+    for(const [x,z,dx,dz,len] of segments)for(const side of [-1,1]){
+      for(let m=4;m<len;m+=9+random()*3){
+        const r=4.1+random()*2,ofs=side*(r+4.1);
+        frontage(x+(dx*m-dz*ofs)/len,z+(dz*m+dx*ofs)/len,-Math.atan2(dz,dx)+(side===1?Math.PI:0),r);
       }
-      for(const m of [-1,1])tree(x+8*m,z+2.5);
-    }else{
-      for(let k of [-1,1])for(let l of [-1,1]){
-        const f=1+Math.floor(random()*(i+j<0?4:2));
-        house(x+4.4*k,z+4.4*l,7.6,6.9,f,brick?'#ad654b':adobe?pick([stone,'#dac1a0','#ac8a6b']):pick(masonry),
-          pick(residential),!adobe&&random()<(cool?.82:.53));
-      }
-      for(let k=-1;k<=1;k++)tree(x+k*6,z+8.2);
     }
-    lamp(x-8,z+8);
+    for(let j=0;j<270;j++){
+      const x=random()*274-137,z=random()*274-137;
+      if(Math.abs(x)<110&&Math.abs(z)<110)frontage(x,z,random()*Math.PI,5+random()*2);
+      if(free(x,z,1.8)){
+        occupied.push([x,z,1.8]);tree(x,z,3+random()*5);
+      }
+    }
   }
   // Defensive works sit in front of their actual garrisons.
   for(const [idx,work] of plots.map((_,i)=>[i,city.works?.[sectors[i]]])){
@@ -339,6 +330,7 @@ export function blocks(world,q,city,plots,surfaces){
   }
   const mat=surfaces.material();
   groups.forEach((items,i)=>{
+    if(!items.length){shapes[i].dispose();return;}
     shapes[i].setAttribute('surface',new T.InstancedBufferAttribute(Float32Array.from(items,t=>t[2]),1));
     const mesh=new T.InstancedMesh(shapes[i],i===5?surfaces.foliage():mat,items.length);
     mesh.userData.leaves=i===5;

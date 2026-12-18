@@ -113,3 +113,9 @@ Select Texas on a clean campaign map. Austin, Dallas and Houston are labels. Tex
 - [x] Add photographic leaf clusters, paved walks and roof tile materials. Vary roof colours and profiles by architectural region. Detail the civic dome, vehicle gates and construction staging areas.
 - [x] Extend close inspection to 7.5×. Keep build and battle coordinates, keyboard controls, original military art and the non-WebGL fallback intact.
 - [ ] Replace the regular street grid with local road patterns and add more region-specific landmarks. Verify performance on physical phones.
+
+### Bird’s-eye province view
+- [x] Open on one of four original generated aerial scenes. These are fictional settings shared by climate and region, not geographic imagery of specific municipalities.
+- [x] Connect the twelve saved lots and the gate to locations in each scene. Use the same road network for route previews, local traffic and the rotatable 3D model. Keep campaign movement times and ownership rules.
+- [x] Keep direct selection, construction, defense and mobile controls. Offer aerial mode without WebGL. Exercise the road networks in tests/aerial.test.mjs and the fallback with NO_WEBGL=1 in tests/ui/borough.py.
+- [ ] Expand beyond four backgrounds, especially for polar regions. The 3D model represents the same road layout and sites with simplified surrounding buildings. Decorative aerial scenery is static.

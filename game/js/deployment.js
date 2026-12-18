@@ -38,6 +38,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
   scene.append(entry);
   const markers=[...buttons,entry],grid=[...coords,[1.78,1.78]];
   // Buildings occupy integer blocks. Roads run along the half-block lines.
+  let streetPath;
   function route([i,j],[u,v]){
     const a=Math.sign(u-i)||1,b=Math.sign(v-j)||1;
     const corner=(n,d)=>n===1.78?1.5:n+d*.5;
@@ -64,7 +65,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       if(!a.march || a.o!==me)continue;
       const start=grid[slot(list,a.site)],end=grid[slot(list,a.march.to)];
       if(!start||!end)continue;
-      const path=route(start,end);
+      const path=streetPath?streetPath(slot(list,a.site),slot(list,a.march.to)):route(start,end);
       const lengths=path.slice(1).map(([x,y],i)=>Math.hypot(path[i][0]-x,path[i][1]-y));
       let distance=a.march.progress*lengths.reduce((n,d)=>n+d,0),i=0;
       while(i<lengths.length-1 && distance>=lengths[i])distance-=lengths[i++];
@@ -180,7 +181,8 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     }
     last='';update();
   }
-  return {update,act,project(fn,w,h){
+  return {update,act,project(fn,w,h,streets){
+    streetPath=streets;
     point=fn;grid[gate]=[2,2];
     if(routes.width!==w||routes.height!==h){routes.width=w;routes.height=h;}
     if(panel.classList.contains('tactical'))drawRoutes(units(),map.siteList(p));

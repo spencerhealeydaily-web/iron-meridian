@@ -78,15 +78,8 @@ export function citySurfaces(dry,redraw){
           }else if(kindM>.5){
             vec3 tar=texture2D(paving,st/9.).rgb;
             tint=mix(vec3(1.),tar*2.3,pavingReady);
-            vec2 lane=abs(mod(p.xz,24.)-12.);
-            float edge=min(lane.x,lane.y);
-            tint*=.72+.33*smoothstep(.05,.75,abs(edge-1.28));
           }else{
             tint=mix(vec3(1.),texture2D(cement,st/6.).rgb*1.86,cementReady*.81);
-          }
-          if(p.y<.16){
-            vec2 curb=abs(mod(p.xz+12.,24.)-12.);
-            tint*=.53+.47*smoothstep(0.,.8,abs(max(curb.x,curb.y)-9.5));
           }
           if(p.y>.17 && n.y<.1 && kindM<3.){
             float damp=texture2D(cement,st/2.5).g;

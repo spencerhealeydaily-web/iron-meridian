@@ -1,3 +1,4 @@
+import {terrainType} from './aerialPlans.js';
 import {deployment} from './deployment.js';
 import {cityModel} from './architecture.js';
 import {borough,catalog,materials,rates,level,quotePlot,orderPlot,changeJob} from './borough.js';
@@ -108,12 +109,14 @@ export function mountBorough(root,ui,p,exit) {
   async function loadModel(){
     if(loading||camera)return;
     loading=true;
+    ground.classList.add('surveyLoading');
+    ground.style.setProperty('--terrain','url("assets/aerial/'+terrainType(q)+'.png")');
     try{
       const {cityCamera}=await import('./cityCamera.js');
-      if(root.isConnected&&active)camera=cityCamera(panel,q,city,coords,ops.project);
+      if(root.isConnected&&active)camera=cityCamera(panel,q,city,ops.project);
       if(camera)cancelAnimationFrame(frame);
     }catch(err){console.warn('City terrain unavailable',err);}
-    finally{loading=false;}
+    finally{loading=false;ground.classList.remove('surveyLoading');}
   }
   const people=document.createElement('canvas');people.width=1220;people.height=800;
   people.className='walkers';scene.append(people);
