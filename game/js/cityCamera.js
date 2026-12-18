@@ -1,3 +1,4 @@
+import {cityLight} from './cityLight.js';
 import {citySurfaces} from './citySurfaces.js';
 import * as T from '../vendor/three.js';
 import {blocks} from './cityBlocks.js';
@@ -10,22 +11,24 @@ export function cityCamera(panel,q,city,coords,onProject){
   const info=context.getExtension('WEBGL_debug_renderer_info');
   const software=info && /swiftshader|llvmpipe/i.test(context.getParameter(info.UNMASKED_RENDERER_WEBGL));
   const renderer=new T.WebGLRenderer({canvas,context,antialias:true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.55));
+
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate=false;
+  const light=cityLight(renderer,software);
   const world=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,1,700);
   world.background=new T.Color('#b9cccb');
-  world.add(new T.HemisphereLight('#dae7ff','#bda588',1.54));
-  const sun=new T.DirectionalLight('#fff0db',3.04);
-  sun.position.set(-74,83,36);sun.castShadow=true;
+  world.add(new T.HemisphereLight('#c4daff','#b69b80',1.38));
+  const sun=new T.DirectionalLight('#ffe6c2',3.6);
+  sun.position.set(-89,68,24);sun.castShadow=true;
   Object.assign(sun.shadow.camera,{left:-104,right:104,top:104,bottom:-104,near:1,far:260});
-  const resolution=software?1024:2048;sun.shadow.mapSize.set(resolution,resolution);sun.shadow.normalBias=.085;
+  sun.shadow.camera.updateProjectionMatrix();
+  const resolution=software?1536:Math.min(3072,renderer.capabilities.maxTextureSize);sun.shadow.mapSize.set(resolution,resolution);sun.shadow.normalBias=.085;
   world.add(sun);
   const model=new T.Group();world.add(model);
   const grid=[...coords,[2,2]],vec=new T.Vector3();
   const pins=Array.from(scene.querySelectorAll('[data-plot]'));
-  const traffic=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),1200);
+  const traffic=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),1800);
   traffic.frustumCulled=false;traffic.receiveShadow=true;world.add(traffic);
   const dummy=new T.Object3D();
   function life(t){
@@ -54,16 +57,32 @@ export function cityCamera(panel,q,city,coords,onProject){
       const u=(i*17+t*.005)%166-83,v=i%6*24-36+1.2;
       const x=i%2?u:v,z=i%2?v:-u;
       const paint=['#b14431','#ede7d9','#284663','#495152','#be8c42'][i%5];
-      add(x,.62,z,i%2?3.9:1.72,.78,i%2?1.72:3.9,paint);
-      add(x,1.24,z,i%2?2.28:1.55,.51,i%2?1.55:2.28,'#283c4a');
-      add(x,1.52,z,i%2?2:1.52,.1,i%2?1.52:2,paint);
+      const car=(u,y,v,l,h,w,c)=>i%2?add(x+u,y,z+v,l,h,w,c):add(x+v,y,z-u,w,h,l,c);
+      const rubber='#191b1f';
+      car(.12,.057,0,4.23,.012,1.88,'#21252a');
+      car(0,.36,0,3.86,.26,1.62,rubber);
+      car(0,.71,0,4.14,.56,1.73,paint);
+      car(-.19,1.19,0,2.42,.53,1.52,'#233847');
+      car(-.21,1.49,0,2.12,.12,1.56,paint);
+      car(.18,1.18,0,.15,.55,1.56,rubber);
+      car(2.08,.58,0,.06,.22,1.26,slate);
+      for(const side of [-1,1]){
+        car(2.08,.81,.57*side,.07,.17,.45,'#fff9df');
+        car(-2.08,.79,.61*side,.07,.18,.36,'#a72b18');
+        for(const axle of [-1.34,1.34]){
+          car(axle,.38,.82*side,.62,.64,.21,rubber);
+          car(axle,.38,.94*side,.34,.34,.04,'#97999b');
+        }
+      }
     }
     for(let i=0;i<54;i++){
       const u=(i*27.2+t*.0013)%130-65,v=i%5*24-39.3;
       const x=i%2?u:v,z=i%2?v:-u,step=Math.sin(t*.008+i)*.17;
       for(let s of [-1,1])add(x+(i%2?step:.12)*s,.49,z+(i%2?.12:step)*s,.17,.81,.17,slate);
       add(x,1.2,z,.51,.72,.42,['#863639','#d08f40','#335676','#fff2dc'][i%4]);
-      add(x,1.69,z,.33,.35,.32,'#bc8768');
+      add(x,1.66,z,.28,.3,.28,'#bc8768');
+      add(x,1.81,z,.29,.12,.29,'#36241c');
+      for(const side of [-1,1])add(x+(i%2?-side*step:side*.29),1.14,z+(i%2?side*.29:-side*step),.12,.58,.12,slate);
     }
     }
     traffic.count=n;traffic.instanceMatrix.needsUpdate=true;
@@ -71,7 +90,7 @@ export function cityCamera(panel,q,city,coords,onProject){
   }
   const slate='#233039';
   let formation='',angle=Math.PI/4,tilt=.63,zoom=1,x=12,z=12,w,h,scale,last='',then=-Infinity,frame,dirty=true;
-  const surfaces=citySurfaces(q.n==='Texas'||q.t?.lc?.[4]>38,()=>{dirty=true;});
+  const surfaces=citySurfaces(q.n==='Texas'||q.t?.lc?.[4]>38,()=>{renderer.shadowMap.needsUpdate=dirty=true;});
   const project=([i,j])=>{
     vec.set(i*24,0,j*24).project(camera);
     return [(1+vec.x)*w/2,(1-vec.y)*h/2];
@@ -90,7 +109,10 @@ export function cityCamera(panel,q,city,coords,onProject){
   }
   function resize(){
     w=ground.clientWidth;h=ground.clientHeight;if(!w||!h)return;
-    renderer.setSize(w,h);position();
+    // Bound depth, multisample and lighting buffers on high-DPI screens.
+    const ratio=Math.min(devicePixelRatio,1.55,Math.sqrt(3200000/(w*h)));
+    renderer.setDrawingBufferSize(w,h,ratio);
+    canvas.style.width=w+'px';canvas.style.height=h+'px';position();
   }
   function dispose(group){
     for(const child of [...group.children]){
@@ -104,7 +126,7 @@ export function cityCamera(panel,q,city,coords,onProject){
     if(!dirty && (panel.classList.contains('tactical') || still.matches || software || t-then<50))return;
     then=t;dirty=false;
     life(t);
-    renderer.render(world,camera);
+    light.render(world,camera);
   }
   function update(){
     const next=pins.map(b=>Number(!!b.querySelector('.friendly'))+2*Number(!!b.querySelector('.opposing'))).join('');
@@ -123,7 +145,7 @@ export function cityCamera(panel,q,city,coords,onProject){
     position();
   }
   function magnify(f,u=w/2,v=h/2){
-    const old=zoom;zoom=T.MathUtils.clamp(zoom*f,.75,4.6);
+    const old=zoom;zoom=T.MathUtils.clamp(zoom*f,.75,7.5);
     position();pan((u-w/2)*(1-zoom/old),(v-h/2)*(1-zoom/old));
   }
   // Retain the same camera through the build/defend switch and focus changes.
@@ -160,7 +182,7 @@ export function cityCamera(panel,q,city,coords,onProject){
     // Pick solid geometry at roof height as well as the ground label.
     const ray=new T.Raycaster();
     ray.setFromCamera({x:u/w*2-1,y:1-v/h*2},camera);
-    const hit=ray.intersectObjects(model.children)[0]?.point;
+    const hit=ray.intersectObjects(model.children.filter(m=>!m.userData.leaves))[0]?.point;
     if(!hit)return;
     const idx=grid.findIndex(([i,j])=>Math.abs(i*24-hit.x)<10 && Math.abs(j*24-hit.z)<10);
     if(idx>=0&&!pins[idx].hidden&&(idx!==12||panel.classList.contains('tactical')))pins[idx].click();
@@ -168,6 +190,6 @@ export function cityCamera(panel,q,city,coords,onProject){
   resize();update();
   return {resize,update,stop(){
     cancelAnimationFrame(frame);dispose(model);traffic.geometry.dispose();traffic.material.dispose();traffic.dispose();
-    surfaces.dispose();sun.shadow.dispose();renderer.dispose();renderer.forceContextLoss();
+    light.dispose();surfaces.dispose();sun.shadow.dispose();renderer.dispose();renderer.forceContextLoss();
   }};
 }

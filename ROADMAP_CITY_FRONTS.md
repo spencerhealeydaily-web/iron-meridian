@@ -107,3 +107,9 @@ Select Texas on a clean campaign map. Austin, Dallas and Houston are labels. Tex
 - [x] Apply CC0 photographic surfaces to the 3D city, add commercial blocks, surveyed sites, trees and working cranes. Keep the 2D fallback.
 - [x] Reinforce bunkers to withstand 12, 18 or 24 combat hours. Repair damage before upgrading. Retain the original 35% protection. Test costs, repairs and saved levels.
 - [ ] Continue city realism with regional building meshes, varied road layouts and higher detail close-up vegetation. Verify physical mobile hardware.
+
+### Province camera and materials
+- [x] Apply depth-based ambient occlusion, sun shadows across the city, atmospheric perspective and camera-dependent glazing. Cap the drawing buffer on high-resolution screens.
+- [x] Add photographic leaf clusters, paved walks and roof tile materials. Vary roof colours and profiles by architectural region. Detail the civic dome, vehicle gates and construction staging areas.
+- [x] Extend close inspection to 7.5×. Keep build and battle coordinates, keyboard controls, original military art and the non-WebGL fallback intact.
+- [ ] Replace the regular street grid with local road patterns and add more region-specific landmarks. Verify performance on physical phones.
