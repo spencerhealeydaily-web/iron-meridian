@@ -75,6 +75,7 @@ export function occupiedCity(city,now) {
   if(!city)return;
   settle(city,now);
   city.job=null;
+  delete city.works;
   const protectedShare=level(city,2)/5;
   city.stock=city.stock.map(n=>n*(.5+.5*protectedShare));
 }

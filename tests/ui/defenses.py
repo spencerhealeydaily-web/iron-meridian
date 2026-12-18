@@ -1,0 +1,107 @@
+"""Prepare a garrison, intercept a real invasion and send an assault through the gate."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import os
+out = Path(__file__).parent / 'out'
+out.mkdir(exist_ok=True)
+handler = partial(SimpleHTTPRequestHandler, directory=Path(__file__).resolve().parents[2] / 'game')
+with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
+    Thread(target=server.serve_forever, daemon=True).start()
+    browser = pw.chromium.launch(executable_path=os.getenv('CHROME'))
+    page = browser.new_page(viewport=dict(width=1400,height=850),has_touch=True)
+    errors = []
+    page.on("pageerror",lambda e: (errors.append(str(e)),print(e.stack,flush=True)))
+    page.on('response', lambda r: errors.append(r.url) if r.status >= 400 and '127.0.0.1' in r.url else None)
+    page.set_default_timeout(30000)
+    page.add_init_script("localStorage.setItem('im-mapview','flat')")
+    page.goto(f'http://127.0.0.1:{server.server_port}/')
+    page.wait_for_selector(".atlasTitle")
+    page.click('[data-c=USA]')
+    page.click('[data-act=start]')
+    page.wait_for_function('!!window.__im?.G?.S')
+    js=page.evaluate
+    js("""async () => {
+      const {G,map,ui}=__im,{S,W}=G;
+      S.paused=true;
+      window.p=W.provinces.find(q=>q.n==='Texas').id;
+      const state=await import('./js/state.js');
+      state.setB(S,p,'steelmill',1);
+      map._siteTime=-1;
+      window.idx=map.siteList(p).findIndex(s=>s.kind==='steelmill');
+      ui.openTab(null);ui.openProvince(p);
+    }""")
+    page.click('#side [data-act=localcity]')
+    page.wait_for_selector('.townscene .built')
+    js("""async()=>{
+      const {G,ui}=__im,{S,W}=G;
+      const {newArmy}=await import('./js/state.js');
+      const {tickFronts}=await import('./js/territory.js');
+      const {armyDomain,transfer,declareWar,moveArmy,tick}=await import('./js/sim.js');
+      S.armies=[];
+      window.garrison=newArmy(S,S.player,p,['infantry','infantry']);
+      window.reserve=newArmy(S,S.player,p,['engineer']);
+      window.step=()=>tickFronts(G,armyDomain,transfer);
+      window.invade=()=>{
+        const from=W.edges[p].find(e=>W.provinces[e.to].c==='MEX'&&!e.sea).to;
+        declareWar(G,W.cidx.MEX,S.player,'test');
+        const a=newArmy(S,W.cidx.MEX,from,['infantry','infantry']);
+        if(!moveArmy(G,a,p).ok)throw Error('no path');
+        a.priority={p,i:0};a.prog=W.edges[from].find(e=>e.to===p).km-.001;
+        tick(G);ui.refresh(); return [a.site,S.fronts[p].sites[a.site].contested];
+      };
+    }""")
+    page.click('[data-action=defend]')
+    def prepare(slot,kind):
+        page.click(f'.tactical [data-plot="{slot}"]')
+        page.click('[data-action=works]')
+        page.click(f'[data-work="{kind}"]')
+    prepare(12,'bunker')
+    page.click('[data-action=post]')
+    assert js('garrison.priority.i===1')
+    page.select_option('.tactical select',str(js('reserve.id')))
+    prepare(1,'trap')
+    page.click('[data-action=post]')
+    prepare(2,'block')
+    js('for(let i=0;i<15;i++) step()')
+    page.wait_for_timeout(700)
+    assert js('garrison.site===1 && reserve.site===reserve.priority.i')
+    page.screenshot(path=out/'defense-plan.png')
+    assert js('invade()')==[1,True]
+    page.wait_for_timeout(700)
+    assert page.locator('[data-plot="12"].clash').count()
+    assert not page.is_visible('[data-action=works]')
+    page.screenshot(path=out/'gate-battle.png')
+    page.set_viewport_size(dict(width=390,height=844))
+    page.wait_for_timeout(600)
+    page.screenshot(path=out/'gate-phone.png')
+    page.tap('.borough [data-action=back]')
+    js('__im.ui.openLocalCity(p)')
+    page.wait_for_selector('.borough.tactical')
+    page.tap('.borough [data-action=back]')
+    js("""async () => {
+      const {G,ui}=__im,{S,W}=G;
+      const {newArmy}=await import('./js/state.js');
+      const {moveArmy,tick}=await import('./js/sim.js');
+      window.target=W.edges[p].find(e=>W.provinces[e.to].c==='MEX'&&!e.sea).to;
+      window.column=newArmy(S,S.player,p,['armor','infantry']);
+      if(!moveArmy(G,column,target).ok)throw Error('no route');
+      column.prog=W.edges[p].find(e=>e.to===target).km-.001;
+      tick(G);ui.refresh();ui.openLocalCity(target);
+    }""")
+    page.wait_for_selector('.borough.tactical')
+    page.tap('.tactical [data-plot="0"]')
+    page.tap('[data-action=post]')
+    assert js('column.site===1 && column.priority.i===0 && !column.march')
+    assert 'Securing gate' in page.inner_text('.tactical .orders')
+    js('for(let i=0;i<30&&!column.march;i++) step()')
+    page.wait_for_timeout(700)
+    assert js('column.march?.to===0 && __im.G.S.fronts[target].sites[1].owner===column.o')
+    page.screenshot(path=out/'assault.png')
+    page.tap('[data-action=auto]')
+    assert js('!column.priority')
+    assert not errors,errors
+    print('Deployment, three defenses, gate interception and battle re-entry OK')
+    browser.close()

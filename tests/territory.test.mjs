@@ -36,8 +36,8 @@ b.loc=W.coreProvs[B][2]; a.loc=p; a.priority=null;
 for(let h=0;h<110 && !front()?.timer;h++) tick();
 assert.equal(front().controller,A); assert.equal(S.prov.o[p],B);
 tick(rules.secureHours-2); assert.equal(S.prov.o[p],B);
-b.loc=p; b.site=a.site; const paused=front().timer; tick(); assert.equal(front().timer,paused);
-b.loc=W.coreProvs[B][2]; tick(rules.secureHours); assert.equal(S.prov.o[p],A);
+b.loc=p; b.site=a.site; const paused=front().timer; tick(); assert.ok(paused>0); assert.equal(front().timer,0);
+b.loc=W.coreProvs[B][2]; tick(6); assert.equal(S.prov.o[p],A);
 assert.equal(front(),undefined);
 delete S.fronts; S.prov.occBy[p]=B; S.prov.occ[p]=.4; initFronts(G);
 assert.ok(front().sites[0].progress>0 || front().sites[0].owner===B);
@@ -77,7 +77,8 @@ assert.ok(BLD_ORDER.every(k=>districts.some(s=>s.art===k)));
 assert.equal(districts.reduce((n,s)=>n+s.weight,0),100);
 const lab=districts.findIndex(s=>s.art==='lab');
 setB(state,home,'lab',3);
-assert.ok(sites(game,home)[lab].weight>districts[lab].weight);
+assert.equal(sites(game,home)[lab].tier,3);
+assert.equal(sites(game,home)[lab].weight,districts[lab].weight);
 state.wars=[[B,A,0]]; refreshWars(game);
 const guard=newArmy(state,B,home,['infantry']);
 guard.priority={p:home,i:0};
@@ -123,8 +124,7 @@ for(let i=0;i<W.P;i++) {
   const list=sites(game,i);
   assert.equal(new Set(list.map(s=>s.kind)).size,list.length,W.provinces[i].n);
   assert.equal(list.reduce((n,s)=>n+s.weight,0),100);
-  if(i===texas) assert.equal(list.filter(s=>s.weight>0).length,5);
-  else assert.ok(list.every(s=>s.weight>0));
+  assert.equal(list.filter(s=>s.weight>0).length,5);
 }
 function duration(count,manual=false,sup=1) {
   state.armies=[]; state.fronts={}; state.prov.o[texas]=B;
@@ -149,22 +149,23 @@ assert.ok(solo>duration(3));
 assert.ok(solo<duration(1,false,0));
 console.log('Global geography, minimum control, supply and automatic campaigns OK');
 
-// Enter directly at the ordered site. An automatic approach from Louisiana
-// should instead find Texas's eastern settlement, not its primary city.
+// A target order stays queued behind the single city entrance.
 const {entrySite}=await import('../game/js/territory.js');
 const from=W.provinces.find(q=>q.c==='USA' && q.n==='Louisiana').id;
 state.armies=[]; state.fronts={}; state.prov.o[texas]=B; state.prov.o[from]=A;
 state.prov.occ[texas]=0; state.prov.occBy[texas]=-1;
 const incoming=newArmy(state,A,from,['infantry']);
-assert.equal(towns[entrySite(game,incoming,from,texas)].name,'Houston');
+assert.equal(towns[entrySite(game,incoming,from,texas)].kind,'transport');
 const target=towns.findIndex(s=>s.name==='Fort Worth');
 assert.ok(moveArmy(game,incoming,texas,{noSea:true}).ok);
 incoming.priority={p:texas,i:target};
 incoming.prog=W.edges[from].find(e=>e.to===texas).km-.001;
 hour(game);
 assert.equal(incoming.loc,texas);
-assert.equal(incoming.site,target);
-assert.ok(state.fronts[texas].sites[target].progress>0);
+assert.equal(incoming.site,1);
+assert.equal(incoming.priority.i,target);
+assert.equal(state.fronts[texas].sites[target].progress,0);
+assert.ok(state.fronts[texas].sites[1].progress>0);
 assert.equal(state.fronts[texas].sites[0].progress,0);
 
 // A pre-geography save has only generic sites. Keep the indices and flags
@@ -181,4 +182,4 @@ assert.equal(migrated.sites[3].owner,A);
 assert.ok(migrated.sites.length>oldKinds.length);
 assert.equal(migrated.controller,B);
 assert.equal(migrated.timer,0);
-console.log('Direct site entry and legacy slot preservation OK');
+console.log('Single gate entry and legacy slot preservation OK');

@@ -1,3 +1,4 @@
+import {deployment} from './deployment.js';
 import {cityModel} from './architecture.js';
 import {borough,catalog,materials,rates,level,quotePlot,orderPlot,changeJob} from './borough.js';
 
@@ -78,7 +79,7 @@ export function mountBorough(root,ui,p,exit) {
   const panel=document.createElement('section');
   panel.className='borough';
   panel.innerHTML=`<div class="townbar"><button data-action="back">‹ Back</button><strong></strong>
-    <button data-action="districts">Districts &amp; orders →</button></div>
+    <button data-action="defend">Defend</button><button data-action="districts">Districts &amp; orders →</button></div>
     <div class="stock"></div><div class="ground"><div class="townscene"></div></div>
     <div class="builder"></div><div class="parcel" hidden></div>`;
   root.append(panel);
@@ -102,12 +103,14 @@ export function mountBorough(root,ui,p,exit) {
     b.style.cssText='left:'+x+'px;top:'+y+'px;z-index:'+Math.round(y);
     scene.append(b);return b;
   });
+  const ops=deployment(ui,p,panel,buttons,coords,point,city);
+  let tactical=false;
   const people=document.createElement('canvas');people.width=1220;people.height=800;
   people.className='walkers';scene.append(people);
   const c=people.getContext('2d'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let active=false,last='',selected=-1,frame,then=0;
   function walk(t) {
-    if(!active||!root.isConnected)return;
+    if(!active||!root.isConnected||tactical)return;
     if(!reduced.matches)frame=requestAnimationFrame(walk);
     if(t-then<48)return;then=t;c.clearRect(0,0,1220,800);
     for(let i=0;i<42;i++){
@@ -123,13 +126,24 @@ export function mountBorough(root,ui,p,exit) {
   function resize(){
     if(!active)return;
     const scale=Math.max(.56,ground.clientHeight/800,Math.min(1.4,ground.clientWidth/1220));
-    scene.style.zoom=scale;
+    scene.style.zoom=tactical?Math.min(scale,Math.max(.64,ground.clientHeight/740)):scale;
     ground.scrollLeft=(ground.scrollWidth-ground.clientWidth)/2;
     ground.scrollTop=(ground.scrollHeight-ground.clientHeight)/2;
   }
+  function mode(on){
+    tactical=on;ops.reset();
+    panel.classList.toggle('tactical',on);
+    selected=-1;card.hidden=true;last='';
+    get('[data-action=defend]').hidden=false;
+    get('[data-action=defend]').textContent='Defend';
+    get('[data-action=districts]').textContent='Districts & orders →';
+    cancelAnimationFrame(frame);
+    if(!on)walk(performance.now());
+    resize();
+  }
   function show(){
-    if(S.prov.o[p]!==ui.P || S.fronts[p])return;
-    panel.hidden=false;active=true;last='';refresh();resize();walk(performance.now());
+    if(S.prov.o[p]!==ui.P && !S.fronts[p])return;
+    panel.hidden=false;active=true;mode(!!S.fronts[p]);refresh();resize();
   }
   function hide(){panel.hidden=true;active=false;selected=-1;card.hidden=true;cancelAnimationFrame(frame);}
   function details(){
@@ -150,8 +164,10 @@ export function mountBorough(root,ui,p,exit) {
   }
   function refresh(){
     if(!active)return;
-    if(S.prov.o[p]!==ui.P||S.fronts[p])return hide();
+    if(S.prov.o[p]!==ui.P&&!S.fronts[p])return hide();
+    if(S.fronts[p]&&!tactical)mode(true);
     const now=Date.now();borough(S,p,now);
+    if(tactical && last){ops.update();return;}
     const income=rates(city),cap=level(city,0),j=city.job;
     get('.stock').innerHTML=materials.map((name,i)=>'<div>'+name+' <b>'+Math.floor(city.stock[i])+'</b> <small>+'+income[i]+'/m</small></div>').join('');
     const key=JSON.stringify([city.plots,j,city.boosts,S.prov.q[p].some(x=>x.k==='b'),selected<0?'':city.stock.map(Math.floor)]);
@@ -170,6 +186,7 @@ export function mountBorough(root,ui,p,exit) {
         '<span>'+(S.prov.q[p].some(x=>x.k==='b')?'Builder working in districts':'Builder ready · Tap a building or an open plot')+'</span>';
       details();
     }
+    if(tactical){ops.update();return;}
     if(j)get('time').textContent=clock(Math.max(0,j.end-now+999));
   }
   panel.onclick=e=>{
@@ -178,6 +195,8 @@ export function mountBorough(root,ui,p,exit) {
     const {plot,buildPlot,action}=btn.dataset;
     if(action==='back')return exit();
     if(action==='districts')return hide();
+    if(action==='defend'&&!S.fronts[p]){mode(!tactical);refresh();return;}
+    if(tactical)return ops.act(action,plot,btn.dataset.work);
     if(plot!=null)selected=+plot;
     if(action==='close')selected=-1;
     if(buildPlot!=null) {
@@ -190,6 +209,6 @@ export function mountBorough(root,ui,p,exit) {
   window.addEventListener('resize',resize);
   const timer=setInterval(refresh,500);
   hide();
-  return {show,hide,escape(){if(!active||selected<0)return false;selected=-1;details();return true;},
+  return {show,hide,escape(){if(active&&tactical)return ops.escape();if(!active||selected<0)return false;selected=-1;details();return true;},
     stop(){hide();clearInterval(timer);window.removeEventListener('resize',resize);}};
 }

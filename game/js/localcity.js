@@ -226,10 +226,14 @@ export function openLocalCity(ui,p,onReturn) {
       $('aside div').innerHTML=lastBuild=markup;
     }
   }
+  let previousFront=S.fronts[p];
   function refresh() {
     const owner=S.prov.o[p], mine=owner===ui.P, list=map.siteList(p);
     const f=S.fronts[p];
-    $('[data-cmd=city]').hidden=!mine||!!f;
+    if(f && f!==previousFront && (mine||S.prov.occBy[p]===ui.P||f.support?.includes(ui.P)))town.show();
+    previousFront=f;
+    $('[data-cmd=city]').hidden=!mine&&!f;
+    $('[data-cmd=city]').textContent=f?'Battle':'City';
     $('.lc-follow').hidden=!f;
     $('.lc-follow input').checked=ui.followBattles;
     $('.lc-title small').textContent=nm(G,owner)+'  /  '+(f?f.status+' '+Math.floor(S.prov.occ[p]*100)+'%':'Province');

@@ -21,11 +21,20 @@ export function cityPlan(q) {
   function project(i,j) {
     return [flip*(i-j)*sx+((port?36:bend)*Math.sin(i*1.7+j)),(i+j)*sy+((port?22:bend*.6)*Math.sin(j*2))];
   }
+  // Extend the district map only for cities with developed outer plots.
   const keys=[...Object.keys(blocks),...suburbs.map((_,i)=>'sub'+i)];
   const nodes=[...Object.values(blocks),...suburbs].map(pair=>project(...pair));
-  const graph=transportNetwork(nodes,()=>true);
+  let graph=transportNetwork(nodes,()=>true);
+  function includeWards() {
+    if(keys.includes('ward3'))return;
+    for(const [n,pair] of [[3,[2,2]],[5,[-3,0]],[6,[0,-3]],[7,[3,0]],[8,[0,3]],[9,[-3,1]],[10,[1,-3]],[11,[3,-1]]]) {
+      keys.push('ward'+n);nodes.push(project(...pair));
+    }
+    graph=transportNetwork(nodes,()=>true);
+  }
   const slot=k=>keys.indexOf(({industry:'economy',infra:'transport'})[k]||k);
   function points(list) {
+    if(list.some(s=>s.kind.startsWith('ward')))includeWards();
     const towns=list.filter(s=>s.kind.startsWith('town:')).map(s=>s.kind).sort();
     const ids=list.map(({kind})=>slot(kind.startsWith('town:')?'sub'+towns.indexOf(kind):kind));
     const pts=ids.map(i=>nodes[i]);
@@ -34,7 +43,7 @@ export function cityPlan(q) {
       roads:graph.roads.map(({i,j,m})=>({i:ids.indexOf(i),j:ids.indexOf(j),m})).filter(e=>e.i>=0&&e.j>=0)};
     return pts;
   }
-  return {points,nodes,graph,rand,project,dry,port,brick,rail,coast,mountain};
+  return {points,nodes,get graph(){return graph;},rand,project,dry,port,brick,rail,coast,mountain};
 }
 
 export function streets(plan,occupied) {

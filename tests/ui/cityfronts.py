@@ -113,10 +113,11 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     assert not js('__im.ui.localCity')
     page.check('.front-alert input')
     page.click('.front-alert button')
-    assert '70 points' in page.text_content('.lc-strip strong')
+    page.wait_for_selector('.borough.tactical')
+    assert '70 points' in page.text_content('.borough .stock')
     assert page.is_checked('.lc-follow input')
     page.screenshot(path=out/'texas-front-mobile.png')
-    page.click('[data-cmd=back]')
+    page.click('.borough [data-action=back]')
     js("""async()=>{
       const {G,ui}=__im,{W,S}=G;
       const {armyDomain,transfer}=await import('./js/sim.js');

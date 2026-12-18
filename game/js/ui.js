@@ -269,7 +269,7 @@ export class UI {
         continue;
       }
       const notice=document.createElement('div');
-      notice.className='front-alert';
+      notice.className='front-alert';notice.dataset.province=p;
       notice.textContent='Battle for '+pn(this.G,p)+' ';
       const enter=document.createElement('button');
       enter.textContent='Enter battle';
@@ -522,7 +522,7 @@ export class UI {
       <div class="dispatch-forecast" aria-live="polite"></div>
       ${candidates.length?`<button class="${friendly?'btn-blue':'btn-red'}" data-m="site">${action}</button>
       <button data-m="auto">${S.prov.o[p]===this.P?'Defend':'Capture'} province · Auto</button>`:''}
-      <p class="note">A site order holds this location. Auto advances between objectives. ${S.fronts[p]?.cityRules?'Hold the civic center, logistics junction and 70 points for six uninterrupted hours. Arrive via two streets within four hours for +20% firepower.':'Secure multiple sites and '+rules.threshold+'% control.'}</p>
+      <p class="note">A site order holds this location. Auto advances between objectives. ${S.fronts[p]?.cityRules?'Hold the Capitol, city gate and 70 points for six uninterrupted hours. Arrive via two streets within four hours for +20% firepower.':'Secure multiple sites and '+rules.threshold+'% control.'}</p>
       </section></div>
       <footer><button data-m="view">View province</button><button data-m="no">Close</button></footer></div>`,k=>{
       if(k==='plan') return this.developmentPlan(key,{p,i});
@@ -625,7 +625,9 @@ export class UI {
         const r=add && a.path.length ? extendMove(this.G,a,p) : moveArmy(this.G,a,p,{noSea:true,seaFallback:true});
         if(r.ok) {
           a.priority={p,i:site};
-          if(local && (a.site??0)!==site) {
+          const entering=local && atWar(this.G,this.P,this.G.S.prov.o[p]) &&
+            this.map.siteList(p)[a.site??0]?.kind==='transport' && atWar(this.G,this.P,this.map.siteList(p)[a.site].owner);
+          if(local && !entering && (a.site??0)!==site) {
             a.march=ongoing || {to:site,progress:0,step:marchStep(this.G,p,a,this.map.siteList(p),site)};
           }
           accepted.push(a);
@@ -707,7 +709,11 @@ export class UI {
   }
 
   // ---------- side dossier ----------
-  openLocalCity(p,onReturn) { this.localCity?.close(); this.localCity=openLocalCity(this,p,onReturn); }
+  openLocalCity(p,onReturn) {
+    for(const notice of document.querySelectorAll('.front-alert'))if(+notice.dataset.province===p)notice.remove();
+    this.localCity?.close();
+    this.localCity=openLocalCity(this,p,onReturn);
+  }
   openProvince(p) { this.residence?.leave(); this.view = { type: 'prov', p }; this.map.sel = p; this.map.selArmy = null; this.map.selArmies = new Set(); this.map.preview = null; this.setMove(false); this.renderSide(); this.keepVisible(p); }
   openArmy(a) { this.residence?.leave(); this.setMove(false); this.view = { type: 'army', a, take: {} }; this.map.selArmies = new Set(); this.map.selArmy = a; this.map.sel = a.loc; this.renderSide(); this.keepVisible(a.loc); }
   close() { this.setMove(false); this._sideView=null; this._sideHTML=null; this.view = null; this.map.sel = null; this.map.selArmy = null; this.map.selArmies = new Set(); this.map.preview = null; $('#side').classList.add('hidden'); this.ubar?.hide(); }

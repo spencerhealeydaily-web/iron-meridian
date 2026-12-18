@@ -81,3 +81,12 @@ Select Texas on a clean campaign map. Austin, Dallas and Houston are labels. Tex
 - [x] Original civic building sheet, region-specific scenery, walls and pedestrians. Additional visual models for each individual level remain open.
 - [x] Verify streamlined field orders, room directory and consent before war.
 - [x] Commander, Israel summit, alliance gate and defense review tested in Chromium with simulated speech recognition. A live microphone, cloud model replies and authenticated preview saves remain unverified.
+
+### City defense and assault revision
+- [x] One strategic attack point per land province. Hostile land columns enter at the same gate from all directions. An inner target queues behind the gate fight.
+- [x] The owner can open **Inside Province → Defend**, select a local army, choose a building or open position and press **Hold**. Troops take time to move. **Auto** hands the formation back to the commander.
+- [x] Defenders can prepare up to four positions before the battle. **Fortify** spends city resources. A bunker absorbs 35% of incoming damage for 12 contested hours. Roadblocks delay entry for four hours. A trap disrupts one column for three hours. Engineers halve clearing time and disarm traps. Repair worn defenses between fights.
+- [x] Fight in the city that was built. All 12 plots and the gate accept orders. Squad markers, moving routes, condition, strength and smoke show the battle. **Districts** still covers additional regional facilities.
+- [x] Extend the Texas victory rules to new fronts worldwide. Hold the gate (20), Capitol (30) and enough other objectives for 70 points for six continuous campaign hours. The depot adds 20. Garrison and economic plots add 15 each. A contested fight interrupts the hold. Previously saved legacy battles retain their capture rules.
+- [x] Exercise damage, clearing, save continuity, entry directions, resource charges and ownership change in tests/strongpoints.test.mjs. Exercise real border crossing, fortification and mobile battle re-entry in tests/ui/defenses.py.
+- [ ] Further work for 3.7 and 4.3 includes bunker upgrades, automatic AI construction budgets, street closures that reroute traffic, and persistent structural damage to buildings.

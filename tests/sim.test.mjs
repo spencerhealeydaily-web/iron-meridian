@@ -478,18 +478,19 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   let tx = null, nl = null; for (let p = 0; p < W.P && !nl; p++) if (S.prov.o[p] === mex) { const q = W.edges[p].find(e => !e.sea && S.prov.o[e.to] === usa && W.cidx[W.provinces[e.to].c] === usa); if (q) { nl = W.provinces[p]; tx = W.provinces[q.to]; } }
   const so = W.provinces[W.edges[nl.id].find(e => !e.sea && S.prov.o[e.to] === mex)?.to ?? nl.id];
   const noMexAir = () => { for (const a of S.armies) if (a.o === mex && a.mis && a !== mf0) a.mis = null; }; let mf0 = null;
+  // Finish daily movement before staging the three-unit baseline, as in the defended trial.
+  const afterDaily = () => { while (S.t % 24 !== 1) { war(); advance(G, 1); } }; afterDaily();
   for (const a of S.armies) if ([tx.id, nl.id].includes(a.loc)) a.u = []; S.armies = S.armies.filter(a => a.u.length);
   const wing = newArmy(S, usa, tx.id, ['bomber', 'bomber', 'drone']); const foe = newArmy(S, mex, nl.id, ['infantry', 'infantry', 'infantry']);
   const far = W.provinces.find(p => p.id < W.P && S.prov.o[p.id] === W.cidx.ARG);
   check(!aw.setMission(G, wing, 'strike', far.id).ok, `a strike beyond range is refused (${aw.missionProblem(G, wing, 'strike', far.id)})`);
-  const afterDaily = () => { while (S.t % 24 !== 1) { war(); foe.path = []; advance(G, 1); } }; afterDaily();
   const r = aw.setMission(G, wing, 'strike', nl.id); let tracked = []; const at = () => tracked.reduce((q, u) => q + Math.max(0, u.hp), 0); const track = () => { tracked = S.armies.filter(a => a.loc === nl.id && a.o === mex).flatMap(a => a.u); }; track(); const h0 = at(); // the units there now (reinforcements don't count)
-  for (let h = 0; h < 6; h++) { war(); foe.path = []; wing.path = []; wing.loc = tx.id; const rr = aw.setMission(G, wing, 'strike', nl.id); advance(G, 1); }
+  for (let h = 0; h < 6; h++) { war(); noMexAir(); foe.path = []; wing.path = []; wing.loc = tx.id; const rr = aw.setMission(G, wing, 'strike', nl.id); advance(G, 1); }
   const h1 = at();
   check(r.ok && h1 < h0 * 0.9 && wing.mis, `bombers strike an enemy army from their base (${Math.round(100 * h1 / h0)}% left after 6 h)`);
   // with air defense there the same strike does much less
   afterDaily(); for (const a of S.armies) if (a.loc === nl.id && a.o === mex) a.u = []; S.armies = S.armies.filter(a => a.u.length); const foe2 = newArmy(S, mex, nl.id, ['infantry', 'infantry', 'infantry', 'airdef', 'airdef', 'airdef']); for (const u of wing.u) u.hp = UNITS[u.t].hp; tracked = [...foe2.u]; const h2 = at(); const wu = [...wing.u]; const w0 = wu.reduce((t, u) => t + u.hp, 0);
-  for (let h = 0; h < 6; h++) { war(); foe2.path = []; wing.path = []; wing.loc = tx.id; const rr = aw.setMission(G, wing, 'strike', nl.id); advance(G, 1); }
+  for (let h = 0; h < 6; h++) { war(); noMexAir(); foe2.path = []; wing.path = []; wing.loc = tx.id; const rr = aw.setMission(G, wing, 'strike', nl.id); advance(G, 1); }
   const h3 = at(), w1 = wu.reduce((t, u) => t + Math.max(0, u.hp), 0);
   check((h2 - h3) / h2 < (h0 - h1) / h0 && w1 < w0, `air defense blunts strikes and hits the bombers (loss ${Math.round(100 * (h2 - h3) / h2)}% vs ${Math.round(100 * (h0 - h1) / h0)}%; wing lost ${Math.round(w0 - w1)} hp)`);
   // interdiction: armies moving through the province go at half speed, and supply through it costs double

@@ -1,13 +1,12 @@
 // Sites are stable for the duration of a campaign in a province. Only active
 // fronts need serialized records. The province graph remains the travel graph.
+import {resolveWorks,wearBunker,sectors,titles} from './strongpoints.js';
 import {cityPlan} from './cityplan.js';
 import { getB } from './state.js';
 import { siteTier, districtName } from './architecture.js';
 import { PACE, BUILDINGS, UNITS } from './data.js';
 
-// The Texas pilot applies only to new battles. A serialized front without
-// this tag keeps its original rules, including through a save/load cycle.
-const pilot=q=>q.c==='USA' && q.n==='Texas';
+// Old saves without the city rule tag finish under their original rules.
 const objectives={city:30,transport:20,depot:20,military:15,economy:15};
 export const holdHours=f=>f.cityRules===1?6:rules.secureHours;
 export function captureSummary(f) {
@@ -117,12 +116,18 @@ export function sites(G, p) {
   const farmland=q.t?.lc?.[W.terrain.cover.indexOf('farmland')]||0;
   if(industry && (rocky || farmland>=20))
     add('resource',rocky?'Mineral works':'Agricultural estate',rocky?'mine':'farm',.08,.08);
-  if(pilot(q) || S.siteOrder?.[p]?.includes('military') || q.cap || (q.area>50000 && S.prov.pop[p]>1e6 && q.nb.some(i=>W.provinces[i].c!==q.c)))
+  if(S.siteOrder?.[p]?.includes('military') || q.cap || (q.area>50000 && S.prov.pop[p]>1e6 && q.nb.some(i=>W.provinces[i].c!==q.c)))
     add('military','Regional garrison','fort',.03,.04);
   for(const k of ['steelmill','munitions'])
     if(level(k)) add(k,BUILDINGS[k].name,k,0,.06);
-  if(pilot(q) && (!S.fronts?.[p] || S.fronts[p].cityRules===1))
+  const modern=!S.fronts?.[p] || S.fronts[p].cityRules===1;
+  if(modern) {
+    if(!result.some(s=>s.kind==='military')) add('military','Regional garrison','fort',.03,.04);
     add('depot','Supply depot','road',.25,.06);
+    for(const [i,kind] of sectors.entries()) {
+      if(kind.startsWith('ward')) add(kind,titles[i],i===3?'hall':'farm',0,.01);
+    }
+  }
   for(const site of result) {
     site.tier=siteTier(G,p,site);
     if(site.kind==='resource' || (site.kind==='economy' && !industry))
@@ -136,10 +141,11 @@ export function sites(G, p) {
     const rank=s=>order.includes(s.kind)?order.indexOf(s.kind):order.length;
     result.sort((a,b)=>rank(a)-rank(b));
   }
-  if(result.some(s=>s.kind==='depot')) {
+  if(modern) {
     for(const s of result) {
       s.weight=objectives[s.kind]??0;
-      if(s.kind==='military') s.name='Bunker line';
+      if(s.kind==='military') s.name='Garrison';
+      if(s.kind==='transport') s.name='City gate';
       if(s.kind==='depot') s.name='Supply depot';
     }
     return result;
@@ -153,12 +159,13 @@ export function sites(G, p) {
   for(const {i} of orderByFraction.slice(0,remaining)) result[i].weight++;
   return result;
 }
-// Regional movement reaches the ordered site directly. Without an order,
-// land columns enter at the closest settlement, transports at the harbor.
+// A hostile movement ends at the same gate from every direction. A
+// requested inner objective stays queued until the gate is held.
 export function entrySite(G,a,from,dest,list) {
   const {S,W}=G;
   if(dest>=W.P) return 0;
   list??=S.fronts?.[dest]?.sites || sites(G,dest);
+  if(G.atWar(a.o,S.prov.o[dest]))return list.findIndex(s=>s.kind==='transport');
   if(a.priority?.p===dest && list[a.priority.i]) return a.priority.i;
   const origin=W.provinces[from];
   if(from>=W.P) {
@@ -193,7 +200,7 @@ export function refreshSites(G,p) {
 }
 export function newFront(G,p) {
   const owner = G.S.prov.o[p];
-  return {...(pilot(G.W.provinces[p])?{cityRules:1}:{}),owner,controller:owner,sites:sites(G,p),timer:0,status:'Contested',share:0,output:1};
+  return {cityRules:1,delayed:[],owner,controller:owner,sites:sites(G,p),timer:0,status:'Contested',share:0,output:1};
 }
 export function clearFront(S,p) {
   delete S.fronts[p]; S.prov.occ[p]=0; S.prov.occBy[p]=-1;
@@ -214,7 +221,7 @@ function summarize(f, by) {
     f.presence=0; f.required=3;
     const held=k=>f.sites.some(s=>s.kind===k && secured(s));
     const disputed=f.sites.find(s=>s.weight && (s.contested || s.by===f.owner));
-    f.reason=!held('city')?'Secure civic center':!held('transport')?'Open the junction':
+    f.reason=!held('transport')?'Take the gate':!held('city')?'Secure Capitol':
       f.share<rules.threshold?(disputed?disputed.name+' contested':'Take another objective'):'Consolidating';
     f.controller=held('city') && held('transport') && f.share>=rules.threshold?by:f.owner;
     return;
@@ -319,10 +326,17 @@ function maneuver(G,p,troops,f) {
     if(i!=null) reserved.add(a.o+'|'+i);
   }
   for(const a of troops) {
+    const current=list[a.site];
+    if(f && G.atWar(a.o,f.owner)) {
+      // A fresh order must not bypass gate combat or an uncleared barrier.
+      if(current.kind==='transport' && G.atWar(a.o,current.owner)) {a.march=null;continue;}
+      if(f.delayed?.includes(a.march?.to??a.site) || a.disruptedUntil>S.t)continue;
+    }
     const manual=a.priority?.p===p;
     let to=manual?a.priority.i:a.march?.to;
     if(!manual && a.path.length && !G.atWar(a.o,S.prov.o[p])) { a.march=null; continue; }
     if(to==null && f) {
+      if(current.contested && current.owner===a.o)continue;
       if(f.controller===a.o && a.o!==f.owner && !f.sites.some(s=>s.contested || s.by===f.owner)) continue;
       const enemies=troops.filter(b=>G.atWar(a.o,b.o));
       if(enemies.some(b=>!b.march && b.site===a.site)) continue;
@@ -332,7 +346,7 @@ function maneuver(G,p,troops,f) {
       for(const [i,s] of list.entries()) {
         const hostile=G.atWar(a.o,s.owner);
         const danger=enemies.some(b=>(b.march?.to??b.site)===i);
-        if(!hostile && !danger) continue;
+        if(!danger && (!hostile || s.kind.startsWith('ward'))) continue;
         const logistics=(a.sup??1)<.7 ? s.supply*75 : s.supply*12;
         const service=(s.kind==='hospital' && wounded?26:0)+
           (hasExport && (s.kind==='transport' || s.kind==='port')?12:0);
@@ -370,6 +384,7 @@ export function tickFronts(G,domain,transfer,fight) {
   }
   for(const [p,troops] of groups) {
     const f=S.fronts[p];
+    if(f?.cityRules)resolveWorks(G,p,f,troops);
     if(f || troops.some(a=>a.march || a.priority?.p===p)) maneuver(G,p,troops,f);
     if(f?.cityRules===1) {
       for(const site of f.sites) delete site.flank;
@@ -393,17 +408,18 @@ export function tickFronts(G,domain,transfer,fight) {
       const here=troops.filter(a=>!a.march && a.site===i);
       s.hours++;
       s.contested=here.some(a=>here.some(b=>G.atWar(a.o,b.o)));
-      if(s.contested) { blocked=true; continue; }
+      if(s.contested) { wearBunker(S,p,s); blocked=true; continue; }
       if(attackers.length && s.owner!==owner && s.owner!==by && !G.atWar(by,s.owner) &&
         !attackers.some(a=>a.o===s.owner)) { s.owner=owner; s.hours=0; s.by=null; s.progress=0; }
-      const unit=here.find(a=>G.atWar(a.o,s.owner) && (a.o===owner || G.atWar(a.o,owner)));
+      const unit=here.find(a=>!(a.disruptedUntil>S.t) && G.atWar(a.o,s.owner) && (a.o===owner || G.atWar(a.o,owner)));
       if(!unit) { s.progress=0; s.by=null; delete s.unit; continue; }
       const side=unit.o;
+      if(side!==owner && (f.delayed?.includes(i) || unit.disruptedUntil>S.t))continue;
       if(side===owner) blocked=true;
       s.unit=unit.id;
       if(s.by!==side) { s.progress=0; s.by=side; }
       const resistance=side===owner ? 1 : s.defense+(operates(S,p,'fort') ? .35*getB(S,p,'fort') : 0);
-      const strength=Math.max(...here.filter(a=>a.o===side).map(readiness));
+      const strength=Math.max(...here.filter(a=>a.o===side && !(a.disruptedUntil>S.t)).map(readiness));
       s.progress+=PACE*strength/(rules.captureHours*resistance);
       if(s.progress>=1) {
         if(side===owner) reclaimed=true;
