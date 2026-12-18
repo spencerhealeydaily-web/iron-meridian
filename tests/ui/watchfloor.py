@@ -24,6 +24,7 @@ with sync_playwright() as pw:
     office('operations')
     page.fill('.agencyScreen input','Texas')
     page.tap('[data-sector]')
+    page.tap('.borough [data-action=districts]')
     lot=page.locator('#localcity [data-lot]').first
     key=lot.get_attribute('data-lot')
     lot.tap()

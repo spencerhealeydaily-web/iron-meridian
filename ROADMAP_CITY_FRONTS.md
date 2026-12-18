@@ -74,3 +74,10 @@ Select Texas on a clean campaign map. Austin, Dallas and Houston are labels. Tex
 - [x] Release 1 orders and entry · Chromium selected a contact, moved, added a waypoint and issued Hold on the wall. A second round trip kept the selected province and returned from Inside Province with Escape. The [deployed test](https://20897e9b.iron-meridian-2jw.pages.dev) passed watchfloor.py including Operations search, visible patrol controls, drone dispatch, mobile navigation and foreign deployment.
 - [x] Release 2 map picking · The Texas diamond, visible settlement dots, labels and clear ground all returned the same province ID without a building index. The browser test distinguishes a stack hit from clear ground. Border order checks passed.
 - Review captures from Chromium in [docs/city-fronts](docs/city-fronts). The test adds armies and facilities to a paused campaign. Use the [branch preview](https://gameplay-city-fronts.iron-meridian-2jw.pages.dev) for testing. Main remains unchanged.
+
+### Playable city and conference revision
+- [x] One building per plot. Owned cities start with a Capitol, farm and sawmill. Tap service plots inside the walls or choose among five producers outside. Upgrade the Capitol to open land and raise the level cap. Districts & orders retains strategic facilities and troop orders.
+- [x] Real-time resource accrual, one shared builder, paid upgrades, cancellation, speed-ups, vault protection, barracks training and infirmary recovery. Verified with tests/borough.test.mjs and tests/ui/borough.py on desktop and phone.
+- [x] Original civic building sheet, region-specific scenery, walls and pedestrians. Additional visual models for each individual level remain open.
+- [ ] Verify streamlined field orders, room directory and consent before war.
+- [ ] Test command conferences, diplomatic summits and voice-only defense review.

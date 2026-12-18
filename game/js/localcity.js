@@ -1,3 +1,4 @@
+import {mountBorough} from './boroughView.js';
 import {captureSummary,holdHours} from './territory.js';
 import { streetLife } from "./streetlife.js";
 // Province camera. All coordinates, work orders and fronts belong to the
@@ -34,7 +35,7 @@ export function openLocalCity(ui,p,onReturn) {
     <header><button data-cmd="back">‹ Map</button>
       <div class="lc-title"><small></small><h2></h2></div>
       <div class="lc-data"></div>
-      <button data-cmd="build">Build</button>
+      <button data-cmd="city">City</button><button data-cmd="build">Build</button>
     </header>
     <aside hidden><button data-cmd="done">Close ×</button><div></div></aside>
     <nav><button data-cmd="in" aria-label="Zoom in">+</button>
@@ -228,6 +229,7 @@ export function openLocalCity(ui,p,onReturn) {
   function refresh() {
     const owner=S.prov.o[p], mine=owner===ui.P, list=map.siteList(p);
     const f=S.fronts[p];
+    $('[data-cmd=city]').hidden=!mine||!!f;
     $('.lc-follow').hidden=!f;
     $('.lc-follow input').checked=ui.followBattles;
     $('.lc-title small').textContent=nm(G,owner)+'  /  '+(f?f.status+' '+Math.floor(S.prov.occ[p]*100)+'%':'Province');
@@ -299,6 +301,7 @@ export function openLocalCity(ui,p,onReturn) {
     }
     switch(cmd) {
       case 'build': return S.prov.o[p]===ui.P?construct($('aside').hidden):select(focus>=0?focus:0);
+      case 'city':return town.show();
       case 'done':return construct(false);
       case 'back':return close();
       case 'in':return zoom(1.5);
@@ -349,6 +352,7 @@ export function openLocalCity(ui,p,onReturn) {
   function keys(e) {
     if(!document.getElementById('modal').classList.contains('hidden')) return;
     e.stopPropagation();
+    if(e.key==='Escape' && town.escape())return;
     if(e.key==='Escape') return $('aside').hidden?close():construct(false);
     if(e.key==='+' || e.key==='=') zoom(1.35);
     if(e.key==='-') zoom(1/1.35);
@@ -359,13 +363,14 @@ export function openLocalCity(ui,p,onReturn) {
     }
   }
   function close() {
-    life.stop();
+    town.stop();life.stop();
     window.removeEventListener('resize',resize);
     window.removeEventListener('keydown',keys,true);
     cancelAnimationFrame(frame); root.remove(); ui.localCity=null; onReturn?.();
   }
   window.addEventListener('resize',resize);
   window.addEventListener('keydown',keys,true);
-  refresh(); resize();
+  const town=mountBorough(root,ui,p,close);
+  refresh(); resize();town.show();
   return {p,close,refresh,construct,get active(){return root.isConnected;}};
 }

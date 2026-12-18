@@ -54,3 +54,36 @@
 #toast .front-alert{pointer-events:auto;display:flex;align-items:center;flex-wrap:wrap;gap:9px;width:min(560px,92vw)}
 .front-alert label,.lc-follow{font:13px Arial;cursor:pointer}
 .lc-follow{position:absolute;z-index:2;top:calc(var(--head) + 9px);left:10px;padding:8px;background:#0b2123ee;border:var(--line);border-radius:4px}
+.borough:not([hidden]){position:absolute;inset:0;z-index:5;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;background:#102528;color:#f9eac4}
+.townbar,.stock,.builder{display:flex;align-items:center;justify-content:space-between;padding:9px 2vw;gap:6px;background:linear-gradient(#203d3b,#0c2024);border-bottom:1px solid #b49358}
+.townbar strong{font:700 clamp(15px,2vw,24px) Georgia;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#localcity .borough button{min-height:36px;padding:7px 12px}
+.stock{justify-content:space-evenly;font:13px Arial;background:#162929}
+.stock b{font-size:16px;color:#fff}
+.stock small,.parcel small{color:#99d4a8}
+.builder{justify-content:center;border-top:1px solid #ab905d;font:14px Georgia}
+.ground{overflow:auto;background:radial-gradient(#878051,#263d31);overscroll-behavior:contain}
+.townscene{width:1220px;height:800px;margin:auto;position:relative;isolation:isolate}
+.townscene canvas{position:absolute;inset:0;pointer-events:none}
+.walkers{z-index:900}
+#localcity .townscene button{width:170px;position:absolute;transform:translate(-50%,-55%);height:78px;padding:0;border:none;background:none;display:flex;align-items:center;justify-content:center}
+#localcity .townscene button:hover{filter:brightness(1.2) drop-shadow(0 0 8px #fff8cc)}
+.townscene i{position:absolute;bottom:-5px;aspect-ratio:1;background:url(assets/civic.png) 0 0/300% 300%;filter:drop-shadow(6px 6px 4px #170f0844)}
+.townscene span{position:relative;background:#0c2323ed;border:2px solid #e1c88b;padding:6px 12px;border-radius:5px;font:bold 17px Georgia;white-space:nowrap}
+.built span,.locked span,.working span{top:48px}
+.vacant span{color:#b9ffd5}
+.locked span{color:#d2c2a8;background:#423c34}
+.working span{color:#ffe167}
+.parcel{position:absolute;right:0;top:0;bottom:0;z-index:6;width:min(380px,94vw);background:#0e2225f7;box-shadow:0 0 30px #0007;padding:18px;overflow:auto;border-left:1px solid #b49358}
+.parcel [data-action]{float:right}
+.parcel h3{font:22px Georgia;margin:6px 0 20px}
+#localcity .parcel [data-build-plot]{display:grid;width:100%;text-align:left;gap:8px;padding:16px;margin:10px 0;line-height:1.4}
+.parcel span{color:white}
+.parcel button:disabled{opacity:.72}
+@media(max-width:720px){
+ .stock div{display:grid;gap:3px;text-align:center;font-size:11px}
+ .stock b{font-size:14px}
+ #localcity .borough button{padding:5px 8px;font-size:12px}
+ .builder{font-size:12px}
+ .townbar strong{max-width:31vw}
+}

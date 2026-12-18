@@ -34,6 +34,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
       ui.openTab(null);ui.openProvince(p);
     }""")
     page.click('#side [data-act=localcity]')
+    page.click('.borough [data-action=districts]')
     page.wait_for_function("document.querySelector('#localcity .lc-field')?.width>0")
     page.wait_for_timeout(900)
     page.screenshot(path=out/'localcity.png')

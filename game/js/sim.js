@@ -244,7 +244,7 @@ export function bCost(G, nat, p, k, lvl = getB(G.S,p,k) + G.S.prov.q[p].filter(q
 export function formation(t) { return [t,...(SUPPORT[t]||[])]; }
 export function trainingHours(G,p,t) {
   const industry=p!=null && operates(G.S,p,'industry') ? getB(G.S,p,'industry') : 0;
-  return formation(t).reduce((h,k)=>h+24*UNITS[k].days,0)/(1+.15*industry);
+  return formation(t).reduce((h,k)=>h+24*UNITS[k].days,0)/(1+.15*industry+.1*townLevel(G.S.boroughs?.[p],1));
 }
 export function uCost(G,nat,t) {
   const c={};
@@ -266,7 +266,10 @@ function constructionBlock(S,nat,p,k) {
   if (site.owner!==nat) return 'Site occupied';
   return site.contested || site.by!=null ? 'Site contested' : null;
 }
+import {level as townLevel,settle,occupiedCity} from './borough.js';
 export function canBuild(G, nat, p, k) {
+  const town=G.S.boroughs?.[p];
+  if(town?.job && settle(town,Date.now()).job)return 'Builder busy in the city';
   const { S, W } = G; const n = S.nations[nat]; const b = BUILDINGS[k];
   const blocked=constructionBlock(S,nat,p,k);
   if (blocked) return blocked;
@@ -536,6 +539,7 @@ function nukeImpact(G, m, fxDelay = 0) {
 // ---------- simulation ----------
 export function tick(G) {
   const { S } = G; S.t++;
+  if(S.boroughs) for(const town of Object.values(S.boroughs)) if(town.job)settle(town,Date.now());
   const btl0 = G.btl; moveArmies(G);
   tickFronts(G,armyDomain,transfer,()=>{
     combat(G); commandTick(G, btl0, G.btl); airMissions(G); carrierStrikes(G);
@@ -723,6 +727,7 @@ export function transfer(G, p, to) {
   // liberation: if the core owner is fighting the occupier, return it to them
   const core = G.W.cidx[W.provinces[p].c];
   if (core !== to && S.nations[core].alive && from !== core && (allied(G, to, core)) && atWar(G, core, from)) to = core;
+  occupiedCity(S.boroughs?.[p],Date.now());
   clearFront(S,p); noteTransfer(S, p, from, to); S.prov.o[p] = to; S.prov.occ[p] = 0; S.prov.occBy[p] = -1; S.prov.q[p] = [];
   S.prov.gdp[p] *= 0.95;
   const fn = S.nations[from];
@@ -792,6 +797,7 @@ export function recovery(G,a) {
     (f ? h.index : sites(G,p).findIndex(s=>s.kind==='hospital'))===(a.site??0);
   if(a._wear && !friendly && !admitted) return stopped('Severe weather');
   let rate=(friendly?3:1)+(hasT(n,'med1')?2:0)+(hasT(n,'med3')?3:0)+techFx(n,'heal')*100;
+  if(friendly && land && !f)rate+=townLevel(S.boroughs?.[p],8);
   rate+=(h?.care||0)+(admitted?h.admission:0);
   if(a._wear) rate*=.5;
   return {rate,admitted:!!admitted,reason:h?.reason,care:h?.care||0};
