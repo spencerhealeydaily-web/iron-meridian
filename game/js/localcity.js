@@ -221,8 +221,7 @@ export function openLocalCity(ui,p,onReturn) {
     const f=S.fronts[p];
     if(f && f!==previousFront && (mine||S.prov.occBy[p]===ui.P||f.support?.includes(ui.P)))town.show();
     previousFront=f;
-    $('[data-cmd=city]').hidden=!mine&&!f;
-    $('[data-cmd=city]').textContent=f?'Battle':'City';
+    $('[data-cmd=city]').textContent=f?'Battle':mine?'City':'Recon';
     $('.lc-follow').hidden=!f;
     $('.lc-follow input').checked=ui.followBattles;
     $('.lc-title small').textContent=nm(G,owner)+'  /  '+(f?f.status+' '+Math.floor(S.prov.occ[p]*100)+'%':'Province');
@@ -334,7 +333,7 @@ export function openLocalCity(ui,p,onReturn) {
     fingers.delete(e.pointerId);
     if(dragged) return;
     const x=e.clientX,y=e.clientY;
-    const h=[...hits].reverse().find(h=>Math.abs(x-h.x)<h.w*.44 && y<h.y+3 && y>h.y-h.w*.67);
+    const h=[...hits].reverse().find(h=>Math.abs(x-h.x)<h.w*.44 && y<=h.y+8 && y>h.y-h.w*.67);
     if(!$('aside').hidden) return construct(false);
     const parcel=lotHits.find(({u,v})=>Math.abs(u-x)<21 && Math.abs(v-y)<18);
     if(parcel) return deck.querySelector('[data-lot="'+parcel.id+'"]')?.click();

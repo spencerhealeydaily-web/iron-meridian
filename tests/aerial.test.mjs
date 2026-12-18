@@ -22,3 +22,19 @@ assert.equal(terrainType({c:'EGY'}),'arid');
 assert.equal(terrainType({c:'JPN',coast:true}),'coast');
 assert.equal(terrainType({c:'CHE'}),'valley');
 console.log('Aerial landmarks and connected road routes OK');
+
+// Verify the campaign data, not just the coordinates in each illustration.
+const {buildWorld,createGame}=await import('../game/js/state.js');
+const {sites}=await import('../game/js/territory.js');
+const W=buildWorld(JSON.parse(fs.readFileSync(new URL('../game/data/world.json',import.meta.url))));
+const S=createGame(W,'USA',12345);
+const coverage=new Map();
+for(let p=0;p<W.P;p++){
+  const type=terrainType(W.provinces[p]);
+  assert.ok(aerialTypes.includes(type));
+  coverage.set(type,(coverage.get(type)||0)+1);
+  const keys=new Set(sites({W,S},p).map(s=>s.kind));
+  for(const kind of sectors)assert.ok(keys.has(kind),W.provinces[p].n+' missing '+kind);
+}
+assert.equal(coverage.size,aerialTypes.length);
+console.log(W.P,'land provinces covered',Object.fromEntries(coverage));

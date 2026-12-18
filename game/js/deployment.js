@@ -102,15 +102,16 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     const all=units(),own=all.filter(a=>a.o===me&&!a.path.length);
     const army=own.find(a=>a.id===armyId)||own[0];armyId=army?.id;
     const target=index(list,pos),site=list[target];
-    const key=JSON.stringify([S.t,armyId,pos,city.works,city.plots,editing,!!f,mine,all.map(a=>[a.id,a.site,a.march,a.priority,a.path.length,a.u.length])]);
+    const key=JSON.stringify([S.t,armyId,pos,S.prov.o[p],city.works,city.plots,editing,!!f,mine,all.map(a=>[a.id,a.site,a.march,a.priority,a.path.length,a.u.length])]);
     if(key===last)return;last=key;
     if(f||!mine)editing=false;
-    get('[data-action=defend]').hidden=!!f;
+    get('[data-action=defend]').hidden=!!f||!mine;
     get('[data-action=defend]').textContent='Build city';
     get('[data-action=districts]').textContent='Districts →';
     bar.innerHTML='<b></b><span></span>';
     const objective=mine&&f?.cityRules?'Enemy '+f.share+'/70 · '+(list[1].contested?'Gate contested':list[1].owner===me?'Gate secure':list[0].owner===me?'Protect Capitol':'Retake Capitol'):f&&captureSummary(f);
     bar.firstChild.textContent=f?(mine?'DEFENDING':'ASSAULT')+' · '+objective+' · '+f.timer+'/'+holdHours(f)+' h':'DEFENSE PLAN · '+Object.keys(city.works||{}).length+'/4 positions prepared';
+    if(!mine&&!f)bar.firstChild.textContent='RECON · '+W.codes[S.prov.o[p]];
     const incident=f?.incident;
     bar.lastChild.textContent=incident && S.t-incident.at<4?incident.message+' · '+name(sectors.indexOf(incident.kind)):
       f?'Gate + Capitol + 70 points for 6 h':'Choose an army and tap a position to hold it.';
@@ -136,6 +137,12 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       if(i===pos)bar.lastChild.textContent=summary+(f?' · '+bar.lastChild.textContent:'');
     }
     drawRoutes(all,list);
+    if(!mine&&!f){
+      tray.hidden=true;
+      rosterKey='';
+      foot.textContent='Select a landmark to inspect it or issue army orders.';
+      return;
+    }
     const roster=JSON.stringify([own.map(a=>[a.id,badge(a.u)]),mine,!!f]);
     if(roster!==rosterKey){
       rosterKey=roster;
@@ -164,6 +171,12 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
   function act(action,plot,type){
     const list=map.siteList(p);
     if(plot!=null){pos=+plot;editing=false;}
+    if(S.prov.o[p]!==me&&!S.fronts[p]){
+      update();
+      const target=index(list,pos);
+      if(plot!=null&&target>=0)ui.siteOrders(p,target);
+      return;
+    }
     if(action==='works')editing=true;
     if(action==='dismiss')editing=false;
     if(type) {

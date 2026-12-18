@@ -119,3 +119,7 @@ Select Texas on a clean campaign map. Austin, Dallas and Houston are labels. Tex
 - [x] Connect the twelve saved lots and the gate to locations in each scene. Use the same road network for route previews, local traffic and the rotatable 3D model. Keep campaign movement times and ownership rules.
 - [x] Keep direct selection, construction, defense and mobile controls. Offer aerial mode without WebGL. Exercise the road networks in tests/aerial.test.mjs and the fallback with NO_WEBGL=1 in tests/ui/borough.py.
 - [ ] Expand beyond four backgrounds, especially for polar regions. The 3D model represents the same road layout and sites with simplified surrounding buildings. Decorative aerial scenery is static.
+
+### Worldwide aerial coverage
+- [x] Apply the four shared environments to owned, foreign and contested land provinces. Foreign reconnaissance opens the existing objective orders and leaves city production and inventory alone.
+- [x] Check all 13 objectives in all 2,788 land provinces in tests/aerial.test.mjs. Exercise all four regions, the gate, district return and read-only foreign saves in tests/ui/aerial.py.

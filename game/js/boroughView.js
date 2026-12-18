@@ -86,7 +86,10 @@ export function mountBorough(root,ui,p,exit) {
   root.append(panel);
   const get=s=>panel.querySelector(s), scene=get('.townscene'),ground=get('.ground'),card=get('.parcel');
   get('strong').textContent=q.n;
-  const city=borough(S,p,Date.now()),base=landscape(q);
+  // A survey must never start production in a foreign province. Keep the
+  // view object stable for the camera and swap sources on ownership changes.
+  const survey=borough({},p,Date.now()),city={},base=landscape(q);
+  let previousAccess;
   scene.append(base);
   // Populate the blocks beyond the player-owned plots with local buildings.
   const style=cityModel(q,{kind:'city',settlement:'city'},3)||'mainstreet';
@@ -156,8 +159,7 @@ export function mountBorough(root,ui,p,exit) {
     resize();
   }
   function show(){
-    if(S.prov.o[p]!==ui.P && !S.fronts[p])return;
-    panel.hidden=false;active=true;mode(!!S.fronts[p]);refresh();resize();loadModel();
+    panel.hidden=false;active=true;previousAccess=null;refresh();resize();loadModel();
   }
   function hide(){panel.hidden=true;active=false;selected=-1;card.hidden=true;cancelAnimationFrame(frame);}
   function details(){
@@ -178,9 +180,14 @@ export function mountBorough(root,ui,p,exit) {
   }
   function refresh(){
     if(!active)return;
-    if(S.prov.o[p]!==ui.P&&!S.fronts[p])return hide();
-    if(S.fronts[p]&&!tactical)mode(true);
-    const now=Date.now();borough(S,p,now);
+    const mine=S.prov.o[p]===ui.P,front=S.fronts[p],now=Date.now();
+    const access=front?'battle':mine?'owned':'survey';
+    const source=mine?borough(S,p,now):front?(S.boroughs?.[p]||survey):survey;
+    Object.assign(city,source,{job:source.job,works:source.works});
+    if(previousAccess!==access){
+      previousAccess=access;
+      mode(access!=='owned');
+    }
     camera?.update();
     if(tactical && last){ops.update();return;}
     const income=rates(city),cap=level(city,0),j=city.job;
@@ -211,8 +218,9 @@ export function mountBorough(root,ui,p,exit) {
     const {plot,buildPlot,action}=btn.dataset;
     if(action==='back')return exit();
     if(action==='districts')return hide();
-    if(action==='defend'&&!S.fronts[p]){mode(!tactical);refresh();return;}
+    if(action==='defend'&&S.prov.o[p]===ui.P&&!S.fronts[p]){mode(!tactical);refresh();return;}
     if(tactical)return ops.act(action,plot,btn.dataset.work);
+    if(S.prov.o[p]!==ui.P||S.fronts[p])return refresh();
     if(plot!=null)selected=+plot;
     if(action==='close')selected=-1;
     if(buildPlot!=null) {
