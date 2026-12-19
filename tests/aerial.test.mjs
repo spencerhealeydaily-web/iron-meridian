@@ -73,13 +73,18 @@ assert.ok(borders>0 && matching/borders<.10);
 console.log({borders,sameBase,matching});
 
 // Survey geometry follows each image, including reflected campaigns.
+for(const sheet of ['blocks/wings','defenses']){
+  const data=fs.readFileSync(new URL('../game/assets/'+sheet+'.webp',import.meta.url));
+  assert.deepEqual(dimensions(data),[1536,1024]);
+  assert.ok(data.includes(Buffer.from('ALPH')),sheet+' needs transparent margins');
+}
 const {workStage}=await import('../game/js/lotArt.js');
 assert.deepEqual([0,5000,15000,27000].map(now=>workStage({seconds:30,end:30000},now)),[1,1,2,3]);
 assert.equal(workStage(null),0);
 for(const name of aerialTypes){
   const {kit,parcels,sites}=aerialPlan(name);
   const reflected=aerialPlan(name,true);
-  const sheet=kit==='estates'?'estates':'estates/'+kit;
+  const sheet='blocks/'+kit;
   assert.deepEqual(dimensions(fs.readFileSync(new URL('../game/assets/'+sheet+'.webp',import.meta.url))),[1536,1024]);
   assert.deepEqual(Object.keys(parcels).map(Number),[1,2,3,6,7,8,9,10,11]);
   for(const [i,p] of Object.entries(parcels)){

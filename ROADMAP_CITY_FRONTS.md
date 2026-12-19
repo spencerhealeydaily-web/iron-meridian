@@ -153,3 +153,10 @@ Select Texas on a clean campaign map. Austin, Dallas and Houston are labels. Tex
 - [x] Test both orientations of 29 layouts, 14 office interiors, gate combat, four national seats and builder upgrades.
 - [ ] Expand the regional library with individual national surveys and offices for more countries.
 - [ ] Trace secondary buildings in each aerial image for individual collision geometry. Current collision checks cover modeled objectives and generated street corridors.
+
+### Aerial building artwork
+- [x] Replace pedestal sprites and the drawn construction crane with six regional sheets of oblique city blocks. Match local exposure, warmth, grade, camera magnification and mirrored lots.
+- [x] Add nine separate architectural wings for upgrades and utility yards. Preserve the original Capitol, farm and sawmill landmarks.
+- [x] Redraw the bunker, fortress, roadblock and tank for the defense view.
+- [x] Inspect the building and street edges at multiple zoom levels, including the crane behind the East Asian barracks.
+- [x] Check all 2,610 lot and level combinations in Chromium, construction timing, touch navigation and defensive placements.
