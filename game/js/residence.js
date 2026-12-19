@@ -204,6 +204,8 @@ export class Residence {
       el.classList.toggle('signal',!!count);
       el.setAttribute('aria-description',description);
     };
+    const scheduled=S.morning?.day!==Math.floor(S.t/24)||S.morning.status==='pending';
+    signal('brief',scheduled,scheduled?'Morning meeting available':'Daily brief');
     signal('monitor',threats,wars+' wars, '+threats+' alerts');
     signal('audience',threats,threats+' urgent alerts');
     signal('diplo',mail,mail+' unread messages');

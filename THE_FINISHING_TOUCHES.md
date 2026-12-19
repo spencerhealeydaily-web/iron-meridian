@@ -8,14 +8,14 @@ The player should be able to take a call in the executive office, question an in
 
 | Field | Current handoff |
 | --- | --- |
-| Next task | **FT-1.3** · Turn the existing Daily brief into an adviser-led morning meeting |
+| Next task | **FT-1.4** · Commander requests when a front deteriorates |
 | In progress | None |
 | Last verified game revision | [1721082](https://github.com/spencerhealeydaily-web/iron-meridian/commit/1721082) on main and gameplay/city-fronts |
-| Last work | Audited existing features and created this checklist. No new gameplay shipped in this documentation update. |
+| Last work | FT-1.3 added the chief of staff meeting to the Daily brief. See the handoff log. |
 | Known blockers | None recorded |
 | Production | [Play Iron Meridian](https://iron-meridian-2jw.pages.dev/) |
 
-**First session.** Start with `briefHTML()` in [ui.js](game/js/ui.js). It already calls `dailyBrief` and tracks the current game day. Reuse the saved brief, [dialogue.js](game/js/dialogue.js) and [conference.js](game/js/conference.js). Let the adviser explain the most urgent change, cite the underlying report and take a follow-up question. Start with a quiet day and a day with an active domestic front. Save during the meeting, reload and confirm the player can resume without a duplicate alert or repeated effects.
+**Next session.** Check `announceFronts()` in [ui.js](game/js/ui.js) and the front state in [territory.js](game/js/territory.js). For FT-1.4, detect deterioration during simulation, persist the event and deadline, then offer a commander call with evidence and a recommendation. Test a stable front, a sudden loss, a repeated refresh and a reload. Preserve the morning report as a snapshot.
 
 ## How to leave this ready for another chat
 
@@ -31,7 +31,7 @@ Keep campaign rules independent of the DOM. Use the campaign clock for events. P
 
 - [x] **FT-1.1** Save separate commander and leader conversations, including follow-ups and unsigned offer revisions.
 - [x] **FT-1.2** Require cabinet review for selected decisions and apply refusal, timeout and delayed public reactions.
-- [ ] **FT-1.3** Run the morning adviser meeting described above once per game day. Support questions, postponement and a readable transcript.
+- [x] **FT-1.3** Offer one chief of staff meeting per game day in the Daily brief with a cited priority report. Support questions, postponement and a readable transcript.
 - [ ] **FT-1.4** Have commanders request a meeting when a front deteriorates. Show the evidence, recommendation and deadline. Suppress duplicate calls about the same event.
 - [ ] **FT-1.5** Let foreign leaders initiate unexpected calls. Give answering, declining and returning a missed call distinct diplomatic outcomes.
 - [ ] **FT-1.6** Interrupt routine business for emergencies, then restore the exact room, selection and unfinished work.
@@ -153,6 +153,7 @@ Each station should open the relevant live information, accept its intended orde
 | Revision | Work | Evidence | Next |
 | --- | --- | --- | --- |
 | 1721082 | Baseline audit for FT-1.1–1.2, FT-3.1–3.3, FT-4.1, FT-6.1–6.3 and FT-8.1 | Ten Node suites passed. Earlier Chromium checks covered all 29 scenes, fixed upgrades, fleet orders and defenses. | FT-1.3 |
+| FT-1.3 | [Morning meeting](game/js/morning.js), ui.js, conference.js, residence.js and command.css. A dated snapshot and seven earlier attended meetings are saved. Follow-ups use local rules. | tests/morning.test.mjs added to package.json. Legacy save, domestic front and reload passed. Chromium tests/ui/morning.py passed on desktop and touch, including rollover. tests/ui/conference.py passed. | FT-1.4 |
 
 **Baseline tests** — Under [tests](tests), run the `.test.mjs` files named conversation, cabinet, combined, cityfronts, operations, posture, strongpoints, aerial, borough and integrity. Browser checks are in [tests/ui](tests/ui), including blocks, borough, aerial, defenses, combined, operations, conference and forces.
 

@@ -29,3 +29,12 @@
  #drawer.wide{max-height:82dvh}
  .chamber{padding:30px 14px 22px}
 }
+
+.morning-card{display:flex;gap:16px;align-items:center;margin:0 -14px;padding:18px 24px;background:linear-gradient(104deg,#253e3b,#111e21);border-block:1px solid #978057}
+.morning-card img{width:80px;height:100px;border-radius:5px;object-fit:cover;object-position:50% 18%}
+.morning-card p{margin:6px 0;color:#f1ead4;font:17px/1.4 Georgia,serif}
+.morning-card small,.morning-source summary{color:#d3ba86}
+.morning-card .actions{flex-wrap:wrap;margin-top:10px}
+.morning-source{clear:both;padding:10px 12px;background:#101d21;border-left:2px solid #ae9256;margin:10px 0;overflow-wrap:anywhere}
+.morning-source summary{cursor:pointer}
+@media(max-width:580px){.morning-card{padding:14px;align-items:flex-start;gap:9px}.morning-card img{width:42px;height:52px}.morning-card p{font-size:15px}}
