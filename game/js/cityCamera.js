@@ -1,6 +1,6 @@
 import {network,onFoot} from './streets.js';
 import {mirrorScene} from './regionArt.js';
-import {facilities} from './borough.js';
+
 import {aerialPlan,terrainType,surveyURL} from './aerialPlans.js';
 import {cityLight} from './cityLight.js';
 import {citySurfaces} from './citySurfaces.js';
@@ -49,7 +49,7 @@ export function cityCamera(panel,q,city,onProject){
   const pins=Array.from(scene.querySelectorAll('[data-plot]'));
   // No ambient traffic or dynamic building layers. The optional 3D inspection
   // uses the same fixed building types at all levels.
-  const plots=facilities.map(id=>({id,level:1}));
+
   let angle=0,tilt=aerialAngle,zoom=1,x=0,z=0,w,h,scale,last='',frame,dirty=true;
   let surfaces;
   const materials=()=>surfaces??=citySurfaces(q.n==='Texas'||q.t?.lc?.[4]>38,()=>{renderer.shadowMap.needsUpdate=dirty=true;});
@@ -75,7 +75,7 @@ export function cityCamera(panel,q,city,onProject){
       const [u,v]=project(grid[+b.dataset.plot]);
       const idx=+b.dataset.plot;
       if(aerial){
-        const [a,d]=idx===0?[270,182]:idx===4||idx===5?[225,138]:idx===12?[152,76]:[plan.parcels[idx].w,plan.parcels[idx].h*1.16];
+        const [a,d]=idx===0?[240,164]:idx===12?[152,76]:[plan.parcels[idx].w,plan.parcels[idx].h*1.16];
         const [dx,dy]=pixel(lanes.doors[idx]);
         b.style.setProperty('--front-x',(dx-u)+'px');
         b.style.setProperty('--front-y',(dy-v)+'px');
@@ -111,7 +111,7 @@ export function cityCamera(panel,q,city,onProject){
     const key=JSON.stringify(city.works||{});
     if(key!==last){
       last=key;dispose(model);
-      blocks(model,q,{plots,works:city.works},grid,materials(),false,plan);
+      blocks(model,q,{capital:city.capital,plots:city.plots.map(x=>({id:x.id,level:1})),works:city.works},grid,materials(),false,plan);
       renderer.shadowMap.needsUpdate=dirty=true;
     }
     if(dirty&&!frame)frame=requestAnimationFrame(draw);
@@ -137,14 +137,14 @@ export function cityCamera(panel,q,city,onProject){
     survey.hidden=!aerial;canvas.hidden=aerial;
     world.background=aerial?null:sky;
     switcher.textContent=aerial?'3D':'Air';
-    switcher.title=aerial?'Inspect 3D model':'Aerial view';
+    switcher.setAttribute('aria-label',aerial?'Inspect 3D model':'Aerial view');
     for(const b of controls.querySelectorAll('.orbitOnly'))b.hidden=aerial;
     reset();resize();update();
   }
   switcher.onclick=e=>{e.stopPropagation();view(!aerial);};
   if(renderer)controls.append(switcher);
   for(const [label,title,fn] of [['+','Zoom in',()=>magnify(1.3)],['−','Zoom out',()=>magnify(1/1.3)],['↶','Rotate left',()=>angle-=Math.PI/4],['↷','Rotate right',()=>angle+=Math.PI/4],['Tilt','Change angle',()=>tilt=tilt>.75?.46:tilt+.19],['Fit','Reset camera',reset]]){
-    const b=document.createElement('button');b.title=title;b.textContent=label;if(['↶','↷','Tilt'].includes(label))b.className='orbitOnly';b.onclick=e=>{e.stopPropagation();fn();position();};controls.append(b);
+    const b=document.createElement('button');b.setAttribute('aria-label',title);b.textContent=label;if(['↶','↷','Tilt'].includes(label))b.className='orbitOnly';b.onclick=e=>{e.stopPropagation();fn();position();};controls.append(b);
   }
   panel.append(controls);ground.prepend(survey,canvas);ground.classList.add('threeCity');scene.style.zoom=1;
   const touch=new Map();

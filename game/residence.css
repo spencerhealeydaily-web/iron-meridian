@@ -124,10 +124,6 @@ body.in-office:has(#drawer:not(.hidden))::after{content:"";position:fixed;inset:
 
 body.in-office #map{pointer-events:none}
 #residence .roomScene button{min-width:0}
-#residence .roomScene button:is(:hover,:focus-visible)::before{
- content:attr(aria-label);background:#0d1b20ed;color:#ffe7b8;padding:5px 10px;
- border:1px solid #a78d56;pointer-events:none;font:14px Georgia,serif
-}
 #residence .outlook{inset:6% auto;left:50%;transform:translateX(-50%);width:min(90vw,76vh);animation:none}
 .outlook div{height:calc(100% - 55px);max-width:100%;margin:auto;box-shadow:0 0 0 5px #705134}
 #residence>footer button{min-height:26px;padding:4px 7px;white-space:nowrap}
@@ -138,20 +134,10 @@ body.in-office #map{pointer-events:none}
  #residence>footer button{font-size:10px;padding:3px;letter-spacing:0}
  #residence .outlook{inset:18% 5%;width:auto;transform:none}
 }
-/* Brass desk standard at the outer corner, outside the laptop controls. */
-.deskStandard{
- position:absolute;right:1.6%;top:57%;height:32%;width:.32%;pointer-events:none;
- background:linear-gradient(90deg,#6a421f,#ffecab 46%,#7c461c);
- box-shadow:1px 1px 3px #0008;border-radius:6px
+
+#residence>header,#residence>footer{
+ background:linear-gradient(108deg,color-mix(in srgb,var(--national) 24%,#101b21),#0a1116 55%);
+ border-color:color-mix(in srgb,var(--national) 54%,#d6b67a)
 }
-.deskStandard:before{
- content:"";position:absolute;top:5%;right:98%;width:2050%;aspect-ratio:4/3;
- background:linear-gradient(90deg,#22140c61,#fff1 32%,#2f1d175a 65%,#fdf8ce17 90%,#0004),
- url(assets/offices/standards.webp) var(--flag)/1400% 1400%;
- transform:skewY(-9deg);transform-origin:top right;box-shadow:2px 5px 6px #0006
-}
-.deskStandard:after{
- content:"";position:absolute;bottom:-1%;left:-500%;width:1100%;height:6%;border-radius:50%;
- background:radial-gradient(ellipse at 42% 25%,#ffe5a3,#936025 45%,#301804 70%);
- box-shadow:0 3px 0 #43280b,-6px 3px 8px #000a
-}
+#residence>header>div:first-child{border-left:3px solid color-mix(in srgb,var(--national) 70%,#f6debd);padding-left:13px}
+#residence[data-room=military] .roomScene{box-shadow:inset 0 0 100px #04070c9c,inset 0 18px 65px color-mix(in srgb,var(--national) 17%,transparent)}

@@ -19,7 +19,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     page.add_init_script("localStorage.setItem('im-mapview','flat')")
     page.goto(f'http://127.0.0.1:{server.server_port}/')
     page.wait_for_selector(".atlasTitle")
-    page.click('[data-c=USA]')
+    page.click('[data-c=CAN]')
     page.click('[data-act=start]')
     page.wait_for_function('!!window.__im?.G?.S')
     js=page.evaluate
@@ -36,9 +36,10 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         const scene=terrainType(q);
         if(!byScene.has(scene))byScene.set(scene,[q.id,scene,surveyURL(scene)]);
       }
-      return [...byScene.values()].slice(0,8);
+      return [...byScene.values()];
     }""")
-    assert {Path(src).suffix for _,_,src in samples}=={'.webp'}
+    assert {Path(src).suffix for _,_,src in samples}=={'.webp','.png'}
+    assert len(samples)==29
     for dest,scene,src in samples:
         js("""id=>{
           const {G,ui}=__im,{S}=G;
@@ -48,7 +49,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         }""",dest)
         page.wait_for_function("""src=>{
           const img=document.querySelector('.survey');
-          return img?.src===new URL(src,document.baseURI).href && img.naturalWidth===2304 && img.naturalHeight===1536;
+          return img?.src===new URL(src,document.baseURI).href && img.naturalWidth===1536 && img.naturalHeight===1024;
         }""",arg=src)
         assert not page.is_visible('.borough [data-action=defend]')
         assert not page.locator('.borough [data-build-plot]').count()

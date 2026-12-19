@@ -1,5 +1,6 @@
 import {serviceFleets,offshore,spendCells} from './fleetDuty.js';
 import {reviewBases} from './facilities.js';
+import {resupplyShields} from './posture.js';
 import {SUPPORT} from './data.js';
 import { dailyIntegrity } from "./integrity.js";
 import { hospital, occupiedProduction, serviceRules, garrisonDefense } from './services.js';
@@ -511,8 +512,8 @@ export function launchNukes(G, a, target, w, opts = {}) {
 }
 function nukeImpact(G, m, fxDelay = 0) {
   const { S, W } = G; const p = m.to; const to = S.prov.o[p]; const tn = S.nations[to];
-  const pInt = Math.min(0.6, 0.15 * defense(G,p).active) * (m.det === false ? 0.4 : 1); let hits = 0; // undetected: interceptors barely get a shot
-  for (let i = 0; i < m.w; i++) if (G.rnd() >= (pInt && expend(G,p) ? pInt : 0)) hits++;
+  const pInt = () => Math.min(0.6, 0.15 * defense(G,p).active) * (m.det === false ? 0.4 : 1); let hits = 0; // undetected: interceptors barely get a shot
+  for (let i = 0; i < m.w; i++) { const chance=pInt(); if (G.rnd() >= (chance && expend(G,p) ? chance : 0)) hits++; }
   const intercepted = m.w - hits;
   const pop=S.prov.pop[p],fall=S.prov.fall[p],gdp=S.prov.gdp[p];
   if (hits > 0 && m.y === 'tactical') { // battlefield weapons: they shatter the forces there, the city mostly survives
@@ -884,6 +885,7 @@ function daily(G) {
   for(const [i,n] of S.nations.entries()) if(n.alive && (n.interceptors!=null || n.techs.includes('md1'))) {
     replenish(n,i===S.player?0:dailyIncome(G,i)*2);
   }
+  resupplyShields(G);
   tickDepots(G); dailySupply(G, allied, (S2, p) => getB(S2, p, 'port') > 0 && operates(S2,p,'port'));
   for(const a of S.armies) {
     const post=station(G,a);

@@ -61,7 +61,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
               window.lastStop=end;
             }''')
             assert js('initial.length>0 && foot.path.length>initial.length && foot.path.at(-1)===lastStop')
-            page.click('#side [data-act=stop]')
+            page.click(':is(#side,#unitbar) [data-act=stop]:visible')
             assert js('!foot.path.length && foot.priority.p===tex')
         page.keyboard.press('Escape')
         page.tap('#atlasNav [data-room]')

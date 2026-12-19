@@ -19,7 +19,7 @@ assert.ok(aerialTypes.length>4);
 assert.equal(new Set(aerialTypes.map(name=>surveyURL(name))).size,aerialTypes.length);
 for(const name of aerialTypes){
   const image=fs.readFileSync(new URL('../game/'+surveyURL(name),import.meta.url));
-  assert.deepEqual(dimensions(image),[2304,1536],name);
+  assert.deepEqual(dimensions(image),[1536,1024],name);
   const {sites,route,streets}=aerialPlan(name);
   assert.equal(sites.length,sectors.length);
   for(const [x,y] of sites.concat(streets.flat()))assert.ok(x>0&&x<1536&&y>0&&y<1024);
@@ -74,13 +74,13 @@ console.log({borders,sameBase,matching});
 
 // Survey geometry follows each image, including reflected campaigns.
 for(const name of aerialTypes){
-  const {kit,parcels,sites}=aerialPlan(name);
+  const {parcels,sites}=aerialPlan(name);
   const reflected=aerialPlan(name,true);
-  assert.deepEqual(Object.keys(parcels).map(Number),[1,2,3,6,7,8,9,10,11]);
+  assert.equal(Object.keys(parcels).length,11);
   for(const [i,p] of Object.entries(parcels)){
-    const {x,y,w,h,angle}=p;
+    const {x,y,w,h}=p;
     assert.deepEqual(sites[i],[x,y]);
-    assert.deepEqual(reflected.parcels[i],{x:1536-x,y,w,h,angle:-angle});
+    assert.deepEqual(reflected.parcels[i],{x:1536-x,y,w,h});
     assert.ok(x>=w/2&&x+w/2<=1536&&y>=h&&y+h/2<=1024,name+' '+i);
     for(const [j,b] of Object.entries(parcels)){
       if(+i>=+j)continue;
@@ -88,4 +88,4 @@ for(const name of aerialTypes){
     }
   }
 }
-console.log('All city panoramas, parcel bounds and orientations OK');
+console.log('All surveyed roof targets, bounds and mirror orientations OK');

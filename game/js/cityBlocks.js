@@ -102,80 +102,8 @@ export function blocks(world,q,city,plots,surfaces,aerial,plan){
     part(x,3.75,z,.56,.18,.56,slate,4);
   }
   function site(x,z,b,i){
-    const id=b?.id,lv=b?.level||1;
-    if(city.job?.index===i){
-      const a=x-7;
-      for(const t of [-.35,.35]){
-        part(a+t,6,z, .16,12,.32,'#d89937');
-        part(a+4,11.9+t,z,15,.15,.35,'#d89937');
-      }
-      for(let m=0;m<12;m++)part(a,.5+m,z,.13,1.22,.17,'#cc8526',0,0,m%2?.59:-.59);
-      part(a-2,11.5,z,2,1.26,1.4,slate);
-      part(a+10,8.7,z,.06,6,.06,slate);
-      part(a+10,5.7,z,1.5,.48,1,'#d89937');
-    }
-    if(!b){
-      // Unreleased land stays wooded. Surveyed sites have stakes, a
-      // break in the fence for trucks and a small stack of supplies.
-      if(i>city.plots[0].level+6){
-        for(let k=0;k<9;k++)tree(x+random()*13-6.5,z+random()*13-6.5,3+random()*4);
-        for(const side of [-1,1])part(x+side*7,.55,z,1.2,1,14,'#486033',3);
-      }else{
-        const yard=i>=4?'#867862':'#ab9c82';
-        part(x,.14,z,14,.07,14,yard);
-        const sideSupply=i%2?1:-1;
-        // Keep a clear centre for placement. The staging area is dismantled
-        // as soon as construction finishes.
-        if(i===1||i===6){
-          const steel='#394349',yellow='#d39932';
-          for(const side of [-1,1]){
-            part(x+side*1.04,.61,z,.55,.85,3.62,steel);
-            for(let j=-3;j<=3;j++)part(x+side*1.34,.6,z+j*.46,.12,.46,.37,'#727062');
-          }
-          part(x,1.26,z,2.6,.76,3,yellow);
-          part(x-.64,2.12,z-.42,1.28,1.44,1.65,glass);
-          part(x-.64,2.9,z-.42,1.4,.14,1.82,yellow);
-          part(x+2,2.74,z,.48,4.11,.64,yellow,0,0,-.66);
-          part(x+3.92,2.75,z,.41,3.52,.51,yellow,0,0,.37);
-          part(x+4.24,.91,z,1.27,1.22,1.6,steel,0,0,-.42);
-        }else if(i===2){
-          // Contractor's cabin with louvres and stairs.
-          part(x-1,1.65,z,6.8,2.65,2.85,'#798589');
-          part(x-1,3.06,z,7,.21,3.1,stone);
-          part(x-3,1.54,z+1.48,.98,2.25,.15,slate);
-          for(let k=0;k<3;k++)part(x-1.5+k*1.33,1.94,z+1.49,1,1,.15,glass);
-          part(x-3,.28,z+1.8,1.48,.36,1.12,'#6d6860');
-          for(let k=0;k<7;k++)part(x+2.44,1.77,z-1.23+k*.39,.08,2.39,.07,slate);
-        }else if(i>=4){
-          for(let k=-2;k<=2;k++)part(x+k*1.1,.25,z,.66,.21,11,'#685443');
-        }else{
-          part(x,.21,z,7,.09,6,'#aaa699');
-          for(const v of [-3,3])part(x+v,.36,z,.23,.32,6,'#726960');
-        }
-        for(const side of [-1,1]){
-          for(let k=-7;k<=7;k+=3.5){
-            part(x+side*7,.69,z+k,.16,1.24,.16,'#785a39');
-            part(x+side*7,1.24,z+k,.18,.19,.18,'#d39344');
-          }
-          for(const y of [.48,.96]){
-            part(x+side*7,y,z,.09,.14,14,'#a88864');
-            part(x+side*4.6,y,z+7,4.8,.14,.09,'#a88864');
-          }
-          tree(x+side*6,z-6,3.3);
-        }
-        for(let k=0;k<5;k++)part(x-sideSupply*4,.29+.19*k,z+4,3.3,.16,1.5,'#b79263');
-        for(let k=0;k<3;k++){
-          const a=x+sideSupply*4,b=z-3.9+k*1.16;
-          part(a,.69,b,1,3,1,'#868582',1,0,Math.PI/2);
-          part(a,.69,b,.78,3.04,.78,'#292b29',1,0,Math.PI/2);
-        }
-        for(let k=0;k<3;k++){
-          part(x-5+k*.94,.44,z+6,.43,.63,.43,'#d86a31',4);
-          part(x-5+k*.94,.43,z+6,.25,.12,.25,stone,1);
-        }
-      }
-      return;
-    }
+    const id=b?.id;
+    if(!b)return;
     if(id===0){
       if(city.capital){
         const heights=[2+q.id%3,2+Math.floor(q.id/3)%3];
@@ -186,7 +114,7 @@ export function blocks(world,q,city,plots,surfaces,aerial,plan){
         }
       }
       const c=brick?'#a9533f':harbor?'#bc7158':stone;
-      for(const h of [-1,1])house(x+h*5.8,z,5,9,2+(lv>=3?1:0),c,roof,true);
+      for(const h of [-1,1])house(x+h*5.8,z,5,9,2,c,roof,true);
       house(x,z-1,7,9,2,c,roof);
       for(let j=0;j<5;j++){
         const a=x-3.24+1.62*j;
@@ -198,7 +126,7 @@ export function blocks(world,q,city,plots,surfaces,aerial,plan){
       }
       for(let j=0;j<5;j++)part(x,.12+j*.18,z+6.1-j*.34,8,.21,3.7-j*.48,stone);
       part(x,6.42,z+5,8.3,.63,3.9,stone);part(x,7.58,z+5,8.7,1.75,4.35,roof,4);
-      const h=9+lv*.68;
+      const h=9.68;
       part(x,(6+h)/2,z,5,h-6,5,stone,1);
       for(let j=0;j<12;j++)part(x,h-1.46,z,.68,1.84,5.03,glass,0,j*Math.PI/12);
       part(x,h,z,5.7,.47,5.7,stone,1);
@@ -223,13 +151,13 @@ export function blocks(world,q,city,plots,surfaces,aerial,plan){
       for(let h of [-1,1])part(x+5,4,z+h*2,.5,8,.5,slate);
       part(x+5,8,z,1,.65,6,'#e9ac30');
     }else{
-      house(x,z-1,13,9,1+Math.ceil(lv/2),id===1?'#9d7056':id===8?'#e6e0d0':'#c2bcb0',id===1?roof:slate,id===1);
-      if(id===8){const y=(1+Math.ceil(lv/2))*2.85+1;part(x,y,z,4,.2,1,'#cf312b');part(x,y,z,1,.2,4,'#cf312b');}
+      house(x,z-1,13,9,2,id===1?'#9d7056':id===8?'#e6e0d0':'#c2bcb0',id===1?roof:slate,id===1);
+      if(id===8){const y=(2)*2.85+1;part(x,y,z,4,.2,1,'#cf312b');part(x,y,z,1,.2,4,'#cf312b');}
       if(id===1)for(let j=0;j<4;j++)part(x+j*2-3,.8,z+6,1.5,1.5,2.9,'#505e40');
     }
     for(let h of [-1,1]){tree(x+h*6.7,z+6.5);lamp(x+h*4,z+7);}
   }
-  // The survey composites completed lots even on devices without WebGL.
+  // The aerial survey already contains the buildings.
   if(!aerial){
     // Inspect the same streets in 3D. Work in full metres here, just as
     // the camera does when projecting the corresponding survey pixels.

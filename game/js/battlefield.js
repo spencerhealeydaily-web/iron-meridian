@@ -69,13 +69,13 @@ function paint(map,ctx,h) {
     ctx.fillStyle='#160f0c'; ctx.fillRect(-30,-5,60,9);
     ctx.fillStyle=s.contested?'#ff684a':'#ffdb78'; ctx.fillRect(-28,-3,56*s.progress,5);
   }
-  if(focus || targeting || s.progress || s.contested || occupied ||
+  if(targeting || s.progress || s.contested || occupied ||
      (s.settlement==='city' && (w>=38 || k>=4 && (s.population>=750000 || s.art==='capital'))) || (s.settlement && w>=80) || w>=125) {
     const label=(s.contested?'Battle · ':'')+s.name+(s.progress?' · '+Math.floor(s.progress*100)+'% taken':targeting || S.fronts[p]?' · '+s.weight+'%':'');
     const urban=s.settlement==='city';
     ctx.font=urban?'bold 14px Georgia, serif':'600 12px Barlow, sans-serif';
     const half=ctx.measureText(label).width/2+12;
-    if(focus || !map.siteHits.some(a=>a!==h && (
+    if(!map.siteHits.some(a=>a!==h && (
         (a.width && Math.abs(a.x-x)<a.width+half+8 && Math.abs(a.y-y)<24) ||
         (Math.abs(a.x-x)<a.size*.44+half && a.y>y+3 && a.y-y<a.size*.78+26)))) {
       h.width=half;

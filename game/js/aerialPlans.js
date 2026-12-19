@@ -30,13 +30,13 @@ const plans={
 };
 import {layouts} from './surveyPlans.js';
 export {terrainType,distributeScenes} from './regionArt.js';
-export const surveyURL=name=>'assets/cities/'+name+'.webp';
+export const surveyURL=name=>'assets/aerial/'+name+(plans[name]?'.png':'.webp');
 export const aerialTypes=[...Object.keys(plans),...Object.keys(layouts)];
 export function aerialPlan(name,mirror=false){
   const source=plans[name]||layouts[name];
   const {streets,access}=source;
   const points=source.sites.concat(source.junctions).map(([x,y])=>[mirror?1536-x:x,y]);
-  const {kit,parcels}=parcelsFor(name,mirror);
+  const parcels=parcelsFor(name,mirror);
   for(const [i,p] of Object.entries(parcels))points[i]=[p.x,p.y];
   const sites=points.slice(0,13);
   const links=points.map(()=>[]);
@@ -63,5 +63,5 @@ export function aerialPlan(name,mirror=false){
     path.unshift(a);
     return path.filter((k,i)=>!i||path[i-1]!==k).map(k=>points[k]);
   }
-  return {name,mirror,kit,parcels,sites,route,streets:streets.map(line=>line.map(i=>points[i]))};
+  return {name,mirror,parcels,sites,route,streets:streets.map(line=>line.map(i=>points[i]))};
 }

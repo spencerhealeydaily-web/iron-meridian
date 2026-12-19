@@ -155,3 +155,9 @@ body:has(#drawer:not(.hidden)) #dispatch{visibility:hidden}
 body:has(#strikeNotice) #toast{top:auto;bottom:84px;width:min(420px,88vw)}
 #side .orders:has([data-act="fly"]){flex-wrap:wrap}
 #side .orders:has([data-act="fly"]) .ord{min-width:44px}
+/* One selection surface on desktop. Phones use the compact side sheet. */
+@media(min-width:761px){body.ubar #side.unitpanel.compact-army{display:none}}
+#unitbar .ub-tools{display:flex;flex:none;gap:4px;margin-left:auto}
+#unitbar .ub-tools button{padding:4px 7px;min-height:28px;font-size:12px;letter-spacing:0}
+#unitbar .ub-act:has([data-act="attack"]){flex-basis:204px;min-width:204px}
+#unitbar .ub-hp .ub-k{white-space:nowrap;flex:none}

@@ -1,3 +1,4 @@
+import {airGuard,batteries} from './posture.js';
 // Conventional missiles (no DOM; runs in Node). DESIGN.md "Missiles".
 // Nations build a stockpile of cruise, ballistic and hypersonic missiles and fire them at enemy provinces
 // within range of their territory: at the forces there, or at its infrastructure (air bases, ports,
@@ -9,7 +10,7 @@
 import { addLog, getB, setB } from './state.js';
 import {operates} from './territory.js';
 import {recordStrike,defense,expend,platforms} from './strategic.js';
-import {offshore,spendCells} from './fleetDuty.js';
+import {fleetStatus,spendCells} from './fleetDuty.js';
 import { BUILDINGS } from './data.js';
 
 export const MISSILES = {
@@ -29,7 +30,11 @@ export function mslRange(G, o, k) { return k === 'ballistic' && G.hasT(o, 'icbm'
 // Air-defense units of the province's owner and its allies within 300 km
 export function adNear(G, owner, p) {
   const { S, W } = G; let n = 0;
-  for (const a of S.armies) { if (!(a.o === owner || G.allied(a.o, owner))) continue; const k = a.u.filter(u => u.t === 'airdef').length; if (!k) continue; const q = a.loc < W.P ? a.loc : null; if (q == null) continue; if (q === p || W.dist(q, p) <= 300) n += G.S.fronts[q] ? k*.5 : k; }
+  for(const a of S.armies){
+    if(a.o!==owner&&!G.allied(a.o,owner))continue;
+    const g=airGuard(G,a);
+    if(g?.strength&&(g.p===p||W.dist(g.p,p)<=300))n+=g.strength;
+  }
   // Carrier groups assigned to cover trade their offensive sorties for
   // coastal protection. Only stationary, operational decks contribute.
   for(const e of W.edges[p]||[])if(e.to>=W.P){
@@ -61,9 +66,18 @@ export function launchSite(G, o, p, kind, n=1, fleet=null) {
     const d = W.dist(q, p);
     if (d < bd) { bd = d; best = q; platform=label; }
   }
-  const sea=offshore(G,o,p,kind,n,fleet)[0];
-  if(sea&&sea.distance<bd)return [sea.from,sea.distance,sea.platform,sea.id];
-  return [best, bd,platform];
+  // Mobile and fleet salvos draw from conventional stores only.
+  let source;
+  if(kind==='cruise'||kind==='ballistic'&&!G.hasT(o,'icbm')){
+    for(const b of batteries(G,o)){
+      if(fleet!=null&&(b.a.id!==fleet||!b.naval||b.p<W.P))continue;
+      if(b.naval&&fleetStatus(G,b.a,false,true).cells<n)continue;
+      if(b.reason||b.naval&&kind!=='cruise')continue;
+      const d=W.dist(b.p,p);
+      if(d<bd||d===bd&&!source){best=b.p;bd=d;platform=b.label;source=b;}
+    }
+  }
+  return [best,bd,platform,source];
 }
 
 export function buyProblem(G, o, k, n = 1) {
@@ -80,6 +94,7 @@ export function buyMissiles(G, o, k, n = 1) {
 export function launchProblem(G, o, k, p, n = 1, fleet=null) {
   const { S } = G; const N = S.nations[o]; const to = S.prov.o[p];
   if (!MISSILES[k]||!Number.isInteger(n)||n<1||!Number.isInteger(p)||p<0||p>=G.W.P) return 'Invalid missile order';
+  if (!G.hasT(o,MISSILES[k].tech)) return 'Research '+MISSILES[k].name+' technology first';
   if (!G.atWar(o, to) && !S.armies.some(x => x.loc === p && G.atWar(o, x.o))) return 'You can only fire on a nation you are at war with';
   if ((stock(N)[k] || 0) < n) return `Not enough ${MISSILES[k].name.toLowerCase()}s in the arsenal`;
   const [site, d] = launchSite(G, o, p,k,n,fleet);
@@ -93,10 +108,11 @@ export function launchProblem(G, o, k, p, n = 1, fleet=null) {
 export function launchMissiles(G, o, k, p, n = 1, mode = 'forces', fleet=null) {
   const why = launchProblem(G, o, k, p, n,fleet); if (why) return { ok: false, msg: why };
   const { S } = G;
-  const [site,km,platform,ship] = launchSite(G,o,p,k,n,fleet);
-  if(ship!=null&&!spendCells(G,ship,n))return {ok:false,msg:'Fleet readiness changed'};
+  const [site,km,platform,source] = launchSite(G,o,p,k,n,fleet);
+  if(source?.naval&&!spendCells(G,source.a.id,n,false,true))return {ok:false,msg:'Fleet readiness changed'};
+  if(source&&!source.naval)source.ready[0].reloadUntil=S.t+6+Math.ceil(n/3);
   stock(S.nations[o])[k]-=n;
-  const m = { k,platform,km:Math.round(km),t0:S.t, a: o, from: site, to: p, n, mode, t1: S.t + MISSILES[k].hrs };
+  const m = { k,platform,armyId:source?.a.id,km:Math.round(km),t0:S.t, a: o, from: site, to: p, n, mode, t1: S.t + MISSILES[k].hrs };
   (S.cmsl ||= []).push(m); S.fx.push({ type: 'launch', from: site, to: p, at: Date.now(), conv: true, instant:!MISSILES[k].hrs, own:o===S.player });
   if (G.S.prov.o[p] === S.player && o !== S.player) addLog(S, 'war', `Incoming: ${n} ${MISSILES[k].name.toLowerCase()}${n > 1 ? 's' : ''} from ${nm(G, o)} aimed at ${pn(G, p)}.`, { p });
   if (!MISSILES[k].hrs) impact(G, m); // hypersonic: no warning
@@ -108,7 +124,7 @@ export function tickMissiles(G) {
   for (const m of due) if (!m.done) impact(G, m);
 }
 function impact(G, m) {
-  const { S } = G; m.done = true; const M = MISSILES[m.k]; const p = m.to; const ad=adNear(G,S.prov.o[p],p), md=defense(G,p).active;
+  const { S } = G; m.done = true; const M = MISSILES[m.k]; const p = m.to; const ad=adNear(G,S.prov.o[p],p);
   const owner = S.prov.o[p]; const lines = [];
   const friendly=owner===m.a||G.allied(m.a,owner);
   if(!G.atWar(m.a,owner)&&(m.mode==='infra'||!S.armies.some(a=>a.loc===p&&G.atWar(a.o,m.a)))){
@@ -117,8 +133,12 @@ function impact(G, m) {
     emitFn?.(G,{type:'missile',a:m.a,p,hits:0,shot:0,k:m.k,report});
     return {hits:0,shot:0};
   }
-  const pi = interceptChance(G,m.k,p,ad,md), depleted=interceptChance(G,m.k,p,ad,0);
-  let hits = 0; for (let i = 0; i < m.n; i++) if (G.rnd() >= (md && expend(G,p) ? pi : depleted)) hits++;
+  let hits=0;
+  for(let i=0;i<m.n;i++){
+    const md=defense(G,p).active;
+    const chance=interceptChance(G,m.k,p,ad,md&&expend(G,p)?md:0);
+    if(G.rnd()>=chance)hits++;
+  }
   if (hits && m.mode === 'infra') {
     const lost = [];
     for (let i = 0; i < hits; i++) { if (G.rnd() >= M.infra) continue; const b = TARGET_BLD.find(t => getB(S, p, t) > 0 && !lost.includes(t)) ?? TARGET_BLD.find(t => getB(S, p, t) > 0); if (!b) break; setB(S, p, b, getB(S, p, b) - 1); lost.push(b); }

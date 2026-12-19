@@ -67,6 +67,25 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     assert '3/6 cells' in page.text_content('#drawer')
     page.click('#drawer [data-act=inspect-fleet]')
     assert js('__im.ui.view.a.id===ship.id')
+    page.click('#side [data-act=deck]')
+    assert js('ship.screen')
+    js("""async()=>{
+      const {G,ui}=__im,{S}=G;
+      const {setB,newArmy}=await import('./js/state.js');
+      setB(S,p,'airbase',1);
+      window.wing=newArmy(S,S.player,p,['fighter']);
+      ui.openArmy(wing);
+    }""")
+    page.click('#side [data-act=mission][data-k=recon]')
+    js('__im.ui.onMapClick({prov:ship.loc},{})')
+    assert js('wing.mis.k==="recon" && !__im.G.S.recon?.length')
+    js("""async()=>{
+      const {G,ui}=__im;
+      const {airMissions}=await import('./js/airwar.js');
+      G.S.t=wing.mis.due;airMissions(G);
+      ui.openTab("military");
+    }""")
+    assert 'Submerged contacts unconfirmed' in page.text_content('#drawer')
     js('__im.ui.openTab("nuclear")')
     assert not errors,errors
     print('Base order, fleet selection, sea salvo and Military dashboard OK')

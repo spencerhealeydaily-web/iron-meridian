@@ -2,7 +2,7 @@ import {onFoot} from './streets.js';
 // The local roster and position buttons point at campaign armies and saved
 // site keys. No copies of an army are created for the tactical view.
 import {endurance,defenses,sectors,titles,prepare,workCost} from './strongpoints.js';
-import {catalog,facility,materials} from './borough.js';
+import {catalog,materials} from './borough.js';
 import {armyDomain,atWar} from './sim.js';
 import {areaGoal,captureGoal,captureSummary,holdHours,marchStep} from './territory.js';
 import {badge} from './forces.js';
@@ -38,13 +38,13 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
   const c=routes.getContext('2d');
   const tray=document.createElement('div');
   tray.className='work-tray';tray.hidden=true;panel.append(tray);
-  let pos=gate,armyId,last='',rosterKey='',editing=false;
+  let pos=gate,armyId=ui.view?.type==='army'?ui.view.a.id:null,last='',rosterKey='',editing=false;
   const units=()=>S.armies.filter(a=>a.loc===p && a.u.length && !a.prog && armyDomain(a)==='land' && (a.o===me||seen(G,me,a)));
   const index=(list,i)=>list.findIndex(s=>s.kind===sectors[i]);
   const slot=(list,i)=>sectors.indexOf(list[i??0]?.kind);
   function name(i) {
     if(i<0)return '';
-    return i===gate?titles[i]:catalog[facility(city,i)][0];
+    return i===gate?titles[i]:catalog[city.plots[i].id][0];
   }
   let animation;
   function drawRoutes(all,list) {
@@ -113,7 +113,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     if(key===last)return;last=key;
     if(f||!mine)editing=false;
     get('[data-action=defend]').hidden=!!f||!mine;
-    get('[data-action=defend]').textContent='Build city';
+    get('[data-action=defend]').textContent='City';
     get('[data-action=districts]').textContent='Districts →';
     bar.innerHTML='<b></b><span></span>';
     const objective=mine&&f?.cityRules?'Enemy '+f.held+'/'+areaGoal(f)+' areas · '+(list[1].contested?'Gate contested':list[1].owner===me?'Gate secure':list[0].owner===me?'Protect Capitol':'Retake Capitol'):f&&captureSummary(f);

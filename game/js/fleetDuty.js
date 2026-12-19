@@ -7,15 +7,15 @@ import {operates} from './territory.js';
 const capacity=u=>u.t==='navy'?4:u.t==='sub'?2:0;
 const serviceable=u=>capacity(u)>0&&u.hp>UNITS[u.t].hp*.35;
 const remaining=u=>Math.max(0,capacity(u)-(u.fired||0));
-export function fleetStatus(G,a,subsOnly=false){
+export function fleetStatus(G,a,subsOnly=false,allowPort=false){
   const {W,S}=G;
   const ships=a.u.filter(u=>capacity(u)&&(!subsOnly||u.t==='sub'));
   const total=ships.reduce((n,u)=>n+capacity(u),0);
   const ready=ships.filter(serviceable);
   const cells=ready.reduce((n,u)=>n+remaining(u),0);
-  const cool=Math.max(0,...ships.map(u=>(u.readyAt||0)-S.t));
-  const reason=!total?'No launch vessels':a.loc<W.P?'Deploy to sea':
-    a.path.length||a.prog?'Under way':G.btl.has(a.loc)?'In combat':
+  const cool=Math.max(0,...ships.map(u=>Math.max(u.readyAt||0,u.reloadUntil||0)-S.t));
+  const reason=!total?'No launch vessels':a.loc<W.P&&!allowPort?'Deploy to sea':
+    (a.sup??1)<.5?'Low supply':a.path.length||a.prog||a.march||a.mis?'Under way':G.btl.has(a.loc)?'In combat':
     !ready.length?'Repairs needed':!cells?'Return to a secure home port':
     cool?'Resetting · '+cool+' h':null;
   return {cells,total,reason,ready};
@@ -35,10 +35,10 @@ export function offshore(G,o,p,kind,count=1,id=null){
   }
   return options.sort((a,b)=>a.distance-b.distance);
 }
-export function spendCells(G,id,count,subsOnly=false){
+export function spendCells(G,id,count,subsOnly=false,allowPort=false){
   const a=G.S.armies.find(x=>x.id===id);
   if(!a)return false;
-  const state=fleetStatus(G,a,subsOnly);
+  const state=fleetStatus(G,a,subsOnly,allowPort);
   if(state.reason||state.cells<count)return false;
   for(const u of state.ready){
     const used=Math.min(remaining(u),count);

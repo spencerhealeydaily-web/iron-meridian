@@ -46,15 +46,21 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     page.wait_for_selector('.threeCity')
     page.wait_for_timeout(1200)
     assert js('''() => [...document.querySelectorAll('.townscene button:not(.gate)')].every(b=>b.ariaLabel && !b.innerText)''')
-    page.wait_for_function('document.querySelector(".fromAir .survey")?.naturalWidth===2304')
+    page.wait_for_function('document.querySelector(".fromAir .survey")?.naturalWidth===1536')
     page.mouse.move(5,5)
-    ground=page.locator('.borough .ground')
+    page.wait_for_selector("#toast div", state="detached")
+    js("document.querySelector('.survey').decode()")
+    # Compare the exact building pixels and the complete survey transform.
+    # The outer edge of the ground also includes the blurred backdrop.
+    plot=page.locator('[data-plot="1"]')
     def snapshot():
-        return ground.screenshot(animations='disabled')
+        return (plot.screenshot(animations='disabled'),
+                page.locator('.survey').evaluate('(img)=>img.outerHTML'),
+                plot.bounding_box())
     original=snapshot()
     for level in range(1,6):
         js(f'__im.G.S.boroughs[p].plots[1]={{id:1,level:{level}}}')
-        page.wait_for_selector(f'[data-plot="1"][aria-label*="Level {level}"]')
+        page.wait_for_selector(f'[data-plot="1"][aria-label$="{level}"]')
         assert snapshot()==original,level
     assert not page.locator('.cityLots,.townscene img,.walkers').count()
     page.click('[data-plot="0"]')
