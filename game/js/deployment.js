@@ -52,7 +52,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
   const c=routes.getContext('2d');
   const tray=document.createElement('div');
   tray.className='work-tray';tray.hidden=true;panel.append(tray);
-  let pos=gate,armyId,last='',rosterKey='',editing=false;
+  let pos=gate,armyId=ui.view?.type==='army'?ui.view.a.id:null,last='',rosterKey='',editing=false;
   const units=()=>S.armies.filter(a=>a.loc===p && a.u.length && !a.prog && armyDomain(a)==='land' && (a.o===me||seen(G,me,a)));
   const index=(list,i)=>list.findIndex(s=>s.kind===sectors[i]);
   const slot=(list,i)=>sectors.indexOf(list[i??0]?.kind);

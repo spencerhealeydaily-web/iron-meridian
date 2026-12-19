@@ -71,12 +71,11 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         page.click('.cameraControls [aria-label="Aerial view"]')
     assert page.locator('.townscene button.built').count()==12
     assert not page.locator('.townscene .vacant').count()
-    barracks='.cityLots .lotBuilding[data-lot-index="1"]'
-    page.wait_for_selector(barracks+'[data-level="1"]')
-    assert page.is_visible('.fromAir .cityLots')
-    page.wait_for_selector(barracks+" .lotYard")
-    assert page.locator(barracks+" .lotStructure").count()==1
-    assert not page.locator('.cityLots .lotCrane').count()
+    barracks='.townscene button[data-plot="1"]'
+    page.wait_for_selector(barracks+'[aria-label$="1"]')
+    assert not page.locator('.cityLots > *, .townscene .built i').count()
+    before=js('document.querySelector(".survey").outerHTML')
+    bounds=page.locator(barracks).bounding_box()
     page.screenshot(path=out/'barracks-level1.png')
     # Click the dome inside the surveyed landmark.
     base=page.locator('[data-plot="0"]').bounding_box()
@@ -97,8 +96,13 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         else:
             js('__im.G.S.boroughs[p].job.end=Date.now()')
         page.wait_for_function('!__im.G.S.boroughs[p].job')
-    page.wait_for_selector(barracks+'[data-level="2"]')
-    assert page.locator(barracks+" .lotStructure").count()==2
+    page.wait_for_selector(barracks+'[aria-label$="2"]')
+    assert not page.locator('.cityLots > *, .townscene .built i').count()
+    assert js('document.querySelector(".survey").outerHTML')==before
+    assert page.locator(barracks).bounding_box()==bounds
+    page.click(barracks)
+    assert '22% training speed' in page.inner_text('.parcel')
+    page.click('.parcel [data-action=close]')
     page.screenshot(path=out/'barracks-level2.png')
     page.set_viewport_size(dict(width=390,height=844))
     page.wait_for_timeout(400)

@@ -727,6 +727,8 @@ export class UI {
     const el = $('#side'); if (!this.view) { el.classList.add('hidden'); this.ubar?.hide(); return; }
     if (this.view.type === 'army' && !this.G.S.armies.includes(this.view.a)) { this.close(); return; }
     if (this.view.type === 'group' && this.groupList().length < 2) { const l = this.groupList(); l.length ? this.openArmy(l[0]) : this.close(); return; }
+    const army=this.view.type==='army'&&this.view.a;
+    el.classList.toggle('compact-army',!!(army&&army.o===this.P&&armyDomain(army)==='land'&&army.loc<this.G.W.P&&!this.view.expanded));
     el.classList.remove('hidden'); el.classList.toggle('unitpanel', this.view.type !== 'prov'); const same=this._sideView===this.view;
     const st=same?el.scrollTop:0, listTop=same?el.querySelector('.district-list')?.scrollTop:0;
     const html = this.view.type === 'prov' ? this.provHTML(this.view.p) : this.view.type === 'group' ? this.groupHTML(this.groupList()) : this.armyHTML(this.view.a);
@@ -984,34 +986,32 @@ export class UI {
     const dom = armyDomain(a); const dest = mine && a.path.length ? a.path[a.path.length - 1] : null;
     let eta = ''; if (dest != null) { const hrs = pathDays(this.G, a, a.path) * 24; eta = hrs < 48 ? `~${Math.max(1, Math.round(hrs))} game hours` : `~${(hrs / 24).toFixed(1)} game days`; }
     let h = `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">${dom === 'air' ? 'Air wing' : dom === 'naval' ? 'Fleet' : 'Army'} · ${esc(nm(this.G, a.o))}</div><h2 class="ttl">${this.sizeLabel(a.u)} in ${esc(pn(this.G, a.loc))}</h2><p class="note">${a.u.length} formation${a.u.length > 1 ? 's' : ''}: ${esc(this.mix(a))}</p>`;
-    if (mine) { const g = CMD.genOf(this.G, a); const r = CMD.rankOf(g.xp); const nx = CMD.RANKS[r + 1]; h += `<p class="note">Commander: <b>${esc(CMD.genTitle(g))}</b> · ${g.xp} xp${nx ? ` (${nx[0]} at ${nx[1]})` : ''} · +${r * 5}% fire</p>`; }
     const front=S.fronts[a.loc], here=front?.sites[a.site??0];
     const localBattle=here && dom==='land'?here.contested && !a.march:this.G.btl.has(a.loc);
     if(!mine || dom!=='land' || a.loc>=W.P) h += `<div>${this.relPill(a.o)} <span class="pill">${localBattle ? 'In battle' : dest != null ? `Moving to ${esc(pn(this.G, dest))} · ${eta}` : 'Holding'}</span></div>`;
     if (mine) h += this.ordersHTML([a]);
     if (mine && dom==='land' && a.loc<W.P) {
       const hp=a.u.reduce((v,u)=>v+u.hp,0)/a.u.reduce((v,u)=>v+maxHP(n,u.t),0);
-      const travel=dest!=null && !a.march && !here;
+      const travel=dest!=null && !a.march;
       const goal=travel?dest:a.loc;
-      const target=travel?(a.priority?.p===dest?a.priority.i:null):a.march?.to??a.site??0;
-      const site=target!=null && goal<W.P?this.map.siteList(goal)[target]:null;
       const service=hospital(this.G,a.loc,a.o), health=recovery(this.G,a);
       const state=localBattle?'Fighting':a.march?'Moving · '+Math.floor(a.march.progress*100)+'%':
         travel?'Moving · '+eta:here?.by===a.o?'Capturing · '+Math.floor(here.progress*100)+'%':
         a.priority?.recover?'Recovering':front?.controller===a.o && front.owner!==a.o?'Consolidating':a.priority || front?'Defending':'Holding';
       const meters=[['Health',hp*100],['Morale',moraleOf(this.G,a.loc)],['Supply',(a.sup??1)*100]];
-      h+=`<section class="field-status"><header>${state} · ${esc(site?.name||pn(this.G,goal))}</header>
+      h+=`<section class="field-status"><header>${state} · ${esc(pn(this.G,goal))}</header>
         <div class="field-meters">${meters.map(([label,v])=>`<div>${label} <b>${Math.round(v)}%</b><progress max="100" value="${v}"></progress></div>`).join('')}</div>
         <small>Strength ${Math.round(armyStrength(a))} · ${Math.round(armySpeed(this.G,a,false))} km/day · ${a.priority?.recover?'Resume at 90% health':a.priority?'Hold objective':travel?'Move order':'Automatic control'}</small></section>`;
       if(hp<1 || a.priority?.recover) {
-        h+=`<section class="service-card"><strong>${health.admitted?'Hospital care · total recovery':'Recovery'} · +${+health.rate.toFixed(1)}% HP/day</strong>
-          <p>${esc(health.reason || (health.admitted?'Receiving treatment on site.':health.care?'Hospital support is active across the province.':'No local hospital support.'))}</p>
+        h+=`<div class="row"><small>Recovery +${+health.rate.toFixed(1)}% HP/day</small>
           ${!a.priority?.recover && !a.path.length && service?.care && hp<serviceRules.release && (a.sup??1)>=.5 && !localBattle?
-          `<button data-act="recover">Recover at hospital · resume at 90%</button>`:''}</section>`;
+          '<button class="mini" data-act="recover">Recover</button>':''}</div>`;
       }
-      if(site) h+=`<button class="district-focus" data-act="locate" data-p="${goal}" data-i="${target}">Locate ${esc(site.name)} ↗</button>`;
-      if(!a.path.length) h+=this.territoryHTML(a.loc,a);
+      if(!a.path.length)h+='<button class="mini" data-act="localcity" data-p="'+a.loc+'">Inside province ↗</button>';
+      h+='<button class="mini" data-act="army-details">'+(this.view.expanded?'Less':'Army details')+'</button>';
+      if(!this.view.expanded)return h;
     }
+    if (mine) { const g = CMD.genOf(this.G, a); const r = CMD.rankOf(g.xp); const nx = CMD.RANKS[r + 1]; h += `<p class="note">Commander: <b>${esc(CMD.genTitle(g))}</b> · ${g.xp} xp${nx ? ` (${nx[0]} at ${nx[1]})` : ''} · +${r * 5}% fire</p>`; }
     const bat=a.o===this.P&&battery(this.G,a);
     if(bat)h+='<div class="row"><b>'+bat.label+'</b><span>'+(bat.reason||bat.ready.length+' / '+bat.units.length+' ready · Cruise')+'</span></div>';
     h += `<details class="fire-report"  ${this.view.fire?'open':''}><summary>Combat effectiveness</summary>${this.armyProfileHTML(a)}</details>`;
@@ -1055,7 +1055,6 @@ export class UI {
         h += `<div class="actions"><button data-act="merge">Merge all ${mates.length + 1} here</button></div></div>`;
       }
       h += this.opsSectionHTML(a);
-      if (getB(S, a.loc, 'hospital')) h += `<p class="note">Healing faster here: level ${getB(S, a.loc, 'hospital')} hospital.</p>`;
     }
     if (!mine) h += `<div class="actions"><button data-act="prov" data-p="${a.loc}">${a.loc >= W.P ? 'Open sea zone' : 'Open province'}</button></div>`;
     return h;
@@ -1069,9 +1068,9 @@ export class UI {
     h += btn('move', air ? 'Rebase' : 'Move', 'move');
     if(one&&armyDomain(one)==='land')h+=btn('fly','Airlift','move');
     if (!air) h += btn('attack', 'Attack', 'attack');
-    if (one) { h += btn('half', 'Split', 'split', one.u.length > 1); h += btn('merge', 'Merge', 'merge', G.S.armies.some(b => canMerge(one, b, G))); h += btn('stop', 'Hold', 'stop'); h += btn('prov', one.loc >= G.W.P ? 'Sea zone' : 'Province', 'prov', true, `data-p="${one.loc}"`); }
+    if (one) { h += btn('half', 'Split', 'split', one.u.length > 1); h += btn('merge', 'Merge', 'merge', G.S.armies.some(b => canMerge(one, b, G))); h += btn('stop', 'Hold', 'stop'); if(armyDomain(one)!=='land'||one.loc>=G.W.P) h += btn('prov', one.loc >= G.W.P ? 'Sea zone' : 'Province', 'prov', true, `data-p="${one.loc}"`); }
     else { h += btn('gmerge', 'Merge', 'merge'); h += btn('gstop', 'Hold', 'stop'); }
-    return h + `</div><p class="hintline">Tap a province to move or attack. Choose Inspect to look inside.</p>`;
+    return h + `</div>`;
   }
   // crossing operations for one army: the active one, and roadless borders it could cross
   opsSectionHTML(a) {
@@ -1138,6 +1137,9 @@ export class UI {
     const b = e.target.closest('[data-act]'); if (!b) return; const act = b.dataset.act; const G = this.G;
     let r;
     switch (act) {
+      case 'army-details':
+        if(v.type==='army'){v.expanded=!v.expanded;this.renderSide();}
+        return;
       case 'fly-here': return this.flightPlanner(null,v.p);
       case 'fly': return this.flightPlanner(v.a);
       case 'upgrade': r = upgradeArmy(G, v.a); sfx(r.ok ? 'build' : 'error'); this.toast(r.msg, !r.ok); this.renderSide(); this.renderTop(); return;

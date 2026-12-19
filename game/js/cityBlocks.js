@@ -102,7 +102,7 @@ export function blocks(world,q,city,plots,surfaces,aerial,plan){
     part(x,3.75,z,.56,.18,.56,slate,4);
   }
   function site(x,z,b,i){
-    const id=b?.id,lv=b?.level||1;
+    const id=b?.id;
     if(!b)return;
     if(id===0){
       if(city.capital){
@@ -114,7 +114,7 @@ export function blocks(world,q,city,plots,surfaces,aerial,plan){
         }
       }
       const c=brick?'#a9533f':harbor?'#bc7158':stone;
-      for(const h of [-1,1])house(x+h*5.8,z,5,9,2+(lv>=3?1:0),c,roof,true);
+      for(const h of [-1,1])house(x+h*5.8,z,5,9,2,c,roof,true);
       house(x,z-1,7,9,2,c,roof);
       for(let j=0;j<5;j++){
         const a=x-3.24+1.62*j;
@@ -126,7 +126,7 @@ export function blocks(world,q,city,plots,surfaces,aerial,plan){
       }
       for(let j=0;j<5;j++)part(x,.12+j*.18,z+6.1-j*.34,8,.21,3.7-j*.48,stone);
       part(x,6.42,z+5,8.3,.63,3.9,stone);part(x,7.58,z+5,8.7,1.75,4.35,roof,4);
-      const h=9+lv*.68;
+      const h=9.68;
       part(x,(6+h)/2,z,5,h-6,5,stone,1);
       for(let j=0;j<12;j++)part(x,h-1.46,z,.68,1.84,5.03,glass,0,j*Math.PI/12);
       part(x,h,z,5.7,.47,5.7,stone,1);
@@ -151,13 +151,13 @@ export function blocks(world,q,city,plots,surfaces,aerial,plan){
       for(let h of [-1,1])part(x+5,4,z+h*2,.5,8,.5,slate);
       part(x+5,8,z,1,.65,6,'#e9ac30');
     }else{
-      house(x,z-1,13,9,1+Math.ceil(lv/2),id===1?'#9d7056':id===8?'#e6e0d0':'#c2bcb0',id===1?roof:slate,id===1);
-      if(id===8){const y=(1+Math.ceil(lv/2))*2.85+1;part(x,y,z,4,.2,1,'#cf312b');part(x,y,z,1,.2,4,'#cf312b');}
+      house(x,z-1,13,9,2,id===1?'#9d7056':id===8?'#e6e0d0':'#c2bcb0',id===1?roof:slate,id===1);
+      if(id===8){const y=(2)*2.85+1;part(x,y,z,4,.2,1,'#cf312b');part(x,y,z,1,.2,4,'#cf312b');}
       if(id===1)for(let j=0;j<4;j++)part(x+j*2-3,.8,z+6,1.5,1.5,2.9,'#505e40');
     }
     for(let h of [-1,1]){tree(x+h*6.7,z+6.5);lamp(x+h*4,z+7);}
   }
-  // The survey composites completed lots even on devices without WebGL.
+  // The aerial survey already contains the buildings.
   if(!aerial){
     // Inspect the same streets in 3D. Work in full metres here, just as
     // the camera does when projecting the corresponding survey pixels.

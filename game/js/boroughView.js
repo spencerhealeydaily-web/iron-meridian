@@ -1,6 +1,5 @@
 import {terrainType,surveyURL,distributeScenes} from './aerialPlans.js';
 import {deployment} from './deployment.js';
-import {cityModel} from './architecture.js';
 import {borough,developedPlots,catalog,materials,rates,output,civicBonus,quotePlot,orderPlot,changeJob} from './borough.js';
 
 const coords=[[0,0],[1,0],[0,1],[1,1],[-1,0],[0,-1],[2,0],[0,2],[-1,1],[1,-1],[2,1],[1,2]];
@@ -94,17 +93,6 @@ export function mountBorough(root,ui,p,exit) {
   const survey=borough({},p,Date.now(),q),city={},base=landscape(q);
   let previousAccess;
   scene.append(base);
-  // Populate the blocks beyond the player-owned plots with local buildings.
-  const style=cityModel(q,{kind:'city',settlement:'city'},3)||'mainstreet';
-  const skyline=q.n==='Massachusetts'?'eastern':q.n==='Pennsylvania'?'mainstreet':style;
-  for(const [i,j] of [[-1,-1],[-1,2],[2,-1],[2,2],[-2,0],[0,-2],[3,1],[1,3]]) {
-    const [x,y]=point([i,j]);
-    const neighborhood=document.createElement('img');
-    neighborhood.src='assets/districts/city_'+skyline+'.webp';
-    neighborhood.alt='';
-    neighborhood.style.cssText='position:absolute;pointer-events:none;left:'+x+'px;top:'+y+'px;width:242px;transform:translate(-50%,-76%)';
-    scene.append(neighborhood);
-  }
   const buttons=xy.map(([x,y],i)=>{
     const b=document.createElement('button');b.dataset.plot=i;
     b.style.cssText='left:'+x+'px;top:'+y+'px;z-index:'+Math.round(y);
@@ -211,11 +199,8 @@ export function mountBorough(root,ui,p,exit) {
       last=key;
       buttons.forEach((b,i)=>{
         const x=city.plots[i],busy=j?.index===i;
-        const sprite=x?.id===0 && x.level===1?8:x?.id;
         const title=(busy?'Upgrading ':'')+catalog[x.id][0]+' · '+x.level;
         b.setAttribute('aria-label',title);
-        b.innerHTML=(x?'<i style="background-position:'+((sprite%3)*50)+'% '+(Math.floor(sprite/3)*50)+'%;width:'+(149+x.level*10)+'px"></i>':'');
-        if(x?.id===8)b.querySelector('i').style.background='url(assets/districts/hospital_'+Math.min(3,x.level)+'.webp) center bottom/contain no-repeat';
         b.className=busy?'built working':'built';
         b.setAttribute('aria-pressed',String(i===selected));
       });

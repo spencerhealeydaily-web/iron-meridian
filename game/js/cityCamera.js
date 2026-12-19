@@ -123,9 +123,6 @@ export function cityCamera(panel,q,city,onProject){
       survey.style.transform=mirror?'scaleX(-1)':'';
       survey.style.filter='saturate('+(.87+grade*.022)+') brightness('+(.95+((styleSeed>>8)&7)*.014)+')';
       layer.style.filter=survey.style.filter;
-      // Keep the sharper block textures at street resolution as the survey magnifies.
-      const softness=Math.min(.32,(scale/6-1.2)*.23);
-      layer.style.setProperty('--survey-softness',softness>0?'blur('+softness+'px)':'brightness(1)');
     }else scale=Math.max(2.1,Math.min(w/235,h/174))*zoom;
     Object.assign(camera,{left:-w/(2*scale),right:w/(2*scale),bottom:-h/(2*scale),top:h/(2*scale)});
     camera.position.set(x+220*Math.sin(angle),220*Math.tan(tilt),z+220*Math.cos(angle));
@@ -134,7 +131,7 @@ export function cityCamera(panel,q,city,onProject){
       const [u,v]=project(grid[+b.dataset.plot]);
       const idx=+b.dataset.plot;
       if(aerial){
-        const [a,d]=idx===0?[270,182]:idx===4||idx===5?[225,138]:idx===12?[152,76]:[plan.parcels[idx].w,plan.parcels[idx].h*1.16];
+        const [a,d]=idx===0?[240,164]:idx===12?[152,76]:[plan.parcels[idx].w,plan.parcels[idx].h*1.16];
         const [dx,dy]=pixel(lanes.doors[idx]);
         b.style.setProperty('--front-x',(dx-u)+'px');
         b.style.setProperty('--front-y',(dy-v)+'px');
@@ -169,12 +166,12 @@ export function cityCamera(panel,q,city,onProject){
     if(aerial)renderer.render(world,camera);else light.render(world,camera);
   }
   function update(){
-    const nextArt=JSON.stringify([city.plots,city.works]);
+    const nextArt=JSON.stringify(city.works||{});
     if(nextArt!==lotKey){lotKey=nextArt;lotArt(layer,city,q,plan,pixels);}
     if(!renderer)return;
     const next=pins.map(b=>Number(!!b.querySelector('.friendly'))+2*Number(!!b.querySelector('.opposing'))).join('');
     if(next!==formation){formation=next;dirty=true;}
-    const key=JSON.stringify([aerial,city.plots,city.works&&Object.keys(city.works).map(k=>[k,city.works[k].type,city.works[k].tier]),panel.className]);
+    const key=JSON.stringify([aerial,city.capital,city.works&&Object.keys(city.works).map(k=>[k,city.works[k].type,city.works[k].tier]),panel.className]);
     if(key!==last){
       last=key;dispose(model);
       if(!aerial){

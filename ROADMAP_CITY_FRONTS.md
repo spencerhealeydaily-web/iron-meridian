@@ -173,3 +173,7 @@ Select Texas on a clean campaign map. Austin, Dallas and Houston are labels. Tex
 - [x] Remove office hover captions and the desk flag while retaining accessible object names. Use national accents, the seat of government and regional interiors.
 - [x] Existing aerial facilities upgrade in place. Preserve old investments, pending orders and levels after capture. Use regional scenery rather than surveyed individual buildings.
 - [x] Searchable Forces menu for armies, aircraft, fleets and conventional missile reviews. Extra platform pins appear on the defense layer.
+
+## Survey buildings and army selection
+- [x] Use the aerial image itself for upgradeable buildings. Map transparent controls to existing rooftops in all 29 scenes and their reflections. Facility levels only affect statistics. Defensive works remain visible.
+- [x] Keep land troop selection compact with direct orders, optional army details and a shortcut to the current province. Carry the selected formation into local orders.
