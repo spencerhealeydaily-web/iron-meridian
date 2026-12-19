@@ -15,7 +15,7 @@ function file(S,data){
   const book=agendaState(S);
   const m={id:++book.serial,at:S.t,status:'waiting',lines:[],...data};
   book.items.unshift(m);
-  book.items=book.items.filter((x,i)=>i<24||pending(x)||x.status==='missed');
+  book.items=book.items.filter((x,i)=>i<24||x.id===book.promise?.id||pending(x)||x.status==='missed');
   return m;
 }
 function fronts(S){
@@ -44,7 +44,7 @@ export function morning(G){
     advice:intel?'Request a fresh reconnaissance pass before committing reserves.':n.money<0?'Review debt service before promising new spending.':'Check the least supportive constituencies in Cabinet before bringing forward a bill.',
     risk:intel?'Positions may have changed since the report.':n.money<0?'Additional commitments could increase the cost of borrowing.':'Low support makes it harder to keep the cabinet together.'};
   b.approval=n.gov.approval;b.day=day(S);
-  return file(S,{kind:'morning',day:b.day,title:'Morning briefing',speaker:'National security adviser',due:24*(b.day+1),...info});
+  return file(S,{kind:'morning',day:b.day,title:'Morning briefing',debate:b.promise?[]:cabinetDebate(G),prior:b.lastPromise,speaker:'National security adviser',due:24*(b.day+1),...info});
 }
 function close(m,status,line){
   m.status=status;
@@ -61,6 +61,7 @@ export function officeTick(G){
   const {S}=G;
   if(S.over||!S.nations[S.player]?.alive||!S.nations[S.player].gov)return;
   const b=agendaState(S);
+  settlePromise(G);
   for(const m of b.items){
     if(!pending(m)&&m.status!=='missed')continue;
     if(m.kind==='leader'&&!validOffer(S,m)){close(m,'expired','The offer is no longer available.');continue;}
@@ -126,4 +127,52 @@ export function ask(G,m,text){
     'I can explain the report, its source, the risks of waiting or my recommendation. Which would help?';
   m.lines.push(['You',q],[m.speaker,answer]);
   m.lines=m.lines.slice(-24);
+}
+
+// Ministers are identified by appointment as well as name. A successor
+// never inherits a personal promise or a loyalty penalty.
+const portfolios={
+  defense:['military','Build a reliable readiness reserve','Keep military support'],
+  finance:['business','Win support for the next budget','Keep business support'],
+  interior:['regions','Earn the confidence of provincial leaders','Keep regional support'],
+  health:['labor','Broaden support for public services','Keep labor support']
+};
+function cabinetDebate(G){
+  const {S}=G,g=S.nations[S.player].gov;
+  const roles=Object.keys(portfolios).filter(r=>g.cabinet[r]);
+  const first=roles.length?Math.floor(day(S)/3)%roles.length:0;
+  return roles.concat(roles).slice(first,first+Math.min(2,roles.length)).map(role=>{
+    const member=g.cabinet[role],[bloc,ambition,goal]=portfolios[role];
+    const score=Math.round(g.blocs[bloc]);
+    const target=Math.min(100,score+(member.out==='hardliner'||member.out==='hawk'?2:1));
+    return {role,bloc,name:member.name,since:member.since,out:member.out,trust:member.loy,
+      ambition,goal:goal+' at '+target+'% or higher in 72 h',target,score};
+  });
+}
+export function pledge(G,m,index){
+  const {S}=G,b=agendaState(S),c=m.debate?.[index],g=S.nations[S.player].gov;
+  const member=g.cabinet[c?.role];
+  if(!b.items.includes(m)||!pending(m)||S.t>=m.due||b.promise||m.chosen!=null||
+    !member||member.name!==c.name||member.since!==c.since)return false;
+  b.promise={...c,id:m.id,due:S.t+72};
+  m.chosen=index;
+  m.lines.push(['You','I commit to this target. '+c.goal+'.']);
+  const other=m.debate.find(x=>x!==c);
+  if(other)m.lines.push([other.name,'I disagree with that priority. My constituents will be watching the next decision.']);
+  return true;
+}
+function settlePromise(G){
+  const {S}=G,b=agendaState(S),c=b.promise;
+  if(!c||S.t<c.due)return;
+  const g=S.nations[S.player].gov,member=g.cabinet[c.role],score=Math.round(g.blocs[c.bloc]);
+  const kept=score>=c.target;
+  const same=member&&member.name===c.name&&member.since===c.since;
+  const change=kept?5:-8;
+  if(same)member.loy=Math.max(0,Math.min(100,member.loy+change));
+  const result=c.name+' · '+(kept?'Promise kept':'Promise missed')+' · '+score+'% against '+c.target+'%. '+
+    (same?'Loyalty now '+Math.round(member.loy)+'%.':'Minister left office. No successor penalty.');
+  b.lastPromise=result;
+  b.items.find(m=>m.id===c.id)?.lines.push(['Cabinet record',result]);
+  addLog(S,'diplo',result,{a:S.player});
+  delete b.promise;
 }

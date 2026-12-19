@@ -1,4 +1,4 @@
-import {agendaState,morning,respond,ask} from './presidency.js';
+import {agendaState,morning,respond,ask,pledge} from './presidency.js';
 import {sfx} from './sound.js';
 import {esc} from './ui.js';
 
@@ -7,9 +7,11 @@ const label=(S,m)=>pending(m)?(m.status==='later'?'Postponed · ':'')+Math.max(0
 export function inbox(G){
   const {S}=G,book=agendaState(S);
   morning(G);
+  const c=book.promise;
+  const commitment=c?'<p><b>Promise to '+esc(c.name)+'</b> · '+esc(c.goal.split(' in ')[0])+' · '+(c.due-S.t)+' h left · Now '+Math.round(S.nations[S.player].gov.blocs[c.bloc])+'%</p>':'';
   const row=m=>'<button data-act="meeting" data-id="'+m.id+'"><span>'+esc(m.title)+'</span><small>Day '+(Math.floor(m.at/24)+1)+' · '+label(S,m)+'</small></button>';
   const old=book.items.filter(m=>!pending(m)&&m.status!=='missed');
-  return '<section class="sec exInbox"><h3>President’s agenda</h3>'+book.items.filter(m=>pending(m)||m.status==='missed').map(row).join('')+
+  return '<section class="sec exInbox"><h3>President’s agenda</h3>'+commitment+book.items.filter(m=>pending(m)||m.status==='missed').map(row).join('')+
     (old.length?'<details><summary>Meeting records · '+old.length+'</summary>'+old.map(row).join('')+'</details>':'')+'</section>';
 }
 export function meeting(ui,m){
@@ -38,6 +40,10 @@ export function meeting(ui,m){
       '<h2 id="meetingTitle">'+esc(m.title)+'</h2><div class="exMeta">'+esc(m.speaker)+' · <span data-time>'+label(S,m)+'</span></div>'+
       '<div class="exRecord" role="log" aria-live="polite"><article><b>'+esc(m.source)+'</b><p>'+esc(m.report)+'</p>'+
       (lead?'<small>'+esc(m.risk)+'</small>':'<p>'+esc(m.advice)+'</p>')+'</article>'+
+      (m.prior?'<article>'+esc(m.prior)+'</article>':'')+
+      (m.debate||[]).map((c,i)=>'<article><b>'+esc(c.name)+' · '+esc(c.role)+'</b><p>'+esc(c.out)+' · Loyalty '+Math.round(c.trust)+'% · '+esc(c.ambition)+'.</p><p>'+esc(c.goal)+' · Starting at '+c.score+'%</p>'+
+        (live&&m.chosen==null&&!S.presidency.promise?button('pledge'+i,'Promise · '+c.role):'')+'</article>').join('')+
+      (live&&m.debate?.length&&m.chosen==null?'<article>Choose one priority or make no promise. Meeting the target adds 5 loyalty. Missing it costs 8.</article>':'')+
       m.lines.map(([who,line])=>'<article><b>'+esc(who)+'</b><p>'+esc(line)+'</p></article>').join('')+'</div>'+
       (allow?'<div class="exTools">'+['Source?','Risks?','What next?'].map(q=>button('ask',q)).join('')+
         (window.speechSynthesis?button('listen','Listen'):'')+'</div>'+
@@ -72,7 +78,9 @@ export function meeting(ui,m){
       }catch{input.placeholder='Voice unavailable · type here';}
       return;
     }
-    if(a==='ask')ask(G,m,btn.textContent);
+    if(a.startsWith('pledge')){
+      if(!pledge(G,m,+a.slice(6)))ui.toast('Cabinet membership or timing changed.',true);
+    }else if(a==='ask')ask(G,m,btn.textContent);
     else if(respond(G,m,a)&&['later','finish','decline'].includes(a))return exit();
     render();
   };

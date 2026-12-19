@@ -54,3 +54,18 @@ S.nations[o].money=30;
 assert.ok(appoint(G,o,'defense',0).ok);
 assert.ok(wearMult(G,o)<vacancy);
 console.log('Morning continuity, escalation, foreign callbacks, resignation and replacement OK');
+const {pledge}=await import('../game/js/presidency.js');
+for(const keep of [true,false]){
+  S.t+=24;
+  const session=morning(G);
+  assert.ok(pledge(G,session,0));
+  assert.equal(pledge(G,session,1),false);
+  const c=b.promise;
+  assert.deepEqual((await unpackState(await packState(S))).presidency.promise,c);
+  gov.blocs[c.bloc]=c.target-(keep?0:1);
+  const loyalty=gov.cabinet[c.role].loy;
+  S.t=c.due;officeTick(G);officeTick(G);
+  assert.equal(gov.cabinet[c.role].loy,loyalty+(keep?5:-8));
+  assert.equal(b.promise,undefined);
+}
+console.log('Cabinet priorities, saved promises and one-time loyalty outcomes OK');

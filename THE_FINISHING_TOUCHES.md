@@ -8,14 +8,14 @@ The player should be able to take a call in the executive office, question an in
 
 | Field | Current handoff |
 | --- | --- |
-| Next task | **FT-1.7** · Cabinet priorities, promises and loyalty |
+| Next task | **FT-2.1** · Contextual land orders |
 | In progress | None |
 | Last verified production revision | [1721082](https://github.com/spencerhealeydaily-web/iron-meridian/commit/1721082) on main and gameplay/city-fronts |
-| Last work | Morning briefings, field requests and foreign calls tested locally. Cabinet resignation and replacement verified. |
+| Last work | Release 1 tested locally. Next, extend the field order panel. |
 | Known blockers | None recorded |
 | Production | [Play Iron Meridian](https://iron-meridian-2jw.pages.dev/) |
 
-**First session.** Start with `briefHTML()` in [ui.js](game/js/ui.js). It already calls `dailyBrief` and tracks the current game day. Reuse the saved brief, [dialogue.js](game/js/dialogue.js) and [conference.js](game/js/conference.js). Let the adviser explain the most urgent change, cite the underlying report and take a follow-up question. Start with a quiet day and a day with an active domestic front. Save during the meeting, reload and confirm the player can resume without a duplicate alert or repeated effects.
+**Starting point.** Use onMapClick, command and warPrompt in game/js/ui.js. Preserve the existing marchPlan route and separate consent for war.
 
 ## How to leave this ready for another chat
 
@@ -35,7 +35,7 @@ Keep campaign rules independent of the DOM. Use the campaign clock for events. P
 - [x] **FT-1.4** Have commanders request a meeting when a front deteriorates. Show the evidence, recommendation and deadline. Suppress duplicate calls about the same event.
 - [x] **FT-1.5** Let foreign leaders initiate unexpected calls. Give answering, declining and returning a missed call distinct diplomatic outcomes.
 - [x] **FT-1.6** Interrupt routine business for emergencies, then restore the exact room, selection and unfinished work.
-- [ ] **FT-1.7** Give advisers distinct priorities, ambitions and disagreements. Track promises and trust across terms and saves.
+- [x] **FT-1.7** Give advisers distinct priorities, ambitions and disagreements. Track promises and trust across terms and saves.
 - [x] **FT-1.8** Let cabinet members dissent or resign after serious disputes. Make vacancies and replacements affect policy.
 
 **Playtest** — Ignore a warning, hear the commander refer to it later, then reload and confirm the same history and consequences.
@@ -154,6 +154,7 @@ Each station should open the relevant live information, accept its intended orde
 | --- | --- | --- | --- |
 | 1721082 | Baseline audit for FT-1.1–1.2, FT-3.1–3.3, FT-4.1, FT-6.1–6.3 and FT-8.1 | Ten Node suites passed. Earlier Chromium checks covered all 29 scenes, fixed upgrades, fleet orders and defenses. | FT-1.3 |
 | Presidency | FT-1.3–1.6 and FT-1.8 · presidency.js, briefingRoom.js, residence.js and existing government.js | Node save, escalation, callbacks, vacancies and replacement passed. Chromium tested follow-ups, deferral, call outcomes and mobile emergency return. | FT-1.7 |
+| Cabinet | FT-1.7 · presidency.js and briefingRoom.js | Saved 72-hour commitments, loyalty outcomes, one promise at a time and visible dissent tested in Node and Chromium. | FT-2.1 |
 
 **Baseline tests** — Under [tests](tests), run the `.test.mjs` files named conversation, cabinet, combined, cityfronts, operations, posture, strongpoints, aerial, borough and integrity. Browser checks are in [tests/ui](tests/ui), including blocks, borough, aerial, defenses, combined, operations, conference and forces.
 

@@ -29,6 +29,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     page.click('[data-response=later]')
     page.locator(".exInbox button:visible").first.click()
     assert 'Confidence' in page.inner_text('.exRecord')
+    page.click('[data-response=pledge0]')
+    assert 'I disagree' in page.inner_text('.exRecord')
     page.click('[data-response=finish]')
     js("""async()=>{
       const {G,ui}=__im,{S,W}=G;
