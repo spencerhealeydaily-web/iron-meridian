@@ -1,5 +1,7 @@
 # Progress log
 
+**Current handoff** — [The Finishing Touches](THE_FINISHING_TOUCHES.md#resume-here) contains the next task, verification record and release checklist.
+
 ## 2026-12-03: Session 1, v0.1 first playable
 
 **Built:**

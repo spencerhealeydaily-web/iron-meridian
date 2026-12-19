@@ -1,5 +1,7 @@
 # Roadmap
 
+**Current expansion** · [The Finishing Touches](THE_FINISHING_TOUCHES.md) tracks the ten releases and the next unfinished task.
+
 Each item is sized for one work session (about 1–2 hours of focused building).
 
 **Status markers:**

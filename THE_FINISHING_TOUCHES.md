@@ -1,0 +1,159 @@
+# The Finishing Touches
+
+**Iron Meridian · Development roadmap and handoff**
+
+The player should be able to take a call in the executive office, question an intelligence report, walk into the Situation Room, issue one clear order and see the consequences unfold over the rest of the presidency.
+
+## Resume here
+
+| Field | Current handoff |
+| --- | --- |
+| Next task | **FT-1.3** · Turn the existing Daily brief into an adviser-led morning meeting |
+| In progress | None |
+| Last verified game revision | [1721082](https://github.com/spencerhealeydaily-web/iron-meridian/commit/1721082) on main and gameplay/city-fronts |
+| Last work | Audited existing features and created this checklist. No new gameplay shipped in this documentation update. |
+| Known blockers | None recorded |
+| Production | [Play Iron Meridian](https://iron-meridian-2jw.pages.dev/) |
+
+**First session.** Start with `briefHTML()` in [ui.js](game/js/ui.js). It already calls `dailyBrief` and tracks the current game day. Reuse the saved brief, [dialogue.js](game/js/dialogue.js) and [conference.js](game/js/conference.js). Let the adviser explain the most urgent change, cite the underlying report and take a follow-up question. Start with a quiet day and a day with an active domestic front. Save during the meeting, reload and confirm the player can resume without a duplicate alert or repeated effects.
+
+## How to leave this ready for another chat
+
+1. Fetch the latest GitHub branches, check for uncommitted work and read this table and the handoff log. Continue the in-progress item first. Respect newer player feedback.
+2. Keep the FT identifiers stable. Use `[ ]` for open work and `[x]` for tested behavior. Put partial work, blockers and the exact next step in the table. Split a task if only part is done.
+3. **Check off each item as soon as it passes.** Include the checklist change with the implementation. Append a log entry with the FT identifier, affected files, test result and any remaining limitation. Update the next task before switching tasks or stopping.
+4. Run the relevant Node tests and the affected browser flow. Test old saves for persistent changes, and desktop and touch controls for UI changes. Run `npm test` before a release. Record deployment separately after checking the public site.
+5. Push the handoff to GitHub so another chat can read it. Preserve concurrent changes. Keep [PROGRESS.md](PROGRESS.md) linked to this file.
+
+Keep campaign rules independent of the DOM. Use the campaign clock for events. Preserve existing saves, original aerial views and player control over consequential decisions. Keep voice optional for routine business and preserve the existing Defense conference for strategic release.
+
+## 1. Living presidency and conversations · Critical
+
+- [x] **FT-1.1** Save separate commander and leader conversations, including follow-ups and unsigned offer revisions.
+- [x] **FT-1.2** Require cabinet review for selected decisions and apply refusal, timeout and delayed public reactions.
+- [ ] **FT-1.3** Run the morning adviser meeting described above once per game day. Support questions, postponement and a readable transcript.
+- [ ] **FT-1.4** Have commanders request a meeting when a front deteriorates. Show the evidence, recommendation and deadline. Suppress duplicate calls about the same event.
+- [ ] **FT-1.5** Let foreign leaders initiate unexpected calls. Give answering, declining and returning a missed call distinct diplomatic outcomes.
+- [ ] **FT-1.6** Interrupt routine business for emergencies, then restore the exact room, selection and unfinished work.
+- [ ] **FT-1.7** Give advisers distinct priorities, ambitions and disagreements. Track promises and trust across terms and saves.
+- [ ] **FT-1.8** Let cabinet members dissent or resign after serious disputes. Make vacancies and replacements affect policy.
+
+**Playtest** — Ignore a warning, hear the commander refer to it later, then reload and confirm the same history and consequences.
+
+## 2. Simpler military controls · Critical
+
+- [ ] **FT-2.1** Select a formation and destination to see Attack, Defend, Reinforce, Occupy and Withdraw. Explain unavailable actions.
+- [ ] **FT-2.2** Preview route, arrival, supply risk and diplomatic consequences in one panel. Confirm war declarations separately.
+- [ ] **FT-2.3** Let generals handle routing and local objectives by default. Allow manual overrides, cancellation and return to automatic command.
+- [ ] **FT-2.4** Connect ammunition, fatigue, encirclement, weather, damaged infrastructure and morale to order estimates and explanations.
+- [ ] **FT-2.5** Keep the selected formation and destination when switching between the office, map and city on desktop and phone.
+
+**Playtest** — Reinforce a threatened city, change the destination mid-march and withdraw without losing the formation or issuing duplicate orders.
+
+## 3. City warfare · Critical
+
+- [x] **FT-3.1** Tie upgrades to existing rooftops in all 29 regional scenes. Keep the aerial image fixed through five levels and remove moving city traffic.
+- [x] **FT-3.2** Require gate and Capitol control within 7 of 13 areas for six hours, or 9 for ten hours in a national capital. Reset consolidation when interrupted.
+- [x] **FT-3.3** Resolve bunkers, fortresses, roadblocks, traps, engineer clearing and local control changes.
+- [ ] **FT-3.4** Trace remaining building footprints and narrow streets. Verify infantry shortcuts, vehicle clearance and rerouting around destroyed bridges.
+- [ ] **FT-3.5** Show damage, smoke, night fighting and blackouts linked to battle events. Keep normal upgrades visually unchanged and avoid building sprites.
+- [ ] **FT-3.6** Model evacuation routes, civilian displacement, hospital capacity and overflow during sieges.
+- [ ] **FT-3.7** Carry damage into occupation. Let reconstruction restore services, roads and production over time.
+- [ ] **FT-3.8** Open a live battle camera from the Situation Room. Follow a formation, inspect district transfers and return to the previous view.
+
+**Playtest** — Watch a gate assault, interrupt a capture, save during a blackout and finish rebuilding after occupation.
+
+## 4. Intelligence and uncertainty · Very high
+
+- [x] **FT-4.1** Deliver delayed reconnaissance estimates with partial coverage, hidden submerged contacts, 12-hour staleness and 48-hour expiry.
+- [ ] **FT-4.2** Show source, observation time, confidence and uncertainty for each estimate. Explain why confidence changed.
+- [ ] **FT-4.3** Keep contradictory agency reports side by side. Let players request corroboration and compare them with later evidence.
+- [ ] **FT-4.4** Age satellite observations independently of the map background. Show last-known positions and allow undetected movement.
+- [ ] **FT-4.5** Add double agents, compromised sources and deliberate misinformation. Give players discoverable clues and a way to investigate.
+- [ ] **FT-4.6** Let advisers make plausible mistakes and revisit their assessments after events reveal the truth.
+
+**Playtest** — Move an unseen enemy after a report. Check the map, adviser dialogue and tooltips for accidental disclosure of the new position.
+
+## 5. Global consequences and diplomacy · Very high
+
+- [ ] **FT-5.1** Give major decisions a saved history linking the original choice, warnings, later events and outcomes.
+- [ ] **FT-5.2** Trigger relevant allied calls and market reactions within hours of an invasion, based on treaties and economic exposure.
+- [ ] **FT-5.3** Connect international condemnation, emergency UN sessions, votes and sanctions to evidence and diplomatic support.
+- [ ] **FT-5.4** Let protests, investigations and casualty reports change public approval and demands for peace over subsequent days.
+- [ ] **FT-5.5** Accumulate occupation costs, displacement and diplomatic strain over weeks. Let negotiations and withdrawal change the outcome.
+
+**Playtest** — Compare two runs from the same save. Check reactions after one hour, six hours and days 1, 3, 5, 10 and 30. Actual events depend on campaign conditions.
+
+## 6. Logistics and readiness · High
+
+- [x] **FT-6.1** Request domestic facilities and sponsor foreign air bases with access checks, host review and payment on approval.
+- [x] **FT-6.2** Move formations by air with runway, fuel, access and diversion checks.
+- [x] **FT-6.3** Track ship launch capacity, cooldowns, blockaded port service and carrier cover. Record missile origins and outcomes.
+- [ ] **FT-6.4** Give overseas bases recurring budgets, staffing, local supply and consequences for underfunding or loss of access.
+- [ ] **FT-6.5** Track transport aircraft availability, sortie readiness, maintenance queues and recovery time across missions.
+- [ ] **FT-6.6** Extend naval deployments with replenishment, escorts, carrier air groups and return-to-port planning.
+- [ ] **FT-6.7** Assign regional commanders responsibilities and limits. Escalate shortages and conflicting orders to the player.
+- [ ] **FT-6.8** Connect procurement contracts to industrial capacity, delivery schedules, wartime production and replacement losses.
+- [ ] **FT-6.9** Consolidate mission reports with objectives, observed results, losses, costs, confidence and readiness for the next mission.
+
+**Playtest** — Lose access to a forward base during an airlift, interrupt a fleet reload and verify that inventories reconcile after saving.
+
+## 7. Country-specific environments · High
+
+- [ ] **FT-7.1** Audit existing regional offices and expand country-specific interiors, government buildings, window views and local architecture.
+- [ ] **FT-7.2** Make leadership structures, government systems and available advisers change the decision process.
+- [ ] **FT-7.3** Give military doctrines and economic dependencies visible effects on strategy, procurement and vulnerability to shocks.
+- [ ] **FT-7.4** Tie domestic challenges, historical rivalries and national holidays to the campaign calendar and current relations.
+- [ ] **FT-7.5** Track bespoke national capital scenes by country. Validate rooftop alignment and navigation for each. Keep regional fallbacks until each replacement passes.
+
+**Playtest** — Compare the opening week in the US, China and a smaller country. Record differences in rooms, authority, advice, risks and available actions.
+
+## 8. Domestic politics and elections · High
+
+- [x] **FT-8.1** Support opt-in political campaigns, caucus votes, hearings and constitutional transitions.
+- [ ] **FT-8.2** Add televised debates, campaign promises and election consequences tied to the incumbent’s record.
+- [ ] **FT-8.3** Connect legislative opposition, cabinet divisions and coalition support to budgets and wartime authority.
+- [ ] **FT-8.4** Link investigative reporting, intelligence leaks and scandals to evidence, public trust and corruption investigations.
+- [ ] **FT-8.5** Provide institution-appropriate impeachment, removal, succession and recovery paths.
+- [ ] **FT-8.6** Model military loyalty and public demands for peace. Allow victory abroad to coincide with losing office at home.
+
+**Playtest** — Follow one disputed decision through a hearing, press coverage and the next election or constitutional transition.
+
+## 9. Situation Room · High
+
+Each station should open the relevant live information, accept its intended orders and return to the room with context intact. Audit existing interactions first.
+
+- [ ] **FT-9.1** Central table — global operations on a flat neon map with simple military symbols.
+- [ ] **FT-9.2** Intelligence screen — classified assessments, confidence and conflicting reports.
+- [ ] **FT-9.3** Satellite terminal — imagery dates, reconnaissance requests and pending reports.
+- [ ] **FT-9.4** Communications desk — incoming calls, scheduled meetings and commander or leader histories.
+- [ ] **FT-9.5** Strategic command — readiness, Defense conference, release validation and outcome history.
+- [ ] **FT-9.6** Logistics terminal — supply gaps, transport assignments and base budgets.
+- [ ] **FT-9.7** Video wall — live battle feeds and international news with direct navigation to the event.
+- [ ] **FT-9.8** Change staffing, lighting, screens and alarms during emergencies. Clear them on resolution.
+- [ ] **FT-9.9** Audit doors, wall occlusion, overlapping controls, keyboard access and touch targets. Keep routine administrative tools off the combat map.
+
+**Playtest** — Visit every station from both rooms. Trigger an emergency, dismiss it and ensure no click passes through a wall or modal.
+
+## 10. Cinematic immersion and polish · High
+
+- [ ] **FT-10.1** Match daylight, weather and rain on office windows to location and game time.
+- [ ] **FT-10.2** Mix ambient office sounds, distant traffic and incoming phone calls. Provide volume, mute and visual equivalents.
+- [ ] **FT-10.3** Have staff enter and leave for scheduled meetings, emergencies and shift changes.
+- [ ] **FT-10.4** Connect motorcades and head-of-state aircraft, including Air Force One for the US, to travel time and destination.
+- [ ] **FT-10.5** Stage international summits with agendas, bilateral meetings, agreements and follow-up commitments.
+- [ ] **FT-10.6** Hold press conferences and publish breaking news reflecting the player’s decisions and public knowledge.
+- [ ] **FT-10.7** Move leadership into a secure bunker during severe emergencies and restore normal operations when safe.
+- [ ] **FT-10.8** Test reduced motion, captions, low-performance devices, touch layouts and missing media across the full experience.
+
+**Final playtest** — Receive a call in the office, question a disputed report, consult a foreign leader, issue an order, watch its outcome and face the political response. Save and resume between each stage.
+
+## Handoff log
+
+| Revision | Work | Evidence | Next |
+| --- | --- | --- | --- |
+| 1721082 | Baseline audit for FT-1.1–1.2, FT-3.1–3.3, FT-4.1, FT-6.1–6.3 and FT-8.1 | Ten Node suites passed. Earlier Chromium checks covered all 29 scenes, fixed upgrades, fleet orders and defenses. | FT-1.3 |
+
+**Baseline tests** — Under [tests](tests), run the `.test.mjs` files named conversation, cabinet, combined, cityfronts, operations, posture, strongpoints, aerial, borough and integrity. Browser checks are in [tests/ui](tests/ui), including blocks, borough, aerial, defenses, combined, operations, conference and forces.
+
+**Earlier handoffs** — [Command campaign](ROADMAP_COMMAND.md) · [City fronts](ROADMAP_CITY_FRONTS.md) · [Original roadmap](ROADMAP.md) · [Feedback](FEEDBACK.md)

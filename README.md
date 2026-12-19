@@ -7,6 +7,7 @@ answer your diplomacy with Claude.
 - **Play:** https://claude.ai/artifact/Cps45hhD8JsSzzy4Xk8jVi
 - **Design:** [DESIGN.md](DESIGN.md)
 - **Roadmap:** [ROADMAP.md](ROADMAP.md)
+- **Active expansion and handoff** — [The Finishing Touches](THE_FINISHING_TOUCHES.md)
 - **Progress:** [PROGRESS.md](PROGRESS.md)
 - **Feedback:** [FEEDBACK.md](FEEDBACK.md)
 - **Put it online (your own website, accounts, cloud saves, Claude):** [DEPLOY.md](DEPLOY.md)
