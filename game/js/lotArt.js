@@ -115,15 +115,15 @@ function yard(el,kit,index,stone,side,mirror){
 
 function complex(el,p,id,level,wing,mirror){
   const {w,h}=p;
-  // Growth consumes the rear service court first, then the front corners.
-  const size=.76+level*.039;
+  // Build in the front court first so the main roof cannot hide the first upgrade.
+  const size=.69+level*.051;
   const depth=Math.min(h*1.49,w*.60);
-  for(let i=2;i<=Math.min(level,3);i++){
-    building(el,wing,(i===2?1:-1)*w*.29,-h*.16,w*.255,i===3);
+  for(let i=4;i<=level;i++){
+    building(el,wing,(i===4?1:-1)*w*.29,-h*.30,w*.305,i===5);
   }
   building(el,id,0,h*.026,w*size,mirror,depth*size);
-  for(let i=4;i<=level;i++){
-    building(el,wing,(i===4?-1:1)*w*.28,h*.245,w*.185,i===4);
+  for(let i=2;i<=Math.min(level,3);i++){
+    building(el,wing,(i===2?1:-1)*w*.295,h*.25,w*.245,i===3);
   }
 }
 
