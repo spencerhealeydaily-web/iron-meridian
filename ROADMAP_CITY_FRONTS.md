@@ -118,8 +118,14 @@ Select Texas on a clean campaign map. Austin, Dallas and Houston are labels. Tex
 - [x] Open on one of four original generated aerial scenes. These are fictional settings shared by climate and region, not geographic imagery of specific municipalities.
 - [x] Connect the twelve saved lots and the gate to locations in each scene. Use the same road network for route previews, local traffic and the rotatable 3D model. Keep campaign movement times and ownership rules.
 - [x] Keep direct selection, construction, defense and mobile controls. Offer aerial mode without WebGL. Exercise the road networks in tests/aerial.test.mjs and the fallback with NO_WEBGL=1 in tests/ui/borough.py.
-- [ ] Expand beyond four backgrounds, especially for polar regions. The 3D model represents the same road layout and sites with simplified surrounding buildings. Decorative aerial scenery is static.
+- [x] Expand beyond four backgrounds, especially for polar regions. The 3D model represents the same road layout and sites with simplified surrounding buildings. Decorative aerial scenery is static.
 
 ### Worldwide aerial coverage
 - [x] Apply the four shared environments to owned, foreign and contested land provinces. Foreign reconnaissance opens the existing objective orders and leaves city production and inventory alone.
 - [x] Check all 13 objectives in all 2,788 land provinces in tests/aerial.test.mjs. Exercise all four regions, the gate, district return and read-only foreign saves in tests/ui/aerial.py.
+
+### Regional cities and visible construction
+- [x] Add 24 original aerial environments for 28 total. Choose regional artwork using geography and US state preferences. Keep each province stable across visits.
+- [x] Align the capital, gate and construction plots with each new image. Reflect roads and plots with the scene.
+- [x] Check all 6,639 neighboring pairs. 2,495 share base artwork and 503 also share its orientation.
+- [x] Show work in progress, completed buildings and upgrades in aerial view with and without WebGL. Test speed-up, cancellation and touch controls.

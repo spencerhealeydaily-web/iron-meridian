@@ -221,26 +221,8 @@ export function blocks(world,q,city,plots,surfaces,aerial,plan){
     }
     for(let h of [-1,1]){tree(x+h*6.7,z+6.5);lamp(x+h*4,z+7);}
   }
-  // The aerial survey already contains the original landmarks. Newly
-  // commissioned buildings, expansions and defenses are live geometry.
-  if(aerial){
-    for(const [i,b] of city.plots.entries()){
-      const [u,v]=plots[i],x=u*24,z=v*24;
-      seed=(q.id+1)*7793+i*541;
-      const building=city.job?.index===i;
-      if(!b&&!building)continue;
-      if(i===0||i===4||i===5){
-        if(building)part(x+8,5,z,1,10,1,'#c99a42');
-        if(b?.level>1){
-          const offset=i===0?15:10;
-          house(x+offset,z+8,8,6,Math.min(3,b.level-1),i===0?stone:'#ab8965',slate);
-        }
-        continue;
-      }
-      if(b)part(x,.04,z,16,.08,13,'#887d68');
-      site(x,z,b,i);
-    }
-  }else{
+  // The survey composites completed lots even on devices without WebGL.
+  if(!aerial){
     // Inspect the same streets in 3D. Work in full metres here, just as
     // the camera does when projecting the corresponding survey pixels.
     part(0,-.6,0,600,1,600,grass);

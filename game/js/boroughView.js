@@ -1,4 +1,4 @@
-import {terrainType} from './aerialPlans.js';
+import {terrainType,surveyURL,distributeScenes} from './aerialPlans.js';
 import {deployment} from './deployment.js';
 import {cityModel} from './architecture.js';
 import {borough,catalog,materials,rates,level,quotePlot,orderPlot,changeJob} from './borough.js';
@@ -113,7 +113,8 @@ export function mountBorough(root,ui,p,exit) {
     if(loading||camera)return;
     loading=true;
     ground.classList.add('surveyLoading');
-    ground.style.setProperty('--terrain','url("assets/aerial/'+terrainType(q)+'.png")');
+    distributeScenes(W.provinces);
+    ground.style.setProperty('--terrain','url("'+surveyURL(terrainType(q))+'")');
     try{
       const {cityCamera}=await import('./cityCamera.js');
       if(root.isConnected&&active)camera=cityCamera(panel,q,city,ops.project);

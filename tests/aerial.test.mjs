@@ -1,11 +1,25 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {aerialPlan,aerialTypes,terrainType} from '../game/js/aerialPlans.js';
+import {aerialPlan,aerialTypes,terrainType,surveyURL} from '../game/js/aerialPlans.js';
 import {sectors} from '../game/js/strongpoints.js';
 
+function dimensions(image){
+  if(image.toString('ascii',1,4)==='PNG')return [image.readUInt32BE(16),image.readUInt32BE(20)];
+  assert.equal(image.toString('ascii',8,12),'WEBP');
+  const kind=image.toString('ascii',12,16);
+  if(kind==='VP8X')return [image.readUIntLE(24,3)+1,image.readUIntLE(27,3)+1];
+  if(kind==='VP8L'){
+    const bits=image.readUInt32LE(21);
+    return [(bits&16383)+1,((bits>>>14)&16383)+1];
+  }
+  assert.equal(kind,'VP8 ');
+  return [image.readUInt16LE(26)&16383,image.readUInt16LE(28)&16383];
+}
+assert.ok(aerialTypes.length>4);
+assert.equal(new Set(aerialTypes.map(name=>surveyURL(name))).size,aerialTypes.length);
 for(const name of aerialTypes){
-  const image=fs.readFileSync(new URL('../game/assets/aerial/'+name+'.png',import.meta.url));
-  assert.deepEqual([image.readUInt32BE(16),image.readUInt32BE(20)],[1536,1024]);
+  const image=fs.readFileSync(new URL('../game/'+surveyURL(name),import.meta.url));
+  assert.deepEqual(dimensions(image),[1536,1024],name);
   const {sites,route,streets}=aerialPlan(name);
   assert.equal(sites.length,sectors.length);
   for(const [x,y] of sites.concat(streets.flat()))assert.ok(x>0&&x<1536&&y>0&&y<1024);
@@ -17,10 +31,6 @@ for(const name of aerialTypes){
     for(let i=1;i<path.length;i++)assert.notDeepEqual(path[i-1],path[i]);
   }
 }
-assert.equal(terrainType({n:'Texas',c:'USA',coast:true}),'river');
-assert.equal(terrainType({c:'EGY'}),'arid');
-assert.equal(terrainType({c:'JPN',coast:true}),'coast');
-assert.equal(terrainType({c:'CHE'}),'valley');
 console.log('Aerial landmarks and connected road routes OK');
 
 // Verify the campaign data, not just the coordinates in each illustration.
@@ -28,6 +38,10 @@ const {buildWorld,createGame}=await import('../game/js/state.js');
 const {sites}=await import('../game/js/territory.js');
 const W=buildWorld(JSON.parse(fs.readFileSync(new URL('../game/data/world.json',import.meta.url))));
 const S=createGame(W,'USA',12345);
+for(const [state,type] of [['Texas','river'],['Arizona','desert'],['Massachusetts','harbor']]){
+  const q=W.provinces.find(q=>q.c==='USA'&&q.n===state);
+  assert.equal(terrainType(q),type,state);
+}
 const coverage=new Map();
 for(let p=0;p<W.P;p++){
   const type=terrainType(W.provinces[p]);
@@ -38,3 +52,22 @@ for(let p=0;p<W.P;p++){
 }
 assert.equal(coverage.size,aerialTypes.length);
 console.log(W.P,'land provinces covered',Object.fromEntries(coverage));
+
+const {mirrorScene,distributeScenes}=await import('../game/js/regionArt.js');
+distributeScenes(W.provinces);
+const layout=q=>terrainType(q)+'/'+mirrorScene(q);
+let borders=0,matching=0,sameBase=0;
+const ordered=W.provinces.slice(0,W.P);
+for(const q of ordered){
+  const type=terrainType(q);
+  const {sites:original}=aerialPlan(type);
+  const {sites:flipped}=aerialPlan(type,true);
+  original.forEach(([x,y],i)=>assert.deepEqual(flipped[i],[1536-x,y]));
+  for(const j of q.nb)if(j>q.id&&j<W.P){
+    borders++;
+    if(type===terrainType(ordered[j]))sameBase++;
+    if(layout(q)===layout(ordered[j]))matching++;
+  }
+}
+assert.ok(borders>0 && matching/borders<.10);
+console.log({borders,sameBase,matching});

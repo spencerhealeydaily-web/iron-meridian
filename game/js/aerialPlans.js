@@ -27,16 +27,15 @@ const plans={
     access:[22,36,32,15,35,33,21,30,24,19,29,14,34]
   }
 };
-export const aerialTypes=Object.keys(plans);
-export function terrainType(q){
-  if(q.n==='Texas')return 'river';
-  if(q.t?.lc?.[4]>38||/^(EGY|ARE|SAU|OMN|QAT|KWT|DZA|LBY|IRQ|JOR|MAR|TUN|YEM|IRN)$/.test(q.c))return 'arid';
-  if(/^(JPN|KOR|CHN|TWN|VNM|PHL|IDN|SGP|THA|MYS)$/.test(q.c)&&q.coast)return 'coast';
-  if(/^(USA|CAN|AUS|NZL|MEX|BRA|ARG)$/.test(q.c))return 'river';
-  return 'valley';
-}
-export function aerialPlan(name){
-  const {sites,junctions,streets,access}=plans[name],points=sites.concat(junctions);
+import {layouts} from './surveyPlans.js';
+export {terrainType,distributeScenes} from './regionArt.js';
+export const surveyURL=name=>'assets/aerial/'+name+(plans[name]?'.png':'.webp');
+export const aerialTypes=[...Object.keys(plans),...Object.keys(layouts)];
+export function aerialPlan(name,mirror=false){
+  const source=plans[name]||layouts[name];
+  const {streets,access}=source;
+  const points=source.sites.concat(source.junctions).map(([x,y])=>[mirror?1536-x:x,y]);
+  const sites=points.slice(0,13);
   const links=points.map(()=>[]);
   for(const line of streets)for(let i=1;i<line.length;i++){
     const a=line[i-1],b=line[i];

@@ -174,3 +174,5 @@
 .ground.noGPU .townscene button.built:not([data-plot="0"],[data-plot="4"],[data-plot="5"]) i{display:block}
 #localcity .ground.noGPU .position .post{display:grid}
 .ground.noGPU .townscene button i{max-width:100%}
+.cityLots{position:absolute;inset:0 auto auto 0;width:1536px;height:1024px;transform-origin:0 0;pointer-events:none;overflow:hidden}
+#localcity .ground.fromAir .townscene button.built i{display:none}

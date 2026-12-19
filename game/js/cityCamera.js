@@ -1,4 +1,6 @@
-import {aerialPlan,terrainType} from './aerialPlans.js';
+import {mirrorScene} from './regionArt.js';
+import {lotArt} from './lotArt.js';
+import {aerialPlan,terrainType,surveyURL} from './aerialPlans.js';
 import {cityLight} from './cityLight.js';
 import {citySurfaces} from './citySurfaces.js';
 import * as T from '../vendor/three.js';
@@ -25,10 +27,14 @@ export function cityCamera(panel,q,city,onProject){
   const resolution=software?1536:Math.min(3072,renderer?.capabilities.maxTextureSize||1024);sun.shadow.mapSize.set(resolution,resolution);sun.shadow.normalBias=.085;
   world.add(sun);
   const model=new T.Group();world.add(model);
-  const type=terrainType(q),plan=aerialPlan(type);
+  const type=terrainType(q),mirror=mirrorScene(q),plan=aerialPlan(type,mirror);
+  const layer=document.createElement('div');layer.className='cityLots';
+  const styleSeed=Math.imul(q.id+17,2654435761)>>>0;
+  const grade=styleSeed%13;
+  let lotKey='';
   const survey=new Image();
   survey.className='survey';survey.alt='';survey.draggable=false;
-  survey.src='assets/aerial/'+type+'.png';
+  survey.src=surveyURL(type);
   ground.style.setProperty('--terrain','url("'+survey.src+'")');
   const grid=plan.sites.map(([u,v])=>[(u-768)/144,(v-512)/96]);
   const vec=new T.Vector3();
@@ -101,7 +107,10 @@ export function cityCamera(panel,q,city,onProject){
       const dx=Math.max(0,128-w/scale/2),dz=Math.max(0,128-h/scale*.75);
       x=T.MathUtils.clamp(x,-dx,dx);z=T.MathUtils.clamp(z,-dz,dz);
       const [l,t]=pixel([0,0]);
+      layer.style.transform='translate('+l+'px,'+t+'px) scale('+scale/6+')';
       survey.style.cssText='left:'+l+'px;top:'+t+'px;width:'+256*scale+'px;height:'+1024*scale/6+'px';
+      survey.style.transform=mirror?'scaleX(-1)':'';
+      survey.style.filter='saturate('+(.87+grade*.022)+') brightness('+(.95+((styleSeed>>8)&7)*.014)+')';
     }else scale=Math.max(2.1,Math.min(w/235,h/174))*zoom;
     Object.assign(camera,{left:-w/(2*scale),right:w/(2*scale),bottom:-h/(2*scale),top:h/(2*scale)});
     camera.position.set(x+220*Math.sin(angle),220*Math.tan(tilt),z+220*Math.cos(angle));
@@ -141,14 +150,15 @@ export function cityCamera(panel,q,city,onProject){
     if(aerial)renderer.render(world,camera);else light.render(world,camera);
   }
   function update(){
+    const nextArt=JSON.stringify([city.plots,city.job?.index]);
+    if(nextArt!==lotKey){lotKey=nextArt;lotArt(layer,city,q,plan);}
     if(!renderer)return;
     const next=pins.map(b=>Number(!!b.querySelector('.friendly'))+2*Number(!!b.querySelector('.opposing'))).join('');
     if(next!==formation){formation=next;dirty=true;}
     const key=JSON.stringify([aerial,city.plots,city.job?.index,city.works&&Object.keys(city.works).map(k=>[k,city.works[k].type,city.works[k].tier]),panel.className]);
     if(key!==last){
       last=key;dispose(model);
-      if(!aerial||city.job||Object.keys(city.works||{}).length||
-        city.plots.some((b,i)=>b&&(![0,4,5].includes(i)||b.level>1))){
+      if(!aerial||Object.keys(city.works||{}).length){
         blocks(model,q,city,grid,materials(),aerial,plan);
       }
       renderer.shadowMap.needsUpdate=dirty=true;
@@ -173,7 +183,7 @@ export function cityCamera(panel,q,city,onProject){
   function view(useSurvey){
     aerial=useSurvey;
     ground.classList.toggle('fromAir',aerial);
-    survey.hidden=!aerial;
+    survey.hidden=layer.hidden=!aerial;
     world.background=aerial?null:sky;
     switcher.textContent=aerial?'3D':'Air';
     switcher.title=aerial?'Inspect 3D model':'Aerial view';
@@ -185,7 +195,7 @@ export function cityCamera(panel,q,city,onProject){
   for(const [label,title,fn] of [['+','Zoom in',()=>magnify(1.3)],['−','Zoom out',()=>magnify(1/1.3)],['↶','Rotate left',()=>angle-=Math.PI/4],['↷','Rotate right',()=>angle+=Math.PI/4],['Tilt','Change angle',()=>tilt=tilt>.75?.46:tilt+.19],['Fit','Reset camera',reset]]){
     const b=document.createElement('button');b.title=title;b.textContent=label;if(['↶','↷','Tilt'].includes(label))b.className='orbitOnly';b.onclick=e=>{e.stopPropagation();fn();position();};controls.append(b);
   }
-  panel.append(controls);ground.prepend(survey,canvas);ground.classList.add('threeCity');scene.style.zoom=1;
+  panel.append(controls);ground.prepend(survey,layer,canvas);ground.classList.add('threeCity');scene.style.zoom=1;
   const touch=new Map();
   const distance=()=>{const [a,b]=touch.values();return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);};
   let moved=false,travel=0;
