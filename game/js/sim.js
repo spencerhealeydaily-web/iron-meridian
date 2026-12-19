@@ -1,3 +1,5 @@
+import {serviceFleets,offshore,spendCells} from './fleetDuty.js';
+import {reviewBases} from './facilities.js';
 import {SUPPORT} from './data.js';
 import { dailyIntegrity } from "./integrity.js";
 import { hospital, occupiedProduction, serviceRules, garrisonDefense } from './services.js';
@@ -311,7 +313,7 @@ export function recruit(G, nat, p, t) {
 // cancel a queued item: a full refund if work had not started, half once under way
 export function cancelItem(G, nat, p, i) {
   const { S } = G; const q = S.prov.q[p]?.[i]; if (!q || S.prov.o[p] !== nat) return { ok: false, msg: 'Nothing to cancel' };
-  const started = q.left < q.tot; const f = started ? 0.5 : 1; const n = S.nations[nat];
+  const started = q.left < q.tot; const f = started ? 0.5 : 1; const n = S.nations[q.sponsor??nat];
   for (const [r, v] of Object.entries(q.c || {})) n[r] = (n[r] || 0) + v * f;
   S.prov.q[p].splice(i, 1);
   return { ok: true, msg: `Cancelled: ${q.k === 'b' ? BUILDINGS[q.id].name : UNITS[q.id].name} (${started ? 'half' : 'full'} refund).` };
@@ -476,14 +478,16 @@ export function mdLevel(n) { return defenseLevel(n); }
 export function launchNukes(G, a, target, w, opts = {}) {
   const { S } = G; const n = S.nations[a]; const to = S.prov.o[target];
   if (!atWar(G, a, to)) return { ok: false, msg: 'You can only strike a nation you are at war with.' };
-  const origin=delivery(G,a);
+  const sea=opts.fleet!=null?offshore(G,a,target,'strategic',w,opts.fleet)[0]:null;
+  const origin=opts.fleet!=null?sea:delivery(G,a);
   if (!origin) return { ok: false, msg: 'No delivery system (needs Ballistic Missiles, SLBMs or bombers).' };
   const nfu = !opts.retaliation && firstUseBlocked(G, a, to); if (nfu) return { ok: false, msg: nfu };
   if(!Number.isInteger(w)||w<1||w>n.warheads) return { ok: false, msg: 'No warheads.' };
+  if(origin.id!=null&&!spendCells(G,origin.id,w,true))return {ok:false,msg:'Submarine no longer ready or salvo too large'};
   noteUse(G, a);
   n.warheads -= w;
   const yld = opts.yield === 'tactical' ? 'tactical' : 'strategic';
-  const m = { a, ...origin, to: target, w, t1: S.t + 1, det: G.rnd() < detection(G, to), y: yld }; // seen coming?
+  const m = { a, ...origin, km:Math.round(G.W.dist(origin.from,target)),t0:S.t, to: target, w, t1: S.t + 1, det: G.rnd() < detection(G, to), y: yld }; // seen coming?
   raise(G, a, to, rungOf(G, to, target, yld));
   S.fx.push({ type: 'launch', from: m.from, to: target, at: Date.now() });
   // detection & world reaction at launch
@@ -546,6 +550,7 @@ function nukeImpact(G, m, fxDelay = 0) {
 export function tick(G) {
   const { S } = G; S.t++;
   if(S.boroughs) for(const town of Object.values(S.boroughs)) if(town.job)settle(town,Date.now());
+  reviewBases(G);serviceFleets(G);
   landFlights(G,event=>emit(G,event));
   const btl0 = G.btl; moveArmies(G);
   tickFronts(G,armyDomain,transfer,()=>{
@@ -581,7 +586,7 @@ function finishItem(G, p, q) {
     (S.siteOrder??={})[p]??=sites(G,p).map(s=>s.kind);
     setB(S, p, q.id, Math.min(3, getB(S, p, q.id) + 1));
     refreshSites(G,p);
-    if (o === S.player) addLog(S, 'build', `${BUILDINGS[q.id].name} level ${getB(S, p, q.id)} completed in ${pn(G, p)}.`, { p }); }
+    if (o === S.player||q.sponsor===S.player) addLog(S, 'build', `${BUILDINGS[q.id].name} level ${getB(S, p, q.id)} completed in ${pn(G, p)}.`, { p }); }
   else {
     const dom = UNITS[q.id].cls === 'air' ? 'air' : UNITS[q.id].cls === 'naval' ? 'naval' : 'land';
     const members=q.members||[q.id];

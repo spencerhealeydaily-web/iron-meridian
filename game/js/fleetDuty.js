@@ -1,0 +1,70 @@
+// A magazine travels with the ship through fleet splits, mergers and saves.
+// Slots limit the salvo. Missiles themselves still come from the arsenal.
+import {UNITS} from './data.js';
+import {addLog,getB} from './state.js';
+import {operates} from './territory.js';
+
+const capacity=u=>u.t==='navy'?4:u.t==='sub'?2:0;
+const serviceable=u=>capacity(u)>0&&u.hp>UNITS[u.t].hp*.35;
+const remaining=u=>Math.max(0,capacity(u)-(u.fired||0));
+export function fleetStatus(G,a,subsOnly=false){
+  const {W,S}=G;
+  const ships=a.u.filter(u=>capacity(u)&&(!subsOnly||u.t==='sub'));
+  const total=ships.reduce((n,u)=>n+capacity(u),0);
+  const ready=ships.filter(serviceable);
+  const cells=ready.reduce((n,u)=>n+remaining(u),0);
+  const cool=Math.max(0,...ships.map(u=>(u.readyAt||0)-S.t));
+  const reason=!total?'No launch vessels':a.loc<W.P?'Deploy to sea':
+    a.path.length||a.prog?'Under way':G.btl.has(a.loc)?'In combat':
+    !ready.length?'Repairs needed':!cells?'Return to a secure home port':
+    cool?'Resetting · '+cool+' h':null;
+  return {cells,total,reason,ready};
+}
+export function offshore(G,o,p,kind,count=1,id=null){
+  if(kind!=='cruise'&&kind!=='strategic')return [];
+  const strategic=kind==='strategic';
+  if(!G.hasT(o,strategic?'slbm':'cm1'))return [];
+  const options=[];
+  for(const a of G.S.armies){
+    if(a.o!==o||a.loc<G.W.P||id!=null&&id!==a.id)continue;
+    const state=fleetStatus(G,a,strategic);
+    if(state.reason||state.cells<count)continue;
+    const distance=G.W.dist(a.loc,p);
+    options.push({id:a.id,from:a.loc,distance,cells:state.cells,
+      platform:(state.ready.every(u=>u.t==='sub')?'Submarine':'Fleet')+' #'+a.id});
+  }
+  return options.sort((a,b)=>a.distance-b.distance);
+}
+export function spendCells(G,id,count,subsOnly=false){
+  const a=G.S.armies.find(x=>x.id===id);
+  if(!a)return false;
+  const state=fleetStatus(G,a,subsOnly);
+  if(state.reason||state.cells<count)return false;
+  for(const u of state.ready){
+    const used=Math.min(remaining(u),count);
+    if(!used)continue;
+    u.fired=(u.fired||0)+used;
+    u.readyAt=G.S.t+6;
+    count-=used;
+  }
+  return true;
+}
+export function serviceFleets(G){
+  const {S,W}=G;
+  for(const a of S.armies){
+    const p=a.loc;
+    for(const u of a.u){
+      if(!u.fired)continue;
+      const port=p<W.P&&S.prov.o[p]===a.o&&!a.path.length&&!a.prog&&!S.fronts[p]&&
+        !G.btl.has(p)&&operates(S,p,'port')&&getB(S,p,'port');
+      if(!port||W.edges[p].some(e=>e.to>=W.P&&S.armies.some(b=>b.loc===e.to&&G.atWar(a.o,b.o)&&b.u.some(x=>UNITS[x.t].cls==='naval')))){
+        delete u.service;continue;
+      }
+      if(u.service?.p!==p)u.service={p,work:0};
+      u.service.work+=port;
+      if(u.service.work<12)continue;
+      delete u.service;delete u.fired;delete u.readyAt;
+      if(a.o===S.player)addLog(S,'build','Fleet #'+a.id+' · '+UNITS[u.t].name+' reloaded at '+W.provinces[p].n,{p});
+    }
+  }
+}

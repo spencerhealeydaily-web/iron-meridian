@@ -1,58 +1,67 @@
-"""Check completed lots, mirrored art and every upgrade tier on the survey layer."""
+"""Province inspection, construction orders, objective targeting and small screens."""
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from threading import Thread
-import os
+from pathlib import Path
 from playwright.sync_api import sync_playwright
-
-game = Path(__file__).resolve().parents[2] / 'game'
-handler = partial(SimpleHTTPRequestHandler, directory=game)
+import os
+out = Path(__file__).parent / 'out'
+out.mkdir(exist_ok=True)
+handler = partial(SimpleHTTPRequestHandler, directory=Path(__file__).resolve().parents[2] / 'game')
 with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
     Thread(target=server.serve_forever, daemon=True).start()
     browser = pw.chromium.launch(executable_path=os.getenv('CHROME'))
-    page = browser.new_page()
-    page.goto(f'http://127.0.0.1:{server.server_port}/js/')
-    page.evaluate("""document.head.innerHTML='<base href="/">';
-        document.body.innerHTML='<div class="cityLots"></div>'""")
-    page.add_style_tag(url='/localcity.css')
-    result = page.evaluate("""async () => {
-      const {lotArt,sampleScene}=await import('/js/lotArt.js');
-      const {aerialTypes,aerialPlan,surveyURL}=await import('/js/aerialPlans.js');
-      const layer=document.querySelector('.cityLots'),urls=new Set();
-      let checked=0;
-      for(const [id,name] of aerialTypes.entries()){
-        const photo=new Image();
-        photo.src=surveyURL(name);
-        await photo.decode();
-        const pixels=sampleScene(photo);
-        for(const mirror of [false,true]){
-          const plan=aerialPlan(name,mirror);
-          for(let level=1;level<=5;level++){
-            const plots=[0,1,2,8,3,4,5,6,7,4,5,3].map(id=>({id,level}));
-            lotArt(layer,{plots},{id,name},plan,pixels,0);
-            const blocks=layer.querySelectorAll('.blockPhoto');
-            if(blocks.length!==9)throw Error(name+' missing completed block');
-            for(const el of blocks){
-              const frame=el.closest('.lotBuilding');
-              if(frame.querySelectorAll('.annex').length!==level-1)
-                throw Error(name+' wrong wing count at '+level);
-              checked++;
-            }
-            for(const el of layer.querySelectorAll('.blockPhoto,.annex')){
-              const css=getComputedStyle(el);
-              if(!el.offsetWidth||!el.offsetHeight||!css.backgroundImage.startsWith('url('))
-                throw Error(name+' missing art');
-              urls.add(css.backgroundImage.split('"')[1]);
-            }
-          }
-        }
-      }
-      for(const src of urls){
-        const image=new Image(); image.src=src; await image.decode();
-      }
-      return [checked,urls.size];
+    page = browser.new_page(viewport=dict(width=1400,height=850),has_touch=True)
+    errors = []
+    page.on('console',lambda msg: errors.append(msg.text[:500]) if msg.type=='error' and
+            ('Shader Error' in msg.text or 'GL_INVALID' in msg.text) else None)
+    page.on("pageerror",lambda e: (errors.append(str(e)),print(e.stack,flush=True)))
+    page.on('response', lambda r: errors.append(r.url) if r.status >= 400 and '127.0.0.1' in r.url else None)
+    page.set_default_timeout(90000)
+    page.add_init_script("localStorage.setItem('im-mapview','flat')")
+    fallback=os.getenv('NO_WEBGL')=='1'
+    if fallback:
+        page.add_init_script("""const original=HTMLCanvasElement.prototype.getContext;
+          HTMLCanvasElement.prototype.getContext=function(type,...args){
+            return type==='webgl2'?null:original.call(this,type,...args);
+          }""")
+    page.goto(f'http://127.0.0.1:{server.server_port}/')
+    page.wait_for_selector(".atlasTitle")
+    page.click('[data-c=USA]')
+    page.click('[data-act=start]')
+    page.wait_for_function('!!window.__im?.G?.S')
+    js=page.evaluate
+    js("""async () => {
+      const {G,map,ui}=__im,{S,W}=G;
+      S.paused=true;
+      window.p=W.provinces.find(q=>q.n==='Texas').id;
+      const state=await import('./js/state.js');
+      state.setB(S,p,'steelmill',1);
+      map._siteTime=-1;
+      window.idx=map.siteList(p).findIndex(s=>s.kind==='steelmill');
+      ui.openTab(null);ui.openProvince(p);
     }""")
-    assert result == [29*2*5*9,7], result
-    print('All 2,610 completed lot renders and seven art sheets OK')
-    browser.close()
+    page.click('#side [data-act=localcity]')
+    page.wait_for_selector('.townscene .built')
+    page.wait_for_selector('.threeCity')
+    page.wait_for_timeout(1200)
+    assert js('''() => [...document.querySelectorAll('.townscene button:not(.gate)')].every(b=>b.ariaLabel && !b.innerText)''')
+    page.wait_for_function('document.querySelector(".fromAir .survey")?.naturalWidth===2304')
+    page.mouse.move(5,5)
+    ground=page.locator('.borough .ground')
+    def snapshot():
+        return ground.screenshot(animations='disabled')
+    original=snapshot()
+    for level in range(1,6):
+        js(f'__im.G.S.boroughs[p].plots[1]={{id:1,level:{level}}}')
+        page.wait_for_selector(f'[data-plot="1"][aria-label*="Level {level}"]')
+        assert snapshot()==original,level
+    assert not page.locator('.cityLots,.townscene img,.walkers').count()
+    page.click('[data-plot="0"]')
+    page.click('.parcel .baseRequests summary')
+    assert page.locator('.parcel .baseRequests').is_visible()
+    page.click(".parcel [data-action=close]")
+    page.click('[data-action=districts]')
+    assert not page.locator('.lc-sites img,.walkers').count()
+    assert not errors,errors
+    print("City artwork unchanged at all five levels. Capitol requests and district view OK.")

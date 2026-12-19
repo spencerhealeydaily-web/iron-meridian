@@ -24,7 +24,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     page.wait_for_function('!!window.__im?.G?.S')
     js=page.evaluate
     js('__im.G.S.paused=true;__im.ui.openTab(null)')
-    # Sample both legacy PNGs and regional WebPs without assuming which
+    # Sample full regional panoramas without assuming which
     # country owns a particular scene. The Node test covers every route.
     samples=js("""async()=>{
       const {S,W}=__im.G;
@@ -36,9 +36,9 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         const scene=terrainType(q);
         if(!byScene.has(scene))byScene.set(scene,[q.id,scene,surveyURL(scene)]);
       }
-      return ['.png','.webp'].flatMap(ext=>[...byScene.values()].filter(row=>row[2].endsWith(ext)).slice(0,4));
+      return [...byScene.values()].slice(0,8);
     }""")
-    assert {Path(src).suffix for _,_,src in samples}=={'.png','.webp'}
+    assert {Path(src).suffix for _,_,src in samples}=={'.webp'}
     for dest,scene,src in samples:
         js("""id=>{
           const {G,ui}=__im,{S}=G;
@@ -48,7 +48,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         }""",dest)
         page.wait_for_function("""src=>{
           const img=document.querySelector('.survey');
-          return img?.src===new URL(src,document.baseURI).href && img.naturalWidth===1536 && img.naturalHeight===1024;
+          return img?.src===new URL(src,document.baseURI).href && img.naturalWidth===2304 && img.naturalHeight===1536;
         }""",arg=src)
         assert not page.is_visible('.borough [data-action=defend]')
         assert not page.locator('.borough [data-build-plot]').count()

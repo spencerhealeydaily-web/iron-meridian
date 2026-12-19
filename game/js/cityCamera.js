@@ -1,6 +1,6 @@
 import {network,onFoot} from './streets.js';
 import {mirrorScene} from './regionArt.js';
-import {lotArt,sampleScene,workStage} from './lotArt.js';
+import {facilities} from './borough.js';
 import {aerialPlan,terrainType,surveyURL} from './aerialPlans.js';
 import {cityLight} from './cityLight.js';
 import {citySurfaces} from './citySurfaces.js';
@@ -33,14 +33,10 @@ export function cityCamera(panel,q,city,onProject){
   plan.streets=lanes.roads;
   plan.alleys=lanes.alleys;
   plan.doors=lanes.doors;
-  const layer=document.createElement('div');layer.className='cityLots';
   const styleSeed=Math.imul(q.id+17,2654435761)>>>0;
   const grade=styleSeed%13;
-  let lotKey='';
   const survey=new Image();
   survey.className='survey';survey.alt='';survey.draggable=false;
-  let pixels;
-  survey.onload=()=>{pixels=sampleScene(survey);lotKey=null;update();};
   survey.src=surveyURL(type);
   ground.style.setProperty('--terrain','url("'+survey.src+'")');
   const grid=plan.sites.map(([u,v])=>[(u-768)/144,(v-512)/96]);
@@ -51,60 +47,10 @@ export function cityCamera(panel,q,city,onProject){
   const pixel=([u,v])=>[w/2+((u-768)/6-x)*scale,h/2+((v-512)/6-z*2/3)*scale];
   const streetPath=(a,b,army)=>(lanes.route(a,b,onFoot(army))?.path||[]).map(([u,v])=>project([(u-768)/144,(v-512)/96]));
   const pins=Array.from(scene.querySelectorAll('[data-plot]'));
-  const traffic=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),1800);
-  traffic.frustumCulled=false;traffic.receiveShadow=true;world.add(traffic);
-  const dummy=new T.Object3D();
-  function life(t){
-    let n=0;
-    function add(x,y,z,w,h,d,color){
-      dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.updateMatrix();
-      traffic.setMatrixAt(n,dummy.matrix);traffic.setColorAt(n++,new T.Color(color));
-    }
-    if(panel.classList.contains('tactical')){
-      if(aerial){traffic.count=0;return;}
-      for(const [j,pin] of pins.entries())for(const side of [-1,1]){
-        if(!pin.querySelector(side<0?'.friendly':'.opposing'))continue;
-        const [u,v]=lanes.doors[j];
-        const x=(u-768)/6+side*2,z=(v-512)/4;
-        const team=side<0?'#37cdbc':'#ec694f',uniform=side<0?'#526147':'#7b654c';
-        if(pin.querySelector(side<0?'.friendly.armor':'.opposing.armor')){
-        add(x,.4,z,2.7,.74,4.6,'#222626');add(x,1.06,z,2.53,1.18,4.41,uniform);
-        add(x,1.86,z,1.75,.6,2.28,uniform);add(x,1.76,z,1.9,.21,2.32,team);
-        add(x-side*1.87,2,z,2.95,.18,.22,slate);
-        }
-        for(let m=0;m<4;m++){
-          const a=x+side*(m%2)*1.4,b=z-4-Math.floor(m/2)*1.4;
-          for(const d of [-1,1])add(a+d*.14,.42,b,.19,.8,.26,slate);
-          add(a,1.18,b,.58,.84,.44,uniform);add(a,1.6,b,.35,.34,.33,'#ae805d');
-          add(a,1.83,b,.46,.24,.46,uniform);add(a,1.12,b,.61,.13,.49,team);
-        }
-      }
-    }else{
-      // Ambient vehicles use the same road geometry as marching forces.
-      for(const [k,line] of plan.streets.entries()){
-        for(let i=1;i<line.length;i++){
-          const [a,b]=line[i-1],[u,v]=line[i],dx=u-a,dy=v-b;
-          const length=Math.hypot(dx,dy);
-          if(length<82)continue;
-          const f=((t*.012/length+i*.618+k*.71)%1);
-          const x=(a+dx*f-768)/6,z=(b+dy*f-512)/4;
-          dummy.rotation.y=-Math.atan2(dy*1.5,dx);
-          const size=aerial?.44:1,paint=['#b9bcb9','#283942','#c8b592','#853b31'][(k+i)%4];
-          const car=(d,y,l,h,w,c)=>add(x+d*size*Math.cos(dummy.rotation.y),y*size,
-            z-d*size*Math.sin(dummy.rotation.y),l*size,h*size,w*size,c);
-          car(0,.69,4,.78,1.75,paint);
-          car(-.15,1.22,2.28,.52,1.58,'#223440');
-          car(-.15,1.5,2.06,.09,1.6,paint);
-          for(const axle of [-1.3,1.3])car(axle,.42,.62,.58,1.84,'#202126');
-          dummy.rotation.y=0;
-        }
-      }
-    }
-    traffic.count=n;traffic.instanceMatrix.needsUpdate=true;
-    if(traffic.instanceColor)traffic.instanceColor.needsUpdate=true;
-  }
-  const slate='#233039';
-  let formation='',angle=0,tilt=aerialAngle,zoom=1,x=0,z=0,w,h,scale,last='',then=-Infinity,frame,dirty=true;
+  // No ambient traffic or dynamic building layers. The optional 3D inspection
+  // uses the same fixed building types at all levels.
+  const plots=facilities.map(id=>({id,level:1}));
+  let angle=0,tilt=aerialAngle,zoom=1,x=0,z=0,w,h,scale,last='',frame,dirty=true;
   let surfaces;
   const materials=()=>surfaces??=citySurfaces(q.n==='Texas'||q.t?.lc?.[4]>38,()=>{renderer.shadowMap.needsUpdate=dirty=true;});
   const project=([i,j])=>{
@@ -118,14 +64,9 @@ export function cityCamera(panel,q,city,onProject){
       const dx=Math.max(0,128-w/scale/2),dz=Math.max(0,128-h/scale*.75);
       x=T.MathUtils.clamp(x,-dx,dx);z=T.MathUtils.clamp(z,-dz,dz);
       const [l,t]=pixel([0,0]);
-      layer.style.transform='translate('+l+'px,'+t+'px) scale('+scale/6+')';
       survey.style.cssText='left:'+l+'px;top:'+t+'px;width:'+256*scale+'px;height:'+1024*scale/6+'px';
       survey.style.transform=mirror?'scaleX(-1)':'';
       survey.style.filter='saturate('+(.87+grade*.022)+') brightness('+(.95+((styleSeed>>8)&7)*.014)+')';
-      layer.style.filter=survey.style.filter;
-      // Keep the sharper block textures at street resolution as the survey magnifies.
-      const softness=Math.min(.32,(scale/6-1.2)*.23);
-      layer.style.setProperty('--survey-softness',softness>0?'blur('+softness+'px)':'brightness(1)');
     }else scale=Math.max(2.1,Math.min(w/235,h/174))*zoom;
     Object.assign(camera,{left:-w/(2*scale),right:w/(2*scale),bottom:-h/(2*scale),top:h/(2*scale)});
     camera.position.set(x+220*Math.sin(angle),220*Math.tan(tilt),z+220*Math.cos(angle));
@@ -144,7 +85,7 @@ export function cityCamera(panel,q,city,onProject){
       }else{b.style.width='';b.style.height='';}
       b.style.left=u+'px';b.style.top=v+'px';b.style.zIndex=Math.max(3,Math.round(v+50));
     }
-    onProject(project,w,h,streetPath);dirty=true;
+    onProject(project,w,h,streetPath);dirty=true;update();
     panel.dataset.zoom=zoom.toFixed(2);
   }
   function resize(){
@@ -159,31 +100,21 @@ export function cityCamera(panel,q,city,onProject){
       child.geometry.dispose();child.material.dispose();child.dispose();group.remove(child);
     }
   }
-  const still=matchMedia('(prefers-reduced-motion: reduce)');
-  function draw(t){
-    if(!panel.isConnected||panel.hidden){frame=null;return;}
-    frame=requestAnimationFrame(draw);
-    if(!dirty && (panel.classList.contains('tactical') || still.matches || software || t-then<50))return;
-    then=t;dirty=false;
-    life(t);
-    if(aerial)renderer.render(world,camera);else light.render(world,camera);
+  function draw(){
+    frame=null;
+    if(!panel.isConnected||panel.hidden||aerial||!dirty)return;
+    dirty=false;
+    light.render(world,camera);
   }
   function update(){
-    const stage=workStage(city.job);
-    const nextArt=JSON.stringify([city.plots,city.works,city.job?.index,city.job?.id,stage]);
-    if(nextArt!==lotKey){lotKey=nextArt;lotArt(layer,city,q,plan,pixels,stage);}
-    if(!renderer)return;
-    const next=pins.map(b=>Number(!!b.querySelector('.friendly'))+2*Number(!!b.querySelector('.opposing'))).join('');
-    if(next!==formation){formation=next;dirty=true;}
-    const key=JSON.stringify([aerial,city.plots,city.job?.index,city.works&&Object.keys(city.works).map(k=>[k,city.works[k].type,city.works[k].tier]),panel.className]);
+    if(!renderer||aerial)return;
+    const key=JSON.stringify(city.works||{});
     if(key!==last){
       last=key;dispose(model);
-      if(!aerial){
-        blocks(model,q,city,grid,materials(),aerial,plan);
-      }
+      blocks(model,q,{plots,works:city.works},grid,materials(),false,plan);
       renderer.shadowMap.needsUpdate=dirty=true;
     }
-    if(!frame){dirty=true;frame=requestAnimationFrame(draw);}
+    if(dirty&&!frame)frame=requestAnimationFrame(draw);
   }
   function pan(dx,dy){
     const a=dx/scale,b=dy/(scale*Math.sin(tilt));
@@ -203,7 +134,7 @@ export function cityCamera(panel,q,city,onProject){
   function view(useSurvey){
     aerial=useSurvey;
     ground.classList.toggle('fromAir',aerial);
-    survey.hidden=layer.hidden=!aerial;
+    survey.hidden=!aerial;canvas.hidden=aerial;
     world.background=aerial?null:sky;
     switcher.textContent=aerial?'3D':'Air';
     switcher.title=aerial?'Inspect 3D model':'Aerial view';
@@ -215,7 +146,7 @@ export function cityCamera(panel,q,city,onProject){
   for(const [label,title,fn] of [['+','Zoom in',()=>magnify(1.3)],['−','Zoom out',()=>magnify(1/1.3)],['↶','Rotate left',()=>angle-=Math.PI/4],['↷','Rotate right',()=>angle+=Math.PI/4],['Tilt','Change angle',()=>tilt=tilt>.75?.46:tilt+.19],['Fit','Reset camera',reset]]){
     const b=document.createElement('button');b.title=title;b.textContent=label;if(['↶','↷','Tilt'].includes(label))b.className='orbitOnly';b.onclick=e=>{e.stopPropagation();fn();position();};controls.append(b);
   }
-  panel.append(controls);ground.prepend(survey,layer,canvas);ground.classList.add('threeCity');scene.style.zoom=1;
+  panel.append(controls);ground.prepend(survey,canvas);ground.classList.add('threeCity');scene.style.zoom=1;
   const touch=new Map();
   const distance=()=>{const [a,b]=touch.values();return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);};
   let moved=false,travel=0;
@@ -260,7 +191,7 @@ export function cityCamera(panel,q,city,onProject){
   });
   view(true);
   return {resize,update,stop(){
-    cancelAnimationFrame(frame);dispose(model);traffic.geometry.dispose();traffic.material.dispose();traffic.dispose();
+    cancelAnimationFrame(frame);dispose(model);
     survey.onload=survey.onerror=null;light?.dispose();surfaces?.dispose();sun.shadow.dispose();renderer?.dispose();renderer?.forceContextLoss();
   }};
 }

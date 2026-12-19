@@ -1,5 +1,6 @@
 // Campaign abstractions. Local infrastructure and readiness are derived from
 // the current owner so losing a district takes it offline immediately.
+import {offshore} from './fleetDuty.js';
 import {getB} from './state.js';
 import {operates} from './territory.js';
 
@@ -53,8 +54,8 @@ export function delivery(G,o){
     if(site.mobile)mobile??={from:p,platform:'Mobile launcher'};
   }
   if(mobile)return mobile;
-  const fleet=G.hasT(o,'slbm')&&S.armies.find(a=>a.o===o&&a.loc>=W.P&&a.u.some(u=>u.t==='sub'));
-  if(fleet)return {from:fleet.loc,platform:'Submarine'};
+  const fleet=offshore(G,o,S.nations[o].cap,'strategic')[0];
+  if(fleet)return fleet;
   const wing=S.armies.find(a=>a.o===o&&a.u.some(u=>u.t==='bomber'));
   return wing?{from:wing.loc,platform:'Bomber wing'}:null;
 }
@@ -63,7 +64,7 @@ export function recordStrike(G,m,hits,effect){
   const {S}=G;
   if(m.a!==S.player&&S.prov.o[m.to]!==S.player)return;
   const count=m.w??m.n;
-  const report={a:m.a,to:m.to,from:m.from,platform:m.platform,t:S.t,kind:m.y||m.k,count,hits,shot:count-hits,effect};
+  const report={a:m.a,to:m.to,from:m.from,platform:m.platform,km:m.km,elapsed:S.t-(m.t0??S.t),t:S.t,kind:m.y||m.k,count,hits,shot:count-hits,effect};
   (S.strikes??=[]).unshift(report);
   S.strikes.length=Math.min(40,S.strikes.length);
   return report;

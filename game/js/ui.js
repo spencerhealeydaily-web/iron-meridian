@@ -1,3 +1,5 @@
+import {terrainType,distributeScenes,surveyURL} from './aerialPlans.js';
+import {sectors} from './strongpoints.js';
 import {conference} from './conference.js';
 import { openLocalCity } from './localcity.js';
 import { arrangeDesk } from './desk.js';
@@ -7,7 +9,7 @@ import { marchPlan } from './march.js';
 import { projectFor, held, quote, submitPlan } from './development.js';
 import { hospital, benefit, operation, serviceRules } from './services.js';
 import { armyStrength, recovery } from "./sim.js";
-import { rules, operates, marchStep, captureSummary, holdHours } from './territory.js';
+import { captureGoal, rules, operates, marchStep, captureSummary, holdHours } from './territory.js';
 import { moraleOf } from './empire.js';
 // DOM UI: top bar, dossier panels, drawer tabs, modals.
 import { PACE, UNITS, UNIT_ORDER, BUILDINGS, BLD_ORDER, TECHS, BRANCHES, TECH_BY_ID, RES_LABEL } from './data.js';
@@ -59,12 +61,15 @@ import { symbolURL, stackType, echelon, unitStyle, setUnitStyle } from './symbol
 import { sfx, sound, ambience } from './sound.js';
 import { isRiver, hasBridge, demolishProblem, demolish, strikeProblem, strike, strikersFor } from './bridges.js';
 import { BICON } from './icons.js';
-import { buildingArt, buildingImgSrc, unitArt } from './art.js';
+import { buildingArt, unitArt } from './art.js';
 import { WORKS, WORK_ORDER, workProblem, startWork, cancelWork, strikeWork, buildTime } from './works.js';
 import { provSeason } from './seasons.js';
 import { depotProblem, buildDepot, DEPOT } from './supply.js';
 import {airlift,available,fields,flightQuote,runway,supportBase} from './airbridge.js';
 import {installations} from './operationsMap.js';
+import {basePanel,requestBase} from './facilities.js';
+import {briefing as reconBrief} from './recon.js';
+import {fleetStatus,offshore} from './fleetDuty.js';
 import {delivery,defense,magazine,platforms} from './strategic.js';
 import { adNear, MISSILES as MSL, MSL_ORDER, stock, launchSite, launchMissiles, launchProblem, buyMissiles, buyProblem, coverage } from './missiles.js';
 import { droneTargets, dispatchDrone, MISSIONS, setMission, clearMission, missionProblem, airRange, isAir } from './airwar.js';
@@ -498,6 +503,7 @@ export class UI {
   siteOrders(p,i) {
     const {G,map}=this, {S,W}=G, s=map.siteList(p)[i];
     if(!s) return;
+    distributeScenes(W.provinces);
     const key=projectFor(s), level=getB(S,p,key);
     const job=S.prov.q[p].find(q=>q.k==='b' && q.id===key);
     const selected=this.selected().filter(a=>armyDomain(a)==='land');
@@ -510,12 +516,12 @@ export class UI {
       `<label>Choose a land army<select id="district-army">${candidates.map(a=>`<option value="${a.id}">#${a.id} · ${esc(pn(G,a.loc))} · ${esc(this.sizeLabel(a.u))}${present.includes(a)?' · Here':''}</option>`).join('')}</select></label>`;
     this.modal(`<div class="district-order" data-tick="${S.t}" data-province="${p}" data-site="${i}" data-kind="${esc(s.kind)}">
       <header class="district-hero">
-        <img alt="" src="${buildingImgSrc(s.art,s.art==='hospital'?1:s.tier||1,W.provinces[p])}">
+        <img alt="" src="${surveyURL(terrainType(W.provinces[p]))}">
         <div class="kick">${esc(pn(G,p))} &nbsp; / &nbsp; Tier ${s.tier||1}</div>
         <h2 class="ttl">${esc(s.name)}</h2>
         <span class="${friendly?'friendly':'hostile'}">${s.contested?'Contested · ':''}Held by ${esc(nm(G,s.owner))}</span>
         ${s.flank!=null?'<p>'+esc(nm(G,s.flank))+' · Two approaches · +20% firepower</p>':''}
-        <b>${s.weight}% control</b>${s.population?' · '+fmtPop(s.population)+' residents':''}
+        <b>${sectors.includes(s.kind)?'Capture area':'Support site'}</b>${s.population?' · '+fmtPop(s.population)+' residents':''}
         ${s.by!=null?`<div><progress max="1" value="${s.progress}"></progress> ${Math.floor(s.progress*100)}% · ${esc(nm(G,s.by))}</div>`:''}
       </header>
       <div class="district-columns">
@@ -527,7 +533,7 @@ export class UI {
       <div class="dispatch-forecast" aria-live="polite"></div>
       ${candidates.length?`<button class="${friendly?'btn-blue':'btn-red'}" data-m="site">${action}</button>
       <button data-m="auto">${S.prov.o[p]===this.P?'Defend':'Capture'} province · Auto</button>`:''}
-      <p class="note">A site order holds this location. Auto advances between objectives. ${S.fronts[p]?.cityRules?'Hold the Capitol, city gate and 70 points for '+holdHours(S.fronts[p])+' uninterrupted hours. Arrive via two streets within four hours for +20% firepower.':'Secure multiple sites and '+rules.threshold+'% control.'}</p>
+      <p class="note">A site order holds this location. Auto advances between objectives. ${captureGoal(S,p)} Arrive via two streets within four hours for +20% firepower.</p>
       </section></div>
       <footer><button data-m="view">View province</button><button data-m="no">Close</button></footer></div>`,k=>{
       if(k==='plan') return this.developmentPlan(key,{p,i});
@@ -731,7 +737,9 @@ export class UI {
     const html = this.view.type === 'prov' ? this.provHTML(this.view.p) : this.view.type === 'group' ? this.groupHTML(this.groupList()) : this.armyHTML(this.view.a);
     // Keep focused controls and touch targets mounted through idle refreshes.
     if(this._sideHTML===html && this._sideView===this.view) { this.ubar?.update(); return; }
+    const keepBase=same&&el.querySelector('.baseRequests')?.open;
     this._sideHTML=html; this._sideView=this.view; el.innerHTML=html;
+    if(keepBase&&el.querySelector('.baseRequests'))el.querySelector('.baseRequests').open=true;
     const list=el.querySelector('.district-list');
     if(list && listTop) list.scrollTop=listTop;
     const mini=el.querySelector('.province-outline');
@@ -746,7 +754,8 @@ export class UI {
     let h = `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">Sea zone</div><h2 class="ttl">${esc(pr.n)}</h2>`;
     const st = (W.straits || []).find(x => x.a === p || x.b === p); if (st) h += `<div><span class="pill">${esc(st.n)}</span></div>`;
     const bt = S.battles?.[p]; if (bt) h += `<div class="actions"><button class="btn-red" data-act="breport" data-id="${bt.id}">Battle under way — report</button></div>`;
-    const here = S.armies.filter(a => a.loc === p);
+    if(reconBrief(G,p))h+='<p class="note">Air report · '+esc(reconBrief(G,p))+'</p>';
+    const here = S.armies.filter(a => a.loc === p&&seen(G,this.P,a));
     const foes = here.filter(a => atWar(G, a.o, this.P) && armyDomain(a) === 'naval'); const mine = here.filter(a => (a.o === this.P || allied(G, a.o, this.P)) && armyDomain(a) === 'naval');
     h += `<div class="sec"><div class="row"><span>Sea lanes</span><span>${foes.length ? `<b style="color:var(--red)">Blockaded by ${esc(nm(G, foes[0].o))}</b>` : mine.length ? 'Held by your fleet' : 'Open'}</span></div>`;
     const shores = W.edges[p].filter(e => e.to < W.P).map(e => e.to); const owners = [...new Set(shores.map(q => S.prov.o[q]))];
@@ -789,16 +798,17 @@ export class UI {
       ${a?`<button class="mini" data-act="priority" data-i="-1" data-p="${p}" aria-pressed="${target===-1}">${owner===this.P?'Auto defend':'Capture province'}</button>`:''}
       <button class="district-focus" data-act="locate" data-p="${p}">View map ↗</button></header>
       ${f && S.nations[S.prov.occBy[p]] && f.held!=null ? `<div class="front-summary">Control · ${esc(nm(G,control))}<progress aria-label="Occupation" max="1" value="${S.prov.occ[p]}"></progress>
-        ${esc(nm(G,S.prov.occBy[p]))} holds ${f.held} sites · ${esc(captureSummary(f))}<br>
+        ${esc(nm(G,S.prov.occBy[p]))} · ${esc(captureSummary(f))}<br>
         Consolidation · ${Math.floor(f.timer*10)/10}/${holdHours(f)} h · Output ${Math.round(f.output*100)}%</div>`:''}
-      <div class="atlas-index"><b>Objectives · ${list.length}</b><span>${a?'Prioritize':'Manage'} &nbsp; / &nbsp; Weight</span></div>
+      <p class="note">${captureGoal(S,p)}</p>
+      <div class="atlas-index"><b>Sites · ${list.length}</b><span>${a?'Prioritize':'Manage'} &nbsp; / &nbsp; Role</span></div>
       <div class="district-list">${list.map((s,i)=>{
         const active=s.contested || s.by!=null || s.owner!==owner;
         const info=active ? (s.contested?'Contested · ':'')+nm(G,s.owner)+(s.by!=null?' → '+nm(G,s.by)+' '+Math.floor(s.progress*100)+'%':'') : benefit(s);
         return `<div class="control-site${active?' at-risk':''}">
-          <button class="site-icon" data-act="manage-site" aria-label="Manage ${esc(s.name)}" data-p="${p}" data-i="${i}"><img width="48" height="42" alt="" src="${buildingImgSrc(s.art, s.art==='hospital'?1:s.tier||1,G.W.provinces[p])}"></button>
+          <button class="site-icon" data-act="manage-site" aria-label="Manage ${esc(s.name)}" data-p="${p}" data-i="${i}"><b>${i+1}</b></button>
           <button class="site-summary" data-act="${a?'priority':'site-detail'}" data-i="${i}" data-p="${p}" ${a?`aria-pressed="${target===i}"`:''} title="${esc(info)}">
-            <span>${esc(s.name)} <em>${['','I','II','III'][s.tier||1]}</em></span><b>${s.weight}%</b>
+            <span>${esc(s.name)} <em>${['','I','II','III'][s.tier||1]}</em></span><b>${sectors.includes(s.kind)?'Area':'Support'}</b>
             <small class="site-use">${esc(info)}</small>
           </button>
           <button class="site-locate" data-act="locate" data-p="${p}" data-i="${i}" aria-label="Locate ${esc(s.name)}" title="Locate on map">⌖</button>
@@ -814,6 +824,8 @@ export class UI {
       <div class="kick">${esc(nm(this.G,o))}</div><h2 class="ttl">${esc(pr.n)}</h2>
       <div class="province-census">${fmtPop(S.prov.pop[p])} people &nbsp; · &nbsp; $${fmtB(S.prov.gdp[p]/1000)} GDP</div></div>`;
     h+=`<button class="local-enter" data-act="localcity" data-p="${p}"><span>Inside Province</span><small>Province view &nbsp; ↗</small></button>`;
+    h+=basePanel(this.G,p);
+    if(reconBrief(this.G,p))h+='<p class="note">Air report · '+esc(reconBrief(this.G,p))+'</p>';
     if(n.cap===p)h+='<p class="note">★ National capital · Hold for '+(S.fronts[p]?holdHours(S.fronts[p]):10)+' hours. Wartime loss costs 20 stability and 12% of reserves. Income falls 25% and research suffers a 20% penalty for 14 days.</p>';
     const air=runway(this.G,this.P,p),platform=mine&&platforms(this.G,p);
     if(air||platform.fixed||platform.mobile){
@@ -888,9 +900,16 @@ export class UI {
       h += `<div class="note" style="margin:6px 0 4px">Fire from your arsenal at the forces here, or at its air bases, ports and industry.</div>`;
       for (const k of kinds) {
         const why = launchProblem(G, this.P, k, p, 1);
+        if(k==='cruise'&&st[k]){
+          for(const fleet of offshore(G,this.P,p,k)){
+            if(fleet.distance>MSL[k].range)continue;
+            h+='<div class="row"><span>'+esc(fleet.platform)+' · '+esc(pn(G,fleet.from))+'<br><small>'+Math.round(fleet.distance)+' km · '+fleet.cells+' cells ready</small></span>'+
+              [1,3].filter(n=>n<=fleet.cells&&n<=st[k]).map(n=>'<button class="mini" data-act="msl" data-k="cruise" data-fleet="'+fleet.id+'" data-n="'+n+'" data-mode="forces">Sea × '+n+'</button>').join('')+'</div>';
+          }
+        }
         if(!why){
-          const [origin,,label]=launchSite(G,this.P,p,k);
-          h+='<p class="note">'+label+' · '+esc(pn(G,origin))+' → '+esc(pn(G,p))+' · '+(MSL[k].hrs?MSL[k].hrs+' game hours':'Immediate')+'</p>';
+          const [origin,km,label]=launchSite(G,this.P,p,k);
+          h+='<p class="note">Auto · '+label+' · '+Math.round(km)+' km · '+esc(pn(G,origin))+' → '+esc(pn(G,p))+' · '+(MSL[k].hrs?MSL[k].hrs+' game hours':'Immediate')+'</p>';
         }
         h += `<div class="row wrow"><span>${esc(MSL[k].name)}s <small>(${st[k]} in stock)</small></span><span>` + [[1, 'forces', 'Fire 1'], [3, 'forces', 'Fire 3'], [2, 'infra', 'At infrastructure']].map(([n, mode, l]) => { const w = launchProblem(G, this.P, k, p, n); return `<button class="mini" data-act="msl" data-k="${k}" data-n="${n}" data-mode="${mode}" ${w ? `disabled title="${esc(w)}"` : ''}>${l}</button>`; }).join('') + `</span></div>`;
         if (why && st[k]) h += `<div class="note">${esc(why)}</div>`;
@@ -1028,7 +1047,12 @@ export class UI {
     h += `</details></div>`;
     if (mine) { const uc = armyUpgrade(this.G, a); if (uc.units) { const w = upgradeProblem(this.G, a); h += `<div class="actions"><button class="mini" data-act="upgrade" ${w ? `disabled title="${esc(w)}"` : ''}>Refit ${uc.units} unit${uc.units > 1 ? 's' : ''} to the latest standard ($${uc.money.toFixed(2)}B, ${Math.ceil(uc.steel)} steel)</button></div>`; } }
     if (mine) {
+      if(a.u.some(u=>['navy','sub','carrier'].includes(u.t)))h+=this.fleetPanel(a);
       if (isAir(a)) {
+        const turnaround=Math.max(0,...a.u.map(u=>(u.turnaround||0)-this.G.S.t));
+        if(a.mis?.k==='recon')h+='<p>Intelligence due in '+(a.mis.due-this.G.S.t)+' h</p>';
+        else if(turnaround)h+='<p>Reconnaissance turnaround · '+turnaround+' h</p>';
+        else h+='<p class="note">Reconnaissance costs one oil per aircraft per hour. Select a province or sea zone for a dated report.</p>';
         h += `<div class="sec"><h3>Air missions</h3><p class="note">Range ${airRange(a).toLocaleString()} km from its base in ${esc(pn(this.G, a.loc))} (the ring on the map). ${a.mis ? `Now <b>${esc(MISSIONS[a.mis.k].verb)} ${esc(pn(this.G, a.mis.p))}</b>.` : 'No mission: the wing is grounded at its base.'}</p><div class="actions">`;
         for (const [k, M] of Object.entries(MISSIONS)) if(!['superiority','patrol'].includes(k) || a.u.some(u=>UNITS[u.t].atk[2]>3)) h += `<button class="mini${a.mis?.k === k ? ' btn-blue' : ''}" data-act="mission" data-k="${k}" title="${esc(M.desc)}">${esc(M.name)}</button>`;
         if(a.u.some(u=>u.t==='loiter') && a.mis?.targetId==null) {
@@ -1132,6 +1156,14 @@ export class UI {
     const b = e.target.closest('[data-act]'); if (!b) return; const act = b.dataset.act; const G = this.G;
     let r;
     switch (act) {
+      case 'deck':{
+        const a=v.a;
+        if(a?.o===this.P&&a.u.some(u=>u.t==='carrier'))a.screen=!a.screen;
+        this.renderSide();return;
+      }
+      case 'base-request':
+        r=requestBase(G,v.p,b.dataset.k);
+        this.toast(r.msg,!r.ok);this.map.invalidate();this.renderTop();this.renderSide();return;
       case 'fly-here': return this.flightPlanner(null,v.p);
       case 'fly': return this.flightPlanner(v.a);
       case 'upgrade': r = upgradeArmy(G, v.a); sfx(r.ok ? 'build' : 'error'); this.toast(r.msg, !r.ok); this.renderSide(); this.renderTop(); return;
@@ -1153,7 +1185,7 @@ export class UI {
         r=dispatchDrone(G,v.a,+b.dataset.id);
         this.toast(r.msg,!r.ok); this.renderSide(); return;
       case 'mission': this.setMove(true, b.dataset.k); return;
-      case 'msl': r = launchMissiles(G, this.P, b.dataset.k, v.p, +b.dataset.n, b.dataset.mode); if (r.ok) { sfx('order'); if(MSL[b.dataset.k].hrs)this.toast(r.msg); this.strikeNotice(); } break;
+      case 'msl': r = launchMissiles(G, this.P, b.dataset.k, v.p, +b.dataset.n, b.dataset.mode,b.dataset.fleet?+b.dataset.fleet:null); if (r.ok) { sfx('order'); if(MSL[b.dataset.k].hrs)this.toast(r.msg); this.strikeNotice(); } break;
       case 'mend': clearMission(v.a); break;
       case 'national-build': return this.developmentPlan();
       case 'localcity': return this.openLocalCity(+b.dataset.p);
@@ -1902,11 +1934,12 @@ export class UI {
   }
   strikeCard(r){
     const G=this.G;
-    const result=r.hits===0?'Intercepted':r.shot?'Partial impact':'Impact confirmed';
+    const result=r.recalled?'Recalled':r.hits===0?'Intercepted':r.shot?'Partial impact':'Impact confirmed';
     const type=MSL[r.kind]?.name||r.kind+' nuclear';
     const origin=r.a===this.P?(r.platform||'Launch')+' · '+pn(G,r.from):'Incoming from '+nm(G,r.a);
     return `<article class="strikeCard" data-hit="${!!r.hits}">
       <strong>${result} · ${esc(pn(G,r.to))}</strong>
+      ${r.km!=null?'<small>'+r.km+' km · '+r.elapsed+' h flight</small>':''}
       <div>${r.hits} landed · ${r.shot} intercepted · ${r.count} launched</div>
       <small>${esc(type)} · ${esc(origin)} · ${G.S.t-r.t}h ago</small>
       <div>${esc(r.effect)}</div>
@@ -1917,7 +1950,7 @@ export class UI {
     const pending=(S.cmsl||[]).filter(m=>!m.done&&m.a===this.P);
     const reports=S.strikes||[];
     return '<div class="sec"><h3>Strike reports</h3>'+
-      pending.map(m=>'<p>In flight · '+m.n+' × '+esc(MSL[m.k].name)+' to '+esc(pn(this.G,m.to))+' · '+(m.t1-S.t)+' game hours left</p>').join('')+
+      pending.map(m=>'<p>In flight · '+esc(m.platform||'Launch')+' · '+m.n+' × '+esc(MSL[m.k].name)+' to '+esc(pn(this.G,m.to))+' · '+(m.t1-S.t)+' game hours left</p>').join('')+
       (reports.length?this.strikeCard(reports[0]):'<small>No resolved strikes yet.</small>')+
       (reports.length>1?'<button data-act="all-strikes">All reports ('+reports.length+')</button>':'')+'</div>';
   }
@@ -1972,6 +2005,15 @@ export class UI {
     $('#postArmy').onchange=$('#postHost').onchange=quote;
     quote();
   }
+  fleetPanel(a){
+    const {S}=this.G,state=fleetStatus(this.G,a);
+    const servicing=a.u.find(u=>u.service)?.service;
+    const stage=servicing?'Reloading · '+servicing.work+'/12':state.reason||'Ready at sea';
+    const carrier=a.u.some(u=>u.t==='carrier');
+    return '<section class="sec"><h3>Fleet #'+a.id+' · '+esc(pn(this.G,a.loc))+'</h3>'+
+      (state.total?'<b>'+state.cells+'/'+state.total+' cells · '+stage+'</b><p class="note">Select a hostile province to launch. Reload at a secure home port. Each port level restores one service point per hour.</p>':'')+
+      (carrier?'<p>Deck duty · '+(a.screen?'Coastal air cover':'Strike patrol')+'</p><button data-act="deck" data-id="'+a.id+'">'+(a.screen?'Resume strikes':'Cover nearby coasts')+'</button><small> Air cover replaces offensive sorties with +2 air defense on adjacent friendly coasts while stationary.</small>':'')+'</section>';
+  }
   militaryHTML() {
     const { S, W } = this.G; const mine = S.armies.filter(a => a.o === this.P);
     const all = mine.concat((S.airlifts||[]).map(f=>f.army).filter(a=>a.o===this.P)).flatMap(a => a.u); const landU = all.filter(u => !['air', 'naval'].includes(UNITS[u.t].cls));
@@ -1979,6 +2021,16 @@ export class UI {
     if(this.me.capitalShock>S.t)h+='<p class="note">Government in exile · −25% income and −20% research for '+Math.ceil((this.me.capitalShock-S.t)/24)+' more days</p>';
     const bases=installations(this.G);
     h+=this.strikeHistory();
+    const recon=mine.filter(a=>a.mis?.k==='recon');
+    h+='<div class="sec"><h3>Air reconnaissance</h3><p class="note">Select a wing at an air base, choose Reconnaissance and pick a target. Estimates go stale after 12 h and expire after 48 h.</p>'+
+      recon.map(a=>'<p>Wing #'+a.id+' · '+esc(pn(this.G,a.mis.p))+' · '+(a.mis.due-S.t)+' h to report</p>').join('')+
+      (S.recon||[]).slice(0,8).map(r=>'<div class="row"><span><b>'+esc(pn(this.G,r.p))+'</b><br>'+esc(reconBrief(this.G,r.p))+'</span><button data-act="bfocus" data-p="'+r.p+'">Map</button></div>').join('')+'</div>';
+    const fleets=mine.filter(a=>a.u.some(u=>['navy','sub','carrier'].includes(u.t)));
+    h+='<div class="sec"><h3>Fleet readiness</h3>'+fleets.map(a=>{
+      const f=fleetStatus(this.G,a);
+      return '<div class="row"><span>#'+a.id+' · '+esc(pn(this.G,a.loc))+'<br><small>'+(f.total?f.cells+'/'+f.total+' cells · '+(f.reason||'Ready'):'Carrier')+(a.screen?' · Air cover':'')+'</small></span><button data-act="inspect-fleet" data-id="'+a.id+'">Orders</button></div>';
+    }).join('')+'</div>';
+    for(const r of S.hostRequests||[])h+='<p>'+esc(pn(this.G,r.p))+' · Base review in '+(r.due-S.t)+' h</p>';
     h+='<div class="sec"><h3>Base network · '+bases.length+'</h3><p class="note">Fly land forces between secure air bases. Each level adds runway capacity. Hosted forts and air bases halve garrison fees and boost daily supply by 15 points per level with oil and funding.</p><button class="btn-blue" data-act="fly">Airlift troops</button>';
     for(const f of S.airlifts||[])if(f.army.o===this.P)h+='<div class="row"><span>✈ Army #'+f.army.id+' · '+esc(pn(this.G,f.from))+' → '+esc(pn(this.G,f.to))+'</span><b>'+(f.holding?'Holding':(f.t1-S.t)+'h left')+'</b></div>';
     h+='<details><summary>Locate bases and launch platforms</summary>';
@@ -2225,6 +2277,11 @@ export class UI {
       case 'cdesig': r = designate(G, P, +b.dataset.n); if (r.ok) { sfx('alert'); this.toast(r.msg); } break;
       case 'cstrike': r = strikeLabs(G, P, +b.dataset.n); if (r.ok) { sfx('nuke'); this.toast(r.msg); this.map.invalidate(); } break;
       case 'gorder': { const o = govOf(G, P).orders; o[b.dataset.k] = !o[b.dataset.k]; break; }
+      case 'inspect-fleet':{
+        const a=S.armies.find(x=>x.id===+b.dataset.id&&x.o===P);
+        if(a){this.openTab(null);this.map.focus(a.loc,3);this.openArmy(a);}
+        return;
+      }
       case 'bfocus': { const p = +b.dataset.p; if (p >= 0) { this.openTab(null); this.map.focus(p, Math.max(this.map.cam.k, 2.2)); this.openProvince(p); } return; }
       case 'ttz': { const v = this._tt; v.k = Math.max(0.25, Math.min(2.5, v.k * +b.dataset.k)); const g = $('#ttg'); if (g) g.setAttribute('transform', `translate(${v.x},${v.y}) scale(${v.k})`); return; }
       case 'tech': if (this._ttMoved) { this._ttMoved = false; return; } r = buyTech(G, P, b.dataset.id); if (r.ok) this.toast(`Researched ${TECH_BY_ID[b.dataset.id].name}`); break;
@@ -2562,10 +2619,12 @@ export class UI {
   nukeModal(p) {
     const { S, W } = this.G; const n = this.me; const o = S.prov.o[p]; const tn = S.nations[o];
     const deliv = delivery(this.G, this.P);
+    const boats=offshore(this.G,this.P,p,'strategic');
     this.modal(`<div class="kick" style="color:var(--red)">Nuclear release authority</div><h2 class="ttl">Strike ${esc(pn(this.G, p))}, ${esc(nm(this.G, o))}</h2>
       <div class="row"><span>Population at target</span><span>${fmtPop(S.prov.pop[p])}</span></div><div class="row"><span>Their missile defense</span><span>Unknown</span></div><div class="row"><span>Their arsenal</span><span>${tn.warheads ? `${tn.warheads} warheads — retaliation likely` : 'None'}</span></div>
       ${deliv?'<p class="note">'+deliv.platform+' · '+esc(pn(this.G,deliv.from))+' → '+esc(pn(this.G,p))+' · Result shown after release</p>':''}
       ${!deliv ? '<p style="color:var(--red)">You have no delivery system (Ballistic Missiles, SLBMs or bombers).</p>' : ''}
+      ${boats.length?'<label>Delivery <select id="releaseSource"><option value="">Automatic</option>'+boats.map(b=>'<option value="'+b.id+'">'+esc(b.platform)+' · '+esc(pn(this.G,b.from))+' · '+b.cells+' ready</option>').join('')+'</select></label>':''}
       <div class="slider"><label for="nw"><span>Warheads</span><span id="nwv">1</span></label><input type="range" id="nw" min="1" max="${Math.max(1, Math.min(50, n.warheads))}" value="1"></div>
       <div class="actions"><label class="chk"><input type="radio" name="ny" value="tactical" checked> Tactical: the forces in ${esc(pn(this.G, p))}</label><label class="chk"><input type="radio" name="ny" value="strategic"> Strategic: the province itself</label></div>
       <div class="row"><span>Escalation ladder</span><span>now: ${esc(RUNGS[escLevel(this.G, this.P, o)])}</span></div>
@@ -2574,9 +2633,12 @@ export class UI {
       <div class="actions"><button class="btn-red" data-m="ok" ${deliv && n.warheads ? '' : 'disabled'}>Speak to Defense</button><button data-m="no">Stand down</button></div>`, async k => {
       if (k === 'ok') {
         const w = +$('#nw').value, y = document.querySelector('input[name=ny]:checked')?.value || 'strategic';
+        const fleet=+$('#releaseSource')?.value||null;
+        const valid=()=>fleet?!!offshore(this.G,this.P,p,'strategic',w,fleet).length:nukeDelivery(this.G,this.P);
+        if(!valid())return this.toast('Review platform readiness and salvo size.',true);
         const defense='You requested a '+y+' release over '+pn(this.G,p)+', '+nm(this.G,o)+' with '+w+' warhead'+(w===1?'':'s')+'.';
-        if(!await conference(this,{defense,valid:()=>S.prov.o[p]===o && atWar(this.G,this.P,o) && n.warheads>=w && nukeDelivery(this.G,this.P)}))return;
-        const r = launchNukes(this.G, this.P, p, w, { yield: y }); if (!r.ok) this.toast(r.msg, true); else {this.openTab(null);this.close();this.map.focus(p,3);this.strikeNotice();}
+        if(!await conference(this,{defense,valid:()=>S.prov.o[p]===o && atWar(this.G,this.P,o) && n.warheads>=w && valid()}))return;
+        const r = launchNukes(this.G, this.P, p, w, { yield: y,fleet }); if (!r.ok) this.toast(r.msg, true); else {this.openTab(null);this.close();this.map.focus(p,3);this.strikeNotice();}
       }
       if (k === 'ok' || k === 'no') { this.closeModal(); this.renderTop(); }
     });

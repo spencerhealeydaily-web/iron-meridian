@@ -2,29 +2,15 @@ import {onFoot} from './streets.js';
 // The local roster and position buttons point at campaign armies and saved
 // site keys. No copies of an army are created for the tactical view.
 import {endurance,defenses,sectors,titles,prepare,workCost} from './strongpoints.js';
-import {catalog,materials} from './borough.js';
+import {catalog,facility,materials} from './borough.js';
 import {armyDomain,atWar} from './sim.js';
-import {captureSummary,holdHours,marchStep} from './territory.js';
+import {areaGoal,captureGoal,captureSummary,holdHours,marchStep} from './territory.js';
 import {badge} from './forces.js';
 import {seen} from './spy.js';
 
-const icons={
-  trap:'<path fill="#33291e" stroke="#ffca56" stroke-width="4" d="M40 4L70 47H10Z"/><path stroke="#ffca56" stroke-width="6" d="M40 18V32M40 36V41"/>'
-};
-const icon=k=>k!=='trap'?'<i class="fieldWork '+k+'"></i>':'<svg aria-hidden="true" viewBox="0 0 80 54">'+icons[k]+'</svg>';
-// Small squads indicate presence. The label shows actual troop strength.
-function squad(enemy,group) {
-  const armor=group.some(a=>a.u.some(u=>u.t==='armor'));
-  return '<div aria-hidden="true" class="detachment '+(enemy?'foe':'ally')+(armor?' tracked':'')+'"></div>'+
-    '<svg aria-hidden="true" class="squad '+(enemy?'opposing':'friendly')+(armor?' armor':'')+'" viewBox="0 0 62 40">'+
-    [[10,8],[28,15],[43,4]].map(([x,y])=>'<g transform="translate('+x+' '+y+')">'+
-      '<ellipse fill="#16232abc" cx="1" cy="20" rx="10" ry="3"/>'+
-      '<path stroke="#222825" stroke-width="4" d="M-4 20L-2 12H2L4 20"/>'+
-      '<rect fill="#626648" stroke="#292f26" x="-6" y="2" width="12" height="13" rx="3"/>'+
-      '<path stroke="#202822" stroke-width="3" d="M-4 7L13 10"/>'+
-      '<circle fill="#d9aa79" cx="1" cy="2" r="4"/>'+
-      '<path fill="#485038" stroke="#202621" d="M-6 2Q-6 -8 3 -5L7 1Z"/>'+
-      '<path stroke="currentColor" stroke-width="3" d="M-5 0L6 -1"/></g>').join('')+'</svg>';
+// Tactical overlays are control marks, not pictures of units or buildings.
+function squad(enemy,group){
+  return '<div class="forceCount '+(enemy?'foe':'ally')+'">'+group.reduce((n,a)=>n+a.u.length,0)+'</div>';
 }
 const gate=12;
 const costText=values=>values.map((v,i)=>v?v+' '+materials[i]:'').filter(Boolean).join(' · ');
@@ -57,11 +43,9 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
   const index=(list,i)=>list.findIndex(s=>s.kind===sectors[i]);
   const slot=(list,i)=>sectors.indexOf(list[i??0]?.kind);
   function name(i) {
-    const plot=city.plots[i];
-    return plot?catalog[plot.id][0]:titles[i];
+    if(i<0)return '';
+    return i===gate?titles[i]:catalog[facility(city,i)][0];
   }
-  const sheet=new Image();
-  sheet.src='assets/defenses.webp';
   let animation;
   function drawRoutes(all,list) {
     if(!animation && all.some(a=>a.march)){
@@ -95,15 +79,8 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       c.translate(x+(u-x)*t,y+(v-y)*t);
       c.rotate(Math.atan2(v-y,u-x));
       c.fillStyle=color;c.strokeStyle='#111';c.lineWidth=2;
-      if(a.u.some(unit=>unit.t==='armor')&&sheet.naturalWidth){
-        const w=sheet.naturalWidth/2,h=sheet.naturalHeight/2;
-        c.drawImage(sheet,w,h,w,h,-26,-18,52,36);
-        c.fillRect(-12,14,24,3);
-      }else if(onFoot(a)){
-        for(let j=0;j<5;j++){
-          c.beginPath();c.arc(9-j*5,j%2?4:-4,3,0,2*Math.PI);c.fill();c.stroke();
-        }
-      }else{c.fillRect(-9,-5,18,10);c.strokeRect(-9,-5,18,10);}
+      if(onFoot(a)){c.beginPath();c.arc(0,0,5,0,2*Math.PI);c.fill();c.stroke();}
+      else{c.fillRect(-8,-5,16,10);c.strokeRect(-8,-5,16,10);}
       c.restore();
     }
   }
@@ -117,12 +94,12 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       if(old && old.type!==type)continue;
       const cost=workCost(type,old);
       tray.insertAdjacentHTML('beforeend','<button data-work="'+type+'" '+(old?.hp===endurance(type,old)||cost.some((v,i)=>v>city.stock[i])?'disabled':'')+'>'+
-        icon(type)+'<b>'+(old?'Repair ':'')+d.name+'</b><span>'+(type==='bunker'&&old?'35% less damage · '+old.hp+'/'+endurance(type,old)+' combat hours':d.detail)+'</span><small>'+ (costText(cost)||'Full condition')+'</small></button>');
+        '<b>'+(old?'Repair ':'')+d.name+'</b><span>'+(type==='bunker'&&old?'35% less damage · '+old.hp+'/'+endurance(type,old)+' combat hours':d.detail)+'</span><small>'+ (costText(cost)||'Full condition')+'</small></button>');
     }
     if(old?.type==='bunker' && (old.tier||1)<3){
       const cost=workCost('reinforce',old),damaged=old.hp<endurance('bunker',old);
       tray.insertAdjacentHTML('beforeend','<button data-work="reinforce" '+(damaged||cost.some((v,i)=>v>city.stock[i])?'disabled':'')+'>'+
-        icon('bunker')+'<b>Reinforce · Level '+((old.tier||1)+1)+'</b><span>Six additional combat hours</span><small>'+
+        '<b>Reinforce · Level '+((old.tier||1)+1)+'</b><span>Six additional combat hours</span><small>'+
         (damaged?'Repair first':costText(cost))+'</small></button>');
     }
     if(old)tray.insertAdjacentHTML('beforeend','<button data-work="remove">Dismantle · No refund</button>');
@@ -139,15 +116,15 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     get('[data-action=defend]').textContent='Build city';
     get('[data-action=districts]').textContent='Districts →';
     bar.innerHTML='<b></b><span></span>';
-    const objective=mine&&f?.cityRules?'Enemy '+f.share+'/70 · '+(list[1].contested?'Gate contested':list[1].owner===me?'Gate secure':list[0].owner===me?'Protect Capitol':'Retake Capitol'):f&&captureSummary(f);
+    const objective=mine&&f?.cityRules?'Enemy '+f.held+'/'+areaGoal(f)+' areas · '+(list[1].contested?'Gate contested':list[1].owner===me?'Gate secure':list[0].owner===me?'Protect Capitol':'Retake Capitol'):f&&captureSummary(f);
     bar.firstChild.textContent=f?(mine?'DEFENDING':'ASSAULT')+' · '+objective+' · '+f.timer+'/'+holdHours(f)+' h':'DEFENSE PLAN · '+Object.keys(city.works||{}).length+'/4 positions prepared';
     if(!mine&&!f)bar.firstChild.textContent='RECON · '+W.codes[S.prov.o[p]];
     const incident=f?.incident;
     bar.lastChild.textContent=incident && S.t-incident.at<4?incident.message+' · '+name(sectors.indexOf(incident.kind)):
-      f?'Gate + Capitol + 70 points for '+holdHours(f)+' h':'Choose an army and tap a position to hold it.';
+      f?'Include gate and Capitol · Hold '+holdHours(f)+' h':mine?'Choose an army and tap a position to hold it.':captureGoal(S,p);
     buttons.forEach((b,i)=>{if(!city.plots[i])b.replaceChildren();});
     for(const [i,b] of markers.entries()){
-      b.querySelectorAll('span,.post,.squad,.smoke,.detachment').forEach(el=>el.remove());
+      b.querySelectorAll('span,.post,.forceCount,.smoke').forEach(el=>el.remove());
       const idx=index(list,i),s=list[idx];
       if(!s){b.hidden=true;continue;}b.hidden=false;
       const here=all.filter(a=>!a.march && (a.site??0)===idx);
@@ -155,15 +132,16 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       const danger=atWar(G,me,s.owner),w=city.works?.[s.kind];
       const visible=w && (mine||w.type!=='trap');
       b.className='position'+(i===pos?' chosen':'')+(danger?' hostile':'')+(s.contested?' clash':'');
+      b.dataset.control=s.contested?'clash':danger?'hostile':s.owner===me?'held':'neutral';
       const state=s.contested?(s.flank!=null?'FLANK':'FIGHT'):f?.delayed?.includes(idx)?'BLOCKED':s.by!=null?Math.floor(100*s.progress)+'%':W.codes[s.owner];
       const strength=group=>badge(group.flatMap(a=>a.u));
-      const caption=name(i)+(s.weight?' · '+s.weight:'');
+      const caption=name(i)+(i===0||i===gate?' · Required':'');
       b.insertAdjacentHTML('beforeend',(friends.length?squad(false,friends):'')+(foes.length?squad(true,foes):'')+
         (s.contested?'<div class="smoke"></div>':'')+
-        (visible?'<div class="post">'+icon(w.type)+'</div>':''));
+        (visible?'<div class="post">'+defenses[w.type].name+'</div>':''));
       const summary=[caption,state,friends.length?'Friendly '+strength(friends):'',
         foes.length?'Enemy '+strength(foes):'',visible?defenses[w.type].name+' '+w.hp+'/'+endurance(w.type,w):''].filter(Boolean).join(' · ');
-      b.setAttribute('aria-label',summary);
+      b.title=summary;b.setAttribute('aria-label',summary);
       if(i===pos)bar.lastChild.textContent=summary+(f?' · '+bar.lastChild.textContent:'');
     }
     drawRoutes(all,list);
@@ -231,6 +209,6 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     if(panel.classList.contains('tactical'))drawRoutes(units(),map.siteList(p));
   },reset(){
     editing=false;tray.hidden=true;last='';rosterKey='';pos=gate;
-    buttons.forEach(b=>{b.hidden=false;b.removeAttribute('aria-label');});
+    buttons.forEach(b=>{b.hidden=false;b.removeAttribute('aria-label');b.removeAttribute('title');delete b.dataset.control;});
   },escape(){if(!editing)return false;act('dismiss');return true;}};
 }

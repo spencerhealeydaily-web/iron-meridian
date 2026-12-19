@@ -25,7 +25,7 @@ function reach(G, loc) {
 export function carrierStrikes(G) {
   const { S, W } = G; const hits = []; let dmgDone = new Map();
   for (const a of S.armies) {
-    const cv = a.u.filter(u => u.t === 'carrier' && u.hp > UNITS.carrier.hp * 0.25); if (!cv.length || a.path.length) continue;
+    const cv = a.u.filter(u => u.t === 'carrier' && u.hp > UNITS.carrier.hp * 0.25); if (!cv.length || a.path.length || a.screen) continue;
     const targets = [];
     for (const p of reach(G, a.loc)) for (const b of S.armies) if (b.loc === p && G.atWar(a.o, b.o)) targets.push(b);
     if (!targets.length) continue;

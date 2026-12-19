@@ -1,4 +1,13 @@
 // Real time is supplied by the caller so a loaded city settles exactly once.
+// Permanent sites in the city survey. Keep the service assignments of older saves.
+export const facilities=[0,1,2,8,3,4,5,6,3,7,4,3];
+export function facility(city,index){
+  if(city.plots[index])return city.plots[index].id;
+  if(index>3)return facilities[index];
+  const available=[1,2,3].filter(i=>!city.plots[i]);
+  const remaining=[1,2,8].filter(id=>!level(city,id));
+  return remaining[available.indexOf(index)];
+}
 export const materials=['Food','Wood','Stone','Ore','Silver'];
 export const catalog=[
  ['Capitol','Each upgrade adds 10% to production, training, recovery and vault effectiveness, and speeds up local construction'],

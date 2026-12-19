@@ -19,7 +19,7 @@ assert.ok(aerialTypes.length>4);
 assert.equal(new Set(aerialTypes.map(name=>surveyURL(name))).size,aerialTypes.length);
 for(const name of aerialTypes){
   const image=fs.readFileSync(new URL('../game/'+surveyURL(name),import.meta.url));
-  assert.deepEqual(dimensions(image),[1536,1024],name);
+  assert.deepEqual(dimensions(image),[2304,1536],name);
   const {sites,route,streets}=aerialPlan(name);
   assert.equal(sites.length,sectors.length);
   for(const [x,y] of sites.concat(streets.flat()))assert.ok(x>0&&x<1536&&y>0&&y<1024);
@@ -73,19 +73,9 @@ assert.ok(borders>0 && matching/borders<.10);
 console.log({borders,sameBase,matching});
 
 // Survey geometry follows each image, including reflected campaigns.
-for(const sheet of ['blocks/wings','defenses']){
-  const data=fs.readFileSync(new URL('../game/assets/'+sheet+'.webp',import.meta.url));
-  assert.deepEqual(dimensions(data),[1536,1024]);
-  assert.ok(data.includes(Buffer.from('ALPH')),sheet+' needs transparent margins');
-}
-const {workStage}=await import('../game/js/lotArt.js');
-assert.deepEqual([0,5000,15000,27000].map(now=>workStage({seconds:30,end:30000},now)),[1,1,2,3]);
-assert.equal(workStage(null),0);
 for(const name of aerialTypes){
   const {kit,parcels,sites}=aerialPlan(name);
   const reflected=aerialPlan(name,true);
-  const sheet='blocks/'+kit;
-  assert.deepEqual(dimensions(fs.readFileSync(new URL('../game/assets/'+sheet+'.webp',import.meta.url))),[1536,1024]);
   assert.deepEqual(Object.keys(parcels).map(Number),[1,2,3,6,7,8,9,10,11]);
   for(const [i,p] of Object.entries(parcels)){
     const {x,y,w,h,angle}=p;
@@ -98,4 +88,4 @@ for(const name of aerialTypes){
     }
   }
 }
-console.log('All regional sheets, parcel bounds, orientations and construction phases OK');
+console.log('All city panoramas, parcel bounds and orientations OK');

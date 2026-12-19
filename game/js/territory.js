@@ -10,9 +10,15 @@ import { PACE, BUILDINGS, UNITS } from './data.js';
 const objectives={city:30,transport:20,depot:20,military:15,economy:15};
 import {localStreet,onFoot} from './streets.js';
 export const holdHours=f=>f.cityRules===1?(f.capital?10:6):rules.secureHours;
+export const areaGoal=f=>f.capital?9:7;
+export function captureGoal(S,p){
+  const front=S.fronts[p]||{cityRules:1,capital:S.nations[S.prov.o[p]]?.cap===p};
+  if(!front.cityRules)return 'Secure multiple sites and '+rules.threshold+'% control.';
+  return 'Hold '+areaGoal(front)+' of 13 areas including the gate and Capitol for '+holdHours(front)+' uninterrupted hours.';
+}
 export function captureSummary(f) {
   if(f.cityRules!==1) return f.share+'% + '+Math.floor(f.presence||0)+'% presence · Need '+f.required+'+ sites and '+rules.threshold+'%';
-  return f.share+'/'+rules.threshold+' points · '+(f.reason||'Hold center and junction');
+  return f.held+'/'+areaGoal(f)+' areas · '+(f.reason||'Hold center and junction');
 }
 export const rules = {
   threshold: 70, contested:30, minSites:2, maxRequired:4, presenceCap:20, presenceHours:72, marchHours:2, secureHours: 5, captureHours: 4,
@@ -192,6 +198,7 @@ export function refreshSites(G,p) {
     const {owner,progress,by,hours,contested,unit}=old;
     return {...site,owner,progress,by,hours,contested,...(unit!=null?{unit}:{})};
   });
+  if(f.cityRules)f.capital??=S.nations[f.owner]?.cap===p;
   const by=S.prov.occBy[p];
   f.presence=Math.min(f.presence||0,rules.presenceCap);
   summarize(f,by);
@@ -214,17 +221,17 @@ function summarize(f, by) {
   const secured=s=>(s.owner===by || f.support?.includes(s.owner)) &&
     (!f.cityRules || (!s.contested && s.by==null));
   for(const s of f.sites) {
-    if(secured(s)) { f.share+=s.weight; f.held++; }
+    if(secured(s)) { f.share+=s.weight; if(!f.cityRules||sectors.includes(s.kind))f.held++; }
     if(s.owner!==f.owner) f.output-=s.loss;
   }
   f.output=Math.max(.05,f.output);
   if(f.cityRules===1) {
-    f.presence=0; f.required=3;
+    f.presence=0; f.required=areaGoal(f);
     const held=k=>f.sites.some(s=>s.kind===k && secured(s));
-    const disputed=f.sites.find(s=>s.weight && (s.contested || s.by===f.owner));
+    const disputed=f.sites.find(s=>sectors.includes(s.kind) && (s.contested || s.by===f.owner));
     f.reason=!held('transport')?'Take the gate':!held('city')?'Secure Capitol':
-      f.share<rules.threshold?(disputed?disputed.name+' contested':'Take another objective'):'Consolidating';
-    f.controller=held('city') && held('transport') && f.share>=rules.threshold?by:f.owner;
+      f.held<f.required?(disputed?disputed.name+' contested':'Secure '+(f.required-f.held)+' more'):'Consolidating';
+    f.controller=held('city') && held('transport') && f.held>=f.required?by:f.owner;
     return;
   }
   f.controller=f.held>=f.required && f.share+(f.presence||0)>=rules.threshold?by:f.owner;
@@ -284,6 +291,11 @@ export function reconcile(G) {
   }
 }
 function progress(f,by) {
+  if(f.cityRules===1){
+    const partial=f.sites.reduce((n,s)=>n+(s.by===by&&sectors.includes(s.kind)?s.progress:0),0);
+    const claimed=Math.min(f.controller===by?1:.96,(f.held+partial)/areaGoal(f));
+    return .30+.40*claimed+.30*Math.min(1,f.timer/holdHours(f));
+  }
   const partial=f.sites.reduce((n,s)=>n+(s.by===by?s.progress*s.weight:0),0);
   return (rules.contested+(rules.threshold-rules.contested)*Math.min(f.held<f.required ? .975 : 1,(f.share+partial+(f.presence||0))/rules.threshold)
     +(100-rules.threshold)*Math.min(1,f.timer/holdHours(f)))/100;
@@ -349,7 +361,7 @@ function maneuver(G,p,troops,f) {
       for(const [i,s] of list.entries()) {
         const hostile=G.atWar(a.o,s.owner);
         const danger=enemies.some(b=>(b.march?.to??b.site)===i);
-        if(!danger && (!hostile || s.kind.startsWith('ward'))) continue;
+        if(!danger && (!hostile || (f.cityRules && !sectors.includes(s.kind)))) continue;
         const logistics=(a.sup??1)<.7 ? s.supply*75 : s.supply*12;
         const service=(s.kind==='hospital' && wounded?26:0)+
           (hasExport && (s.kind==='transport' || s.kind==='port')?12:0);

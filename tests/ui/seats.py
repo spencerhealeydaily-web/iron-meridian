@@ -29,8 +29,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
             ui.residence.act('operations');
         }''',nation)
         page.click('[data-sector="'+str(js('__im.ui.me.cap'))+'"]')
-        page.wait_for_selector('.nationalCampus .lotStructure')
-        assert page.locator('.nationalCampus .lotStructure').count()==4
+        page.wait_for_function('document.querySelector(".survey")?.naturalWidth===2304')
+        assert 'Capital district' in page.locator('.townbar strong').inner_text()
         page.wait_for_timeout(900)
         page.screenshot(path=out/('seat-'+nation+'.png'))
         if nation=='USA':
@@ -38,7 +38,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
             page.click('.tactical [data-plot="0"]')
             page.click('[data-action=works]')
             page.click('[data-work=fortress]')
-            page.wait_for_selector('.cityLots .fieldWork.fortress')
+            page.wait_for_selector('[data-plot="0"] .post')
+            assert 'Fortress' in page.locator('[data-plot="0"] .post').inner_text()
             page.screenshot(path=out/'seat-fortress.png')
         page.click('.borough [data-action=back]')
     assert not errors,errors

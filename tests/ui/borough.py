@@ -46,7 +46,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     page.wait_for_selector('.threeCity')
     page.wait_for_timeout(1200)
     assert js('''() => [...document.querySelectorAll('.townscene button:not(.gate)')].every(b=>b.ariaLabel && !b.innerText)''')
-    page.wait_for_function('document.querySelector(".fromAir .survey")?.naturalWidth===1536')
+    page.wait_for_function('document.querySelector(".fromAir .survey")?.naturalWidth===2304')
     page.screenshot(path=out/'borough.png')
     if fallback:
         assert page.is_visible('.noGPU .survey')
@@ -72,18 +72,13 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     page.click('[data-plot="1"]')
     page.click('[data-build-plot="1"]')
     assert js('__im.G.S.boroughs[p].job.id===1')
-    page.wait_for_selector('.cityLots .lotCrane')
-    for remaining,stage in [(15,2),(7,3)]:
-        js(f"__im.G.S.boroughs[p].job.end=Date.now()+{remaining*1000}")
-        page.wait_for_selector(f'.cityLots [data-stage="{stage}"] .lotShell')
+    assert page.is_visible('.builder time')
+    assert not page.locator('.cityLots,.townscene img,.walkers').count()
+    image=page.locator('.survey').get_attribute('src')
     page.click('.builder [data-action=speed]')
     assert js('__im.G.S.boroughs[p].plots[1].level===1')
-    barracks='.cityLots .lotBuilding[data-lot-index="1"]'
-    page.wait_for_selector(barracks+'[data-level="1"]')
-    assert page.is_visible('.fromAir .cityLots')
-    page.wait_for_selector(barracks+" .lotYard")
-    assert page.locator(barracks+" .lotStructure").count()==1
-    assert not page.locator('.cityLots .lotCrane').count()
+    assert page.locator('.survey').get_attribute('src')==image
+    page.wait_for_selector('[data-plot="1"][aria-label*="Level 1"]')
     page.screenshot(path=out/'barracks-level1.png')
     # Click the dome inside the surveyed landmark.
     base=page.locator('[data-plot="0"]').bounding_box()
@@ -99,8 +94,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         assert js('__im.G.S.boroughs[p].job.level===2')
         js('__im.G.S.boroughs[p].job.end=Date.now()')
         page.wait_for_function('!__im.G.S.boroughs[p].job')
-    page.wait_for_selector(barracks+'[data-level="2"]')
-    assert page.locator(barracks+" .lotStructure").count()==2
+    page.wait_for_selector('[data-plot="1"][aria-label*="Level 2"]')
+    assert page.locator('.survey').get_attribute('src')==image
     page.screenshot(path=out/'barracks-level2.png')
     page.set_viewport_size(dict(width=390,height=844))
     page.wait_for_timeout(400)

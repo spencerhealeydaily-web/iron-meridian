@@ -37,13 +37,13 @@ export function ci(G, b) { return Math.max(0, Math.min(0.8, 0.12 + (G.hasT(b, 'c
 const EYES = ['drone', 'swarm', 'loiter'];
 let vis = null;
 export function sightSet(G, viewer) {
-  const { S, W } = G; if (vis && vis.t === S.t && vis.v === viewer && vis.n === S.armies.length) return vis.set;
+  const { S, W } = G; if (vis && vis.state===S && vis.t === S.t && vis.v === viewer && vis.n === S.armies.length) return vis.set;
   const set = new Set(); const ring = (p, r) => { set.add(p); if (r <= 0) return; for (const e of W.edges[p] || []) { set.add(e.to); if (r > 1) for (const f of W.edges[e.to] || []) set.add(f.to); } };
   const friend = o => o === viewer || G.allied(o, viewer);
   for (let p = 0; p < W.P; p++) { const o = S.prov.o[p]; if (o != null && friend(o)) ring(p, 1); }
-  for (const x of S.armies) if (friend(x.o)) { ring(x.loc, x.u.some(u => EYES.includes(u.t)) ? 2 : 1); if (x.path?.length) set.add(x.path[0]); if (x.mis) ring(x.mis.p, 1); }
+  for (const x of S.armies) if (friend(x.o)) { ring(x.loc, x.u.some(u => EYES.includes(u.t)) ? 2 : 1); if (x.path?.length) set.add(x.path[0]); if (x.mis && x.mis.k!=='recon') ring(x.mis.p, 1); }
   if (orbitEyes(G, viewer)) for (let p = 0; p < W.P; p++) { const o = S.prov.o[p]; if (o != null && o >= 0 && G.atWar(viewer, o)) set.add(p); } // orbital recon
-  vis = { t: S.t, v: viewer, n: S.armies.length, set }; return set;
+  vis = { state:S,t: S.t, v: viewer, n: S.armies.length, set }; return set;
 }
 export const inSight = (G, viewer, p) => sightSet(G, viewer).has(p);
 // can `viewer` see army `a` right now?

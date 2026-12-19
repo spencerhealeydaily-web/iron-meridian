@@ -9,10 +9,13 @@
 //                 and take losses; enemy supply through it costs twice as much
 // Missions resolve every hour. Aircraft are lost to air defense and to enemy fighters.
 import { UNITS } from './data.js';
+import {surveyMission} from './recon.js';
+import {runway} from './airbridge.js';
 import {seen} from './spy.js';
 import { addLog, newArmy } from './state.js';
 
 export const MISSIONS = {
+  recon:{name:'Reconnaissance',verb:'surveying',desc:'Fly one reconnaissance pass from a secure runway. A dated report goes to Military.'},
   patrol: { name: 'Patrol', verb: 'patrolling over', own: true, desc: 'Fighters intercept enemy aircraft over this province and its neighbours' },
   superiority: { name: 'Air superiority', verb: 'fighting for the skies over', desc: 'Sweep enemy aircraft from the sky; the side that dominates gets +15% in ground battles there' },
   strike: { name: 'Strike', verb: 'striking', enemy: true, desc: 'Bomb enemy forces in the province. Air defense and enemy fighters there shoot back' },
@@ -30,9 +33,15 @@ export function airRange(a) { const r = a.u.map(u => RANGE[u.t] ?? 1000); return
 export function missionProblem(G, a, kind, p) {
   const { S, W } = G; if (!MISSIONS[kind]) return 'Unknown mission';
   if (!isAir(a)) return 'Only air wings fly missions';
-  if (p == null || p < 0 || p >= W.P) return 'Pick a province on land';
+  if(kind==='recon'){
+    if(!Number.isInteger(p)||p<0||p>=W.NN)return 'Select a province or sea zone';
+    if(!runway(G,a.o,a.loc))return 'Move to a secure air base first';
+    if(!a.u.some(u=>['fighter','drone','swarm'].includes(u.t)))return 'Needs fighters or reconnaissance drones';
+    if(a.u.some(u=>u.turnaround>S.t))return 'Reconnaissance wing refueling';
+    if(p<W.P&&S.prov.o[p]!==a.o&&!G.atWar(a.o,S.prov.o[p])&&!G.allied(a.o,S.prov.o[p]))return 'No overflight rights over neutral territory';
+  }else if (p == null || p < 0 || p >= W.P) return 'Pick a province on land';
   if (a.path.length) return 'The wing is still flying to its base';
-  const base = S.prov.o[a.loc]; if (!(base === a.o || G.allied(a.o, base))) return 'The wing needs a base in your or allied territory';
+  const base = S.prov.o[a.loc]; if (kind!=='recon'&&!(base === a.o || G.allied(a.o, base))) return 'The wing needs a base in your or allied territory';
   const d = W.dist(a.loc, p); const r = airRange(a); if (d > r) return `Out of range: ${Math.round(d).toLocaleString()} km, the wing reaches ${r.toLocaleString()} km`;
   const o = S.prov.o[p];
   if (MISSIONS[kind].own && !(o === a.o || G.allied(a.o, o))) return 'Patrols fly over your own or allied ground';
@@ -42,6 +51,14 @@ export function missionProblem(G, a, kind, p) {
 }
 export function setMission(G, a, kind, p) {
   const why = missionProblem(G, a, kind, p); if (why) return { ok: false, msg: why };
+  if(kind==='recon'){
+    const hours=2+Math.ceil(G.W.dist(a.loc,p)/800);
+    const fuel=hours*a.u.length;
+    if(G.S.nations[a.o].oil<fuel)return {ok:false,msg:'Reconnaissance needs '+fuel+' oil'};
+    G.S.nations[a.o].oil-=fuel;
+    a.mis={k:kind,p,t:G.S.t,due:G.S.t+hours};
+    return {ok:true,msg:'Report in '+hours+' h · '+fuel+' oil committed'};
+  }
   a.mis = { k: kind, p, t: G.S.t }; return { ok: true, msg: `${MISSIONS[kind].name}: ${pn(G, p)}` };
 }
 export function clearMission(a) { if (a.mis) a.mis = null; }
@@ -73,6 +90,7 @@ export function airMissions(G) {
       continue;
     }
     if (missionProblem(G, a, a.mis.k, a.mis.p)) { if (a.o === S.player) addLog(S, 'war', `An air wing broke off its ${MISSIONS[a.mis.k].name.toLowerCase()} mission over ${pn(G, a.mis.p)}: ${missionProblem(G, a, a.mis.k, a.mis.p)}.`, { p: a.mis.p }); a.mis = null; continue; }
+    if(a.mis.k==='recon'){surveyMission(G,a);continue;}
     M.push(a);
   }
   G.interdict = new Map(); const sup = {}; S.airsup = sup;

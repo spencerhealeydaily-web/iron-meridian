@@ -30,7 +30,7 @@ const plans={
 };
 import {layouts} from './surveyPlans.js';
 export {terrainType,distributeScenes} from './regionArt.js';
-export const surveyURL=name=>'assets/aerial/'+name+(plans[name]?'.png':'.webp');
+export const surveyURL=name=>'assets/cities/'+name+'.webp';
 export const aerialTypes=[...Object.keys(plans),...Object.keys(layouts)];
 export function aerialPlan(name,mirror=false){
   const source=plans[name]||layouts[name];

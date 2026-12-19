@@ -1,12 +1,12 @@
 import {mountBorough} from './boroughView.js';
 import {captureSummary,holdHours} from './territory.js';
-import { streetLife } from "./streetlife.js";
+import {terrainType,distributeScenes,surveyURL} from './aerialPlans.js';
+import {mirrorScene} from './regionArt.js';
+import {sectors} from './strongpoints.js';
 // Province camera. All coordinates, work orders and fronts belong to the
 // campaign. This view keeps only its own camera and transient hit boxes.
-import {cityPlan,streets} from './cityplan.js';
+import {cityPlan} from './cityplan.js';
 import { routeFrom } from './districts.js';
-import { drawDistrict, siteTier } from './architecture.js';
-import { buildingImgSrc, unitImgSrc } from './art.js';
 import { nm, armyDomain, atWar, canBuild, fmtB, fmtPop } from './sim.js';
 import { badge } from './forces.js';
 import { seen } from './spy.js';
@@ -18,7 +18,6 @@ const clamp=(x,l,r)=>Math.max(l,Math.min(r,x));
 export function openLocalCity(ui,p,onReturn) {
   const {map,G}=ui,{W,S}=G, q=W.provinces[p];
   const plan=cityPlan(q),path=new Path2D();
-  let tile,groundKey;
   const l=-890,t=-540,r=890,b=480;
   path.rect(l,t,r-l,b-t);
   let cached,keyOfPlan,lotHits=[];
@@ -47,16 +46,18 @@ export function openLocalCity(ui,p,onReturn) {
       <button data-cmd="prev" aria-label="Previous sites">‹</button><button data-cmd="next" aria-label="More sites">›</button></div>
       <div class="lc-sites"></div></footer>`;
   document.body.append(root);
-  const life=streetLife(root);
   const $=s=>root.querySelector(s);
   const field=$('.lc-field'),c=field.getContext('2d'), inset=$('.lc-inset'), deck=$('.lc-sites');
   $('h2').textContent=q.n;
   let width,height,cx,cy,k,fit,midY,frame=0,focus=-1,hits=[],last='',lastBuild='',jobs=[];
   let lot=null, available=[];
-  let pendingArt=true, rendered='';
+  let rendered='';
   const mini=Math.min(300/(r-l),196/(b-t)), mx=(l+r)/2,my=(t+b)/2;
   $('.lc-follow input').onchange=e=>{ui.followBattles=e.target.checked;};
-  const vehicles=new Map();
+  const photo=new Image();
+  distributeScenes(W.provinces);
+  photo.onload=schedule;
+  photo.src=surveyURL(terrainType(q));
   const screen=([x,y])=>[width/2+(x-cx)*k,midY+(y-cy)*k];
   function schedule() {
     if(!frame && root.isConnected) frame=requestAnimationFrame(draw);
@@ -106,15 +107,11 @@ export function openLocalCity(ui,p,onReturn) {
     c.save(); c.translate(width/2,midY); c.scale(k,k); c.translate(-cx,-cy);
     c.fillStyle=plan.dry?'#ad985d':'#728353';
     c.fillRect(bounds[0],bounds[1],width/k,height/k);
-    const workId=S.prov.q[p].find(j=>j.k==='b')?.id;
-    const ground=[keyOfPlan,available.join(','),workId].join(';');
-    if(ground!==groundKey) {
-      // Repaint when a parcel opens. Recreate the scenery seed independently.
-      const occupied=new Set([...pts,...available.map(pts.preview),pts.preview(workId)]);
-      tile=streets({...plan,rand:cityPlan(q).rand},occupied);
-      groundKey=ground;
+    if(photo.naturalWidth){
+      if(mirrorScene(q))c.scale(-1,1);
+      c.drawImage(photo,l,t,r-l,b-t);
+      c.fillStyle='#08191666';c.fillRect(l,t,r-l,b-t);
     }
-    c.drawImage(tile,-1300,-840);
     c.restore();
     hits=[];
     const work=S.prov.o[p]===ui.P && S.prov.q[p].find(j=>j.k==='b');
@@ -135,13 +132,16 @@ export function openLocalCity(ui,p,onReturn) {
       }
     }
     const visible=items.filter(({x,y,size:w})=>x>-w && x<width+w && y>-40 && y<height+w).sort((a,b)=>a.y-b.y);
-    pendingArt=false;
     for(const {i,x,y,size:w,s} of visible) {
       if(i===focus) {
         c.lineWidth=2; c.strokeStyle='#ffe193'; c.beginPath(); c.ellipse(x,y-w*.11,w*.5,w*.21,0,0,Math.PI*2); c.stroke();
       }
       c.globalAlpha=i<0?.65:1;
-      if(!drawDistrict(c,map,s,p,x,y,w,i<0?1:siteTier(G,p,s))) pendingArt=true;
+      c.save();c.translate(x,y-w*.18);
+      c.font='bold 12px Arial';c.textAlign='center';
+      const span=Math.min(Math.max(46,w),c.measureText(s.name).width+16);
+      c.fillStyle=s.contested?'#742815ed':'#102424ef';c.fillRect(-span/2,-11,span,22);
+      c.fillStyle=i===focus?'#ffe193':'#fff';c.fillText(s.name,0,4,span-8);c.restore();
       c.globalAlpha=1;
       hits.push({i,x,y,w});
     }
@@ -194,15 +194,11 @@ export function openLocalCity(ui,p,onReturn) {
         const n=offset.get(origin)||0; offset.set(origin,n+1);
         x+=(n%2===0?39:-39); y-=23+54*Math.floor(n/2);
       }
-      const src=unitImgSrc(a.u[0].t);
-      if(src && !vehicles.has(src)) { const image=new Image(); image.onload=schedule; image.src=src; vehicles.set(src,image); }
-      const img=vehicles.get(src);
-      if(img?.naturalWidth) c.drawImage(img,x-33,y-46,66,42);
       c.fillStyle=a.o===ui.P?'#163959':'#4b2419'; c.fillRect(x-32,y-12,64,17);
       c.fillStyle='white'; c.font='bold 11px Arial'; c.fillText(W.codes[a.o]+' '+badge(a.march?a.u:same.flatMap(b=>b.u)),x,y+1,62);
     }
     drawInset(pts,list);
-    life.update(pts,list,visible,screen,width,height,k,path,[k,0,0,k,width/2-cx*k,midY-cy*k]);
+
 
   }
   function construct(show) {
@@ -238,10 +234,10 @@ export function openLocalCity(ui,p,onReturn) {
       deck.replaceChildren(...list.map((s,i)=>{
         const el=document.createElement('button');
         el.dataset.site=i;
-        el.innerHTML='<img alt=""><span></span><small></small>';
-        el.firstChild.src=buildingImgSrc(s.art,s.art==='hospital'?1:s.tier||1,q);
+        el.innerHTML='<b></b><span></span><small></small>';
+        el.firstChild.textContent=i+1;
         el.children[1].textContent=s.name;
-        el.lastChild.textContent=(s.contested?'Battle':W.codes[s.owner]+'  ·  '+['','I','II','III'][s.tier||1])+'  ·  '+s.weight+'%';
+        el.lastChild.textContent=(s.contested?'Battle':W.codes[s.owner]+'  ·  '+['','I','II','III'][s.tier||1])+'  ·  '+(sectors.includes(s.kind)?'Area':'Support');
         if(atWar(G,ui.P,s.owner)) {
           el.classList.add('disputed');
           el.lastChild.textContent='Attack · '+el.lastChild.textContent;
@@ -253,8 +249,8 @@ export function openLocalCity(ui,p,onReturn) {
       for(const k of available) {
         const el=document.createElement('button');
         el.dataset.lot=k;
-        el.innerHTML='<img alt=""><span></span><small>+ Open lot</small>';
-        el.firstChild.src=buildingImgSrc(k,1,q);
+        el.innerHTML='<b></b><span></span><small>+ Open lot</small>';
+        el.firstChild.textContent='+';
         el.children[1].textContent=BUILDINGS[k].name;
         deck.append(el);
       }
@@ -265,7 +261,7 @@ export function openLocalCity(ui,p,onReturn) {
     // Preserve the canvas across HUD refreshes while the campaign is idle.
     const revision=JSON.stringify([S.t,key,owner,S.prov.q[p],list.map(s=>s.progress),
       S.armies.filter(a=>a.loc===p).map(a=>[a.id,a.site,a.march,a.u.length])]);
-    if(pendingArt || revision!==rendered) schedule();
+    if(revision!==rendered) schedule();
     rendered=revision;
   }
   function select(i) {
@@ -354,7 +350,7 @@ export function openLocalCity(ui,p,onReturn) {
     }
   }
   function close() {
-    town.stop();life.stop();
+    town.stop();
     window.removeEventListener('resize',resize);
     window.removeEventListener('keydown',keys,true);
     cancelAnimationFrame(frame); root.remove(); ui.localCity=null; onReturn?.();
