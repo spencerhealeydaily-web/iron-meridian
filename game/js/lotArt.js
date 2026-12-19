@@ -114,7 +114,7 @@ function complex(el,p,id,level,plan){
   for(let i=2;i<=Math.min(level,3);i++)wing(i);
 }
 
-export function lotArt(layer,city,q,plan,pixels,stage){
+export function lotArt(layer,city,q,plan,pixels){
   layer.style.pointerEvents='none';
   layer.setAttribute('aria-hidden','true');
   const fragment=document.createDocumentFragment();
@@ -144,16 +144,16 @@ export function lotArt(layer,city,q,plan,pixels,stage){
       'transform:translate(-50%,-55%)'+(plan.mirror?' scaleX(-1)':''));
   }
   for(const [index,plot] of city.plots.entries()){
-    const busy=city.job?.index===index;
+
     const original=!plan.parcels[index];
-    if(!busy&&(!plot||original&&plot.level===1))continue;
+    if(!plot||original&&plot.level===1)continue;
     const [x,y]=plan.sites[index];
     const p=plan.parcels[index]||{x,y,w:index===0?280:202,h:index===0?142:100,angle:0};
     const {w,h}=p;
     const {warmth,light}=lightAt(pixels,p,plan.mirror);
     const marker=detail(fragment,'lotBuilding','width:'+w+'px;height:'+h+'px;left:'+(x-w/2)+'px;top:'+(y-h/2)+'px;z-index:'+Math.round(y)+';--light:'+light+';--warmth:'+warmth);
     const el=detail(marker,'lotAnchor','left:50%;top:50%;width:100%;height:100%;transform-origin:0 0;transform:skewY('+p.angle+'deg)');
-    const level=plot?.level||0,id=plot?.id??city.job.id;
+    const {level,id}=plot;
     marker.dataset.lotIndex=index;
     marker.dataset.level=level;
     marker.dataset.building=id;
@@ -164,18 +164,6 @@ export function lotArt(layer,city,q,plan,pixels,stage){
         annex(el,wingStyle(id,i,plan.kit),sign*w*(i<4 ? .34 : .19),h*(i<4 ? .21 : .36),w*(i<4 ? .27 : .18),sign<0);
       }
     }else if(plot)complex(el,p,id,level,plan);
-    if(busy){
-      marker.dataset.stage=stage;
-      // The construction photo includes its own equipment and ground shadows.
-      const scale=plot ? .54 : 1.08;
-      const site=building(el,0,plot?w*.23:0,plot?h*.12:0,w*scale,plan.mirror,Math.min(w*.66,h*1.38)*scale);
-      site.classList.add('lotCrane');
-      if(!plot&&stage>=2){
-        const shell=building(el,id,0,0,w*1.04,plan.mirror,Math.min(w*.68,h*1.35));
-        shell.classList.add('lotShell');
-        shell.style.clipPath='inset('+(stage===2?54:26)+'% 0 0 0)';
-      }
-    }
   }
   layer.replaceChildren(fragment);
 }

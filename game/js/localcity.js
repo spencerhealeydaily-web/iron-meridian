@@ -7,12 +7,10 @@ import {cityPlan,streets} from './cityplan.js';
 import { routeFrom } from './districts.js';
 import { drawDistrict, siteTier } from './architecture.js';
 import { buildingImgSrc, unitImgSrc } from './art.js';
-import { nm, armyDomain, atWar, canBuild, fmtB, fmtPop } from './sim.js';
+import { nm, armyDomain, atWar, fmtB, fmtPop } from './sim.js';
 import { badge } from './forces.js';
 import { seen } from './spy.js';
 import { benefit } from './services.js';
-import {getB} from './state.js';
-import { BUILDINGS } from './data.js';
 
 const clamp=(x,l,r)=>Math.max(l,Math.min(r,x));
 export function openLocalCity(ui,p,onReturn) {
@@ -21,7 +19,7 @@ export function openLocalCity(ui,p,onReturn) {
   let tile,groundKey;
   const l=-890,t=-540,r=890,b=480;
   path.rect(l,t,r-l,b-t);
-  let cached,keyOfPlan,lotHits=[];
+  let cached,keyOfPlan;
   function points() {
     const list=map.siteList(p), key=list.map(s=>s.kind).join('|');
     if(key!==keyOfPlan) {cached=plan.points(list); keyOfPlan=key;}
@@ -35,15 +33,15 @@ export function openLocalCity(ui,p,onReturn) {
     <header><button data-cmd="back">‹ Map</button>
       <div class="lc-title"><small></small><h2></h2></div>
       <div class="lc-data"></div>
-      <button data-cmd="city">City</button><button data-cmd="build">Build</button>
+      <button data-cmd="city">City</button><button data-cmd="build">Upgrades</button>
     </header>
     <aside hidden><button data-cmd="done">Close ×</button><div></div></aside>
     <nav><button data-cmd="in" aria-label="Zoom in">+</button>
       <button data-cmd="out" aria-label="Zoom out">−</button>
-      <button data-cmd="fit" aria-label="Fit province" title="Fit province">⛶</button></nav>
+      <button data-cmd="fit" aria-label="Fit province">⛶</button></nav>
     <label class="lc-follow" hidden><input type="checkbox"> Follow automatically</label>
     <canvas class="lc-inset" width="320" height="216" aria-label="Province overview"></canvas>
-    <footer><div class="lc-strip"><strong></strong><span>Select a site to manage it or issue orders</span>
+    <footer><div class="lc-strip"><strong></strong>
       <button data-cmd="prev" aria-label="Previous sites">‹</button><button data-cmd="next" aria-label="More sites">›</button></div>
       <div class="lc-sites"></div></footer>`;
   document.body.append(root);
@@ -52,7 +50,6 @@ export function openLocalCity(ui,p,onReturn) {
   const field=$('.lc-field'),c=field.getContext('2d'), inset=$('.lc-inset'), deck=$('.lc-sites');
   $('h2').textContent=q.n;
   let width,height,cx,cy,k,fit,midY,frame=0,focus=-1,hits=[],last='',lastBuild='',jobs=[];
-  let lot=null, available=[];
   let pendingArt=true, rendered='';
   const mini=Math.min(300/(r-l),196/(b-t)), mx=(l+r)/2,my=(t+b)/2;
   $('.lc-follow input').onchange=e=>{ui.followBattles=e.target.checked;};
@@ -106,63 +103,33 @@ export function openLocalCity(ui,p,onReturn) {
     c.save(); c.translate(width/2,midY); c.scale(k,k); c.translate(-cx,-cy);
     c.fillStyle=plan.dry?'#ad985d':'#728353';
     c.fillRect(bounds[0],bounds[1],width/k,height/k);
-    const workId=S.prov.q[p].find(j=>j.k==='b')?.id;
-    const ground=[keyOfPlan,available.join(','),workId].join(';');
+    const ground=keyOfPlan;
     if(ground!==groundKey) {
-      // Repaint when a parcel opens. Recreate the scenery seed independently.
-      const occupied=new Set([...pts,...available.map(pts.preview),pts.preview(workId)]);
+      const occupied=new Set(pts);
       tile=streets({...plan,rand:cityPlan(q).rand},occupied);
       groundKey=ground;
     }
     c.drawImage(tile,-1300,-840);
     c.restore();
     hits=[];
-    const work=S.prov.o[p]===ui.P && S.prov.q[p].find(j=>j.k==='b');
     const items=pts.map((pt,i)=>{
       const [x,y]=screen(pt),s=list[i];
       const size=Math.min(430,(s.kind==='city'?265:202)*k);
       return {i,x,y,s,size};
     });
-    if(work) {
-      const entry=items.find(({s})=>s.kind!=='military' && (s.art===work.id || work.id==='industry'&&s.kind==='economy'||work.id==='infra'&&s.kind==='transport'));
-      if(entry) entry.work=work;
-      else {
-        const pt=pts.preview(work.id);
-        if(pt) {
-          const [x,y]=screen(pt);
-          items.push({i:-2,x,y,size:Math.min(430,202*k),s:{kind:work.id,art:work.id,name:BUILDINGS[work.id].name},work});
-        }
-      }
-    }
     const visible=items.filter(({x,y,size:w})=>x>-w && x<width+w && y>-40 && y<height+w).sort((a,b)=>a.y-b.y);
     pendingArt=false;
     for(const {i,x,y,size:w,s} of visible) {
       if(i===focus) {
         c.lineWidth=2; c.strokeStyle='#ffe193'; c.beginPath(); c.ellipse(x,y-w*.11,w*.5,w*.21,0,0,Math.PI*2); c.stroke();
       }
-      c.globalAlpha=i<0?.65:1;
-      if(!drawDistrict(c,map,s,p,x,y,w,i<0?1:siteTier(G,p,s))) pendingArt=true;
-      c.globalAlpha=1;
+      if(!drawDistrict(c,map,s,p,x,y,w,siteTier(G,p,s))) pendingArt=true;
       hits.push({i,x,y,w});
-    }
-    lotHits=[];
-    for(const id of available) {
-      const [x,y]=screen(pts.preview(id));
-      const active=id===lot;
-      const u=x+(id==='infra'||id==='industry'?85*k:0),v=y-24*k;
-      if(u<0||v<0||u>width||v>height) continue;
-      lotHits.push({id,u,v});
-      c.save(); c.translate(u,v);
-      c.strokeStyle=active?'#fff3b0':'#a2edcc'; c.fillStyle='#063f37de'; c.lineWidth=2;
-      c.beginPath(); c.moveTo(-23,0); c.lineTo(0,-16); c.lineTo(23,0); c.lineTo(0,16); c.closePath();
-      c.fill(); c.stroke();
-      c.font='bold 20px Arial'; c.textAlign='center'; c.fillStyle='#d4ffdf'; c.fillText('+',0,7);
-      c.restore();
     }
     // Names and effects remain in the district tray. Keep the scene clear.
     for(const h of hits){
-      const {i,x,y}=h, {s}=items[i<0?items.length-1:i];
-      if(i>=0 && atWar(G,ui.P,s.owner)) {
+      const {i,x,y}=h, {s}=items[i];
+      if(atWar(G,ui.P,s.owner)) {
         c.save(); c.strokeStyle='#ff825f'; c.lineWidth=2;
         c.beginPath(); c.arc(x,y-h.w*.34,16,0,Math.PI*2); c.stroke();
         c.restore();
@@ -208,7 +175,7 @@ export function openLocalCity(ui,p,onReturn) {
   function construct(show) {
     const panel=$('aside');
     panel.hidden=!show||S.prov.o[p]!==ui.P;
-    if(panel.hidden) { lot=null; schedule(); return; }
+    if(panel.hidden) { schedule(); return; }
     const markup=(S.prov.q[p].length?ui.queueHTML(p):'')+ui.constructionHTML(p,true);
     if(markup!==lastBuild) {
       jobs=S.prov.q[p].slice();
@@ -228,10 +195,9 @@ export function openLocalCity(ui,p,onReturn) {
     $('.lc-data').textContent=fmtPop(S.prov.pop[p])+' residents   ·   '+(mine?'$'+fmtB(ui.me.money)+'   ·   '+Math.floor(ui.me.steel)+' steel':list.filter(s=>s.owner===ui.P).length+' sites held');
     if(f?.cityRules) $('.lc-data').textContent=captureSummary(f)+' · '+f.timer+'/'+holdHours(f)+' h';
     const btn=$('[data-cmd=build]');
-    btn.textContent=mine?'Build'+(S.prov.q[p].length?' · '+S.prov.q[p].length:''):'Army orders';
+    btn.textContent=mine?'Upgrades'+(S.prov.q[p].length?' · '+S.prov.q[p].length:''):'Army orders';
     if(!$('aside').hidden) construct(true);
-    available=mine?Object.keys(BUILDINGS).filter(k=>!getB(S,p,k) && !canBuild(G,ui.P,p,k) && !S.prov.q[p].some(j=>j.k==='b' && j.id===k)):[];
-    const key=JSON.stringify([available,owner,list.map(s=>[s.name,s.tier,s.owner,s.contested,s.weight,s.art,atWar(G,ui.P,s.owner)])]);
+    const key=JSON.stringify([owner,list.map(s=>[s.name,s.tier,s.owner,s.contested,s.weight,s.art,atWar(G,ui.P,s.owner)])]);
     if(last!==key) {
       last=key;
       const left=deck.scrollLeft;
@@ -246,22 +212,14 @@ export function openLocalCity(ui,p,onReturn) {
           el.classList.add('disputed');
           el.lastChild.textContent='Attack · '+el.lastChild.textContent;
         }
-        el.title=benefit(s);
+        el.setAttribute('aria-description',benefit(s));
         if(s.owner!==owner||s.contested) el.classList.add('disputed');
         return el;
       }));
-      for(const k of available) {
-        const el=document.createElement('button');
-        el.dataset.lot=k;
-        el.innerHTML='<img alt=""><span></span><small>+ Open lot</small>';
-        el.firstChild.src=buildingImgSrc(k,1,q);
-        el.children[1].textContent=BUILDINGS[k].name;
-        deck.append(el);
-      }
       deck.scrollLeft=left;
     }
     $('.lc-strip strong').textContent=f?.cityRules?captureSummary(f)+' · '+f.timer+'/'+holdHours(f)+' h':
-      list.length+' objectives'+(available.length?' · '+available.length+' lots':'');
+      list.length+' objectives';
     // Preserve the canvas across HUD refreshes while the campaign is idle.
     const revision=JSON.stringify([S.t,key,owner,S.prov.q[p],list.map(s=>s.progress),
       S.armies.filter(a=>a.loc===p).map(a=>[a.id,a.site,a.march,a.u.length])]);
@@ -269,7 +227,6 @@ export function openLocalCity(ui,p,onReturn) {
     rendered=revision;
   }
   function select(i) {
-    if(i===-2) return construct(true);
     if(!map.siteList(p)[i]) return;
     visit(i); ui.siteOrders(p,i);
   }
@@ -277,15 +234,6 @@ export function openLocalCity(ui,p,onReturn) {
   root.onclick=e=>{
     const btn=e.target.closest('button'); if(!btn) return;
     const {site,cmd,act,i}=btn.dataset;
-    if(btn.dataset.lot && available.includes(btn.dataset.lot)) {
-      lot=btn.dataset.lot;
-      [cx,cy]=points().preview(lot);
-      k=Math.max(k,fit*1.4); schedule(); construct(true);
-      const card=root.querySelector('aside [data-act=build][data-k="'+lot+'"]')?.closest('.bcard');
-      card?.scrollIntoView({block:'center'});
-      card?.animate([{outline:'3px solid #80f8cf'},{outline:'3px solid transparent'}],1800);
-      return;
-    }
     if(site!=null) return select(+site);
     if(act) {
       if(S.prov.o[p]!==ui.P || i!=null && jobs[i]!==S.prov.q[p][i]) { refresh(); return; }
@@ -335,8 +283,6 @@ export function openLocalCity(ui,p,onReturn) {
     const x=e.clientX,y=e.clientY;
     const h=[...hits].reverse().find(h=>Math.abs(x-h.x)<h.w*.44 && y<=h.y+8 && y>h.y-h.w*.67);
     if(!$('aside').hidden) return construct(false);
-    const parcel=lotHits.find(({u,v})=>Math.abs(u-x)<21 && Math.abs(v-y)<18);
-    if(parcel) return deck.querySelector('[data-lot="'+parcel.id+'"]')?.click();
     if(h) select(h.i);
     else construct(false);
   };

@@ -407,14 +407,14 @@ export class UI {
     const options={key,target:3,percent:25,includeNew:false};
     let shown;
     this.modal(`<div class="planning">
-      <div class="kick">National construction</div><h2 class="ttl">Upgrade across provinces</h2>
+      <div class="kick">National upgrades</div><h2 class="ttl">Upgrade across provinces</h2>
       <p>Fund the lowest levels first, starting with the largest economies. Each province works on one level at a time.</p>
       <div class="plan-fields">
         <label>Building<select id="plan-key">${BLD_ORDER.map(k=>`<option value="${k}" ${k===key?'selected':''}>${esc(BUILDINGS[k].name)}</option>`).join('')}</select></label>
         <label>Target<select id="plan-level"><option value="3">Level 3</option><option value="2">Level 2</option><option value="1">Level 1</option></select></label>
         <label>Spending limit<select id="plan-limit">${[10,25,50,100].map(v=>`<option value="${v}" ${v===25?'selected':''}>${v}% of each stock</option>`).join('')}</select></label>
       </div>
-      <label class="plan-new"><input id="plan-new" type="checkbox"> Include new construction where this building is missing</label>
+      <label class="plan-new"><input id="plan-new" type="checkbox"> Include services awaiting activation</label>
       <div id="plan-quote"></div>
       <div class="actions"><button class="btn-green" data-m="fund">Queue projects</button><button data-m="back">${back?'Back to site':'Close'}</button></div></div>`,k=>{
         if(k==='fund') {
@@ -440,7 +440,7 @@ export class UI {
         <b>Pay now &nbsp; $${fmtB(costs.money)} · ${costs.steel} steel</b>
         <p class="note">After orders &nbsp; $${fmtB(this.me.money-costs.money)} · ${fmtN(this.me.steel-costs.steel)} steel</p>
         ${jobs.length?`<details open><summary>Selected provinces</summary><div class="plan-list">${[...locations].map(p=>`<div class="row"><span>${esc(pn(G,p))}</span><span>Level ${getB(G.S,p,options.key)} → ${levels.get(p)}</span></div>`).join('')}</div></details>`:
-          '<p>No projects fit. Include new construction, raise the spending limit or change the target.</p>'}
+          '<p>No projects fit. Include inactive services, raise the spending limit or change the target.</p>'}
         <p class="note">${skipped} busy, contested or unavailable · ${unfunded} below target due to budget</p>
         </section>`;
       $('#modalCard [data-m=fund]').disabled=!jobs.length;
@@ -452,7 +452,7 @@ export class UI {
   siteManagement(p,s,key,job) {
     const {G,P}=this, {S}=G, B=BUILDINGS[key];
     if(S.prov.o[p]!==P) return '';
-    if(!held(S,p,P,s)) return '<p class="note">Regain control of this site to manage construction.</p>';
+    if(!held(S,p,P,s)) return '<p class="note">Regain control of this site to upgrade facilities.</p>';
     const lvl=getB(S,p,key), cost=bCost(G,P,p,key);
     const reason=canBuild(G,P,p,key), need=missing(this.me,cost);
     const blocked=reason || (need.length?'Need more '+need.join(' and '):'');
@@ -465,13 +465,13 @@ export class UI {
         <div class="actions"><button data-m="site-rush">Rush $${fmtB(rushCost(G,P,p,index))}</button>
         <button data-m="site-cancel">Cancel · ${job.left<job.tot?'half':'full'} refund</button></div>`;
     } else if(lvl<3) {
-      controls=`<div class="actions"><button data-m="site-build" class="btn-green" ${blocked?'disabled':''}>${lvl?'Upgrade to level '+(lvl+1):'Build level 1'}</button>
+      controls=`<div class="actions"><button data-m="site-build" class="btn-green" ${blocked?'disabled':''}>${lvl?'Upgrade to level '+(lvl+1):'Activate level 1'}</button>
         <span>$${fmtB(cost.money)} · ${cost.steel} steel · ${this.realDur(B.days*24)}</span></div>
-        ${blocked?`<small>${esc(blocked)}</small>`:S.prov.q[p].some(q=>q.k==='b')?'<small>Starts after current construction.</small>':''}`;
+        ${blocked?`<small>${esc(blocked)}</small>`:S.prov.q[p].some(q=>q.k==='b')?'<small>Starts after the current upgrade.</small>':''}`;
     }
     return `<section class="field-status site-management"><header>${esc(B.name)} · ${lvl===3?'Fully upgraded':'Level '+lvl+' / 3'}</header>
       <p>${esc(B.desc)} ${group}</p>${controls}
-      <div class="actions"><button data-m="plan" class="mini">Upgrade across provinces</button><button data-m="construction" class="mini">All construction</button>
+      <div class="actions"><button data-m="plan" class="mini">Upgrade across provinces</button><button data-m="construction" class="mini">All upgrades</button>
       ${['port','airbase','military','city'].includes(s.kind)?'<button data-m="training" class="mini">Recruit</button>':''}</div></section>`;
   }
 
@@ -828,7 +828,7 @@ export class UI {
       h+='<div class="actions"><button data-act="pjump" data-s="strikeOptions">Conventional missiles</button>'+
         (this.me.warheads?'<button class="btn-red" data-act="nuke" data-p="'+p+'">Nuclear review…</button>':'')+'</div>';
     }
-    if (mine) h += `<div class="ptabs">${[['po','Sites',1],['pq', 'Under way', S.prov.q[p].length], ['pc', 'Build', 1], ['pr', 'Recruit', 1], ['pw', 'Roads', 1], ['pi', 'Info', 1]].filter(x => x[2]).map(([id, l]) => `<button data-act="pjump" data-s="${id}">${l}</button>`).join('')}</div>`; // quick jumps, like Call of War's province tabs
+    if (mine) h += `<div class="ptabs">${[['po','Sites',1],['pq', 'Under way', S.prov.q[p].length], ['pc', 'Upgrades', 1], ['pr', 'Recruit', 1], ['pw', 'Roads', 1], ['pi', 'Info', 1]].filter(x => x[2]).map(([id, l]) => `<button data-act="pjump" data-s="${id}">${l}</button>`).join('')}</div>`; // quick jumps, like Call of War's province tabs
     h+='<span id="po"></span>';
     h += this.territoryHTML(p);
     if (!mine && o != null) h += `<div class="actions" style="margin:2px 0 6px"><button class="mini" data-act="diplo" data-n="${o}">Intelligence on ${esc(nm(this.G, o))}'s forces</button></div>`;
@@ -883,7 +883,7 @@ export class UI {
     if(o===this.P) {
       const site=platforms(G,p), d=defense(G,p);
       if(runway(G,this.P,p))h+='<p>Air base · Level '+runway(G,this.P,p)+' · Select a land army here to airlift.</p>';
-      h+=`<p class="note">Ready capacity · ${site.fixed*50} fixed / ${site.mobile*24} mobile. Upgrade silos and munitions plants in Construction.</p>
+      h+=`<p class="note">Ready capacity · ${site.fixed*50} fixed / ${site.mobile*24} mobile. Upgrade silos and munitions plants in Upgrades.</p>
         <p class="note">${d.left} national interceptors ready · ${adNear(G,o,p)} local air defense equivalents within 300 km${d.degraded?' · Contested, half protection':''}</p>`;
     } else if(!allied(G,this.P,o)) h='<div class="sec"><h3>Missile defense</h3><p class="note">Foreign coverage unavailable.</p>';
     if(atWar(G,this.P,o)&&!kinds.length)h+='<p>Research conventional missiles to enable strikes.</p>';
@@ -1763,7 +1763,10 @@ export class UI {
     const { S, W } = this.G; const P = this.P; const n = S.nations[i]; const d = S.lastDaily?.[i] || {}; const war = atWar(this.G, i, P);
     let h = `<button data-act="back" style="min-height:30px;padding:2px 10px">← All nations</button><div class="kick" style="margin-top:8px">${esc(W.countries[W.codes[i]].sub || W.countries[W.codes[i]].cont)}</div><h2 class="ttl">${esc(nm(this.G, i))}</h2><div>${this.relPill(i)} ${n.warheads ? `<span class="pill">Nuclear power</span>` : ''}</div>`;
     const me = S.lastDaily?.[P] || {};
-    if (i !== P) h += this.intelHTML(i) + this.thinkingHTML(i);
+    if (i !== P) {
+      h+='<button class="btn-blue" data-act="summit">Call leader</button>';
+      h+=this.intelHTML(i)+this.thinkingHTML(i);
+    }
     h += `<div class="sec cmp"><span></span><b>Them</b><b>You</b><span>GDP</span><span>$${fmtB((d.gdp || 0) / 1000)}</span><span>$${fmtB((me.gdp || 0) / 1000)}</span><span>Military</span><span>${spyLevel(this.G, P, i) >= 40 || allied(this.G, i, P) ? Math.round(nationStrength(this.G, i)) : '~' + Math.round(nationStrength(this.G, i) / 100) * 100}</span><span>${Math.round(nationStrength(this.G, P))}</span><span>Warheads</span><span>${knowsArsenal(this.G, P, i) ? n.warheads : '?'}</span><span>${this.me.warheads}</span><span>Stability</span><span>${Math.round(n.stab)}%</span><span>${Math.round(this.me.stab)}%</span></div>`;
     { const m = masterOf(this.G, i), pp = puppetsOf(this.G, i), rp = reparationsOf(this.G, i); if (m != null || pp.length || rp.length) h += `<div class="sec"><h3>Peace terms in force</h3>${m != null ? `<div class="row"><span>Puppet of</span><span>${esc(nm(this.G, m))}</span></div>` : ''}${pp.length ? `<div class="row"><span>Puppets</span><span>${pp.map(x => esc(nm(this.G, x))).join(', ')}</span></div>` : ''}${rp.map(r => `<div class="row"><span>Reparations ${r.from === i ? 'to' : 'from'} ${esc(nm(this.G, r.from === i ? r.to : r.from))}</span><span>${Math.round(r.share * 100)}% of income until ${esc(fmtDate(r.until))}</span></div>`).join('')}</div>`; }
     if (n.lead) { const L = LEADERS[n.lead.type]; h += `<div class="sec"><h3>Leadership</h3><div class="row"><span>Outlook</span><span><b>${esc(L.name)}</b></span></div><p class="note">${esc(L.desc[0].toUpperCase() + L.desc.slice(1))}.${n.lead.since ? ` In power since ${esc(fmtDate(n.lead.since))}.` : ''} ${isDemocracy(this.G, i) && n.lead.elect != null ? `Next election ${esc(fmtDate(n.lead.elect))}.` : 'No free elections.'}</p></div>`; }
@@ -1772,7 +1775,7 @@ export class UI {
     const allies = treatiesOf(this.G, i).filter(t => t.type === 'alliance').map(t => nm(this.G, t.a === i ? t.b : t.a));
     if (allies.length) h += `<p class="note">Allied with: ${esc(allies.slice(0, 12).join(', '))}${allies.length > 12 ? '…' : ''}</p>`;
     const theirWars = enemiesOf(this.G, i).map(j => nm(this.G, j)); if (theirWars.length) h += `<p class="note">At war with: ${esc(theirWars.join(', '))}</p>`;
-    h += `</div><div class="sec"><button data-act="summit">Meet their leader</button><h3>Propose</h3><div class="actions">`;
+    h += `</div><div class="sec"><h3>Propose</h3><div class="actions">`;
     for (const t of (war ? ['peace'] : ['nap', 'trade', 'access', 'alliance'])) h += `<button data-act="propose" data-t="${t}" ${(!war && hasTreaty(this.G, i, P, t)) || this.busy ? 'disabled' : ''}>${PROPOSAL_LABEL[t]}</button>`;
     h += `<button class="btn-blue" data-act="deal" ${this.busy ? 'disabled' : ''}>Negotiate a deal…</button>`;
     h += `</div></div><div class="sec"><h3>Message <span class="ai-tag">${claudeState() === 'ready' ? (aiIsSite() ? 'Replies by the AI' : 'Replies by Claude') : 'Rule-based replies'}</span></h3><div class="thread">`;
@@ -1984,6 +1987,81 @@ export class UI {
     $('#postArmy').onchange=$('#postHost').onchange=quote;
     quote();
   }
+  forceDesk(tab='land',query=''){
+    const G=this.G,{S,W}=G,o=this.P;
+    const names={land:'Army',air:'Aircraft',naval:'Fleet',missiles:'Missiles'};
+    const groups=S.armies.filter(a=>a.o===o&&a.u.length&&armyDomain(a)===tab);
+    const missile=tab==='missiles',st=stock(this.me);
+    const targets=[];
+    if(missile)for(let p=0;p<W.P;p++)if(G.atWar(o,S.prov.o[p]))targets.push(p);
+    const place=p=>pn(G,p)+(p<W.P?' · '+W.codes[S.prov.o[p]]:'');
+    const flights=(S.airlifts||[]).filter(f=>f.army.o===o);
+    const controls=missile?MSL_ORDER.map(k=>{
+      const m=MSL[k],known=G.hasT(o,m.tech);
+      return `<div><small>${m.name}</small><b>${known?st[k]+' stored':'Research'}</b>
+        ${known?'<button class="mini" data-m="buy" data-k="'+k+'">+1 · $'+fmtB(m.cost.money)+' · '+m.cost.steel+' steel</button>':''}</div>`;
+    }).join(''):'';
+    this.modal(`<section class="forceDesk">
+      <div class="kick">${esc(this.natName())} &nbsp; / &nbsp; Command</div>
+      <header><h2 class="ttl">Forces</h2><button data-m="close" aria-label="Close">×</button></header>
+      <nav>${Object.keys(names).map(k=>'<button data-m="'+k+'" aria-pressed="'+(tab===k)+'">'+names[k]+'</button>').join('')}</nav>
+      ${missile?'<div class="dispatch-metrics">'+controls+'</div>':''}
+      ${!missile||targets.length?'<input type="search" aria-label="Find forces or provinces" placeholder="'+(missile?'Find enemy province or country':'Find by location, unit type or number')+'">':''}
+      <div class="forceList"></div>
+      <footer><button data-m="call">Call commander</button>
+      ${missile?'<button data-m="posture">Readiness</button><button data-m="nuclear">Strategic forces</button>':
+        (tab!=='naval'?'<button data-m="fly">Airlift</button>':'')+'<button data-m="more">Full report</button>'}</footer>
+      </section>`,(key,b)=>{
+        if(this.G!==G)return this.closeModal();
+        if(Object.hasOwn(names,key))return this.forceDesk(key);
+        if(key==='buy'){
+          const r=buyMissiles(G,o,b.dataset.k,1);
+          this.toast(r.msg,!r.ok);
+          if(r.ok)this.forceDesk(tab,input?.value);
+          return;
+        }
+        this.closeModal();
+        if(key==='call')return conference(this);
+        if(key==='posture')return this.posturePanel();
+        if(key==='fly')return this.flightPlanner();
+        if(key==='nuclear'||key==='more')return this.openTab(key==='more'?'military':'nuclear');
+        if(key==='close')return;
+        const a=key==='army'&&S.armies.find(a=>a.o===o&&a.id===+b.dataset.id);
+        if(key==='army'&&!a)return this.toast('Formation has redeployed.',true);
+        const p=a?a.loc:+b.dataset.p;
+        this.residence?.leave(false);this.openTab(null);this.close();this.map.focus(p,4);
+        if(a)return this.openArmy(a);
+        this.openProvince(p);
+        if(key==='target')$('#side #strikeOptions + .sec')?.scrollIntoView({block:'start'});
+      });
+    const root=$('.forceDesk'),input=root.querySelector('input'),list=root.querySelector('.forceList');
+    const render=()=>{
+      const q=input?.value.trim().toLowerCase()||'';
+      let rows='';
+      if(missile){
+        for(const p of targets){
+          if(!(place(p)+' '+nm(G,S.prov.o[p])).toLowerCase().includes(q))continue;
+          rows+='<button data-m="target" data-p="'+p+'"><b>'+esc(place(p))+'</b><span>Review ›</span></button>';
+        }
+        if(!targets.length)rows='<p>No enemy provinces available for review.</p>';
+      }else{
+        if(tab!=='naval')for(const f of flights){
+          const route='#'+f.army.id+' · '+place(f.from)+' → '+place(f.to);
+          if(route.toLowerCase().includes(q))rows+='<button data-m="flight" data-p="'+f.to+'"><b>'+esc(route)+'</b><span>'+(f.holding?'Holding':(f.t1-S.t)+'h in flight')+'</span></button>';
+        }
+        for(const a of groups){
+          const kind=stackType(a.u),title=place(a.loc)+' · #'+a.id;
+          if(!(title+' '+(a.loc<W.P?nm(G,S.prov.o[a.loc]):'')+' '+a.u.map(u=>UNITS[u.t].name).join(' ')).toLowerCase().includes(q))continue;
+          const state=G.btl.has(a.loc)?'Fighting':a.mis?'On mission':a.path.length?'→ '+pn(G,a.path.at(-1)):a.march?'Advancing':(a.sup??1)<.5?'Low supply':'Stationed';
+          rows+=`<button data-m="army" data-id="${a.id}"><i>${unitArt(kind)}</i><b>${esc(title)}<small>${esc(this.sizeLabel(a.u))} · ${esc(UNITS[kind].name)}</small></b><span>${esc(state)} ›</span></button>`;
+        }
+      }
+      list.innerHTML=rows||'<p>No matching '+(missile?'provinces':'formations')+'.</p>';
+      list.scrollTop=0;
+    };
+    if(input){input.value=query;input.oninput=render;}
+    render();
+  }
   posturePanel(filter='forward'){
     const G=this.G,{S,W}=G,o=this.P;
     const field=batteries(G,o),sites=shields(G,o);
@@ -2035,12 +2113,13 @@ export class UI {
   militaryHTML() {
     const { S, W } = this.G; const mine = S.armies.filter(a => a.o === this.P);
     const all = mine.concat((S.airlifts||[]).map(f=>f.army).filter(a=>a.o===this.P)).flatMap(a => a.u); const landU = all.filter(u => !['air', 'naval'].includes(UNITS[u.t].cls));
-    let h = `<div class="kick">Military</div><h2 class="ttl">${fmtK(personnel(landU))} troops, ${fmtK(aircraftOf(all))} aircraft, ${shipsOf(all)} ships</h2><p class="note">${all.length} formations in ${mine.length} armies, wings and fleets. A formation is a brigade group of thousands of troops, an air wing or a naval group: each lists what it holds.</p>`;
+    let h = `<div class="kick">Military</div><h2 class="ttl">${fmtK(personnel(landU))} troops, ${fmtK(aircraftOf(all))} aircraft, ${shipsOf(all)} ships</h2><p class="note">${all.length} formations in ${mine.length} armies, wings and fleets. </p>`;
     if(this.me.capitalShock>S.t)h+='<p class="note">Government in exile · −25% income and −20% research for '+Math.ceil((this.me.capitalShock-S.t)/24)+' more days</p>';
+    h+='<div class="actions"><button data-act="forces">Find forces</button><button data-act="commander-call">Call commander</button></div>';
     const bases=installations(this.G);
     h+='<button class="btn-blue" data-act="posture">Missile readiness &nbsp; ↗</button>';
     h+=this.strikeHistory();
-    h+='<div class="sec"><h3>Base network · '+bases.length+'</h3><p class="note">Fly land forces between secure air bases. Each level adds runway capacity. Hosted forts and air bases halve garrison fees and boost daily supply by 15 points per level with oil and funding.</p><button class="btn-blue" data-act="fly">Airlift troops</button>';
+    h+='<div class="sec"><h3>Base network · '+bases.length+'</h3><p class="note">Secure runways · Allied bases included</p><button class="btn-blue" data-act="fly">Airlift troops</button>';
     for(const f of S.airlifts||[])if(f.army.o===this.P)h+='<div class="row"><span>✈ Army #'+f.army.id+' · '+esc(pn(this.G,f.from))+' → '+esc(pn(this.G,f.to))+'</span><b>'+(f.holding?'Holding':(f.t1-S.t)+'h left')+'</b></div>';
     h+='<details><summary>Locate bases and launch platforms</summary>';
     for(const b of bases)h+='<div class="row"><span>'+esc(pn(this.G,b.p))+' · '+W.codes[S.prov.o[b.p]]+'<small> '+[b.fixed&&'Silo',b.mobile?'Mobile launcher':b.depot?'Depot':null,b.air&&'Air base '+b.air,b.fort&&!b.air&&'Fort '+b.fort].filter(Boolean).join(' · ')+'</small></span><button class="mini" data-act="bfocus" data-p="'+b.p+'">Map</button></div>';
@@ -2206,6 +2285,8 @@ export class UI {
         else { if(dest==='diplo') this.dip=null; this.openTab(dest); }
         return;
       }
+      case 'forces': return this.forceDesk();
+      case 'commander-call': return conference(this);
       case 'posture': return this.posturePanel();
       case 'fly': return this.flightPlanner();
       case 'all-strikes': return this.modal('<h2 class="ttl">Strike reports</h2>'+S.strikes.map(r=>this.strikeCard(r).replace('data-act="bfocus"','data-m="show"')).join('')+'<button data-m="close">Close</button>',(k,b)=>{
@@ -2465,22 +2546,22 @@ export class UI {
   costChips(c) { return Object.entries(c).filter(([, v]) => v > 0).map(([r, v]) => `<span class="cc" title="${esc(RES_LABEL[r] || r)}">${RES_ICON[RES_NAME[r]] ? `<i class="ri" style='background-image:${RES_ICON[RES_NAME[r]]}'></i>` : ''}${r === 'money' ? '$' + fmtB(v) : fmtN(v)}</span>`).join(''); }
   constructionHTML(p, mine) {
     const { S } = this.G; const busy = S.prov.q[p].find(x => x.k === 'b');
-    let h = `<div class="sec"><h3>Construction</h3>${mine?'<button class="district-focus" data-act="national-build">Upgrade across provinces</button>':''}${busy ? '<p class="note">One building at a time here; more wait their turn.</p>' : ''}<div class="bgrid">`;
+    let h = `<div class="sec"><h3>Facility upgrades</h3>${mine?'<button class="district-focus" data-act="national-build">Upgrade across provinces</button>':''}${busy ? '<p class="note">Upgrades proceed in queue order.</p>' : ''}<div class="bgrid">`;
     for (const k of BLD_ORDER) {
       const lvl = getB(S, p, k); const B = BUILDINGS[k]; if (!mine && !lvl) continue;
       const err = mine ? canBuild(this.G, this.P, p, k) : 'x'; const c = bCost(this.G, this.P, p, k); const queued = S.prov.q[p].filter(x => x.k === 'b' && x.id === k).length;
       if (mine && err && err !== 'Max level' && !lvl && /^Needs/.test(err)) continue; // not available here yet (coastline, research)
       const status=!operates(S,p,({industry:'economy',infra:'transport'})[k] || k)?'Occupied':queued?'Upgrading':'Operational';
       const max = lvl >= 3; const next = Math.min(3, lvl + 1 + queued);
-      h += `<div class="bcard${max ? ' max' : ''}"><div class="bart">${buildingArt(k, Math.max(1, lvl),this.G.W.provinces[p])}<span class="lv">${lvl}</span>${lvl ? '' : '<span class="new">new</span>'}</div><div class="bcb"><div class="bct"><b>${esc(B.name)}</b><span class="pips">${[1, 2, 3].map(i => `<i class="${lvl >= i ? 'on' : i <= lvl + queued ? 'q' : ''}"></i>`).join('')}</span></div><small>${esc(B.desc)}</small>${lvl ? '<small>'+status+' · Level '+lvl+'</small>' : ''}`;
-      if (mine) h += max || lvl+queued>=3 ? `<small class="note">${max?'Fully built':'Final level queued'}</small>` : `<div class="bcc">${this.costChips(c)}<span class="cc">⏱ ${this.realDur(B.days * 24)}</span></div><button class="${err ? '' : 'btn-green'}" data-act="build" data-k="${k}" ${err ? `disabled title="${esc(err)}"` : ''}>${err && err !== 'Max level' ? esc(err) : `Build level ${next}`}</button>`;
+      h += `<div class="bcard${max ? ' max' : ''}"><div class="bart">${buildingArt(k, Math.max(1, lvl),this.G.W.provinces[p])}<span class="lv">${lvl}</span></div><div class="bcb"><div class="bct"><b>${esc(B.name)}</b><span class="pips">${[1, 2, 3].map(i => `<i class="${lvl >= i ? 'on' : i <= lvl + queued ? 'q' : ''}"></i>`).join('')}</span></div><small>${esc(B.desc)}</small>${lvl ? '<small>'+status+' · Level '+lvl+'</small>' : ''}`;
+      if (mine) h += max || lvl+queued>=3 ? `<small class="note">${max?'Fully upgraded':'Final level queued'}</small>` : `<div class="bcc">${this.costChips(c)}<span class="cc">⏱ ${this.realDur(B.days * 24)}</span></div><button class="${err ? '' : 'btn-green'}" data-act="build" data-k="${k}" ${err ? `disabled title="${esc(err)}"` : ''}>${err && err !== 'Max level' ? esc(err) : `${lvl||queued?'Upgrade to':'Activate'} level ${next}`}</button>`;
       h += `</div></div>`;
     }
     return h + `</div></div>`;
   }
   queueHTML(p) {
-    const { S } = this.G; const q = S.prov.q[p]; const lineOf = x => x.k === 'b' ? 'Construction' : 'Production';
-    let h = `<div class="sec"><h3>Under way</h3><p class="note">Construction and production run side by side.</p>`;
+    const { S } = this.G; const q = S.prov.q[p]; const lineOf = x => x.k === 'b' ? 'Upgrades' : 'Production';
+    let h = `<div class="sec"><h3>Under way</h3><p class="note">Upgrades and production run side by side.</p>`;
     q.forEach((it, i) => {
       const head = q.find(x => (x.k === 'b') === (it.k === 'b')) === it; const pct = Math.round((1 - it.left / it.tot) * 100);
       const name = it.k === 'b' ? `${BUILDINGS[it.id].name} → level ${getB(S, p, it.id) + 1 + q.slice(0, i).filter(x => x.k === 'b' && x.id === it.id).length}` : (it.members||[it.id]).map(k=>UNITS[k].name).join(' + ');
