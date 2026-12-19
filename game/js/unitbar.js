@@ -1,3 +1,4 @@
+import { moraleOf } from './empire.js';
 import { badge, orderStrength } from './forces.js';
 // The bottom unit panel, in the manner of Call of War: when one of your armies is selected, a wide strip docked at the
 // bottom of the screen shows its portrait, hitpoints, a card per unit type, its firepower and what it is doing, with
@@ -14,6 +15,8 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const hpCol = f => f > 0.6 ? 'var(--green)' : f > 0.3 ? 'var(--amber)' : 'var(--red)';
 const VS = [['Infantry', 'INF'], ['Armor', 'ARM'], ['Air', 'AIR'], ['Ships', 'SEA']];
 const IC = {
+  attack:'<path d="M4 4l16 16M20 4 4 20M4 15l5 5m6 0 5-5"/>',
+  hold:'<path d="M4 5l8-3 8 3v7q0 5-8 10-8-5-8-10Z"/>',
   fly:'<path d="M12 2v20m-9-7 9-7 9 7M8 22l4-3 4 3"/>',
   move: '<path d="M4 12h12M12 6l6 6-6 6"/>', split: '<path d="M6 4v6l6 4 6-4V4M12 14v6"/>', merge: '<path d="M6 20v-6l6-4 6 4v6M12 10V4"/>',
   prev: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -79,8 +82,14 @@ export class UnitBar {
     let h = `<div class="ub-por" style="--own:${col}"><div class="ub-art">${unitArt(main, 'card')}</div><span class="ub-emb">${embSVG(main)}</span><span class="ub-n" title="${orderStrength([a])}">${badge(a.u)}</span>`;
     h += `<div class="ub-nav"><button data-ub="prev" title="Previous army" aria-label="Previous army" ${list.length > 1 ? '' : 'disabled'}>${svg('prev')}</button><span>${idx + 1} / ${list.length}</span><button data-ub="next" title="Next army" aria-label="Next army" ${list.length > 1 ? '' : 'disabled'}>${svg('next')}</button></div></div>`;
     h += `<div class="ub-main"><div class="ub-head"><div class="ub-ttl"><h2>${esc(ui.sizeLabel(a.u))} · ${esc(CMD.genTitle(g))}</h2><small><i style="background:${col}"></i>${esc(nm(G, a.o))} · ${dom === 'air' ? 'Air wing' : dom === 'naval' ? 'Fleet' : 'Army'} in ${esc(pn(G, a.loc))}</small></div>`;
-    h += `<button data-act="close" class="ub-x" title="Close" aria-label="Close">${svg('close')}</button></div>`;
-    h += `<div class="ub-hp"><span class="ub-k">Hitpoints</span><div class="ub-bar"><i style="width:${(f * 100).toFixed(1)}%;background:${hpCol(f)}"></i><b>${Math.round(hp).toLocaleString()} / ${Math.round(mx).toLocaleString()}</b></div><span class="ub-pct">${Math.round(f * 100)}%</span></div>`;
+    const onLand=dom==='land'&&a.loc<G.W.P;
+    if(onLand){
+      h+='<div class="ub-tools">';
+      if(!a.path.length)h+='<button data-act="localcity" data-p="'+a.loc+'">Inside province</button>';
+      h+='<button data-act="army-details">'+(ui.view.expanded?'Less':'Army details')+'</button></div>';
+    }
+    h += `<button data-act="close" class="ub-x"  title="Close" aria-label="Close">${svg('close')}</button></div>`;
+    h += `<div class="ub-hp"><span class="ub-k">${onLand?'Morale '+Math.round(moraleOf(G,a.loc))+'% · HP':'Hitpoints'}</span><div class="ub-bar"><i style="width:${(f * 100).toFixed(1)}%;background:${hpCol(f)}"></i><b>${Math.round(hp).toLocaleString()} / ${Math.round(mx).toLocaleString()}</b></div><span class="ub-pct">${Math.round(f * 100)}%</span></div>`;
     h += `<div class="ub-cards">`;
     for (const t of types) {
       const us = a.u.filter(u => u.t === t); const tf = us.reduce((s, u) => s + u.hp, 0) / us.reduce((s, u) => s + maxHP(n, u.t), 0);
@@ -96,9 +105,12 @@ export class UnitBar {
     const air = isAir(a);
     h += `<div class="ub-act"><div class="ub-k">Activity</div><div class="ub-do ${act.cls}"><b>${esc(act.k)}</b><small>${esc(act.d)}</small></div><div class="ub-btns">`;
     h += `<button data-act="move" class="ub-go" title="${air ? 'Rebase' : 'Move'}">${svg('move')}<span>${air ? 'Rebase' : 'Move'}</span></button>`;
+    if(onLand)h+='<button data-act="attack">'+svg('attack')+'<span>Attack</span></button><button data-act="stop">'+svg('hold')+'<span>Hold</span></button>';
     if(dom==='land')h+='<button data-act="fly" title="Airlift troops">'+svg('fly')+'<span>Airlift</span></button>';
+    if(!onLand){
     h += `<button data-act="half" title="Split in half" ${a.u.length > 1 ? '' : 'disabled'}>${svg('split')}<span>Split</span></button>`;
     h += `<button data-act="merge" title="Merge with armies here" ${G.S.armies.some(b => canMerge(a, b, G)) ? '' : 'disabled'}>${svg('merge')}<span>Merge</span></button>`;
+    }
     return h + `</div></div>`;
   }
 }

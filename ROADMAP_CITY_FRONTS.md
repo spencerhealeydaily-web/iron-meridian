@@ -160,3 +160,20 @@ Select Texas on a clean campaign map. Austin, Dallas and Houston are labels. Tex
 - [x] Redraw the bunker, fortress, roadblock and tank for the defense view.
 - [x] Inspect the building and street edges at multiple zoom levels, including the crane behind the East Asian barracks.
 - [x] Check all 2,610 lot and level combinations in Chromium, construction timing, touch navigation and defensive placements.
+
+## Missile readiness and overseas movement
+- [x] Standard campaign starts with research-scaled conventional stocks, US domestic fields and allied garrisons. Deterrent patrols use existing submarine formations. Britain and France start without capital silos.
+- [x] Deveselu and Redzikowo each have a local 24-cell defensive magazine tied to host control, alliance and US resupply.
+- [x] Conventional orders check mobile and naval groups for access, combat, supply and equipment cooldown. Players and AI use the same launch resolver.
+- [x] Military and Strategic Forces open the deployment roster, map locations and army details. Airlift quotes compare travel time against the surface route.
+- [x] Existing campaigns keep their buildings, forces and stocks. Shield state defaults to full on first use. No positions are live deployment data.
+
+## Conversations, facilities and controls
+- [x] Separate saved call histories for each leader and commander, local follow-up responses, revised unsigned offers and opt-in hands-free calls in supported browsers.
+- [x] Remove office hover captions and the desk flag while retaining accessible object names. Use national accents, the seat of government and regional interiors.
+- [x] Existing aerial facilities upgrade in place. Preserve old investments, pending orders and levels after capture. Use regional scenery rather than surveyed individual buildings.
+- [x] Searchable Forces menu for armies, aircraft, fleets and conventional missile reviews. Extra platform pins appear on the defense layer.
+
+## Survey buildings and army selection
+- [x] Use the aerial image itself for upgradeable buildings. Map transparent controls to existing rooftops in all 29 scenes and their reflections. Facility levels only affect statistics. Defensive works remain visible.
+- [x] Keep land troop selection compact with direct orders, optional army details and a shortcut to the current province. Carry the selected formation into local orders.

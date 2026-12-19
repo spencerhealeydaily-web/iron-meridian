@@ -152,7 +152,11 @@ export function createGame(W, playerCode, seed = Date.now() % 1e9, scn = null) {
     if (n.techs.includes('jet1') || n.techs.includes('drone1')) setB(S, cap, 'airbase', 1);
     const coastCap = provs.filter(id => W.provinces[id].coast).sort((a, b) => W.provinces[b].pop - W.provinces[a].pop)[0];
     if (coastCap != null && n.techs.includes('navy1')) setB(S, coastCap, 'port', 1);
-    if (n.warheads) setB(S, cap, 'silo', 1);
+    if (n.warheads && !['GBR','FRA'].includes(W.codes[i])) {
+      const fields=W.codes[i]==='USA' ? provs.filter(p=>['Montana','Wyoming','North Dakota'].includes(W.provinces[p].n)) : [];
+      if(fields.length===3)for(const p of fields)setB(S,p,'silo',p===fields[0]?2:3);
+      else setB(S,cap,'silo',1);
+    }
   }
 
   // starting militaries: approximate real orders of battle (forces.js), deployed where each nation's threats are
@@ -205,6 +209,53 @@ export function createGame(W, playerCode, seed = Date.now() % 1e9, scn = null) {
 
   applyScenario(W, S, scn, rnd); setStart(S.start);
   if (S.scn.fair) applyFair(W, S); // fair balance: pull every nation toward a mid-sized power (balance.js)
+  if(!S.scn.fair) {
+    // Deterrent patrols begin one sea zone out, drawn from existing fleets.
+    for(const [o,n] of S.nations.entries()){
+      if(!n.warheads||!n.techs.includes('slbm'))continue;
+      const fleet=S.armies.find(a=>a.o===o&&a.u.some(u=>u.t==='sub')&&W.edges[a.loc].some(e=>e.to>=W.P));
+      if(!fleet)continue;
+      const sea=W.edges[fleet.loc].find(e=>e.to>=W.P).to;
+      if(fleet.u.length===1)fleet.loc=sea;
+      else{
+        fleet.u.splice(fleet.u.findIndex(u=>u.t==='sub'),1);
+        newArmy(S,o,sea,['sub']);
+      }
+    }
+    // Playable reserves, not estimates of classified real-world inventories.
+    const groups=S.nations.map(()=>0);
+    for(const a of S.armies)for(const u of a.u)
+      if(['navy','sub','carrier','artillery','bomber'].includes(u.t))groups[a.o]++;
+    S.nations.forEach((n,i)=>{
+      const scale=Math.min(8,1+Math.floor(Math.sqrt(groups[i])));
+      n.msl={cruise:n.techs.includes('cm1')?scale*3:0,
+        ballistic:n.techs.includes('srbm1')?scale*2:0,
+        hypersonic:n.techs.includes('hyp1')?Math.ceil(scale/3):0};
+    });
+    // Detach existing formations, preserving national totals and home reserves.
+    const us=ix('USA');
+    function post(code,name,kind,types){
+      const host=ix(code);
+      const p=W.coreProvs[host]?.find(q=>W.provinces[q].n===name);
+      if(p==null||host!==us&&!S.treaties.some(t=>t.type==='alliance'&&
+          ((t.a===us&&t.b===host)||(t.b===us&&t.a===host))))return;
+      setB(S,p,kind,Math.max(1,getB(S,p,kind)));
+      const moved=[];
+      for(const type of types){
+        const donor=S.armies.find(a=>a.o===us&&S.prov.o[a.loc]===us&&a.loc!==p&&a.u.length>1&&a.u.some(u=>u.t===type));
+        if(!donor)continue;
+        donor.u.splice(donor.u.findIndex(u=>u.t===type),1);
+        moved.push(type);
+      }
+      if(moved.length)newArmy(S,us,p,moved);
+    }
+    post('JPN','Kanto','port',['navy','navy','navy']);
+    post('JPN','Kyushu','port',['navy']);
+    post('ESP','Cádiz','port',['navy','navy']);
+    post('KOR','Gyeonggi','airbase',['airdef','artillery']);
+    post('DEU','Baden-Württemberg','airbase',['airdef','artillery']);
+    post('USA','Guam','airbase',['airdef']);
+  }
   initMorale(W, S); // per-province morale (empire.js)
   S.score = new Array(N).fill(0); S.papers = [];
   S.lastReal = Date.now();

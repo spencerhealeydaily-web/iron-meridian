@@ -1,3 +1,4 @@
+import {airGuard,batteries} from './posture.js';
 // Conventional missiles (no DOM; runs in Node). DESIGN.md "Missiles".
 // Nations build a stockpile of cruise, ballistic and hypersonic missiles and fire them at enemy provinces
 // within range of their territory: at the forces there, or at its infrastructure (air bases, ports,
@@ -28,7 +29,11 @@ export function mslRange(G, o, k) { return k === 'ballistic' && G.hasT(o, 'icbm'
 // Air-defense units of the province's owner and its allies within 300 km
 export function adNear(G, owner, p) {
   const { S, W } = G; let n = 0;
-  for (const a of S.armies) { if (!(a.o === owner || G.allied(a.o, owner))) continue; const k = a.u.filter(u => u.t === 'airdef').length; if (!k) continue; const q = a.loc < W.P ? a.loc : null; if (q == null) continue; if (q === p || W.dist(q, p) <= 300) n += G.S.fronts[q] ? k*.5 : k; }
+  for(const a of S.armies){
+    if(a.o!==owner&&!G.allied(a.o,owner))continue;
+    const g=airGuard(G,a);
+    if(g?.strength&&(g.p===p||W.dist(g.p,p)<=300))n+=g.strength;
+  }
   return n;
 }
 // chance that one missile of kind k aimed at province p is shot down
@@ -54,7 +59,16 @@ export function launchSite(G, o, p, kind) {
     const d = W.dist(q, p);
     if (d < bd) { bd = d; best = q; platform=label; }
   }
-  return [best, bd,platform];
+  // Mobile and fleet salvos draw from conventional stores only.
+  let source;
+  if(kind==='cruise'||kind==='ballistic'&&!G.hasT(o,'icbm')){
+    for(const b of batteries(G,o)){
+      if(b.reason||b.naval&&kind!=='cruise')continue;
+      const d=W.dist(b.p,p);
+      if(d<bd||d===bd&&!source){best=b.p;bd=d;platform=b.label;source=b;}
+    }
+  }
+  return [best,bd,platform,source];
 }
 
 export function buyProblem(G, o, k, n = 1) {
@@ -71,6 +85,7 @@ export function buyMissiles(G, o, k, n = 1) {
 export function launchProblem(G, o, k, p, n = 1) {
   const { S } = G; const N = S.nations[o]; const to = S.prov.o[p];
   if (!MISSILES[k]||!Number.isInteger(n)||n<1||!Number.isInteger(p)||p<0||p>=G.W.P) return 'Invalid missile order';
+  if (!G.hasT(o,MISSILES[k].tech)) return 'Research '+MISSILES[k].name+' technology first';
   if (!G.atWar(o, to) && !S.armies.some(x => x.loc === p && G.atWar(o, x.o))) return 'You can only fire on a nation you are at war with';
   if ((stock(N)[k] || 0) < n) return `Not enough ${MISSILES[k].name.toLowerCase()}s in the arsenal`;
   const [site, d] = launchSite(G, o, p,k);
@@ -82,8 +97,9 @@ export function launchProblem(G, o, k, p, n = 1) {
 // mode: 'forces' (armies in the province) or 'infra' (buildings)
 export function launchMissiles(G, o, k, p, n = 1, mode = 'forces') {
   const why = launchProblem(G, o, k, p, n); if (why) return { ok: false, msg: why };
-  const { S } = G; stock(S.nations[o])[k] -= n; const [site,,platform] = launchSite(G, o, p,k);
-  const m = { k,platform,t0:S.t, a: o, from: site, to: p, n, mode, t1: S.t + MISSILES[k].hrs };
+  const { S } = G; stock(S.nations[o])[k] -= n; const [site,,platform,source] = launchSite(G, o, p,k);
+  if(source)source.ready[0].reloadUntil=S.t+(source.naval?4:6)+Math.ceil(n/3);
+  const m = { k,platform,armyId:source?.a.id,t0:S.t, a: o, from: site, to: p, n, mode, t1: S.t + MISSILES[k].hrs };
   (S.cmsl ||= []).push(m); S.fx.push({ type: 'launch', from: site, to: p, at: Date.now(), conv: true, instant:!MISSILES[k].hrs, own:o===S.player });
   if (G.S.prov.o[p] === S.player && o !== S.player) addLog(S, 'war', `Incoming: ${n} ${MISSILES[k].name.toLowerCase()}${n > 1 ? 's' : ''} from ${nm(G, o)} aimed at ${pn(G, p)}.`, { p });
   if (!MISSILES[k].hrs) impact(G, m); // hypersonic: no warning
@@ -95,9 +111,13 @@ export function tickMissiles(G) {
   for (const m of due) if (!m.done) impact(G, m);
 }
 function impact(G, m) {
-  const { S } = G; m.done = true; const M = MISSILES[m.k]; const p = m.to; const ad=adNear(G,S.prov.o[p],p), md=defense(G,p).active;
-  const pi = interceptChance(G,m.k,p,ad,md), depleted=interceptChance(G,m.k,p,ad,0);
-  let hits = 0; for (let i = 0; i < m.n; i++) if (G.rnd() >= (md && expend(G,p) ? pi : depleted)) hits++;
+  const { S } = G; m.done = true; const M = MISSILES[m.k]; const p = m.to; const ad=adNear(G,S.prov.o[p],p);
+  let hits=0;
+  for(let i=0;i<m.n;i++){
+    const md=defense(G,p).active;
+    const chance=interceptChance(G,m.k,p,ad,md&&expend(G,p)?md:0);
+    if(G.rnd()>=chance)hits++;
+  }
   const owner = S.prov.o[p]; const lines = [];
   if (hits && m.mode === 'infra') {
     const lost = [];

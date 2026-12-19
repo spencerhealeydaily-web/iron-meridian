@@ -1,3 +1,4 @@
+import {ashore} from './posture.js';
 // Campaign abstractions. Local infrastructure and readiness are derived from
 // the current owner so losing a district takes it offline immediately.
 import {getB} from './state.js';
@@ -34,9 +35,15 @@ export function defense(G,p) {
   const {S}=G, owner=S.prov.o[p], n=S.nations[owner];
   const {level,left}=magazine(n);
   const degraded=!!S.fronts[p];
-  return {level,left,degraded,active:left?level*(degraded ? .5 : 1):0};
+  const shield=ashore(G,p);
+  return {level,left,degraded,active:shield?.active?Math.max(2,level):left?level*(degraded ? .5 : 1):0};
 }
 export function expend(G,p) {
+  const shield=ashore(G,p);
+  if(shield?.active){
+    (G.S.ashore??={})[p]=shield.left-1;
+    return true;
+  }
   const n=G.S.nations[G.S.prov.o[p]], {left}=magazine(n);
   if(!left) return false;
   n.interceptors=left-1;

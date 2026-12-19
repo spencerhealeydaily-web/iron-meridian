@@ -1,7 +1,6 @@
 import {terrainType,surveyURL,distributeScenes} from './aerialPlans.js';
 import {deployment} from './deployment.js';
-import {cityModel} from './architecture.js';
-import {borough,catalog,materials,rates,level,output,civicBonus,quotePlot,orderPlot,changeJob} from './borough.js';
+import {borough,developedPlots,catalog,materials,rates,output,civicBonus,quotePlot,orderPlot,changeJob} from './borough.js';
 
 const coords=[[0,0],[1,0],[0,1],[1,1],[-1,0],[0,-1],[2,0],[0,2],[-1,1],[1,-1],[2,1],[1,2]];
 const point=([i,j])=>[610+(i-j)*172,455+(i+j-1)*98];
@@ -91,20 +90,9 @@ export function mountBorough(root,ui,p,exit) {
   get('strong').textContent=capital?'★ '+(q.city||q.n)+' · Capital district':q.n;
   // A survey must never start production in a foreign province. Keep the
   // view object stable for the camera and swap sources on ownership changes.
-  const survey=borough({},p,Date.now()),city={},base=landscape(q);
+  const survey=borough({},p,Date.now(),q),city={},base=landscape(q);
   let previousAccess;
   scene.append(base);
-  // Populate the blocks beyond the player-owned plots with local buildings.
-  const style=cityModel(q,{kind:'city',settlement:'city'},3)||'mainstreet';
-  const skyline=q.n==='Massachusetts'?'eastern':q.n==='Pennsylvania'?'mainstreet':style;
-  for(const [i,j] of [[-1,-1],[-1,2],[2,-1],[2,2],[-2,0],[0,-2],[3,1],[1,3]]) {
-    const [x,y]=point([i,j]);
-    const neighborhood=document.createElement('img');
-    neighborhood.src='assets/districts/city_'+skyline+'.webp';
-    neighborhood.alt='';
-    neighborhood.style.cssText='position:absolute;pointer-events:none;left:'+x+'px;top:'+y+'px;width:242px;transform:translate(-50%,-76%)';
-    scene.append(neighborhood);
-  }
   const buttons=xy.map(([x,y],i)=>{
     const b=document.createElement('button');b.dataset.plot=i;
     b.style.cssText='left:'+x+'px;top:'+y+'px;z-index:'+Math.round(y);
@@ -154,6 +142,7 @@ export function mountBorough(root,ui,p,exit) {
   function mode(on){
     tactical=on;ops.reset();
     panel.classList.toggle('tactical',on);
+    get('.builder').hidden=false;
     selected=-1;card.hidden=true;last='';
     get('[data-action=defend]').hidden=false;
     get('[data-action=defend]').textContent='Defend';
@@ -170,23 +159,32 @@ export function mountBorough(root,ui,p,exit) {
     card.hidden=selected<0;
     if(selected<0)return;
     const site=city.plots[selected],outer=selected>=4;
-    const choices=site?[site.id]:outer?[3,4,5,6,7]:[1,2,8].filter(id=>!level(city,id));
-    card.innerHTML='<button data-action="close">Close ×</button><h3>'+(site?catalog[site.id][0]+' · Level '+site.level:outer?'Outer land · Production':'Inside the walls · Services')+'</h3>';
-    for(const id of choices) {
-      const offer=quotePlot(S,p,selected,id),[name,desc]=catalog[id];
-      const btn=document.createElement('button');
-      btn.dataset.buildPlot=id;btn.disabled=!!offer.reason;
-      btn.innerHTML='<b>'+name+' · '+(offer.reason||(site?'Upgrade to '+offer.level:'Build')+' · '+clock(offer.seconds*1000))+'</b><span>'+
-        (outer?output(city,site?.level||0)+' → '+output(city,offer.level)+' '+desc+' per minute':desc)+'</span>'+
-        (offer.level<=5?'<small>'+offer.cost.map((n,i)=>n+' '+materials[i]).join(' · ')+'</small>':'');
-      card.append(btn);
-    }
+    if(!site){card.hidden=true;return;}
+    const id=site.id,offer=quotePlot(S,p,selected,id),[name,desc]=catalog[id];
+    card.innerHTML='<button data-action="close">Close ×</button><h3>'+name+'</h3><p></p><section></section>';
+    card.querySelector('p').textContent=(q.city||q.n)+' · Level '+site.level+' / 5';
+    const effect=l=>outer?output(city,l)+' '+desc.toLowerCase()+' / min':
+      id===0?'+'+10*(l-1)+'% civic bonus':
+      Math.min(id===2?100:Infinity,Math.round(l*civicBonus(city)*(id===1?10:id===2?20:1)*10)/10)+'% '+
+      (id===1?'training speed':id===2?'capture losses protected':'daily recovery');
+    const stats=card.querySelector('section');
+    stats.innerHTML='<b>'+effect(site.level)+'</b>'+(offer.level<=5?' → '+effect(offer.level):'')+
+      (!outer?'<p>'+desc+'</p>':'');
+    if(offer.level>5){stats.innerHTML+='<p>Fully upgraded</p>';return;}
+    const btn=document.createElement('button');
+    btn.dataset.buildPlot=id;btn.disabled=!!offer.reason;
+    btn.innerHTML='<b>'+(offer.reason||'Upgrade to level '+offer.level+' · '+clock(offer.seconds*1000))+'</b><small>'+
+      offer.cost.map((n,i)=>n+' '+materials[i]).join(' · ')+'</small>';
+    card.append(btn);
   }
   function refresh(){
     if(!active)return;
     const mine=S.prov.o[p]===ui.P,front=S.fronts[p],now=Date.now();
     const access=front?'battle':mine?'owned':'survey';
-    const source=mine?borough(S,p,now):front?(S.boroughs?.[p]||survey):survey;
+    const saved=S.boroughs?.[p];
+    // A foreign survey can see the built environment but cannot settle
+    // its economy or inspect undisclosed defensive positions.
+    const source=mine?borough(S,p,now,q):saved?{...survey,plots:developedPlots(saved,p,q),works:front?saved.works:null}:survey;
     Object.assign(city,source,{capital,job:source.job,works:source.works});
     if(previousAccess!==access){
       previousAccess=access;
@@ -201,15 +199,15 @@ export function mountBorough(root,ui,p,exit) {
       last=key;
       buttons.forEach((b,i)=>{
         const x=city.plots[i],busy=j?.index===i;
-        const sprite=x?.id===0 && x.level===1?8:x?.id;
-        const title=busy?'Building '+catalog[j.id][0]:x?catalog[x.id][0]+' · '+x.level:i>=4?'＋ Resource':'＋ Service';
+        const title=(busy?'Upgrading ':'')+catalog[x.id][0]+' · '+x.level;
         b.setAttribute('aria-label',title);
-        b.innerHTML=(x?'<i style="background-position:'+((sprite%3)*50)+'% '+(Math.floor(sprite/3)*50)+'%;width:'+(149+x.level*10)+'px"></i>':'');
-        if(x?.id===8)b.querySelector('i').style.background='url(assets/districts/hospital_'+Math.min(3,x.level)+'.webp) center bottom/contain no-repeat';
-        b.className=busy?'working':x?'built':'vacant';
+        b.className=busy?'built working':'built';
+        b.setAttribute('aria-pressed',String(i===selected));
       });
       get('.builder').innerHTML=j?'<span>'+catalog[j.id][0]+' · <time></time></span><button data-action="speed" '+(city.boosts?'':'disabled')+'>−1 min × '+city.boosts+'</button><button data-action="cancel">Cancel</button>':
-        '<span>'+(S.prov.q[p].some(x=>x.k==='b')?'Builder working in districts':'Builder ready · Capitol bonus +'+Math.round((civicBonus(city)-1)*100)+'%')+'</span>';
+        (S.prov.q[p].some(x=>x.k==='b')?'<span>District upgrade in progress</span>':'');
+      const strip=get('.builder'),idle=!tactical&&!strip.innerHTML;
+      if(strip.hidden!==idle){strip.hidden=idle;camera?.resize();}
       details();
     }
     if(tactical){ops.update();return;}
@@ -236,6 +234,6 @@ export function mountBorough(root,ui,p,exit) {
   window.addEventListener('resize',resize);
   const timer=setInterval(refresh,500);
   hide();
-  return {show,hide,escape(){if(active&&tactical)return ops.escape();if(!active||selected<0)return false;selected=-1;details();return true;},
+  return {show,hide,escape(){if(active&&tactical)return ops.escape();if(!active||selected<0)return false;selected=-1;last='';refresh();return true;},
     stop(){hide();camera?.stop();clearInterval(timer);window.removeEventListener('resize',resize);}};
 }

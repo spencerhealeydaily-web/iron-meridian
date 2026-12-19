@@ -31,6 +31,29 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     page.wait_for_selector('.conference .player + .office',timeout=6000)
     page.screenshot(path=out/'commander-call.png')
     page.click('[data-m=leave]')
+    js("""()=>{
+        window.SpeechRecognition=class {
+            start(){window.openMic=this;}
+            abort(){window.openMic=null;}
+        };
+        window.speechSynthesis.speak=u=>window.replyVoice=u;
+    }""")
+    page.tap('[data-office=commander]')
+    assert 'How much fuel' in page.inner_text('.conference [role=log]')
+    page.click('[data-m=auto]')
+    js("""()=>{
+        window.originalMic=openMic;
+        openMic.onresult({results:[{isFinal:true,0:{transcript:'How long will that last?'}}]});
+    }""")
+    page.wait_for_function('!!window.replyVoice')
+    js('replyVoice.onend()')
+    assert js('openMic!==originalMic')
+    page.click('[data-m=auto]')
+    assert js('openMic===null')
+    page.click('[data-m=clear]')
+    assert page.locator('.conference .player').count()==0
+    page.click('[data-m=leave]')
+    js("delete window.speechSynthesis.speak;delete window.SpeechRecognition")
     page.locator('[data-office=world]').last.click()
     js('__im.ui.openDiplo(__im.G.W.cidx.ISR)')
     page.click("[data-act=propose][data-t=alliance]")

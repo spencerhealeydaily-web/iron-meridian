@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {buildWorld,createGame,packState,unpackState} from '../game/js/state.js';
+import {makeG} from '../game/js/sim.js';
+import {thread,leaderLine,commandReply} from '../game/js/dialogue.js';
+const W=buildWorld(JSON.parse(fs.readFileSync(new URL('../game/data/world.json',import.meta.url))));
+const S=createGame(W,'USA',71),G=makeG(W,S),o=S.player,i=W.cidx.GBR;
+function ask(line,who=null){
+  const h=thread(G,who);
+  h.push({role:'player',line});
+  const answer=who==null?commandReply(G,line,h):leaderLine(G,who,h);
+  h.push({role:'office',line:answer});
+  return answer;
+}
+S.flow??={};S.flow[o]={oil:-5};
+assert.match(ask('How much fuel do we have?'),/oil/);
+assert.match(ask('How long will that last?'),/days of oil/);
+assert.match(ask('Tell me about our navy'),/ships/);
+assert.match(ask('Where are they based?'),/groups are #/);
+assert.match(ask('What about missiles?'),/ballistic/);
+assert.match(ask('yes'),/fleet groups/);
+const oil=S.nations[o].oil;
+assert.match(ask('Can I buy 10 oil?',i),/10 oil/);
+assert.match(ask('make it 5',i),/5 oil/);
+assert.equal(S.nations[o].oil,oil);
+assert.equal(S.offers.filter(x=>x.from===i).length,1);
+assert.equal(thread(G,W.cidx.JPN).length,0);
+const saved=await unpackState(await packState(S));
+assert.deepEqual(saved.calls,S.calls);
+console.log('Commander follow-ups, unsigned shipment revisions and isolated meeting memory OK');

@@ -25,10 +25,11 @@ with sync_playwright() as pw:
     page.fill('.agencyScreen input','Texas')
     page.tap('[data-sector]')
     page.tap('.borough [data-action=districts]')
-    lot=page.locator('#localcity [data-lot]').first
-    key=lot.get_attribute('data-lot')
-    lot.tap()
-    page.tap(f'#localcity aside [data-act=build][data-k="{key}"]')
+    assert not page.locator('#localcity [data-lot]').count()
+    page.tap('#localcity [data-cmd=build]')
+    facility=page.locator('#localcity aside [data-act=build]:enabled').first
+    key=facility.get_attribute('data-k')
+    facility.tap()
     assert js('key=>__im.G.S.prov.q.some(q=>q.some(j=>j.id===key))',key)
     page.tap('#localcity aside [data-act=cancelI]')
     page.keyboard.press('Escape')

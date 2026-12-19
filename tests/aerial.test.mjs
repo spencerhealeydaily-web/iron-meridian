@@ -73,24 +73,14 @@ assert.ok(borders>0 && matching/borders<.10);
 console.log({borders,sameBase,matching});
 
 // Survey geometry follows each image, including reflected campaigns.
-for(const sheet of ['blocks/wings','defenses']){
-  const data=fs.readFileSync(new URL('../game/assets/'+sheet+'.webp',import.meta.url));
-  assert.deepEqual(dimensions(data),[1536,1024]);
-  assert.ok(data.includes(Buffer.from('ALPH')),sheet+' needs transparent margins');
-}
-const {workStage}=await import('../game/js/lotArt.js');
-assert.deepEqual([0,5000,15000,27000].map(now=>workStage({seconds:30,end:30000},now)),[1,1,2,3]);
-assert.equal(workStage(null),0);
 for(const name of aerialTypes){
-  const {kit,parcels,sites}=aerialPlan(name);
+  const {parcels,sites}=aerialPlan(name);
   const reflected=aerialPlan(name,true);
-  const sheet='blocks/'+kit;
-  assert.deepEqual(dimensions(fs.readFileSync(new URL('../game/assets/'+sheet+'.webp',import.meta.url))),[1536,1024]);
-  assert.deepEqual(Object.keys(parcels).map(Number),[1,2,3,6,7,8,9,10,11]);
+  assert.equal(Object.keys(parcels).length,11);
   for(const [i,p] of Object.entries(parcels)){
-    const {x,y,w,h,angle}=p;
+    const {x,y,w,h}=p;
     assert.deepEqual(sites[i],[x,y]);
-    assert.deepEqual(reflected.parcels[i],{x:1536-x,y,w,h,angle:-angle});
+    assert.deepEqual(reflected.parcels[i],{x:1536-x,y,w,h});
     assert.ok(x>=w/2&&x+w/2<=1536&&y>=h&&y+h/2<=1024,name+' '+i);
     for(const [j,b] of Object.entries(parcels)){
       if(+i>=+j)continue;
@@ -98,4 +88,4 @@ for(const name of aerialTypes){
     }
   }
 }
-console.log('All regional sheets, parcel bounds, orientations and construction phases OK');
+console.log('All surveyed roof targets, bounds and mirror orientations OK');

@@ -29,8 +29,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
             ui.residence.act('operations');
         }''',nation)
         page.click('[data-sector="'+str(js('__im.ui.me.cap'))+'"]')
-        page.wait_for_selector('.nationalCampus .lotStructure')
-        assert page.locator('.nationalCampus .lotStructure').count()==4
+        page.wait_for_selector('.fromAir .survey')
+        assert not page.locator('.nationalCampus, .lotStructure').count()
         page.wait_for_timeout(900)
         page.screenshot(path=out/('seat-'+nation+'.png'))
         if nation=='USA':

@@ -71,6 +71,7 @@ export function mountAtlas(map,ui) {
   nav.onclick=e=>{
     const button=e.target.closest('button');
     if(!button) return;
+    if(button.dataset.forces!=null)return ui.forceDesk();
     if(button.dataset.room!=null) { ui.residence.show(ui.residence.radar?'military':'civil'); return; }
     const {W,S}=map.G;
     const land=p=>p!=null && p>=0 && p<W.P;

@@ -1,8 +1,10 @@
-// The transcript is scoped to a single meeting. Model output is speech only.
+import {nationalColors} from './nationalColors.js';
+import {thread,commandReply,leaderLine} from './dialogue.js';
+export {commandReply} from './dialogue.js';
 // No model response, transcript or speech event can execute a game order.
 import {nm,atWar,op} from './sim.js';
-import {office,reply,reasonsAgainst} from './voice.js';
-import {agenda,answerQuestion} from './correspondence.js';
+import {office} from './voice.js';
+import {agenda} from './correspondence.js';
 import {military} from './audience.js';
 
 export function secretary(stage,text) {
@@ -19,52 +21,9 @@ export function secretary(stage,text) {
   return {stage:2,line:'Review complete. No order has been issued. The final decision is yours.'};
 }
 
-export function commandReply(G,text,turn) {
-  const reports=military(G);
-  const n=G.S.nations[G.S.player],flow=G.S.flow?.[G.S.player];
-  const kind=/fuel|oil/i.test(text)?'oil':/ammo|munitions/i.test(text)?'ammo':/steel/i.test(text)?'steel':null;
-  if(kind) {
-    const daily=flow?.[kind],value=Math.floor(n[kind]);
-    const outlook=daily==null?'The first daily report is still pending.':
-      daily<0?'At current usage, that gives us about '+Math.floor(value/-daily)+' days. I would review imports before moving more troops.':
-      'Stocks are steady or growing. We are gaining '+daily.toFixed(1)+' per day.';
-    return 'We have '+value+' '+(kind==='ammo'?'munitions':kind)+' in reserve. '+outlook;
-  }
-  if(/how.*(attack|move)|give.*order|send.*troop/i.test(text))
-    return 'Select a land army, then tap the province. Check the arrival estimate and choose Move or Attack. If the route starts a war you will see a separate decision.';
-  const topic=/oil|ammo|fuel|munitions|stock/i.test(text)?'stockpiles':
-    /enemy|who|war|allies/i.test(text)?'fighting':/ready|readiness|suppl|strength/i.test(text)?'ready':null;
-  const item=reports.find(x=>topic&&x.question.includes(topic))||reports[turn%reports.length];
-  return item.report+' '+item.stats.map(([key,value])=>key+' '+value).join(' · ')+'.';
-}
-
-function leaderLine(G,i,history,proposal) {
-  const turns=history.filter(x=>x.role==='player').map(x=>x.line);
-  const text=turns.at(-1),prior=turns.at(-2)||'';
-  const topic=proposal||(/alli|defen/i.test(text+prior)?'alliance':atWar(G,i,G.S.player)?'peace':'trade');
-  if(/why|obstacle|problem|concern|what would it take/i.test(text)) {
-    const reason=reasonsAgainst(G,i,topic)[0];
-    return 'My concern is that '+reason+'. What assurance could you offer our cabinet?';
-  }
-  if(prior && /^(what about|how about|instead|make it)/i.test(text)) {
-    const commodity=prior.match(/oil|steel/i)?.[0];
-    if(commodity && !/oil|steel/i.test(text)) {
-      const follow=answerQuestion(G,i,text+' '+commodity);
-      if(follow)return follow;
-    }
-  }
-  if(proposal && turns.length===1) {
-    if(topic==='peace')return 'Our war exhaustion is '+Math.round(G.S.nations[i].ww||0)+'%. Would you accept the current borders or are you proposing a withdrawal?';
-    return 'We have to explain this pact to our cabinet. Our current opinion of your government is '+Math.round(op(G,i,G.S.player))+'. Would you commit to mutual defense if we were attacked?';
-  }
-  if(proposal && /agree|mutual|yes|commit|withdraw|border/i.test(text))
-    return 'I understand your position. Send the proposed '+proposal+' terms to our cabinet for a formal decision.';
-  return answerQuestion(G,i,text)||reply(G,i,null,text,false);
-}
-
 async function response(G,i,history,baseline,provider,signal) {
   if(!['openai','gemini'].includes(provider))return baseline;
-  const role=i==null?'the military commander':office(G,i);
+  const role=i==null?'the military commander of '+nm(G,G.S.player):office(G,i)+' speaking to '+nm(G,G.S.player);
   const context=i==null?military(G).map(x=>x.report):[agenda(G,i),op(G,i,G.S.player),atWar(G,i,G.S.player)?'war':'peace'];
   const prompt='In a fictional strategy game you represent '+role+'. Answer the last question conversationally in 1-3 sentences. Respect existing relations and campaign facts, recall previous turns, ask one concrete follow-up if helpful. No order can be executed and no treaty is agreed by speaking. Respond in JSON {"line":"..."}. Data follows.\n'+JSON.stringify({context,baseline,history:history.slice(-8)});
   try {
@@ -83,16 +42,29 @@ export function conference(ui,{country=null,defense='',proposal='',review=null,v
   const remote=['openai','gemini'].includes(provider);
   return new Promise(resolve=>{
     let stage=0,recognizer,busy=false,closed=false,request;
-    const history=[];
+    const regular=!strict&&!review&&!proposal;
+    const history=regular?thread(G,country):[];
+    let auto=false,utterance;
     ui.modal(`<section class="conference">${leader?'':'<img class="callPortrait" alt="" src="assets/advisors/'+(strict?'civil':'military')+'.webp">'}<div class="kick"></div><h2 class="ttl"></h2>
       <div role="log" aria-live="polite"></div><p class="note"></p>
-      <div class="actions"><button data-m="mic">Speak</button><button data-m="listen">Hear reply</button></div>
+      <div class="actions"><button data-m="mic">Speak</button><button data-m="listen">Hear reply</button>
+        ${regular&&Recognition&&window.speechSynthesis?'<button data-m="auto" aria-pressed="false">Hands-free</button>':''}
+        ${regular?'<button data-m="clear">Clear call history</button>':''}
+        ${regular&&leader?'<button data-m="quote" hidden>Review offer</button>':''}</div>
       ${voiceOnly?'':'<form><input maxlength="500" placeholder="Ask a question…" aria-label="Meeting message"><button>Send</button></form>'}
       <div class="actions"><button class="btn-blue" data-m="proceed" disabled>${review?'Sign decision':strict?'Confirm release':proposal?'Continue negotiations':'End meeting'}</button>
       <button data-m="leave">${strict?'Stand down':'Leave'}</button></div></section>`,action=>{
         if(action==='leave')return ui.closeModal();
         if(action==='listen')return speak(history.filter(x=>x.role==='office').at(-1)?.line);
         if(action==='mic')return listen();
+        if(action==='auto'){
+          if(auto)return stop();
+          auto=true;update();listen();return;
+        }
+        if(action==='clear'&&!busy){
+          stop();history.length=0;log.replaceChildren();append('office',opening);update();return;
+        }
+        if(action==='quote'&&!busy){ui.closeModal();ui.openDiplo(country);return;}
         if(action==='proceed' && !busy && !recognizer && stage>=2) {
           const ok=ui.G===G && valid();
           if(!ok)ui.toast('Situation changed. Please review again.');
@@ -100,6 +72,7 @@ export function conference(ui,{country=null,defense='',proposal='',review=null,v
         }
       });
     const root=document.querySelector('.conference'),get=s=>root.querySelector(s),log=get('[role=log]');
+    root.style.setProperty('--caller',nationalColors[G.W.codes[country??G.S.player]]||'#b8955a');
     const mic=get('[data-m=mic]'),next=get('[data-m=proceed]'),status=get('.note');
     function finish(ok=false) {
       if(closed)return;closed=true;
@@ -107,16 +80,37 @@ export function conference(ui,{country=null,defense='',proposal='',review=null,v
       ui.endConference=null;resolve(ok);
     }
     ui.endConference=()=>finish(false);
+    function stop(){
+      auto=false;utterance=null;
+      const old=recognizer;recognizer=null;old?.abort();
+      window.speechSynthesis?.cancel();status.textContent=hint;update();
+    }
     function speak(line) {
       if(!line||!window.speechSynthesis||closed)return;
-      speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(line));
+      const u=utterance=new SpeechSynthesisUtterance(line);
+      speechSynthesis.cancel();
+      u.onend=()=>{if(!closed&&auto&&utterance===u)listen();};
+      u.onerror=()=>{if(!closed&&utterance===u)stop();};
+      speechSynthesis.speak(u);
     }
-    function append(role,line) {
+    function append(role,line,replay=false) {
       const p=document.createElement('p');p.className=role;p.textContent=line;
-      log.append(p);log.scrollTop=log.scrollHeight;history.push({role,line});
+      log.append(p);log.scrollTop=log.scrollHeight;if(!replay){
+        history.push({role,line});
+        if(history.length>20)history.shift();
+      }
     }
     function update(){
-      mic.disabled=busy||!!recognizer||!Recognition;
+      mic.disabled=busy||!!recognizer||!Recognition||auto;
+      get('[data-m=listen]').disabled=!!recognizer||busy||!window.speechSynthesis;
+      const toggle=get('[data-m=auto]');
+      if(toggle){
+        toggle.textContent=auto?'Stop hands-free':'Hands-free';
+        toggle.setAttribute('aria-pressed',String(auto));toggle.disabled=busy&&!auto;
+      }
+      while(log.children.length>20)log.firstChild.remove();
+      if(get('[data-m=clear]'))get('[data-m=clear]').disabled=busy;
+      if(get('[data-m=quote]'))get('[data-m=quote]').hidden=!G.S.offers?.some(o=>o.from===country);
       next.disabled=busy||!!recognizer||stage<2;
       if(get('form'))get('form button').disabled=busy||!!recognizer;
     }
@@ -126,11 +120,14 @@ export function conference(ui,{country=null,defense='',proposal='',review=null,v
     if(!review && !strict && !proposal)stage=2;
     const opening=review?review.opening:strict?defense+' I recommend restraint. What would you like to know about the risks or alternatives?':
       leader?(proposal?'Let’s discuss the '+proposal+' proposal. What are your terms? ':'')+agenda(G,country):
-      'What should we review first? I can brief you on readiness, supplies, active wars or how to issue orders.';
-    append('office',opening);update();if(voiceOnly)speak(opening);
+      'I’m here. '+military(G).sort((a,b)=>b.priority-a.priority)[0].report;
+    if(history.length)for(const m of history)append(m.role,m.line,true);
+    else append('office',opening);
+    update();if(voiceOnly)speak(opening);else get('input')?.focus();
     async function send(text,spoken) {
       text=text.trim().slice(0,500);
       if(!text||closed||busy||ui.G!==G||voiceOnly&&!spoken)return;
+      const handsFree=auto;
       append('player',text);busy=true;update();
       let line;
       if(review){
@@ -142,12 +139,10 @@ export function conference(ui,{country=null,defense='',proposal='',review=null,v
         stage=result.stage;line=result.line;
         if(result.cancel){ui.closeModal();ui.toast(line);return;}
       } else {
-        const previous=history.slice(0,-1).reverse().find(x=>x.role==='player')?.line||'';
-        const query=/^(and |why|what about|how long|how much|tell me more)/i.test(text) && !/oil|steel|fuel|munitions|ammo/i.test(text)?previous+' '+text:text;
-        const fallback=leader?leaderLine(G,country,history,proposal):commandReply(G,query,Math.max(0,history.filter(x=>x.role==='player').length-1));
+        const fallback=leader?leaderLine(G,country,history,proposal):commandReply(G,text,history);
         request=new AbortController();const timeout=setTimeout(()=>request.abort(),9000);
         status.textContent='Waiting for a reply…';
-        line=await response(G,country,history,fallback,provider,request.signal);
+        line=leader&&G.S.offers?.some(o=>o.from===country&&o.text===fallback)?fallback:await response(G,country,history,fallback,provider,request.signal);
         clearTimeout(timeout);
         if(closed)return;
         if(text.split(/\s+/).length>=2 || (stage===1 && /^(yes|no|agreed)[.!]?$/i.test(text)))stage++;
@@ -155,10 +150,11 @@ export function conference(ui,{country=null,defense='',proposal='',review=null,v
       }
       append('office',line);busy=false;
       status.textContent=proposal&&stage<2?'Discuss terms in two turns. '+hint:hint;
-      update();if(spoken)speak(line);
+      update();if(auto||spoken&&!handsFree)speak(line);
     }
     function listen(){
-      if(!Recognition||busy||recognizer)return;
+      if(closed||!Recognition||busy||recognizer)return;
+      utterance=null;
       window.speechSynthesis?.cancel();
       const r=recognizer=new Recognition();r.lang='en-US';r.interimResults=false;r.continuous=false;
       status.textContent='Listening…';update();
@@ -166,13 +162,13 @@ export function conference(ui,{country=null,defense='',proposal='',review=null,v
         if(closed||recognizer!==r||!e.results[0].isFinal)return;
         recognizer=null;send(e.results[0][0].transcript,true);
       };
-      r.onerror=()=>{status.textContent='Speech unavailable. Check microphone access and try again.';};
-      r.onend=()=>{if(recognizer===r){recognizer=null;update();if(status.textContent==='Listening…')status.textContent=hint;}};
+      r.onerror=()=>{if(closed||recognizer!==r)return;auto=false;status.textContent='Speech unavailable. Check microphone access and try again.';};
+      r.onend=()=>{if(recognizer===r){recognizer=null;auto=false;update();if(status.textContent==='Listening…')status.textContent=hint;}};
       try{r.start();}catch{r.onerror();r.onend();}
     }
     if(get('form'))get('form').onsubmit=e=>{
       e.preventDefault();if(busy||recognizer)return;
-      const box=get('input');send(box.value,false);box.value='';
+      const box=get('input');if(auto)stop();send(box.value,false);box.value='';box.focus();
     };
   });
 }

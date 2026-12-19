@@ -50,7 +50,6 @@
  .lc-sites span{font-size:14px}
 }
 .lc-traffic{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
-.lc-sites [data-lot]{border:1px dashed #73e6bc!important;background:#0e3935!important}.lc-sites [data-lot] small{color:#98f6c8!important}
 #toast .front-alert{pointer-events:auto;display:flex;align-items:center;flex-wrap:wrap;gap:9px;width:min(560px,92vw)}
 .front-alert label,.lc-follow{font:13px Arial;cursor:pointer}
 .lc-follow{position:absolute;z-index:2;top:calc(var(--head) + 9px);left:10px;padding:8px;background:#0b2123ee;border:var(--line);border-radius:4px}
@@ -68,10 +67,8 @@
 .walkers{z-index:900}
 #localcity .townscene button{width:170px;position:absolute;transform:translate(-50%,-55%);height:78px;padding:0;border:none;background:none;display:flex;align-items:center;justify-content:center}
 #localcity .townscene button:hover{filter:brightness(1.2) drop-shadow(0 0 8px #fff8cc)}
-.townscene i{position:absolute;bottom:-5px;aspect-ratio:1;background:url(assets/civic.png) 0 0/300% 300%;filter:drop-shadow(6px 6px 4px #170f0844)}
 .townscene span{position:relative;background:#0c2323ed;border:2px solid #e1c88b;padding:6px 12px;border-radius:5px;font:bold 17px Georgia;white-space:nowrap}
 .built span,.locked span,.working span{top:48px}
-.vacant span{color:#b9ffd5}
 .locked span{color:#d2c2a8;background:#423c34}
 .working span{color:#ffe167}
 .parcel{position:absolute;right:0;top:0;bottom:0;z-index:6;width:min(380px,94vw);background:#0e2225f7;box-shadow:0 0 30px #0007;padding:18px;overflow:auto;border-left:1px solid #b49358}
@@ -140,7 +137,6 @@
 .threeCity .townscene>:is(img,canvas:not(.ops-routes)),.threeCity .townscene button i{display:none}
 #localcity .threeCity .townscene button{width:108px;height:43px;overflow:visible}
 .threeCity .townscene span{font:600 12px/1.25 system-ui;padding:4px 9px;box-shadow:0 2px 7px #19170252;border-width:1px;top:15px}
-.threeCity .vacant span,.threeCity .locked span{background:#142519a8;font-size:11px}
 .threeCity .position .post{left:24px;top:-42px;font-size:11px;pointer-events:none}
 .threeCity .position .post svg{width:55px}
 .threeCity .position small{font-size:11px}
@@ -158,8 +154,6 @@
 #localcity .threeCity .position .post{display:none}
 #localcity .townscene button:focus-visible,
 #localcity .townscene button.chosen{outline:2px solid #ffdc89;outline-offset:3px;border-radius:50%}
-#localcity .townscene button.vacant:before{content:"";width:65%;height:60%;border:2px dashed #f8edcd99;transform:rotate(30deg) skew(-30deg)}
-#localcity .threeCity .townscene button.vacant:before{display:none}
 .ground.fromAir{background:#0b1315}
 .ground .survey{position:absolute;max-width:none;pointer-events:none;user-select:none}
 .ground.fromAir>canvas{position:absolute;inset:0;pointer-events:none;filter:drop-shadow(2px 3px 2px #140b0466)}
@@ -170,8 +164,7 @@
 .ground.fromAir .survey{box-shadow:0 0 24px #05090680}
 .ground.surveyLoading{background:#132419 var(--terrain) center/cover}
 .ground.surveyLoading .townscene{visibility:hidden}
-.ground.noGPU .position :is(.squad,.post),
-.ground.noGPU .townscene button.built:not([data-plot="0"],[data-plot="4"],[data-plot="5"]) i{display:block}
+.ground.noGPU .position :is(.squad,.post){display:block}
 #localcity .ground.noGPU .position .post{display:grid}
 .ground.noGPU .townscene button i{max-width:100%}
 .cityLots{position:absolute;inset:0 auto auto 0;width:1536px;height:1024px;transform-origin:0 0;pointer-events:none;overflow:hidden}
@@ -195,17 +188,7 @@
 .fromAir .position .detachment.tracked{background:url(assets/defenses.webp) 100% 100%/200% 200% no-repeat}
 .fromAir .position .detachment.ally{transform:scale(calc(-1 * var(--unit-scale)),var(--unit-scale)) translate(18px,-65%);border-color:#65ffcb}
 .fromAir .position .smoke{top:calc(50% + var(--front-y) - 16px);left:calc(50% + var(--front-x) - 18px)}
-.cityLots .lotStructure{
- mask-image:radial-gradient(ellipse closest-side,#000 82%,#000e 94%,transparent 121%);
- filter:brightness(var(--light,1)) sepia(var(--warmth,0)) var(--survey-softness,brightness(1));
-}
-.cityLots .blockPhoto{
- background-image:var(--block-photo);background-size:300% 300%;background-repeat:no-repeat;
- mask-image:linear-gradient(90deg,transparent 1%,#000 7% 93%,transparent 99%),linear-gradient(transparent 1%,#000 13% 86%,transparent 99%);
- mask-composite:intersect;
-}
-
-.cityLots .annex{
- mask-image:none;background:url(assets/blocks/wings.webp) no-repeat;background-size:300% 300%;
- filter:brightness(calc(.91 * var(--light,1))) sepia(var(--warmth,0)) var(--survey-softness,brightness(1)) drop-shadow(2px 3px 2px #21170bd4);
-}
+.borough .builder[hidden]{display:none}
+#localcity .townscene button.built[aria-pressed="true"]{outline:2px solid #f3ca79;outline-offset:2px;border-radius:5px}
+.borough .parcel section{padding:12px 0;border-block:1px solid #d0b27255;line-height:1.5}
+.borough .parcel section b{color:#9eebc4}

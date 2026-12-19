@@ -60,3 +60,18 @@
 @media (prefers-reduced-motion:reduce) {
   #audience,#audience .aud-portrait,#audience .aud-note {animation:none}
 }
+
+/* Private calls take their accent from the office on the other end. */
+.conference [role=log]{
+  clear:both;
+  background:linear-gradient(124deg,color-mix(in srgb,var(--caller) 12%,#102124),#10191e 72%);
+  border-color:color-mix(in srgb,var(--caller) 40%,#ada17e);
+  border-radius:8px;
+  overscroll-behavior:contain;
+}
+.conference [role=log] p{overflow-wrap:anywhere;padding:8px 12px;max-width:88%}
+.conference [role=log] .office{border-left:2px solid color-mix(in srgb,var(--caller) 60%,#fff1bc)}
+.conference [role=log] .player{background:#76ded610;border-radius:9px;width:fit-content;margin-left:auto!important}
+.conference [data-m=auto][aria-pressed=true]{background:#245945;color:#cfffd5}
+.conference .actions{flex-wrap:wrap}
+.conference .actions [hidden]{display:none}

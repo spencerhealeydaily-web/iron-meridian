@@ -1,4 +1,4 @@
-import {standard} from './standards.js';
+import {nationalColors} from './nationalColors.js';
 import {family} from './architecture.js';
 import {conference} from './conference.js';
 import {sfx} from './sound.js';
@@ -181,8 +181,7 @@ export class Residence {
       ${!military&&art!=='office'?button('gov','Cabinet')+button('borders','Immigration'):''}
       <button data-switch="operations" id="frontWatch">Operations</button></footer>`;
     $('officeNation').textContent=nm(ui.G,ui.P);
-    const flag=standard(ui.G.W.codes[ui.P]);
-    if(flag&&!military&&art!=='beijing')this.el.querySelector('.roomScene').append(flag);
+    this.el.style.setProperty('--national',nationalColors[ui.G.W.codes[ui.P]]||'#ba9552');
     this.refresh();
     const sc=this.el.querySelector('.roomWindow');
     sc.scrollLeft=(sc.scrollWidth-sc.clientWidth)/2;
@@ -190,7 +189,8 @@ export class Residence {
   refresh(){
     if(!this.active) return;
     const {P,G:{S},me:n}=this.ui;
-    $('officeDate').textContent=fmtDate(S.t);
+    const seat=this.ui.G.W.provinces[n.cap]?.n;
+    $('officeDate').textContent=(seat?seat+'  ·  ':'')+fmtDate(S.t);
     const wars=S.wars.filter(w=>w.includes(P)).length;
     const mail=Object.values(S.unread||{}).reduce((a,b)=>a+b,0);
     $('officePulse').textContent=this.room==='military'?wars+' active wars   ·   '+Math.round(n.ammo||0)+' munitions   ·   '+Math.round(n.oil)+' oil':
