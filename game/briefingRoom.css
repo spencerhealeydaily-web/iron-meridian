@@ -1,0 +1,19 @@
+#executiveMeeting{color:#f5efdc;background:#102628;border:1px solid #ad945c;border-radius:8px;width:min(560px,94vw);max-height:92dvh;overflow:auto;padding:clamp(14px,3vw,26px);margin:auto;box-shadow:0 25px 90px #000b;font:15px/1.5 system-ui}
+#executiveMeeting::backdrop{background:#030e12b8;backdrop-filter:blur(4px)}
+#executiveMeeting header,#executiveMeeting footer,#executiveMeeting form,.exTools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#executiveMeeting header{justify-content:space-between;letter-spacing:.1em;color:#e6c783}
+#executiveMeeting h2{font:normal 28px Georgia;margin:14px 0 2px}
+#executiveMeeting footer{justify-content:flex-end;border-top:1px solid #496161;margin-top:16px;padding-top:14px}
+#executiveMeeting form{margin-top:12px}
+#executiveMeeting input{flex:1;min-width:95px;padding:11px;background:#06191d;color:white;border:1px solid #526e70;border-radius:4px;font-size:16px}
+#executiveMeeting button,#incomingCall{font:600 13px system-ui;padding:10px 12px;background:#203b3f;color:#e0eeeb;border:1px solid #537175;border-radius:5px;cursor:pointer}
+#executiveMeeting button:hover{border-color:#f4d184}
+#executiveMeeting footer button:last-child{background:#e6c783;color:#172a2b}
+.exMeta,.exRecord small{color:#a9ceca}
+.exRecord{max-height:36dvh;overflow:auto;margin:14px 0;background:#071b1d;overflow-wrap:anywhere}
+.exRecord article{padding:14px;border-bottom:1px solid #365054}
+.exRecord b{color:#efcd87}
+.exRecord p{margin:5px 0}
+#incomingCall{position:fixed;bottom:96px;right:14px;z-index:37;max-width:76vw;box-shadow:0 4px 18px #0009;border-color:#dbb968}
+#drawer .exInbox button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;text-align:left;padding:12px;margin:6px 0}
+.exInbox small{text-align:right}.exInbox summary{cursor:pointer}

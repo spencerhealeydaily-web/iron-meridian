@@ -1,3 +1,4 @@
+import {inbox,meeting,incoming} from './briefingRoom.js';
 import {terrainType,distributeScenes,surveyURL} from './aerialPlans.js';
 import {sectors} from './strongpoints.js';
 import {ashore,battery,batteries,shields,guards} from './posture.js';
@@ -297,6 +298,7 @@ export class UI {
     }
   }
   refresh() {
+    if(incoming(this))return;
     this.strikeNotice();
     this.announceFronts();
     this.localCity?.refresh();
@@ -1349,6 +1351,7 @@ export class UI {
       ${station('gov','Cabinet',n.gov?.approval!=null?Math.round(n.gov.approval)+'% public approval':'Meet the ministers')}
       ${station('research','Science council',next.length?next.length+' affordable projects':fmtN(n.rp)+' RP available')}
       </div>`;
+    h+=inbox(this.G);
     const waitingCard=CARDS.cardsOf(this.G).open[0];
     if(waitingCard)h+='<div class="sec"><h3>Awaiting your decision</h3>'+this.cardHTML(waitingCard)+'</div>';
     h+=this.findings();
@@ -2332,6 +2335,7 @@ export class UI {
     const b = e.target.closest('[data-act]'); if (!b) return; const act = b.dataset.act; const G = this.G; const S = G.S; const P = this.P; const i = this.dip;
     let r;
     switch (act) {
+      case 'meeting':return meeting(this,S.presidency?.items.find(m=>m.id===+b.dataset.id));
       case 'desk': {
         const {dest,envoy,front}=b.dataset;
         if(front!=null) { this.openTab(null); this.map.focusDistrict(+front); this.openProvince(+front); }

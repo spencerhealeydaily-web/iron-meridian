@@ -85,6 +85,7 @@ export class Residence {
       } else if(b.dataset.office) this.act(b.dataset.office);
     };
     window.addEventListener('keydown',e=>{
+      if($('executiveMeeting'))return;
       if(e.key!=='Escape' || $('audience')) return;
       const modal=$('modal');
       if(!modal.classList.contains('hidden')) {
@@ -99,6 +100,7 @@ export class Residence {
       }
     },true);
     document.addEventListener('click',e=>{
+      if(e.target.closest('#executiveMeeting,#incomingCall'))return;
       if($('audience') || !$('modal').classList.contains('hidden') || ui.localCity) return;
       if(ui.tab && !e.target.closest('#drawer,#toast,[data-tab],#side,#unitbar')) {
         e.stopImmediatePropagation();
@@ -109,6 +111,7 @@ export class Residence {
       }
     },true);
     document.addEventListener('keydown',e=>{
+      if($('executiveMeeting'))return;
       if(!this.active || !$('modal').classList.contains('hidden') || $('audience')) return;
       if(e.key==='Escape') {
         e.stopImmediatePropagation();

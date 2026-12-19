@@ -1,3 +1,4 @@
+import {officeTick} from './presidency.js';
 import {serviceFleets,offshore,spendCells} from './fleetDuty.js';
 import {reviewBases} from './facilities.js';
 import {resupplyShields} from './posture.js';
@@ -573,6 +574,7 @@ export function tick(G) {
   hourlyFront(G); hourlyStar(G); // the Frontier's surfaces: forces move, fight and take ground
   if (h === 0) { dailyCosmos(G); dailyFront(G); dailyStar(G); dailyEnd(G); dailyStarWar(G); } // space: fleets arrive, battles, colonies grow and yield; surface production
   if (h === 12) dailyCorrespondence(G); // leaders write to the player on their own (voice.js; quiet while the AI writes)
+  officeTick(G);
 }
 
 // Two lines work at once in every province, as in Call of War: construction (one building at a time) and
