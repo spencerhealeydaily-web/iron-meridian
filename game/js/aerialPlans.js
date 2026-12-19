@@ -1,3 +1,4 @@
+import {parcelsFor} from './parcels.js';
 // Coordinates are pixels in each 1536 × 1024 aerial scene. The first 13
 // entries match the persistent borough slots (gate last). Road junctions
 // follow. Only named connections carry traffic, including river crossings.
@@ -35,6 +36,8 @@ export function aerialPlan(name,mirror=false){
   const source=plans[name]||layouts[name];
   const {streets,access}=source;
   const points=source.sites.concat(source.junctions).map(([x,y])=>[mirror?1536-x:x,y]);
+  const {kit,parcels}=parcelsFor(name,mirror);
+  for(const [i,p] of Object.entries(parcels))points[i]=[p.x,p.y];
   const sites=points.slice(0,13);
   const links=points.map(()=>[]);
   for(const line of streets)for(let i=1;i<line.length;i++){
@@ -60,5 +63,5 @@ export function aerialPlan(name,mirror=false){
     path.unshift(a);
     return path.filter((k,i)=>!i||path[i-1]!==k).map(k=>points[k]);
   }
-  return {sites,route,streets:streets.map(line=>line.map(i=>points[i]))};
+  return {name,mirror,kit,parcels,sites,route,streets:streets.map(line=>line.map(i=>points[i]))};
 }

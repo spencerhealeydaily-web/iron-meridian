@@ -71,3 +71,26 @@ for(const q of ordered){
 }
 assert.ok(borders>0 && matching/borders<.10);
 console.log({borders,sameBase,matching});
+
+// Survey geometry follows each image, including reflected campaigns.
+const {workStage}=await import('../game/js/lotArt.js');
+assert.deepEqual([0,5000,15000,27000].map(now=>workStage({seconds:30,end:30000},now)),[1,1,2,3]);
+assert.equal(workStage(null),0);
+for(const name of aerialTypes){
+  const {kit,parcels,sites}=aerialPlan(name);
+  const reflected=aerialPlan(name,true);
+  const sheet=kit==='estates'?'estates':'estates/'+kit;
+  assert.deepEqual(dimensions(fs.readFileSync(new URL('../game/assets/'+sheet+'.webp',import.meta.url))),[1536,1024]);
+  assert.deepEqual(Object.keys(parcels).map(Number),[1,2,3,6,7,8,9,10,11]);
+  for(const [i,p] of Object.entries(parcels)){
+    const {x,y,w,h,angle}=p;
+    assert.deepEqual(sites[i],[x,y]);
+    assert.deepEqual(reflected.parcels[i],{x:1536-x,y,w,h,angle:-angle});
+    assert.ok(x>=w/2&&x+w/2<=1536&&y>=h&&y+h/2<=1024,name+' '+i);
+    for(const [j,b] of Object.entries(parcels)){
+      if(+i>=+j)continue;
+      assert.ok(Math.abs(x-b.x)>=(w+b.w)*.5||Math.abs(y-b.y)>=(h+b.h)*.55,name+' '+i+' '+j);
+    }
+  }
+}
+console.log('All regional sheets, parcel bounds, orientations and construction phases OK');

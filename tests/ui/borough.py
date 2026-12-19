@@ -73,11 +73,16 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     page.click('[data-build-plot="1"]')
     assert js('__im.G.S.boroughs[p].job.id===1')
     page.wait_for_selector('.cityLots .lotCrane')
+    for remaining,stage in [(15,2),(7,3)]:
+        js(f"__im.G.S.boroughs[p].job.end=Date.now()+{remaining*1000}")
+        page.wait_for_selector(f'.cityLots [data-stage="{stage}"] .lotShell')
     page.click('.builder [data-action=speed]')
     assert js('__im.G.S.boroughs[p].plots[1].level===1')
     barracks='.cityLots .lotBuilding[data-lot-index="1"]'
     page.wait_for_selector(barracks+'[data-level="1"]')
     assert page.is_visible('.fromAir .cityLots')
+    page.wait_for_selector(barracks+" .lotYard")
+    assert page.locator(barracks+" .lotStructure").count()==1
     assert not page.locator('.cityLots .lotCrane').count()
     page.screenshot(path=out/'barracks-level1.png')
     # Click the dome inside the surveyed landmark.
@@ -95,6 +100,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         js('__im.G.S.boroughs[p].job.end=Date.now()')
         page.wait_for_function('!__im.G.S.boroughs[p].job')
     page.wait_for_selector(barracks+'[data-level="2"]')
+    assert page.locator(barracks+" .lotStructure").count()==2
     page.screenshot(path=out/'barracks-level2.png')
     page.set_viewport_size(dict(width=390,height=844))
     page.wait_for_timeout(400)

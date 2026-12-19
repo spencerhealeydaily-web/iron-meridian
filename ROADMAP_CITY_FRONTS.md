@@ -129,3 +129,9 @@ Select Texas on a clean campaign map. Austin, Dallas and Houston are labels. Tex
 - [x] Align the capital, gate and construction plots with each new image. Reflect roads and plots with the scene.
 - [x] Check all 6,639 neighboring pairs. 2,495 share base artwork and 503 also share its orientation.
 - [x] Show work in progress, completed buildings and upgrades in aerial view with and without WebGL. Test speed-up, cancellation and touch controls.
+
+### Construction fitted to aerial sites
+- [x] Measure frontage, depth and orientation for nine buildable lots in each of 28 base environments. Reflect selection and artwork together.
+- [x] Add five regional building sheets and nine landscaped courtyards. Match local exposure, pavement and camera color grading.
+- [x] Show foundations, partially raised structures and completed facilities. Keep upgrade wings inside the compound and preserve painted landmarks.
+- [x] Check parcel bounds and separation, mirrored positions, construction stages, speed-up and upgrade rendering.
