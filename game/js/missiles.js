@@ -7,7 +7,8 @@
 //  - ballistic:  fast (1 h), mostly beyond air defense; needs missile defense to stop
 //  - hypersonic: arrives at once and almost unstoppable; expensive
 import { addLog, getB, setB } from './state.js';
-import {defense,expend,platforms} from './strategic.js';
+import {operates} from './territory.js';
+import {recordStrike,defense,expend,platforms} from './strategic.js';
 import { BUILDINGS } from './data.js';
 
 export const MISSILES = {
@@ -42,16 +43,18 @@ export function coverage(G, p) { return { cruise: interceptChance(G, 'cruise', p
 // Global ballistic launches require an operating platform.
 export function launchSite(G, o, p, kind) {
   const { S, W } = G;
-  let best = null, bd = Infinity;
+  let best = null, bd = Infinity,platform;
   for (let q = 0; q < W.P; q++) if (S.prov.o[q] === o) {
-    if(kind==='ballistic' && G.hasT(o,'icbm')) {
-      const site=platforms(G,q);
-      if(!site.fixed && !site.mobile) continue;
-    }
+    const site=platforms(G,q);
+    const global=kind==='ballistic'&&G.hasT(o,'icbm');
+    const label=site.fixed?'Missile silo':site.mobile?'Mobile launcher':global?null:
+      getB(S,q,'airbase')&&operates(S,q,'airbase')?'Air base':
+      getB(S,q,'munitions')&&operates(S,q,'munitions')?'Launch depot':null;
+    if(!label)continue;
     const d = W.dist(q, p);
-    if (d < bd) { bd = d; best = q; }
+    if (d < bd) { bd = d; best = q; platform=label; }
   }
-  return [best, bd];
+  return [best, bd,platform];
 }
 
 export function buyProblem(G, o, k, n = 1) {
@@ -67,10 +70,11 @@ export function buyMissiles(G, o, k, n = 1) {
 }
 export function launchProblem(G, o, k, p, n = 1) {
   const { S } = G; const N = S.nations[o]; const to = S.prov.o[p];
-  if (!MISSILES[k]) return 'Unknown missile';
+  if (!MISSILES[k]||!Number.isInteger(n)||n<1||!Number.isInteger(p)||p<0||p>=G.W.P) return 'Invalid missile order';
   if (!G.atWar(o, to) && !S.armies.some(x => x.loc === p && G.atWar(o, x.o))) return 'You can only fire on a nation you are at war with';
   if ((stock(N)[k] || 0) < n) return `Not enough ${MISSILES[k].name.toLowerCase()}s in the arsenal`;
   const [site, d] = launchSite(G, o, p,k);
+  if(site==null && !(k==='ballistic'&&G.hasT(o,'icbm')))return 'Build an air base, munitions plant or missile silo';
   if(site==null) return 'Build a missile silo or research mobile launchers and operate a munitions plant';
   if (d > mslRange(G, o, k)) return `Out of range: ${Math.round(d).toLocaleString()} km from your nearest launch site (${MISSILES[k].name.toLowerCase()}s reach ${mslRange(G, o, k).toLocaleString()} km)`;
   return null;
@@ -78,9 +82,9 @@ export function launchProblem(G, o, k, p, n = 1) {
 // mode: 'forces' (armies in the province) or 'infra' (buildings)
 export function launchMissiles(G, o, k, p, n = 1, mode = 'forces') {
   const why = launchProblem(G, o, k, p, n); if (why) return { ok: false, msg: why };
-  const { S } = G; stock(S.nations[o])[k] -= n; const [site] = launchSite(G, o, p,k);
-  const m = { k, a: o, from: site, to: p, n, mode, t1: S.t + MISSILES[k].hrs };
-  (S.cmsl ||= []).push(m); S.fx.push({ type: 'launch', from: site, to: p, at: Date.now(), conv: true });
+  const { S } = G; stock(S.nations[o])[k] -= n; const [site,,platform] = launchSite(G, o, p,k);
+  const m = { k,platform,t0:S.t, a: o, from: site, to: p, n, mode, t1: S.t + MISSILES[k].hrs };
+  (S.cmsl ||= []).push(m); S.fx.push({ type: 'launch', from: site, to: p, at: Date.now(), conv: true, instant:!MISSILES[k].hrs, own:o===S.player });
   if (G.S.prov.o[p] === S.player && o !== S.player) addLog(S, 'war', `Incoming: ${n} ${MISSILES[k].name.toLowerCase()}${n > 1 ? 's' : ''} from ${nm(G, o)} aimed at ${pn(G, p)}.`, { p });
   if (!MISSILES[k].hrs) impact(G, m); // hypersonic: no warning
   return { ok: true, msg: `${n} ${MISSILES[k].name.toLowerCase()}${n > 1 ? 's' : ''} away at ${pn(G, p)}${MISSILES[k].hrs ? ` · impact in ${MISSILES[k].hrs} h` : ''}` };
@@ -110,7 +114,8 @@ function impact(G, m) {
   }
   const shot = m.n - hits;
   if (m.a === S.player || owner === S.player) addLog(S, 'war', `${m.n} ${M.name.toLowerCase()}${m.n > 1 ? 's' : ''} from ${nm(G, m.a)} on ${pn(G, p)}: ${hits} got through${shot ? `, ${shot} shot down` : ''}${hits ? '; ' + lines.join('; ') : ''}.`, { p, a: m.a, b: owner });
-  emitFn?.(G, { type: 'missile', a: m.a, p, hits, shot, k: m.k });
+  const report=recordStrike(G,m,hits,hits?lines.join(' · '):'No damage');
+  emitFn?.(G, { type: 'missile', a: m.a, p, hits, shot, k: m.k,report });
   return { hits, shot };
 }
 

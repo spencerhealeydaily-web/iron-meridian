@@ -1,3 +1,4 @@
+import {drawOperations} from './operationsMap.js';
 import {satellite} from './satellite.js';
 import {strategicAnchors,wallBase,tracks,strategicLabels} from './strategicmap.js';
 import { paintAtlas } from './atlas.js';
@@ -202,6 +203,8 @@ export class MapView {
   zoomAt(sx, sy, f) { const c = this.cam; if (this.globeMain) { const ll = gInvert(this.gview(), sx, sy); c.k *= f; this.clampCam(); if (ll) this.grab(ll, sx, sy); this.camMoved(); return; } const [wx, wy] = this.toWorld(sx, sy); c.k *= f; this.clampCam(); c.x = sx - wx * c.k; c.y = sy - wy * c.k; this.clampCam(); this.camMoved(); }
 
   pick(sx, sy) {
+    const base=this.basePins?.find(r=>Math.abs(sx-r.x)<=r.w/2&&Math.abs(sy-r.y)<10);
+    if(base)return {prov:base.p};
     const pin=this.objectives?.find(o=>Math.abs(sx-o.x)<(o.half||9)&&Math.abs(sy-o.y)<9)
       || this.objectives?.find(o=>o.dot && Math.hypot(sx-o.dot[0],sy-o.dot[1])<5);
     if(pin && this.targetSites) return {prov:pin.p};
@@ -1240,13 +1243,7 @@ export class MapView {
     const now = Date.now(); const { S, W } = this.G; S.fx = S.fx.filter(f => now - f.at < 6000);
     for (const f of S.fx) {
       if (now < f.at) continue; const t = (now - f.at) / 1000;
-      if (f.type === 'launch') {
-        const a = W.provinces[f.from], b = W.provinces[f.to]; const [x0, y0] = this.toScreen(a.x, a.y), [x1, y1] = this.toScreen(b.x, b.y);
-        const mx = (x0 + x1) / 2, my = Math.min(y0, y1) - Math.hypot(x1 - x0, y1 - y0) * 0.35; const u = Math.min(1, t / 2.6);
-        ctx.strokeStyle = 'rgba(255,120,60,0.5)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke(); ctx.setLineDash([]);
-        const px = (1 - u) ** 2 * x0 + 2 * (1 - u) * u * mx + u * u * x1, py = (1 - u) ** 2 * y0 + 2 * (1 - u) * u * my + u * u * y1;
-        if (u < 1) { ctx.beginPath(); ctx.arc(px, py, 4, 0, TAU); ctx.fillStyle = '#ffb347'; ctx.shadowColor = '#ff6a00'; ctx.shadowBlur = 14; ctx.fill(); ctx.shadowBlur = 0; }
-      } else if (f.type === 'nuke') {
+      if (f.type === 'nuke') {
         const p = W.provinces[f.p]; const [x, y] = this.toScreen(p.x, p.y);
         const r = 8 + t * 45 * Math.sqrt(f.hits || 1); const al = Math.max(0, 1 - t / 6);
         const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(255,255,230,${al})`); g.addColorStop(0.35, `rgba(255,170,60,${al * 0.8})`); g.addColorStop(1, 'rgba(255,60,20,0)');
@@ -1254,6 +1251,7 @@ export class MapView {
         ctx.strokeStyle = `rgba(255,240,200,${al * 0.7})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r * 1.3, 0, TAU); ctx.stroke();
       }
     }
+    drawOperations(this,ctx,now);
     return S.fx.length > 0;
   }
 }

@@ -133,6 +133,8 @@ function attach(S) {
     if (ev.type === 'achievement' && !catchingUp) { ui?.toast(`Achievement unlocked: ${ev.name}`); sfx('victory'); }
     if (ev.type === 'chronicle' && !catchingUp) { ui?.toast(`The World Chronicle: ${ev.month} review is out (World tab)`); if (chronicleAuto()) { const e = chronicles(G).at(-1); chronicleClaude(G, e).then(() => { if (ui?.tab === 'news') { ui._dh = null; ui.renderDrawer(); } }); } }
     if (ev.type === 'nuke-launch' && ev.to === P) ui?.toast(`Incoming nuclear missiles from ${nm(G, ev.a)}!`, true);
+    if(ev.type==='landing'&&ev.o===P&&!catchingUp)ui?.toast(ev.msg,false,()=>map.focus(ev.p,4));
+    if(ev.report&&!catchingUp){ui?.strikeNotice();map?.invalidate();}
     if (ev.type === 'nuke-impact') map?.invalidate();
     if (ev.type === 'alarm') { sfx('siren'); ui?.alarmModal(); } // early-warning alert: decide before the deadline (time does not stop)
     if (ev.type === 'mission' && !catchingUp) { ui?.toast(ev.ok ? `Mission complete: ${ev.m.title} (${ev.r})` : `Mission failed: ${ev.m.title}`, !ev.ok); sfx(ev.ok ? 'build' : 'alert'); }
@@ -150,7 +152,7 @@ function attach(S) {
     if (!catchingUp) { // sounds
       if (ev.type === 'war' && (ev.a === P || ev.b === P)) sfx('war');
       else if (ev.type === 'nuke-launch' && (ev.a === P || ev.to === P)) sfx('siren');
-      else if (ev.type === 'nuke-impact') sfx('nuke');
+      else if (ev.type === 'nuke-impact' && ev.hits) sfx('nuke');
       else if (ev.type === 'battle-start') sfx('battle');
       else if (ev.type === 'battle-end') sfx(ev.b.res === 'won' ? 'victory' : ev.b.res === 'lost' ? 'defeat' : 'alert');
       else if (ev.type === 'owner' && ev.to === P) sfx('capture');

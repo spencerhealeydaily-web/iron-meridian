@@ -135,3 +135,10 @@ Select Texas on a clean campaign map. Austin, Dallas and Houston are labels. Tex
 - [x] Add five regional building sheets and nine landscaped courtyards. Match local exposure, pavement and camera color grading.
 - [x] Show foundations, partially raised structures and completed facilities. Keep upgrade wings inside the compound and preserve painted landmarks.
 - [x] Check parcel bounds and separation, mirrored positions, construction stages, speed-up and upgrade rendering.
+
+### Missile results and overseas deployments
+- [x] Show operational silos, launch depots, mobile launchers, forts and air bases on the campaign map. Base access follows current treaties.
+- [x] Draw missile and air transport routes on both the globe and the flat map. Report impact counts, interceptions and damage. Save the last 40 player-related outcomes.
+- [x] Offer Airlift from army controls, destination bases, field orders and High Command. Quote deployment time, waves, oil and cost before departure.
+- [x] Charge for flights, reserve runway capacity and divert when a landing field closes. Give hosted garrisons lower fees and supply support at operational bases.
+- [x] Exercise in-flight save and load, loss of landing rights, simultaneous hits and interceptions, depleted stock, and browser orders on desktop and phone layouts.

@@ -139,3 +139,19 @@ body:has(#drawer:not(.hidden)) #dispatch{visibility:hidden}
 .plan-list{max-height:22vh;overflow:auto;padding:0 12px;background:#101c20;border-radius:6px}
 .planning summary{cursor:pointer;margin:12px 0;color:#ffe1a0}
 @media(max-width:620px){.plan-fields{grid-template-columns:1fr 1.5fr}.plan-fields label:first-child{grid-column:1/-1}.site-management{padding:10px}}
+#unitbar .ub-btns:has([data-act="fly"]){grid-template-columns:repeat(4,minmax(0,1fr))}
+#unitbar [data-act="fly"]{color:#8be3ec}
+#strikeNotice{position:fixed;inset:calc(env(safe-area-inset-top,0px) + 100px) auto auto 50%;transform:translateX(-50%);width:min(350px,92vw);z-index:23;background:#102129f7;color:#ebf3f3;box-shadow:0 8px 28px #0008;border:1px solid #78959a;border-radius:5px}
+.strikeCard{font:15px/1.35 Barlow,sans-serif;border-left:3px solid #80ebce;padding:12px;background:#12272e;color:#f0f5f5;margin-bottom:6px;overflow-wrap:anywhere}
+.strikeCard[data-hit=true]{border-left-color:#ff9564}
+.strikeCard strong{font:700 19px Rajdhani,sans-serif;display:block;color:#9af5e5}
+.strikeCard[data-hit=true] strong{color:#ffb183}
+.strikeCard small{color:#b6cbd1;display:block;margin:4px 0}
+.strikeCard button{margin-top:9px}
+#strikeNotice .strikeCard{margin:0}
+#strikeNotice [data-act=dismiss]{position:absolute;right:12px;bottom:12px}
+#modalCard :is(#liftArmy,#liftTo){display:block;width:100%;margin-top:4px;padding:8px}
+@media(max-width:620px){#strikeNotice{top:130px}.strikeCard{font-size:14px}}
+body:has(#strikeNotice) #toast{top:auto;bottom:84px;width:min(420px,88vw)}
+#side .orders:has([data-act="fly"]){flex-wrap:wrap}
+#side .orders:has([data-act="fly"]) .ord{min-width:44px}

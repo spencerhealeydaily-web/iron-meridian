@@ -42,3 +42,29 @@ export function expend(G,p) {
   n.interceptors=left-1;
   return true;
 }
+
+// The marker and the release order resolve the same operational source.
+export function delivery(G,o){
+  const {S,W}=G;
+  let mobile;
+  for(let p=0;p<W.P;p++)if(S.prov.o[p]===o){
+    const site=platforms(G,p);
+    if(site.fixed)return {from:p,platform:'Missile silo'};
+    if(site.mobile)mobile??={from:p,platform:'Mobile launcher'};
+  }
+  if(mobile)return mobile;
+  const fleet=G.hasT(o,'slbm')&&S.armies.find(a=>a.o===o&&a.loc>=W.P&&a.u.some(u=>u.t==='sub'));
+  if(fleet)return {from:fleet.loc,platform:'Submarine'};
+  const wing=S.armies.find(a=>a.o===o&&a.u.some(u=>u.t==='bomber'));
+  return wing?{from:wing.loc,platform:'Bomber wing'}:null;
+}
+
+export function recordStrike(G,m,hits,effect){
+  const {S}=G;
+  if(m.a!==S.player&&S.prov.o[m.to]!==S.player)return;
+  const count=m.w??m.n;
+  const report={a:m.a,to:m.to,from:m.from,platform:m.platform,t:S.t,kind:m.y||m.k,count,hits,shot:count-hits,effect};
+  (S.strikes??=[]).unshift(report);
+  S.strikes.length=Math.min(40,S.strikes.length);
+  return report;
+}

@@ -14,6 +14,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const hpCol = f => f > 0.6 ? 'var(--green)' : f > 0.3 ? 'var(--amber)' : 'var(--red)';
 const VS = [['Infantry', 'INF'], ['Armor', 'ARM'], ['Air', 'AIR'], ['Ships', 'SEA']];
 const IC = {
+  fly:'<path d="M12 2v20m-9-7 9-7 9 7M8 22l4-3 4 3"/>',
   move: '<path d="M4 12h12M12 6l6 6-6 6"/>', split: '<path d="M6 4v6l6 4 6-4V4M12 14v6"/>', merge: '<path d="M6 20v-6l6-4 6 4v6M12 10V4"/>',
   prev: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
 };
@@ -95,6 +96,7 @@ export class UnitBar {
     const air = isAir(a);
     h += `<div class="ub-act"><div class="ub-k">Activity</div><div class="ub-do ${act.cls}"><b>${esc(act.k)}</b><small>${esc(act.d)}</small></div><div class="ub-btns">`;
     h += `<button data-act="move" class="ub-go" title="${air ? 'Rebase' : 'Move'}">${svg('move')}<span>${air ? 'Rebase' : 'Move'}</span></button>`;
+    if(dom==='land')h+='<button data-act="fly" title="Airlift troops">'+svg('fly')+'<span>Airlift</span></button>';
     h += `<button data-act="half" title="Split in half" ${a.u.length > 1 ? '' : 'disabled'}>${svg('split')}<span>Split</span></button>`;
     h += `<button data-act="merge" title="Merge with armies here" ${G.S.armies.some(b => canMerge(a, b, G)) ? '' : 'disabled'}>${svg('merge')}<span>Merge</span></button>`;
     return h + `</div></div>`;

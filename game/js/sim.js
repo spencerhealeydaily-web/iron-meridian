@@ -31,7 +31,8 @@ import { unDaily, onWar, unSanctionLoss, closeVotes, propose as unPropose } from
 import { spyDaily, setSpyEmitter } from './spy.js';
 import { stabParts, homeFront, protestFactor, weeklyHomeFront, noteLosses, setPoliticsEmitter } from './politics.js';
 import { peaceDaily, puppetsOf, masterOf } from './peace.js';
-import {defense,defenseLevel,expend,replenish} from './strategic.js';
+import {landFlights,supportBase} from './airbridge.js';
+import {delivery,recordStrike,defense,defenseLevel,expend,replenish} from './strategic.js';
 import { basing, initDoctrine, firstUseBlocked, noteUse, doctrineOf, detection, weeklyAlarms, alarmTick, counterforce, raise, rungOf, addSoot, winterFactor, winterDaily, initNPT, startProgram, weeklyNonProlif, armsDaily, capOf } from './nuclear.js';
 import { marketDaily } from './market.js';
 import { debtDaily, underIMF } from './debt.js';
@@ -442,7 +443,7 @@ export function station(G,a) {
   const host=G.S.prov.o[a.loc];
   if(host==null || host===a.o || atWar(G,a.o,host) || !canPass(G,a.o,host)
       || armyDomain(a)!=='land' || a.path.length || a.march) return null;
-  const fee=.003*a.u.length;
+  const fee=(supportBase(G,a.o,a.loc) ? .0015 : .003)*a.u.length;
   const ready=G.S.nations[a.o].money>=fee && (a.sup??1)>=.5;
   return {host,fee,ready,agreement:allied(G,a.o,host)?'Alliance':'Military access'};
 }
@@ -463,12 +464,7 @@ export function sanction(G, a, b) { cancelTreaty(G, a, b, 'trade'); addOp(G, b, 
 export const TREATY_NAME = { nap: 'Non-Aggression Pact', trade: 'Trade Agreement', access: 'Military Access', alliance: 'Defensive Alliance' };
 
 // ---------- nuclear ----------
-export function nukeDelivery(G, a) {
-  const n = G.S.nations[a];
-  if(G.S.armies.some(x=>x.o===a && x.u.some(u=>u.t==='bomber'))) return true;
-  if(!hasT(n,'icbm') && !hasT(n,'mobile1') && !hasT(n,'slbm')) return false;
-  const {caps}=basing(G,a);
-  return caps.silo+caps.mobile+caps.sea>0; }
+export function nukeDelivery(G,a){return !!delivery(G,a);}
 // hooks the nuclear module needs from the simulation
 export function nukeCtx(G) {
   const { S } = G;
@@ -480,22 +476,24 @@ export function mdLevel(n) { return defenseLevel(n); }
 export function launchNukes(G, a, target, w, opts = {}) {
   const { S } = G; const n = S.nations[a]; const to = S.prov.o[target];
   if (!atWar(G, a, to)) return { ok: false, msg: 'You can only strike a nation you are at war with.' };
-  if (!nukeDelivery(G, a)) return { ok: false, msg: 'No delivery system (needs Ballistic Missiles, SLBMs or bombers).' };
+  const origin=delivery(G,a);
+  if (!origin) return { ok: false, msg: 'No delivery system (needs Ballistic Missiles, SLBMs or bombers).' };
   const nfu = !opts.retaliation && firstUseBlocked(G, a, to); if (nfu) return { ok: false, msg: nfu };
-  w = Math.max(1, Math.min(w, n.warheads)); if (!w) return { ok: false, msg: 'No warheads.' };
+  if(!Number.isInteger(w)||w<1||w>n.warheads) return { ok: false, msg: 'No warheads.' };
   noteUse(G, a);
   n.warheads -= w;
   const yld = opts.yield === 'tactical' ? 'tactical' : 'strategic';
-  const m = { a, from: n.cap, to: target, w, t1: S.t + 1, det: G.rnd() < detection(G, to), y: yld }; // seen coming?
+  const m = { a, ...origin, to: target, w, t1: S.t + 1, det: G.rnd() < detection(G, to), y: yld }; // seen coming?
   raise(G, a, to, rungOf(G, to, target, yld));
-  S.fx.push({ type: 'launch', from: n.cap, to: target, at: Date.now() });
+  S.fx.push({ type: 'launch', from: m.from, to: target, at: Date.now() });
   // detection & world reaction at launch
   const tac = yld === 'tactical'; for (let j = 0; j < G.W.N; j++) if (j !== a) addOp(G, j, a, j === to ? (tac ? -50 : -80) : allied(G, j, to) ? (tac ? -30 : -50) : (tac ? -15 : -30)); // tactical use shocks the world less, but it still crosses the line
   for (const t of [...S.treaties]) if ((t.a === a || t.b === a) && t.type === 'trade') { const o = t.a === a ? t.b : t.a; if (op(G, o, a) < -40) cancelTreaty(G, o, a, 'trade'); }
   addLog(S, 'nuke', `☢ ${nm(G, a)} launched ${w} ${yld === 'tactical' ? 'tactical' : 'nuclear'} warhead${w > 1 ? 's' : ''} at ${pn(G, target)} (${nm(G, to)}).`, { a, b: to, p: target });
   emit(G, { type: 'nuke-launch', a, to, target, w });
   // the player's own strikes land right away (the animation shows the flight); AI launches arrive next hour
-  if (a === S.player) nukeImpact(G, m, 2600); else S.missiles.push(m);
+  let report;
+  if (a === S.player) report=nukeImpact(G, m, 2600); else S.missiles.push(m);
   // launch on warning: the target fires back before the warheads land
   if (m.det && doctrineOf(G, to) === 'low' && S.nations[to].warheads > 0 && nukeDelivery(G, to) && !S._lowGuard) {
     S._lowGuard = true;
@@ -505,13 +503,14 @@ export function launchNukes(G, a, target, w, opts = {}) {
     }
     finally { S._lowGuard = false; }
   }
-  return { ok: true };
+  return { ok: true,report };
 }
 function nukeImpact(G, m, fxDelay = 0) {
   const { S, W } = G; const p = m.to; const to = S.prov.o[p]; const tn = S.nations[to];
   const pInt = Math.min(0.6, 0.15 * defense(G,p).active) * (m.det === false ? 0.4 : 1); let hits = 0; // undetected: interceptors barely get a shot
   for (let i = 0; i < m.w; i++) if (G.rnd() >= (pInt && expend(G,p) ? pInt : 0)) hits++;
   const intercepted = m.w - hits;
+  const pop=S.prov.pop[p],fall=S.prov.fall[p],gdp=S.prov.gdp[p];
   if (hits > 0 && m.y === 'tactical') { // battlefield weapons: they shatter the forces there, the city mostly survives
     const s = Math.sqrt(hits); const dead = Math.round(S.prov.pop[p] * Math.min(0.08, 0.02 * s));
     S.prov.pop[p] -= dead; S.prov.gdp[p] *= 1 - Math.min(0.3, 0.06 * s); S.prov.fall[p] = Math.min(100, S.prov.fall[p] + 12 * s);
@@ -536,14 +535,18 @@ function nukeImpact(G, m, fxDelay = 0) {
     addLog(S, 'nuke', `☢ Detonation over ${pn(G, p)}: ${fmtPop(dead)} killed${intercepted ? `, ${intercepted} warhead${intercepted > 1 ? 's' : ''} intercepted` : ''}.`, { a: m.a, b: to, p });
     S.fx.push({ type: 'nuke', p, at: Date.now() + fxDelay, hits }); addSoot(G, p, hits, 'strategic');
   } else addLog(S, 'nuke', `All ${m.w} warheads aimed at ${pn(G, p)} were intercepted.`, { a: m.a, b: to, p });
-  emit(G, { type: 'nuke-impact', a: m.a, to, p, hits });
+  const effect=hits?fmtPop(pop-S.prov.pop[p])+' killed · fallout +'+Math.round(S.prov.fall[p]-fall)+' · GDP −'+Math.round(100*(gdp-S.prov.gdp[p])/(gdp||1))+'%':'No detonation or damage';
+  const report=recordStrike(G,m,hits,effect);
+  emit(G, { type: 'nuke-impact', a: m.a, to, p, hits,report });
   aiNuclearResponse(G, m.a, to, hits, m.y);
+  return report;
 }
 
 // ---------- simulation ----------
 export function tick(G) {
   const { S } = G; S.t++;
   if(S.boroughs) for(const town of Object.values(S.boroughs)) if(town.job)settle(town,Date.now());
+  landFlights(G,event=>emit(G,event));
   const btl0 = G.btl; moveArmies(G);
   tickFronts(G,armyDomain,transfer,()=>{
     combat(G); commandTick(G, btl0, G.btl); airMissions(G); carrierStrikes(G);
@@ -874,7 +877,11 @@ function daily(G) {
     const post=station(G,a);
     if(!post) continue;
     const n=S.nations[a.o];
-    if(n.money>=post.fee) n.money-=post.fee;
+    if(n.money>=post.fee){
+      n.money-=post.fee;
+      const level=supportBase(G,a.o,a.loc);
+      if(level&&n.oil>0)a.sup=Math.min(1,(a.sup??1)+.15*level);
+    }
     else {
       a.sup=Math.min(a.sup,.35);
       if(a.o!==S.player) moveArmy(G,a,n.cap,{quiet:true});
@@ -892,7 +899,7 @@ function daily(G) {
   sabotageWorks(G, atWar);
   // upkeep
   const upk = new Array(N).fill(0), oilUse = new Array(N).fill(0);
-  for (const a of S.armies) for (const u of a.u) { const U = UNITS[u.t]; upk[a.o] += U.upkeep * Math.sqrt(PRICE_T[S.nations[a.o].tier]) * (1 - techFx(S.nations[a.o], 'upk')); oilUse[a.o] += (U.cost.oil || 0) * 0.03; }
+  for (const a of S.armies.concat((S.airlifts||[]).map(f=>f.army))) for (const u of a.u) { const U = UNITS[u.t]; upk[a.o] += U.upkeep * Math.sqrt(PRICE_T[S.nations[a.o].tier]) * (1 - techFx(S.nations[a.o], 'upk')); oilUse[a.o] += (U.cost.oil || 0) * 0.03; }
   G._inc = new Array(N).fill(0);
   const prod = { steel: 0, oil: 0, uranium: 0 }, use = { steel: 0, oil: 0, uranium: 0 };
   for (let i = 0; i < N; i++) {
