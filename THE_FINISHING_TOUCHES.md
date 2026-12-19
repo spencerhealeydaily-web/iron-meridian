@@ -10,7 +10,7 @@ The player should be able to take a call in the executive office, question an in
 | --- | --- |
 | Next task | **FT-1.4** · Commander requests when a front deteriorates |
 | In progress | None |
-| Last verified game revision | [1721082](https://github.com/spencerhealeydaily-web/iron-meridian/commit/1721082) on main and gameplay/city-fronts |
+| Last verified game revision | [9956e03](https://github.com/spencerhealeydaily-web/iron-meridian/commit/9956e03) on gameplay/city-fronts · [PR 13](https://github.com/spencerhealeydaily-web/iron-meridian/pull/13) |
 | Last work | FT-1.3 added the chief of staff meeting to the Daily brief. See the handoff log. |
 | Known blockers | None recorded |
 | Production | [Play Iron Meridian](https://iron-meridian-2jw.pages.dev/) |
@@ -153,7 +153,9 @@ Each station should open the relevant live information, accept its intended orde
 | Revision | Work | Evidence | Next |
 | --- | --- | --- | --- |
 | 1721082 | Baseline audit for FT-1.1–1.2, FT-3.1–3.3, FT-4.1, FT-6.1–6.3 and FT-8.1 | Ten Node suites passed. Earlier Chromium checks covered all 29 scenes, fixed upgrades, fleet orders and defenses. | FT-1.3 |
-| FT-1.3 | [Morning meeting](game/js/morning.js), ui.js, conference.js, residence.js and command.css. A dated snapshot and seven earlier attended meetings are saved. Follow-ups use local rules. | tests/morning.test.mjs added to package.json. Legacy save, domestic front and reload passed. Chromium tests/ui/morning.py passed on desktop and touch, including rollover. tests/ui/conference.py passed. | FT-1.4 |
+| 9956e03 | FT-1.3 · [Morning meeting](game/js/morning.js), ui.js, conference.js, residence.js and command.css. A dated snapshot and seven earlier attended meetings are saved. Follow-ups use local rules. | tests/morning.test.mjs added to package.json. Legacy save, domestic front and reload passed. Chromium tests/ui/morning.py passed on desktop and touch, including rollover. tests/ui/conference.py and the full `npm test` suite passed. | FT-1.4 |
+
+**Deployment check** · FT-1.3 on the [Cloudflare preview](https://5815324b.iron-meridian-2jw.pages.dev/) matched morning.js at 9956e03. The live branch passed the morning browser flow, including save import, touch and rollover. Production remains on main.
 
 **Baseline tests** — Under [tests](tests), run the `.test.mjs` files named conversation, cabinet, combined, cityfronts, operations, posture, strongpoints, aerial, borough and integrity. Browser checks are in [tests/ui](tests/ui), including blocks, borough, aerial, defenses, combined, operations, conference and forces.
 
