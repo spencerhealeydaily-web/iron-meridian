@@ -160,3 +160,10 @@ Select Texas on a clean campaign map. Austin, Dallas and Houston are labels. Tex
 - [x] Redraw the bunker, fortress, roadblock and tank for the defense view.
 - [x] Inspect the building and street edges at multiple zoom levels, including the crane behind the East Asian barracks.
 - [x] Check all 2,610 lot and level combinations in Chromium, construction timing, touch navigation and defensive placements.
+
+## Missile readiness and overseas movement
+- [x] Standard campaign starts with research-scaled conventional stocks, US domestic fields and allied garrisons. Deterrent patrols use existing submarine formations. Britain and France start without capital silos.
+- [x] Deveselu and Redzikowo each have a local 24-cell defensive magazine tied to host control, alliance and US resupply.
+- [x] Conventional orders check mobile and naval groups for access, combat, supply and equipment cooldown. Players and AI use the same launch resolver.
+- [x] Military and Strategic Forces open the deployment roster, map locations and army details. Airlift quotes compare travel time against the surface route.
+- [x] Existing campaigns keep their buildings, forces and stocks. Shield state defaults to full on first use. No positions are live deployment data.

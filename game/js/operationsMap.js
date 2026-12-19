@@ -1,3 +1,4 @@
+import {batteries,shields,guards} from './posture.js';
 import {getB} from './state.js';
 import {runway,supportBase} from './airbridge.js';
 import {platforms} from './strategic.js';
@@ -22,18 +23,18 @@ const screen=(map,p)=>{const q=point(map,p);return map.toScreen(q.x,q.y);};
 function pin(map,c,b){
   const [x,y]=screen(map,b.p);
   if(x<0||x>map.vw||y<0||y>map.vh)return;
-  const kinds=[b.fixed&&'SILO',b.mobile?'MOBILE':b.depot?'DEPOT':null,b.air&&(b.own?'BASE':'HOST'),b.fort&&!b.air&&'FORT'].filter(Boolean);
+  const kinds=[b.shield&&(b.shield.active?'SHIELD '+b.shield.left:'OFFLINE'),b.field&&(b.field.strength!=null?'AIR DEF':b.field.naval?'VLS':'BATTERY')+(b.field.reason?' • HOLD':''),b.fixed&&'SILO',b.mobile?'MOBILE':b.depot?'DEPOT':null,b.air&&(b.own?'BASE':'HOST'),b.fort&&!b.air&&'FORT'].filter(Boolean);
   const full=map.cam.k>=2.3||map.sel===b.p||map.mode==='airdef';
   const title=kinds.join(' · '),w=full?Math.ceil(c.measureText(title).width)+26:21;
-  const cx=Math.max(w/2,Math.min(map.vw-w/2,x)),cy=y-31;
+  const cx=Math.max(w/2,Math.min(map.vw-w/2,x)),cy=y-(b.field?54:31);
   if(map.basePins.some(r=>Math.abs(cx-r.x)<(w+r.w)/2+3&&Math.abs(cy-r.y)<20))return;
-  map.basePins.push({p:b.p,x:cx,y:cy,w});
+  map.basePins.push({p:b.p,army:b.field?.a,x:cx,y:cy,w});
   c.save();c.translate(cx,cy);
   c.strokeStyle=b.fixed||b.depot?'#ffd08b':b.own?'#80edff':'#99d8a6';c.lineWidth=1;
   c.beginPath();c.moveTo(0,8);c.lineTo(x-cx,24);c.stroke();
   c.fillStyle='#081a24f2';c.beginPath();c.roundRect(-w/2,-9,w,18,4);c.fill();c.stroke();
   c.translate(-w/2+10,0);c.fillStyle=c.strokeStyle;
-  const path=b.fixed?'M-6 6v-7h3v-3l3-3 3 3v3h3v7h-3v-5h-6v5Z':
+  const path=b.shield?'M0 -7L6 -5V0Q6 4 0 7Q-6 4 -6 0V-5Z':b.field?'M-7 2h13v4h-13zM-6 0l10-7h3l-1 3-8 5Z':b.fixed?'M-6 6v-7h3v-3l3-3 3 3v3h3v7h-3v-5h-6v5Z':
     b.depot?'M-7 2h13v4h-13zM-6 0l10-7h3l-1 3-8 5Z':
     !b.air?'M-6 -6h3v3h2v-3h2v3h2v-3h3v12h-4v-4h-4v4h-4Z':
     'M0 -7L2 -5V-2L7 2V4L2 2V5L4 7H-4L-2 5V2L-7 4V2L-2 -2V-5Z';
@@ -81,9 +82,22 @@ export function drawOperations(map,c,now){
   const {S}=map.G;
   map.basePins=[];
   c.save();c.font='bold 10px monospace';c.textBaseline='middle';c.textAlign='left';
-  if(!map.bases||now-map.bases.at>900||map.bases.t!==S.t)
-    map.bases={at:now,t:S.t,rows:installations(map.G)};
-  for(const b of map.bases.rows)if(map.cam.k>=(b.air?1.2:3)||b.fixed||b.mobile||map.mode==='airdef')pin(map,c,b);
+  if(!map.bases||now-map.bases.at>900||map.bases.t!==S.t){
+    const rows=installations(map.G);
+    const byPlace=new Map(rows.map(b=>[b.p,b]));
+    for(const shield of shields(map.G,S.player)){
+      let b=byPlace.get(shield.p);
+      if(!b){b={p:shield.p};rows.push(b);}
+      b.shield=shield;
+    }
+    map.bases={at:now,t:S.t,rows:rows.sort((a,b)=>Number(!!b.shield)-Number(!!a.shield)),
+      field:batteries(map.G,S.player).concat(guards(map.G,S.player)).filter(b=>!b.reason.startsWith('Research')&&!b.a.path.length)};
+  }
+  if(map.mode==='airdef'||map.cam.k>=3.5){
+    for(const field of map.bases.field)if(S.armies.includes(field.a)&&field.p===field.a.loc)
+      pin(map,c,{p:field.p,field,own:true});
+  }
+  for(const b of map.bases.rows)if(map.cam.k>=(b.air?1.2:3)||b.fixed||b.shield||b.mobile||map.mode==='airdef')pin(map,c,b);
   for(const f of [...(S.airlifts||[]),...(S.cmsl||[])]){
     if(f.done||(f.army?.o??f.a)!==S.player)continue;
     const start=f.t0??f.t1-1;

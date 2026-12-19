@@ -204,7 +204,7 @@ export class MapView {
 
   pick(sx, sy) {
     const base=this.basePins?.find(r=>Math.abs(sx-r.x)<=r.w/2&&Math.abs(sy-r.y)<10);
-    if(base)return {prov:base.p};
+    if(base)return {prov:base.p,army:base.army};
     const pin=this.objectives?.find(o=>Math.abs(sx-o.x)<(o.half||9)&&Math.abs(sy-o.y)<9)
       || this.objectives?.find(o=>o.dot && Math.hypot(sx-o.dot[0],sy-o.dot[1])<5);
     if(pin && this.targetSites) return {prov:pin.p};

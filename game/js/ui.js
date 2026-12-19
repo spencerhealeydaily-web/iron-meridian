@@ -1,3 +1,4 @@
+import {ashore,battery,batteries,shields,guards} from './posture.js';
 import {conference} from './conference.js';
 import { openLocalCity } from './localcity.js';
 import { arrangeDesk } from './desk.js';
@@ -816,6 +817,9 @@ export class UI {
     h+=`<button class="local-enter" data-act="localcity" data-p="${p}"><span>Inside Province</span><small>Province view &nbsp; ↗</small></button>`;
     if(n.cap===p)h+='<p class="note">★ National capital · Hold for '+(S.fronts[p]?holdHours(S.fronts[p]):10)+' hours. Wartime loss costs 20 stability and 12% of reserves. Income falls 25% and research suffers a 20% penalty for 14 days.</p>';
     const air=runway(this.G,this.P,p),platform=mine&&platforms(this.G,p);
+    const shield=ashore(this.G,p);
+    if(shield&&[shield.host,shield.sponsor].includes(this.P))
+      h+='<div class="row"><b>'+shield.name+' · Aegis Ashore</b><span>'+(shield.reason||shield.left+' / 24 defense cells')+'</span></div>';
     if(air||platform.fixed||platform.mobile){
       const labels=[air&&'Air base Lv '+air,platform.fixed&&'Missile silo',platform.mobile&&'Mobile launcher'].filter(Boolean);
       h+='<div class="row"><b>'+labels.join(' · ')+'</b>'+(air?'<button class="mini" data-act="fly-here">Fly troops here</button>':'')+'</div>';
@@ -889,8 +893,8 @@ export class UI {
       for (const k of kinds) {
         const why = launchProblem(G, this.P, k, p, 1);
         if(!why){
-          const [origin,,label]=launchSite(G,this.P,p,k);
-          h+='<p class="note">'+label+' · '+esc(pn(G,origin))+' → '+esc(pn(G,p))+' · '+(MSL[k].hrs?MSL[k].hrs+' game hours':'Immediate')+'</p>';
+          const [origin,km,label,source]=launchSite(G,this.P,p,k);
+          h+='<p class="note">'+label+(source?' #'+source.a.id:'')+' · '+Math.round(km).toLocaleString()+' km · '+esc(pn(G,origin))+' → '+esc(pn(G,p))+' · '+(MSL[k].hrs?MSL[k].hrs+' game hours':'Immediate')+'</p>';
         }
         h += `<div class="row wrow"><span>${esc(MSL[k].name)}s <small>(${st[k]} in stock)</small></span><span>` + [[1, 'forces', 'Fire 1'], [3, 'forces', 'Fire 3'], [2, 'infra', 'At infrastructure']].map(([n, mode, l]) => { const w = launchProblem(G, this.P, k, p, n); return `<button class="mini" data-act="msl" data-k="${k}" data-n="${n}" data-mode="${mode}" ${w ? `disabled title="${esc(w)}"` : ''}>${l}</button>`; }).join('') + `</span></div>`;
         if (why && st[k]) h += `<div class="note">${esc(why)}</div>`;
@@ -1008,7 +1012,9 @@ export class UI {
       if(site) h+=`<button class="district-focus" data-act="locate" data-p="${goal}" data-i="${target}">Locate ${esc(site.name)} ↗</button>`;
       if(!a.path.length) h+=this.territoryHTML(a.loc,a);
     }
-    h += `<details class="fire-report" ${this.view.fire?'open':''}><summary>Combat effectiveness</summary>${this.armyProfileHTML(a)}</details>`;
+    const bat=a.o===this.P&&battery(this.G,a);
+    if(bat)h+='<div class="row"><b>'+bat.label+'</b><span>'+(bat.reason||bat.ready.length+' / '+bat.units.length+' ready · Cruise')+'</span></div>';
+    h += `<details class="fire-report"  ${this.view.fire?'open':''}><summary>Combat effectiveness</summary>${this.armyProfileHTML(a)}</details>`;
     if (dom === 'land') { // supply line
       const sp = a.sup ?? 1; const pct = Math.round(sp * 100); const col = sp >= 0.5 ? 'var(--green)' : sp >= 0.25 ? 'var(--amber)' : 'var(--red)';
       const route = sp === 1 && !a.supKm ? 'home ground' : a.supKm == null ? 'cut off: no route home through ground you hold' : `${a.supKm.toLocaleString()} km of supply line${a.supHow ? ' by ' + a.supHow : ''}`;
@@ -1892,6 +1898,12 @@ export class UI {
       const p=+to.value,a=army(),q=flightQuote(G,a,p);
       $('#liftQuote').textContent=q.reason||q.km.toLocaleString()+' km · '+q.waves+' waves · '+q.hours+' game hours ('+this.realDur(q.hours)+') · '+q.oil+' oil · $'+fmtB(q.money)+
         (S.prov.o[p]!==o?' · $'+fmtB(.0015*a.u.length)+'/day to station abroad':'');
+      if(!q.reason){
+        const plan=marchPlan(G,[a],p),route=plan.reachable[0];
+        const surface=!route?'No surface route':plan.wars.length?'Surface route needs war approval':
+          (route.transport?'By sea and land':'Overland')+' · '+Math.ceil(route.days*24)+'h';
+        $('#liftQuote').textContent+=' — '+surface+'. '+orderStrength([a])+' on board.';
+      }
       $('#modalCard [data-m=fly]').disabled=!!q.reason;
     };
     const choices=()=>{
@@ -1972,12 +1984,61 @@ export class UI {
     $('#postArmy').onchange=$('#postHost').onchange=quote;
     quote();
   }
+  posturePanel(filter='forward'){
+    const G=this.G,{S,W}=G,o=this.P;
+    const field=batteries(G,o),sites=shields(G,o);
+    const fixed=installations(G).filter(b=>b.fixed||b.mobile);
+    const forward=b=>b.p>=W.P||S.prov.o[b.p]!==o;
+    const fleet=field.filter(b=>b.naval),ground=field.filter(b=>!b.naval);
+    const lists={forward:field.filter(forward),ground,fleet,guard:guards(G,o)};
+    const tabs={forward:'Deployed',ground:'Ground',fleet:'Fleet',guard:'Air defense',fixed:'Strategic'};
+    const focus=p=>'<button class="mini" data-m="place" data-p="'+p+'">Map</button>';
+    const place=p=>esc(pn(G,p))+' · '+(p>=W.P?'At sea':W.codes[S.prov.o[p]]);
+    const counts={forward:lists.forward.length+sites.length,ground:ground.length,fleet:fleet.length,guard:lists.guard.length,fixed:fixed.length};
+    const st=stock(this.me);
+    let h=`<div class="kick">${W.codes[o]} &nbsp; / &nbsp; Operations &nbsp; · &nbsp; ${fmtDate(S.t)}</div>
+      <h2 class="ttl">Missile readiness</h2>
+      <div class="dispatch-metrics">${MSL_ORDER.map(k=>'<div><small>'+MSL[k].name+'</small><b>'+(G.hasT(o,MSL[k].tech)?(st[k]||0)+' stored':'Research')+'</b></div>').join('')}</div>
+      <div class="actions">${Object.keys(tabs).map(k=>'<button class="'+(filter===k?'btn-blue':'')+'" data-m="'+k+'">'+tabs[k]+' · '+counts[k]+'</button>').join('')}</div>`;
+    if(filter==='forward'&&sites.length){
+      h+='<h3>Aegis Ashore · defense only</h3>';
+      for(const s of sites)h+='<div class="row"><span><b>'+s.name+'</b> · '+W.codes[s.host]+'</span><span>'+(s.reason||s.left+' / 24 cells')+'</span>'+focus(s.p)+'</div>';
+      h+='<p class="note">Local interceptors fire before national reserves. The US refills one cell per site daily for $50M and 1 steel while the alliance and host territory hold.</p>';
+    }
+    if(filter==='fixed'){
+      h+='<p class="note">Strategic basing capacity is separate from your stock of '+this.me.warheads+' warheads. Research ICBMs for silos and road-mobile launchers for dispersed reserves.</p>';
+      for(const b of fixed)h+='<div class="row"><span>'+place(b.p)+'</span><b>'+[b.fixed&&b.fixed*50+' silo slots',b.mobile&&b.mobile*24+' road-mobile'].filter(Boolean).join(' · ')+'</b>'+focus(b.p)+'</div>';
+    }else{
+      const list=lists[filter];
+      const vessels=shipsOf(list.filter(b=>b.naval).flatMap(b=>b.units));
+      h+='<h3>'+list.filter(b=>!b.reason).length+' / '+list.length+' groups ready'+(vessels?' · ≈'+vessels+' ships':'')+'</h3>';
+      if(filter==='guard')h+='<p class="note">Each battery protects friendly provinces within 300 km. Movement, contested ground or low supply halves coverage. Embarked units cannot provide cover.</p>';
+      else h+='<p class="note">Select an enemy province to fire. The nearest eligible source supplies each salvo. Fleets need open sea or a working port. Mobile rocket units travel with artillery.</p>';
+      h+='<div style="max-height:33vh;overflow:auto">';
+      for(const b of list)h+='<div class="row"><span><b>'+place(b.p)+'</b><br><small>'+b.label+' #'+b.a.id+'</small></span><span style="color:var(--'+(b.reason?'amber':'green')+')">'+(filter==='guard'?(b.reason||'Active')+' · '+b.strength+' strength':b.reason||b.ready.length+' / '+b.units.length+' ready')+'</span><button class="mini" data-m="unit" data-id="'+b.a.id+'">Locate</button></div>';
+      h+='</div>';
+    }
+    if(!counts[filter])h+='<p>No platforms here. Check your research and deployments.</p>';
+    this.modal(h+'<div class="actions"><button data-m="overlay">Defense map</button><button data-m="close">Close</button></div>',(key,b)=>{
+      if(Object.hasOwn(tabs,key))return this.posturePanel(key);
+      this.closeModal();
+      if(key==='close')return;
+      this.openTab(null);this.close();this.residence?.leave();
+      if(key==='overlay')return $('#modes [data-m="airdef"]').click();
+      const a=key==='unit'&&S.armies.find(a=>a.id===+b.dataset.id&&a.o===o);
+      if(key==='unit'&&!a)return this.toast('Formation has redeployed',true);
+      const p=a?a.loc:+b.dataset.p;
+      this.map.focus(p,4);
+      if(a)this.openArmy(a);else this.openProvince(p);
+    });
+  }
   militaryHTML() {
     const { S, W } = this.G; const mine = S.armies.filter(a => a.o === this.P);
     const all = mine.concat((S.airlifts||[]).map(f=>f.army).filter(a=>a.o===this.P)).flatMap(a => a.u); const landU = all.filter(u => !['air', 'naval'].includes(UNITS[u.t].cls));
     let h = `<div class="kick">Military</div><h2 class="ttl">${fmtK(personnel(landU))} troops, ${fmtK(aircraftOf(all))} aircraft, ${shipsOf(all)} ships</h2><p class="note">${all.length} formations in ${mine.length} armies, wings and fleets. A formation is a brigade group of thousands of troops, an air wing or a naval group: each lists what it holds.</p>`;
     if(this.me.capitalShock>S.t)h+='<p class="note">Government in exile · −25% income and −20% research for '+Math.ceil((this.me.capitalShock-S.t)/24)+' more days</p>';
     const bases=installations(this.G);
+    h+='<button class="btn-blue" data-act="posture">Missile readiness &nbsp; ↗</button>';
     h+=this.strikeHistory();
     h+='<div class="sec"><h3>Base network · '+bases.length+'</h3><p class="note">Fly land forces between secure air bases. Each level adds runway capacity. Hosted forts and air bases halve garrison fees and boost daily supply by 15 points per level with oil and funding.</p><button class="btn-blue" data-act="fly">Airlift troops</button>';
     for(const f of S.airlifts||[])if(f.army.o===this.P)h+='<div class="row"><span>✈ Army #'+f.army.id+' · '+esc(pn(this.G,f.from))+' → '+esc(pn(this.G,f.to))+'</span><b>'+(f.holding?'Holding':(f.t1-S.t)+'h left')+'</b></div>';
@@ -2002,6 +2063,7 @@ export class UI {
   nuclearHTML() {
     const { S, W } = this.G; const n = this.me;
     let h = `<div class="kick">Strategic forces</div><h2 class="ttl">${n.warheads ? n.warheads + ' warheads' : 'No nuclear arsenal'}</h2>`;
+    h+='<button class="btn-blue" data-act="posture">Missile readiness &nbsp; ↗</button>';
     h+=this.strikeHistory();
     h += `<div class="row"><span>Delivery systems</span><span>${[hasT(n, 'icbm') && 'ICBMs', hasT(n, 'slbm') && 'SLBMs', S.armies.some(a => a.o === this.P && a.u.some(u => u.t === 'bomber')) && 'Bombers'].filter(Boolean).join(', ') || 'None'}</span></div>`;
     h += `<div class="row"><span>Missile defense</span><span>${mdLevel(n) ? `Level ${mdLevel(n)} · ${15 * mdLevel(n)}% intercept` : 'None'}</span></div>`;
@@ -2144,6 +2206,7 @@ export class UI {
         else { if(dest==='diplo') this.dip=null; this.openTab(dest); }
         return;
       }
+      case 'posture': return this.posturePanel();
       case 'fly': return this.flightPlanner();
       case 'all-strikes': return this.modal('<h2 class="ttl">Strike reports</h2>'+S.strikes.map(r=>this.strikeCard(r).replace('data-act="bfocus"','data-m="show"')).join('')+'<button data-m="close">Close</button>',(k,b)=>{
         this.closeModal();
