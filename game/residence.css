@@ -19,11 +19,11 @@
 .roomWindow{position:relative;overflow:auto;overscroll-behavior:contain;scrollbar-color:#ad905c #131d21;scrollbar-width:thin}
 .roomScene{
  position:relative;min-width:760px;width:100%;height:100%;min-height:355px;
- background:linear-gradient(#090e1733,transparent 33%,#0c080440),url(assets/office.webp) center/100% 100% no-repeat;
+ background:linear-gradient(#090e1733,transparent 33%,#0c080440),var(--interior) center/100% 100% no-repeat;
  box-shadow:inset 0 0 100px #04070c9c;animation:sit-down .7s ease-out;
 }
 #residence[data-room=military] .roomScene{
- background:linear-gradient(0deg,#01080e3b,transparent 46%),url(assets/chamber.webp) 100% center/169% 100% no-repeat;
+ background:linear-gradient(0deg,#01080e3b,transparent 46%),url(assets/situation.webp) center/100% 100% no-repeat;
 }
 #residence .roomScene button{
  position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;
@@ -33,11 +33,6 @@
 #residence .roomScene button:hover{background:radial-gradient(ellipse,#ffedb724,transparent 72%)}
 #residence .roomScene button:focus-visible{outline:2px solid #ffe5a0;outline-offset:-4px;background:#ffdf871a}
 .roomScene .signal:after{content:"";position:absolute;right:14%;bottom:18%;width:5px;height:5px;border-radius:50%;background:#fff4bf;box-shadow:0 0 4px 2px #f97,0 0 13px 5px #ff5600aa}
-#residence[data-room=civil] .roomScene [data-office=laws]{clip-path:polygon(43% 0,100% 0,94% 96%,3% 100%)}
-.roomScene [data-office=borders]{clip-path:polygon(1% 3%,69% 0,100% 85%,0 100%)}
-#residence[data-room=civil] .roomScene [data-office=terminal]{clip-path:polygon(36% 0,100% 0,94% 76%,73% 100%,0 71%,30% 55%)}
-.roomScene [data-office=operations]{clip-path:polygon(4% 0,83% 0,100% 100%,0 100%,0 20%)}
-#residence[data-room=military] .roomScene [data-office=military]{clip-path:polygon(0 10%,100% 10%,100% 100%,50% 88%)}
 #residence .agencyScreen{
  position:absolute;inset:9% 10%;border:9px solid #0c1114;outline:1px solid #6a7478;
  background:radial-gradient(ellipse at 40% 20%,#0f313a,#07151c 76%);display:flex;flex-direction:column;
@@ -126,3 +121,37 @@ body.in-office:has(#drawer:not(.hidden))::after{content:"";position:fixed;inset:
 .conference form{display:flex;gap:8px;margin:10px 0}
 .conference input{flex:1;min-width:0}
 .callPortrait{width:84px;height:84px;float:right;border-radius:50%;object-fit:cover;object-position:50% 20%;border:1px solid #ac8c48;margin:0 0 8px 14px}.conference [role=log]{clear:both}
+
+body.in-office #map{pointer-events:none}
+#residence .roomScene button{min-width:0}
+#residence .roomScene button:is(:hover,:focus-visible)::before{
+ content:attr(aria-label);background:#0d1b20ed;color:#ffe7b8;padding:5px 10px;
+ border:1px solid #a78d56;pointer-events:none;font:14px Georgia,serif
+}
+#residence .outlook{inset:6% auto;left:50%;transform:translateX(-50%);width:min(90vw,76vh);animation:none}
+.outlook div{height:calc(100% - 55px);max-width:100%;margin:auto;box-shadow:0 0 0 5px #705134}
+#residence>footer button{min-height:26px;padding:4px 7px;white-space:nowrap}
+#officePulse{overflow:hidden;text-overflow:ellipsis}
+@media(max-width:700px){
+ #officePulse,#officeDate{display:none}
+ #residence>header>div:first-child{margin-right:auto}
+ #residence>footer button{font-size:10px;padding:3px;letter-spacing:0}
+ #residence .outlook{inset:18% 5%;width:auto;transform:none}
+}
+/* Brass desk standard at the outer corner, outside the laptop controls. */
+.deskStandard{
+ position:absolute;right:1.6%;top:57%;height:32%;width:.32%;pointer-events:none;
+ background:linear-gradient(90deg,#6a421f,#ffecab 46%,#7c461c);
+ box-shadow:1px 1px 3px #0008;border-radius:6px
+}
+.deskStandard:before{
+ content:"";position:absolute;top:5%;right:98%;width:2050%;aspect-ratio:4/3;
+ background:linear-gradient(90deg,#22140c61,#fff1 32%,#2f1d175a 65%,#fdf8ce17 90%,#0004),
+ url(assets/offices/standards.webp) var(--flag)/1400% 1400%;
+ transform:skewY(-9deg);transform-origin:top right;box-shadow:2px 5px 6px #0006
+}
+.deskStandard:after{
+ content:"";position:absolute;bottom:-1%;left:-500%;width:1100%;height:6%;border-radius:50%;
+ background:radial-gradient(ellipse at 42% 25%,#ffe5a3,#936025 45%,#301804 70%);
+ box-shadow:0 3px 0 #43280b,-6px 3px 8px #000a
+}

@@ -1,35 +1,56 @@
+import {standard} from './standards.js';
+import {family} from './architecture.js';
 import {conference} from './conference.js';
 import {sfx} from './sound.js';
 import {fmtDate} from './state.js';
 import {nm,fmtB} from './sim.js';
 import {receiveAdvisor,dismissAdvisor} from './audience.js';
 
+// The four desktop props and wall landmarks are placed in artwork coordinates.
+// Keep country-specific landmarks out of the regional fallback pool.
+export function officeFor(code){
+  const national={USA:'office',CHN:'beijing',FRA:'eur0',GBR:'eur1',RUS:'eur2',IND:'world0',JPN:'asia0'};
+  const regional={north:'eur3',east:'eur3',maghreb:'world1',india:'world0',brazil:'world2',mexico:'world2',
+    andes:'world2',guinea:'world3',sahel:'world3',highland:'world3',southeast:'asia1',med:'asia3'};
+  return national[code]||regional[family({c:code})]||'asia2';
+}
 const offices={
-  // Object bounds in the source artwork, expressed as centre and extent (%).
   civil:[
-    ['militaryRoom','Situation room',18,29,19,57],
-    ['world','World map',51,22,36,35],
-    ['brief','Daily brief',8,48,16,40],
-    ['gov','Cabinet',88,20,24,40],
-    ['diplo','Diplomatic line',12.5,56,13,15],
-    ['audience','Call chief of staff',51,53,22,11],
-    ['laws','Bills & laws',20.5,80,37,30],
-    ['borders','Immigration',56.5,79.5,37,25],
-    ['terminal','Government network',80,58,28,33]
+    ['militaryRoom','Situation room',18.5,29,14,43],
+    ['world','World map',51,22,34,30],
+    ['brief','Daily brief',5,45,9,26],
+    ['gov','Cabinet',38,44,6,11],
+    ['window','Look outside',89,21,20,39],
+    ['diplo','Diplomatic line',12,56,11,12],
+    ['audience','Call chief of staff',51,53,19,8],
+    ['laws','Bills & laws',22,80,28,24],
+    ['borders','Immigration',56,79,32,20],
+    ['terminal','Government network',83,56,18,27]
   ],
   military:[
-    ['civilRoom','Executive office',6,31,12,41],
-    ['world','World map',16,43,10,18],
-    ['radar','Tactical map',51,29,50,35],
-    ['monitor','Intelligence',84,27,14,28],
-    ['audience','Call military adviser',36.5,56,17,14],
-    ['commander','Talk to commander',65,56,18,14],
-    ['brief','Daily brief',79,76,27,14],
-    ['operations','Operations table',37,76,74,19],
-    ['military','Forces',94.5,81,11,20],
-    ['terminal','Directory',82,49,18,19]
+    ['civilRoom','Executive office',12,36,16,54],
+    ['radar','Tactical map',54,31,45,29],
+    ['monitor','Intelligence',86,31,11,26],
+    ['audience','Call military adviser',36,59,11,12],
+    ['commander','Talk to commander',19,74,10,12],
+    ['brief','Daily brief',90,81,14,12],
+    ['operations','Operations table',50,78,45,14],
+    ['military','Forces',69,59,11,12],
+    ['terminal','Directory',83,65,11,13]
   ]
 };
+function desk(name){
+  if(name==='office')return offices.civil;
+  const china=name==='beijing';
+  const coords={
+    militaryRoom:[15,37,12,41],world:[51,25,26,28],window:[89,27,15,42],
+    diplo:[17,72,10,9],audience:[50,58,14,16],laws:[24,86,24,13],
+    brief:[54,85,17,13],terminal:[86,69,13,17]
+  };
+  if(name.startsWith('eur'))coords.terminal=[85,69,14,16];
+  if(china)Object.assign(coords,{militaryRoom:[14,33,12,45],window:[92,23,14,41],audience:[51,53,16,20],brief:[53,81,17,14],world:[51,20,30,30],diplo:[16,66,11,11],terminal:[84,63,17,17]});
+  return offices.civil.filter(([key])=>coords[key]).map(([key,label])=>[key,label,...coords[key]]);
+}
 const departments=[
  ['Domestic affairs',[['brief','Daily brief'],['gov','Cabinet'],['nation','National accounts'],['econ','Economy & budget'],['laws','Bills & laws'],['borders','Immigration'],['media','Media'],['crime','Justice'],['security','Internal security']]],
  ['Foreign office',[['diplo','Diplomatic cables'],['un','United Nations'],['interv','Interventions'],['incidents','Intelligence'],['news','World news']]],
@@ -49,6 +70,7 @@ export class Residence {
     this.el.onclick=e=>{
       const b=e.target.closest('button');
       if(!b) return;
+      if(b.dataset.switch)return this.act(b.dataset.switch);
       if(b.dataset.sector!=null) {
         const p=+b.dataset.sector;
         // Keep the search, focus and scroll position behind the province camera.
@@ -144,16 +166,23 @@ export class Residence {
     this.threats=null;
     this.el.inert=false;
     const military=room==='military';
+    const art=officeFor(ui.G.W.codes[ui.P]);
+    this.el.dataset.interior=art;
+    this.el.style.setProperty('--interior','url("assets/'+(art==='office'?'':'offices/')+art+'.webp")');
     this.el.hidden=false;
     this.el.dataset.room=room;
     document.body.classList.add('in-office');
     this.el.innerHTML=`<header><div><small>${military?'Situation room':'Executive office'}</small><h1 id="officeNation"></h1></div>
-      <div id="officeDate"></div><button data-office="menu" aria-label="Menu">☰</button></header>
+      <div id="officeDate"></div><button data-switch="${military?'civilRoom':'militaryRoom'}">${military?'Executive office':'Situation room'}</button><button data-office="menu" aria-label="Menu">☰</button></header>
       <div class="roomWindow" tabindex="0" aria-label="Look around the room"><section class="roomScene" aria-label="${military?'Situation room':'Executive office'}">
-      ${offices[room].map(([key,label,x,y,w,h])=>`<button data-office="${key}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%" aria-label="${label}"></button>`).join('')}
+      ${(military?offices.military:desk(art)).map(([key,label,x,y,w,h])=>`<button data-office="${key}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%" aria-label="${label}"></button>`).join('')}
       </section></div>
-      <footer><span id="officePulse"></span></footer>`;
+      <footer><button data-office="world">World map</button><span id="officePulse"></span>
+      ${!military&&art!=='office'?button('gov','Cabinet')+button('borders','Immigration'):''}
+      <button data-switch="operations" id="frontWatch">Operations</button></footer>`;
     $('officeNation').textContent=nm(ui.G,ui.P);
+    const flag=standard(ui.G.W.codes[ui.P]);
+    if(flag&&!military&&art!=='beijing')this.el.querySelector('.roomScene').append(flag);
     this.refresh();
     const sc=this.el.querySelector('.roomWindow');
     sc.scrollLeft=(sc.scrollWidth-sc.clientWidth)/2;
@@ -166,6 +195,8 @@ export class Residence {
     const mail=Object.values(S.unread||{}).reduce((a,b)=>a+b,0);
     $('officePulse').textContent=this.room==='military'?wars+' active wars   ·   '+Math.round(n.ammo||0)+' munitions   ·   '+Math.round(n.oil)+' oil':
       '$'+fmtB(n.money)+' treasury   ·   '+Math.round(n.gov?.approval??n.stab)+'% '+(n.gov?.approval!=null?'approval':'stability');
+    const fronts=Object.keys(S.fronts).length;
+    $('frontWatch').textContent=fronts?'Battles · '+fronts:'Operations';
     const threats=(S.ult?.length||0)+Object.keys(S.fronts).filter(p=>S.prov.o[p]===P).length;
     const signal=(key,count,description)=>{
       const el=this.el.querySelector('.roomScene [data-office='+key+']');
@@ -219,7 +250,19 @@ export class Residence {
         $('atlasNav').querySelector('[data-room]').setAttribute('aria-label','Return to Situation Room');
         ui.map.focus(ui.me.cap,4);
         return;
+      case 'window': {
+        this.station='window';
+        this.el.querySelector('.roomWindow').inert=true;
+        const [, ,x,y,w,h]=desk(this.el.dataset.interior).find(([k])=>k==='window');
+        this.el.insertAdjacentHTML('beforeend',`<section class="agencyScreen outlook">
+          <nav>${button('back','‹ Executive office')}<strong></strong></nav>
+          <div style="aspect-ratio:${w*16}/${h*9};background:var(--interior) ${(x-w/2)*100/(100-w)}% ${(y-h/2)*100/(100-h)}% / ${10000/w}% ${10000/h}%"></div></section>`);
+        this.el.querySelector('.outlook strong').textContent=nm(ui.G,ui.P);
+        this.el.querySelector('.outlook button').focus();
+        return;
+      }
       case 'monitor': {
+        this.el.querySelector('.roomWindow').inert=true;
         this.station='monitor';
         const labels=['Active wars','Home alerts','Formations','On orders','Munitions','Oil reserves'];
         this.el.insertAdjacentHTML('beforeend',`<section class="agencyScreen signals">
@@ -241,6 +284,7 @@ export class Residence {
   }
   computer(key){
     this.station=key;
+    this.el.querySelector('.roomWindow').inert=true;
     this.el.querySelector('.agencyScreen')?.remove();
     const screen=document.createElement('section');
     screen.className='agencyScreen';

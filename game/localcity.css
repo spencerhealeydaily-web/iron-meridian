@@ -176,3 +176,22 @@
 .ground.noGPU .townscene button i{max-width:100%}
 .cityLots{position:absolute;inset:0 auto auto 0;width:1536px;height:1024px;transform-origin:0 0;pointer-events:none;overflow:hidden}
 #localcity .ground.fromAir .townscene button.built i{display:none}
+.fieldWork{display:block;aspect-ratio:1.5;background:url(assets/defenses.webp) 0 0/200% 200% no-repeat;filter:drop-shadow(2px 4px 2px #16190870)}
+.fieldWork.fortress{background-position:100% 0}
+.fieldWork.block{background-position:0 100%}
+.work-tray .fieldWork{width:70px;float:left;margin:8px 14px 20px 0}
+.position .post .fieldWork{width:68px}
+#localcity .ground.fromAir .position .post{display:none}
+#localcity .ground.fromAir .position .post:has(svg){display:block}
+.detachment{display:none}
+#localcity .fromAir .position .squad{display:none}
+.fromAir .position .detachment{
+ display:block;position:absolute;pointer-events:none;top:calc(50% + var(--front-y));left:calc(50% + var(--front-x));
+ width:43px;height:30px;transform-origin:0 0;transform:scale(var(--unit-scale)) translate(18px,-65%);
+ --troop:url(assets/units/infantry/standard_infantry.png);
+ background:var(--troop) left bottom/18px auto no-repeat,var(--troop) center top/16px auto no-repeat,var(--troop) right bottom/17px auto no-repeat;
+ filter:drop-shadow(1px 2px 1px #100c08);border-bottom:2px solid #ff7051;border-radius:22%
+}
+.fromAir .position .detachment.tracked{background:url(assets/defenses.webp) 100% 100%/200% 200% no-repeat}
+.fromAir .position .detachment.ally{transform:scale(calc(-1 * var(--unit-scale)),var(--unit-scale)) translate(18px,-65%);border-color:#65ffcb}
+.fromAir .position .smoke{top:calc(50% + var(--front-y) - 16px);left:calc(50% + var(--front-x) - 18px)}

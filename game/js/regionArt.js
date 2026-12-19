@@ -12,7 +12,7 @@ const states={
   'West Virginia':'pine',Pennsylvania:'river','New York':'harbor',Vermont:'pine',
   'New Hampshire':'pine',Maine:'harbor',Massachusetts:'harbor',Connecticut:'river',
   'Rhode Island':'harbor','New Jersey':'river',Delaware:'harbor',Maryland:'harbor',
-  'District of Columbia':'river',Guam:'tropics',Tinian:'tropics','Puerto Rico':'tropics','Saint Croix':'tropics'
+  'District of Columbia':'washington',Guam:'tropics',Tinian:'tropics','Puerto Rico':'tropics','Saint Croix':'tropics'
 };
 function choices(q){
   const {c,n,coast,lat=0,lon=0,t={}}=q;
@@ -79,6 +79,7 @@ function choices(q){
 }
 const assigned=new WeakMap(),mirrors=new WeakMap(),ready=new WeakSet();
 export function mirrorScene(q){
+  if(q.n==='District of Columbia')return false;
   return mirrors.get(q)??(q.n!=='Texas'&&!!(q.id%2));
 }
 function seed(q){

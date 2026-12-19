@@ -32,6 +32,18 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
             return b.ariaLabel && !b.innerText && !b.title &&
               document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b;
         })''')
+    js('window.originalNation=__im.G.S.player')
+    for code in ['CHN','FRA','GBR','RUS','JPN','IND','BRA','EGY','KEN','DEU','THA','GRC','CAN','USA']:
+        js('(code)=>{const {G,ui}=__im;G.S.player=G.W.cidx[code];ui.residence.show()}',code)
+        check_props()
+        js('''async()=>{const img=new Image();img.src=getComputedStyle(document.querySelector('.roomScene')).backgroundImage.split('url("')[1].split('"')[0];await img.decode()}''')
+        if code in ['CHN','USA']:
+            hit('window')
+            assert page.is_visible('.outlook')
+            hit('back')
+        if code in ['CHN','GBR','CAN']:
+            shot('office-'+code)
+    js('__im.G.S.player=originalNation;__im.ui.residence.show()')
     shot('office')
     check_props()
     page.focus('.roomScene [data-office=brief]')
@@ -72,6 +84,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     hit('back')
     hit('militaryRoom')
     shot('war-office')
+    page.locator('.roomScene').click(position=dict(x=380,y=210))
+    assert page.is_visible('#residence[data-room=military]') and not page.is_visible('.agencyScreen')
     check_props()
     hit('audience')
     shot('adviser')

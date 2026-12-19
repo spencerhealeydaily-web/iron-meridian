@@ -527,7 +527,7 @@ export class UI {
       <div class="dispatch-forecast" aria-live="polite"></div>
       ${candidates.length?`<button class="${friendly?'btn-blue':'btn-red'}" data-m="site">${action}</button>
       <button data-m="auto">${S.prov.o[p]===this.P?'Defend':'Capture'} province · Auto</button>`:''}
-      <p class="note">A site order holds this location. Auto advances between objectives. ${S.fronts[p]?.cityRules?'Hold the Capitol, city gate and 70 points for six uninterrupted hours. Arrive via two streets within four hours for +20% firepower.':'Secure multiple sites and '+rules.threshold+'% control.'}</p>
+      <p class="note">A site order holds this location. Auto advances between objectives. ${S.fronts[p]?.cityRules?'Hold the Capitol, city gate and 70 points for '+holdHours(S.fronts[p])+' uninterrupted hours. Arrive via two streets within four hours for +20% firepower.':'Secure multiple sites and '+rules.threshold+'% control.'}</p>
       </section></div>
       <footer><button data-m="view">View province</button><button data-m="no">Close</button></footer></div>`,k=>{
       if(k==='plan') return this.developmentPlan(key,{p,i});
@@ -814,6 +814,7 @@ export class UI {
       <div class="kick">${esc(nm(this.G,o))}</div><h2 class="ttl">${esc(pr.n)}</h2>
       <div class="province-census">${fmtPop(S.prov.pop[p])} people &nbsp; · &nbsp; $${fmtB(S.prov.gdp[p]/1000)} GDP</div></div>`;
     h+=`<button class="local-enter" data-act="localcity" data-p="${p}"><span>Inside Province</span><small>Province view &nbsp; ↗</small></button>`;
+    if(n.cap===p)h+='<p class="note">★ National capital · Hold for '+(S.fronts[p]?holdHours(S.fronts[p]):10)+' hours. Wartime loss costs 20 stability and 12% of reserves. Income falls 25% and research suffers a 20% penalty for 14 days.</p>';
     const air=runway(this.G,this.P,p),platform=mine&&platforms(this.G,p);
     if(air||platform.fixed||platform.mobile){
       const labels=[air&&'Air base Lv '+air,platform.fixed&&'Missile silo',platform.mobile&&'Mobile launcher'].filter(Boolean);
@@ -1975,6 +1976,7 @@ export class UI {
     const { S, W } = this.G; const mine = S.armies.filter(a => a.o === this.P);
     const all = mine.concat((S.airlifts||[]).map(f=>f.army).filter(a=>a.o===this.P)).flatMap(a => a.u); const landU = all.filter(u => !['air', 'naval'].includes(UNITS[u.t].cls));
     let h = `<div class="kick">Military</div><h2 class="ttl">${fmtK(personnel(landU))} troops, ${fmtK(aircraftOf(all))} aircraft, ${shipsOf(all)} ships</h2><p class="note">${all.length} formations in ${mine.length} armies, wings and fleets. A formation is a brigade group of thousands of troops, an air wing or a naval group: each lists what it holds.</p>`;
+    if(this.me.capitalShock>S.t)h+='<p class="note">Government in exile · −25% income and −20% research for '+Math.ceil((this.me.capitalShock-S.t)/24)+' more days</p>';
     const bases=installations(this.G);
     h+=this.strikeHistory();
     h+='<div class="sec"><h3>Base network · '+bases.length+'</h3><p class="note">Fly land forces between secure air bases. Each level adds runway capacity. Hosted forts and air bases halve garrison fees and boost daily supply by 15 points per level with oil and funding.</p><button class="btn-blue" data-act="fly">Airlift troops</button>';

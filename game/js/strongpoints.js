@@ -3,6 +3,7 @@
 export const sectors=['city','military','depot','ward3','economy','ward5','ward6','ward7','ward8','ward9','ward10','ward11','transport'];
 export const titles=['Capitol','Garrison','Depot','Courtyard','Market','Mill yard','North fields','West fields','West edge','East edge','South fields','East fields','City gate'];
 export const defenses={
+  fortress:{name:'Fortress',cost:[0,60,100,75,50],strength:36,detail:'Garrison takes 55% less damage for 36 hours of fighting.'},
   bunker:{name:'Bunker',cost:[0,0,40,25,10],strength:12,detail:'Garrison takes 35% less damage for 12 hours of fighting.'},
   block:{name:'Roadblock',cost:[0,32,18,0,5],strength:4,detail:'Delays hostile movement and control for 4 hours. Engineers clear it twice as fast.'},
   trap:{name:'Trap',cost:[0,12,0,16,8],strength:1,detail:'Disrupts the first hostile column for 3 hours. Engineers disarm it.'}
@@ -42,7 +43,7 @@ export function workCost(type,old) {
 }
 export function bunker(S,p,site,side) {
   return site && site.owner===side && S.prov.o[p]===side &&
-    S.boroughs?.[p]?.works?.[site.kind]?.type==='bunker';
+    ['bunker','fortress'].includes(S.boroughs?.[p]?.works?.[site.kind]?.type);
 }
 
 // Once per simulated hour per position, independent of stack or unit count.

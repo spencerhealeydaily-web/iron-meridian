@@ -129,6 +129,7 @@ function attach(S) {
   G.listeners.push(ev => {
     const P = G.S.player;
     if (ev.type === 'war') { map?.ownersChanged(); if (ev.b === P) ui?.toast(`${nm(G, ev.a)} declared war on you!`, true); }
+    if(ev.type==='capital-fell' && !catchingUp && [ev.from,ev.to].includes(P))ui?.toast(nm(G,ev.from)+' lost its capital · −20 stability, −12% cash, 14 days of disruption',true,()=>map.focus(ev.p,4));
     if (ev.type === 'owner') map?.ownersChanged();
     if (ev.type === 'achievement' && !catchingUp) { ui?.toast(`Achievement unlocked: ${ev.name}`); sfx('victory'); }
     if (ev.type === 'chronicle' && !catchingUp) { ui?.toast(`The World Chronicle: ${ev.month} review is out (World tab)`); if (chronicleAuto()) { const e = chronicles(G).at(-1); chronicleClaude(G, e).then(() => { if (ui?.tab === 'news') { ui._dh = null; ui.renderDrawer(); } }); } }

@@ -142,3 +142,14 @@ Select Texas on a clean campaign map. Austin, Dallas and Houston are labels. Tex
 - [x] Offer Airlift from army controls, destination bases, field orders and High Command. Quote deployment time, waves, oil and cost before departure.
 - [x] Charge for flights, reserve runway capacity and divert when a landing field closes. Give hosted garrisons lower fees and supply support at operational bases.
 - [x] Exercise in-flight save and load, loss of landing rights, simultaneous hits and interceptions, depleted stock, and browser orders on desktop and phone layouts.
+
+### National offices and city defense
+- [x] Keep the US dome view and add executive interiors for Beijing, London, Paris, Moscow, Tokyo and New Delhi. Use regional interiors elsewhere and display national desk flags where country data permits.
+- [x] Open a closer view from each window. Restore the Situation Room door in both directions, restrict interactions to the current room and give the world map and operations table persistent controls.
+- [x] Remove Capitol prerequisites on lots and building levels. Each Capitol upgrade adds 10% to local production and service effectiveness and increases builder speed.
+- [x] Add a dedicated Washington aerial survey and country-specific civic wings at national seats. Hold a current capital for ten hours. Wartime loss costs 20 stability and 12% of cash reserves and disrupts income and research for 14 days.
+- [x] Add fortresses to existing bunkers, traps and roadblocks. Show deployed defenses and moving formations from above.
+- [x] Check vehicle and infantry approaches against modeled lot boundaries, use route distance for arrival time and use the final approach for flanking.
+- [x] Test both orientations of 29 layouts, 14 office interiors, gate combat, four national seats and builder upgrades.
+- [ ] Expand the regional library with individual national surveys and offices for more countries.
+- [ ] Trace secondary buildings in each aerial image for individual collision geometry. Current collision checks cover modeled objectives and generated street corridors.

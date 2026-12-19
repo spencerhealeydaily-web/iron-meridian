@@ -177,6 +177,14 @@ export function blocks(world,q,city,plots,surfaces,aerial,plan){
       return;
     }
     if(id===0){
+      if(city.capital){
+        const heights=[2+q.id%3,2+Math.floor(q.id/3)%3];
+        for(const [i,side] of [-1,1].entries()){
+          house(x+side*14,z-2,7,12,heights[i],stone,roof,true);
+          house(x+side*9,z-11,10,5,2,stone,roof);
+          for(let j=0;j<4;j++)tree(x+side*(10+j*2.5),z+8,3);
+        }
+      }
       const c=brick?'#a9533f':harbor?'#bc7158':stone;
       for(const h of [-1,1])house(x+h*5.8,z,5,9,2+(lv>=3?1:0),c,roof,true);
       house(x,z-1,7,9,2,c,roof);
@@ -229,12 +237,16 @@ export function blocks(world,q,city,plots,surfaces,aerial,plan){
     const occupied=plots.map(([u,v])=>[u*24,v*24,12]);
     const segments=[];
     const metric=([a,b])=>[(a-768)/6,(b-512)/4];
-    for(const road of plan.streets){
+    for(const road of [...plan.streets,...plan.alleys]){
       const line=road.map(metric);
       for(let i=1;i<line.length;i++){
         const [x,z]=line[i-1],[u,v]=line[i];
         const dx=u-x,dz=v-z,len=Math.hypot(dx,dz),angle=-Math.atan2(dz,dx);
         segments.push([x,z,dx,dz,len]);
+        if(plan.alleys.includes(road)){
+          part((x+u)/2,.005,(z+v)/2,len+.15,.04,1.5,'#958d81',0,angle);
+          continue;
+        }
         part((x+u)/2,-.05,(z+v)/2,len+.2,.09,7.4,'#a8a49a',0,angle);
         part((x+u)/2,.005,(z+v)/2,len+.15,.04,5.3,'#52565a',0,angle);
         part(x,.004,z,5.35,.04,5.35,'#52565a',1);
@@ -297,7 +309,12 @@ export function blocks(world,q,city,plots,surfaces,aerial,plan){
   // Defensive works sit in front of their actual garrisons.
   for(const [idx,work] of plots.map((_,i)=>[i,city.works?.[sectors[i]]])){
     if(!work||work.type==='trap')continue;
-    const [i,j]=plots[idx],x=i*24,z=j*24+7;
+    const [u,v]=plan.doors[idx],x=(u-768)/6,z=(v-512)/4;
+    if(work.type==='fortress')for(const side of [-1,1]){
+      part(x+side*4,2,z,3,4,5,'#686859');
+      part(x+side*4,4,z,3.4,.48,5.4,'#9e9c89');
+      part(x+side*4,3,z+2.5,2,.45,.2,'#161917');
+    }
     if(work.type==='bunker'&&work.tier>=2){
       for(const side of [-1,1]){
         part(x+side*3.35,1,z,1,2.1,4.8,'#727265');

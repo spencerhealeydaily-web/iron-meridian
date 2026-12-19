@@ -268,7 +268,7 @@ function constructionBlock(S,nat,p,k) {
   return site.contested || site.by!=null ? 'Site contested' : null;
 }
 import {bunker} from './strongpoints.js';
-import {level as townLevel,settle,occupiedCity} from './borough.js';
+import {effectiveLevel as townLevel,settle,occupiedCity} from './borough.js';
 export function canBuild(G, nat, p, k) {
   const town=G.S.boroughs?.[p];
   if(town?.job && settle(town,Date.now()).job)return 'Builder busy in the city';
@@ -673,7 +673,8 @@ function combat(G) {
         const post=S.fronts[loc]?.sites[B.site??0];
         if(A.approach?.until>S.t && A.approach.site===A.site && post?.flank===A.o && !A.march && A.site===B.site && armyDomain(A)==='land') d*=1.2;
         if(A.disruptedUntil>S.t)d*=.5;
-        if(!B.march && armyDomain(B)==='land' && bunker(S,loc,post,B.o))d*=.65;
+        if(!B.march && armyDomain(B)==='land' && bunker(S,loc,post,B.o))
+          d*=S.boroughs[loc].works[post.kind].type==='fortress' ? .45 : .65;
         else if(post?.kind==='military' && post.owner===B.o && !B.march && armyDomain(B)==='land') d*=1-garrisonDefense(post);
         d /= cmdGuard(G, B, loc); // reserves committed, and the general's experience
         d *= PACE; // PACE: see data.js
@@ -747,6 +748,12 @@ export function transfer(G, p, to) {
   if (from === S.player || to === S.player) addLog(S, from === S.player ? 'loss' : 'capture', `${nm(G, to)} captured ${pn(G, p)} from ${nm(G, from)}.`, { p, a: to, b: from });
   if (fn.cap === p) {
     fn.stab = Math.max(0, fn.stab - 20);
+    if(atWar(G,from,to)){
+      fn.capitalShock=S.t+24*14;
+      fn.money-=Math.max(0,fn.money)*.12;
+      addLog(S,'war',nm(G,from)+' lost its capital at '+pn(G,p)+'. Treasury reserves down 12%, income and research disrupted for 14 days.',{a:to,b:from,p});
+      emit(G,{type:'capital-fell',from,to,p});
+    }
     const rest = W.provinces.filter(q => S.prov.o[q.id] === from);
     if (rest.length) { fn.cap = rest.sort((x, y) => S.prov.pop[y.id] - S.prov.pop[x.id])[0].id; addLog(S, 'war', `${nm(G, from)}'s capital fell. The government relocated to ${pn(G, fn.cap)}.`, { a: to, b: from }); }
   }
@@ -914,6 +921,8 @@ function daily(G) {
     mult -= blockadeLoss(G, i) + unSanctionLoss(G, i) + cyberIncomeLoss(G, i); mult += DV.income + techFx(n, 'inc'); mult -= eventLoss(G, i); /* pandemics, financial crises */ mult -= shortageLoss(G, i); // energy shortage
     const sanc = (S.sanctions || []).filter(s => s[1] === i).length; mult -= Math.min(0.4, sanc * 0.04); mult -= strangleLoss(G, i); // cut off from the banks
     for (const e of enemiesOf(G, i)) if (hasT(S.nations[e], 'cyber2')) mult -= 0.1;
+    const disrupted=n.capitalShock>S.t;
+    if(disrupted)mult*=.75;
     mult *= incomeMult(G, i) * crimeIncome(G, i) * livingMult(G, i) * aiIncomeMult(G, i); // inflation, rates, strikes, lockdowns; automation: // a capable finance minister; corruption
     const wf = winterFactor(G); const gross = Math.max(0, A.money * mult * wf); G._inc[i] = gross; // nuclear winter shrinks every economy
     const b = n.budget; const free = Math.max(0, 1 - b.res - b.dev - b.wel);
@@ -931,7 +940,7 @@ function daily(G) {
     const invaded = enemiesOf(G, i).length > 0 && W.coreProvs[i].some(p => S.prov.o[p] !== i && atWar(G, S.prov.o[p], i)); // the homeland is under occupation: national mobilization
     n.manpower = Math.min(Math.max(n.manpower, A.mpCap), n.manpower + A.mp * (invaded ? 4 : 1));
     const rpMult = (1 + (hasT(n, 'econ2') ? 0.1 : 0) + (hasT(n, 'econ3') ? 0.2 : 0)) * (n.lameDuck > S.t ? 0.9 : 1); // a hostile parliament
-    const rpGain = (8 * Math.sqrt(gross * b.res) + A.labs * 1.5 + 0.3) * rpMult * DV.rp * (1 + techFx(n, 'rp')) * aiResearchMult(G, i); // general and superintelligence multiply research
+    const rpGain = (disrupted ? .8 : 1)*(8 * Math.sqrt(gross * b.res) + A.labs * 1.5 + 0.3) * rpMult * DV.rp * (1 + techFx(n, 'rp')) * aiResearchMult(G, i); // general and superintelligence multiply research
     n.rp += rpGain;
     (S.flow ||= [])[i] = { money: gross * free - upk[i], manpower: A.mp, steel: A.steel, oil: A.oil - oilUse[i] * (hasT(n, 'energy1') ? 0.7 : 1), uranium: A.uranium, rp: rpGain, ammo: n._ammoFlow };
     // development: convergence growth for poorer nations

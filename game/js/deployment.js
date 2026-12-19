@@ -1,3 +1,4 @@
+import {onFoot} from './streets.js';
 // The local roster and position buttons point at campaign armies and saved
 // site keys. No copies of an army are created for the tactical view.
 import {endurance,defenses,sectors,titles,prepare,workCost} from './strongpoints.js';
@@ -8,14 +9,14 @@ import {badge} from './forces.js';
 import {seen} from './spy.js';
 
 const icons={
-  bunker:'<path fill="#40453b" d="M4 28L12 14 41 8 70 19 77 37 44 49 4 38Z"/><path fill="#92977c" d="M4 28L13 13 42 22 44 49 4 38Z"/><path fill="#bfbc9c" d="M13 13L41 3 70 14 42 24Z"/><path fill="#0c161d" d="M9 26L38 34 38 39 9 31ZM49 30L70 23 71 29 49 36Z"/><path stroke="#ddd4ac" stroke-width="2" d="M9 25L38 33M49 29L70 22"/>',
-  block:'<path stroke="#242b2b" stroke-width="6" d="M16 43V19M64 43V19M6 43H26M54 43H74"/><path fill="#ffe3a1" stroke="#523719" d="M4 12H76V32H4Z"/><path stroke="#db4e2b" stroke-width="9" d="M9 31L21 13M27 31L39 13M45 31L57 13M63 31L73 15"/><path fill="#ffbd4b" d="M12 10V4H20V10ZM60 10V4H68V10Z"/>',
   trap:'<path fill="#33291e" stroke="#ffca56" stroke-width="4" d="M40 4L70 47H10Z"/><path stroke="#ffca56" stroke-width="6" d="M40 18V32M40 36V41"/>'
 };
-const icon=k=>'<svg aria-hidden="true" viewBox="0 0 80 54">'+icons[k]+'</svg>';
+const icon=k=>k!=='trap'?'<i class="fieldWork '+k+'"></i>':'<svg aria-hidden="true" viewBox="0 0 80 54">'+icons[k]+'</svg>';
 // Small squads indicate presence. The label shows actual troop strength.
-function squad(enemy) {
-  return '<svg aria-hidden="true" class="squad '+(enemy?'opposing':'friendly')+'" viewBox="0 0 62 40">'+
+function squad(enemy,group) {
+  const armor=group.some(a=>a.u.some(u=>u.t==='armor'));
+  return '<div aria-hidden="true" class="detachment '+(enemy?'foe':'ally')+(armor?' tracked':'')+'"></div>'+
+    '<svg aria-hidden="true" class="squad '+(enemy?'opposing':'friendly')+(armor?' armor':'')+'" viewBox="0 0 62 40">'+
     [[10,8],[28,15],[43,4]].map(([x,y])=>'<g transform="translate('+x+' '+y+')">'+
       '<ellipse fill="#16232abc" cx="1" cy="20" rx="10" ry="3"/>'+
       '<path stroke="#222825" stroke-width="4" d="M-4 20L-2 12H2L4 20"/>'+
@@ -59,22 +60,51 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     const plot=city.plots[i];
     return plot?catalog[plot.id][0]:titles[i];
   }
+  const sheet=new Image();
+  sheet.src='assets/defenses.webp';
+  let animation;
   function drawRoutes(all,list) {
+    if(!animation && all.some(a=>a.march)){
+      // Interpolate only visible formations. Stop when the province closes.
+      animation=setTimeout(()=>{
+        animation=null;
+        if(panel.isConnected&&!panel.hidden&&panel.classList.contains('tactical'))drawRoutes(units(),map.siteList(p));
+      },80);
+    }
     c.clearRect(0,0,routes.width,routes.height);
     for(const a of all) {
-      if(!a.march || a.o!==me)continue;
+      if(!a.march)continue;
+      const friendly=a.o===me;
+      const color=friendly?'#85ffcf':'#ff866a';
       const start=grid[slot(list,a.site)],end=grid[slot(list,a.march.to)];
       if(!start||!end)continue;
-      const path=streetPath?streetPath(slot(list,a.site),slot(list,a.march.to)):route(start,end);
+      const path=streetPath?streetPath(slot(list,a.site),slot(list,a.march.to),a):route(start,end);
+      if(path.length<2)continue;
       const lengths=path.slice(1).map(([x,y],i)=>Math.hypot(path[i][0]-x,path[i][1]-y));
-      let distance=a.march.progress*lengths.reduce((n,d)=>n+d,0),i=0;
+      const front=S.fronts[p];
+      const wait=a.disruptedUntil>S.t||(front?.delayed?.includes(a.march.to)&&atWar(G,a.o,front.owner));
+      const progress=Math.min(.999,a.march.progress+(wait||S.paused?0:map.frac||0)*(a.march.step||0));
+      let distance=progress*lengths.reduce((n,d)=>n+d,0),i=0;
       while(i<lengths.length-1 && distance>=lengths[i])distance-=lengths[i++];
-      const [x,y]=path[i],[u,v]=path[i+1],t=distance/lengths[i];
+      const [x,y]=path[i],[u,v]=path[i+1],t=distance/(lengths[i]||1);
       c.strokeStyle='#202f35';c.lineWidth=7;c.beginPath();
       for(const pair of path)c.lineTo(...pair);
       c.stroke();
-      c.setLineDash([8,6]);c.strokeStyle='#85ffcf';c.lineWidth=3;c.stroke();c.setLineDash([]);
-      c.fillStyle='#afffee';c.beginPath();c.arc(x+(u-x)*t,y+(v-y)*t,7,0,Math.PI*2);c.fill();
+      c.setLineDash([8,6]);c.strokeStyle=color;c.lineWidth=3;c.stroke();c.setLineDash([]);
+      c.save();
+      c.translate(x+(u-x)*t,y+(v-y)*t);
+      c.rotate(Math.atan2(v-y,u-x));
+      c.fillStyle=color;c.strokeStyle='#111';c.lineWidth=2;
+      if(a.u.some(unit=>unit.t==='armor')&&sheet.naturalWidth){
+        const w=sheet.naturalWidth/2,h=sheet.naturalHeight/2;
+        c.drawImage(sheet,w,h,w,h,-26,-18,52,36);
+        c.fillRect(-12,14,24,3);
+      }else if(onFoot(a)){
+        for(let j=0;j<5;j++){
+          c.beginPath();c.arc(9-j*5,j%2?4:-4,3,0,2*Math.PI);c.fill();c.stroke();
+        }
+      }else{c.fillRect(-9,-5,18,10);c.strokeRect(-9,-5,18,10);}
+      c.restore();
     }
   }
   function works(){
@@ -114,10 +144,10 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     if(!mine&&!f)bar.firstChild.textContent='RECON · '+W.codes[S.prov.o[p]];
     const incident=f?.incident;
     bar.lastChild.textContent=incident && S.t-incident.at<4?incident.message+' · '+name(sectors.indexOf(incident.kind)):
-      f?'Gate + Capitol + 70 points for 6 h':'Choose an army and tap a position to hold it.';
+      f?'Gate + Capitol + 70 points for '+holdHours(f)+' h':'Choose an army and tap a position to hold it.';
     buttons.forEach((b,i)=>{if(!city.plots[i])b.replaceChildren();});
     for(const [i,b] of markers.entries()){
-      b.querySelectorAll('span,.post,.squad,.smoke').forEach(el=>el.remove());
+      b.querySelectorAll('span,.post,.squad,.smoke,.detachment').forEach(el=>el.remove());
       const idx=index(list,i),s=list[idx];
       if(!s){b.hidden=true;continue;}b.hidden=false;
       const here=all.filter(a=>!a.march && (a.site??0)===idx);
@@ -128,7 +158,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       const state=s.contested?(s.flank!=null?'FLANK':'FIGHT'):f?.delayed?.includes(idx)?'BLOCKED':s.by!=null?Math.floor(100*s.progress)+'%':W.codes[s.owner];
       const strength=group=>badge(group.flatMap(a=>a.u));
       const caption=name(i)+(s.weight?' · '+s.weight:'');
-      b.insertAdjacentHTML('beforeend',(friends.length?squad(false):'')+(foes.length?squad(true):'')+
+      b.insertAdjacentHTML('beforeend',(friends.length?squad(false,friends):'')+(foes.length?squad(true,foes):'')+
         (s.contested?'<div class="smoke"></div>':'')+
         (visible?'<div class="post">'+icon(w.type)+'</div>':''));
       const summary=[caption,state,friends.length?'Friendly '+strength(friends):'',

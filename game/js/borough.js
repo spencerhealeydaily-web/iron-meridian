@@ -1,7 +1,7 @@
 // Real time is supplied by the caller so a loaded city settles exactly once.
 export const materials=['Food','Wood','Stone','Ore','Silver'];
 export const catalog=[
- ['Capitol','Unlocks outer plots and higher building levels'],
+ ['Capitol','Each upgrade adds 10% to production, training, recovery and vault effectiveness, and speeds up local construction'],
  ['Barracks','10% faster troop training per level'],
  ['Vault','Protects 20% of otherwise lost stores per level during capture'],
  ['Farm','Food'],['Sawmill','Wood'],['Quarry','Stone'],['Mine','Ore'],['Mint','Silver'],
@@ -10,9 +10,12 @@ export const catalog=[
 export function level(city,id) {
   return city?.plots.find(x=>x?.id===id)?.level||0;
 }
+export const civicBonus=city=>1+Math.max(0,level(city,0)-1)*.1;
+export const effectiveLevel=(city,id)=>level(city,id)*civicBonus(city);
+export const output=(city,tier)=>Math.round(12*tier*civicBonus(city)*10)/10;
 export function rates(city) {
   const r=materials.map(()=>2*level(city,0));
-  for(const x of city.plots) if(x && x.id>=3 && x.id<=7) r[x.id-3]+=12*x.level;
+  for(const x of city.plots) if(x && x.id>=3 && x.id<=7) r[x.id-3]+=output(city,x.level);
   return r;
 }
 export function settle(city,now) {
@@ -39,16 +42,14 @@ export function borough(S,p,now) {
 }
 export function quotePlot(S,p,index,id) {
   const city=S.boroughs[p], old=city.plots[index], next=(old?.level||0)+1;
-  const cap=level(city,0), outer=index>=4, unlock=Math.max(1,index-6);
+  const outer=index>=4;
   const cost=[12,20,16,8,10].map(n=>Math.ceil(n*next**1.55*(id===0?1.4:1)));
-  const seconds=30*next**2*(id===0?2:1);
+  const seconds=Math.ceil(30*next**2*(id===0?2:1)/civicBonus(city));
   let reason='';
   if(S.prov.o[p]!==S.player) reason='Foreign province';
   else if(!Number.isInteger(index)||index<0||index>=12||!catalog[id]||!Number.isInteger(id)||
     (old?old.id!==id:outer?!(id>=3&&id<=7):![1,2,8].includes(id)||level(city,id))) reason='Choose another plot';
-  else if(unlock>cap) reason='Requires Capitol '+unlock;
   else if(next>5) reason='Maximum level';
-  else if(id!==0 && next>cap) reason='Upgrade Capitol to '+next;
   else if(city.job||S.prov.q[p].some(q=>q.k==='b')) reason='Builder busy';
   else if(S.fronts[p]) reason='Province contested';
   else if(cost.some((n,i)=>n>city.stock[i])) reason='Gather more resources';
@@ -76,6 +77,6 @@ export function occupiedCity(city,now) {
   settle(city,now);
   city.job=null;
   delete city.works;
-  const protectedShare=level(city,2)/5;
+  const protectedShare=Math.min(1,effectiveLevel(city,2)/5);
   city.stock=city.stock.map(n=>n*(.5+.5*protectedShare));
 }

@@ -1,5 +1,6 @@
 // Aerial annexes live in survey coordinates, so they remain part of the
 // landscape when the camera pans or zooms, including without WebGL.
+import {sectors} from './strongpoints.js';
 import {family} from './architecture.js';
 
 function detail(parent,className,css){
@@ -135,6 +136,26 @@ export function lotArt(layer,city,q,plan,pixels,stage){
   const path=plan.kit==='estates'?'estates':'estates/'+plan.kit;
   layer.style.setProperty('--estate','url("assets/'+path+'.webp")');
   outbuildings(fragment,q,plan,region);
+  if(city.capital){
+    // Each original national seat retains its own pair of civic wings under occupation.
+    const [x,y]=plan.sites[0],prefix=regional.has(region)?region+'_':'';
+    const code=[...q.c].reduce((n,c)=>n*26+c.charCodeAt(0)-65,0);
+    const group=detail(fragment,'nationalCampus','left:'+x+'px;top:'+y+'px;z-index:'+Math.round(y+1));
+    for(const side of [-1,1]){
+      const k=side<0?code:Math.floor(code/26);
+      const type=['hall_1','town_1','capital_1'][k%3];
+      const width=68+k%26;
+      building(group,prefix+type,side*(108+k%12),20+k%21,width,side===1);
+      building(group,prefix+'hall_1',side*(89+k%16),-35-k%14,54+code%16,side===1);
+    }
+  }
+  for(const [kind,work] of Object.entries(city.works||{})){
+    if(work.type==='trap')continue;
+    const door=plan.doors?.[sectors.indexOf(kind)];
+    if(!door)continue;
+    const [x,y]=door,size=work.type==='fortress'?121:work.type==='block'?68:67+9*(work.tier||1);
+    detail(fragment,'fieldWork '+work.type,'width:'+size+'px;left:'+x+'px;top:'+y+'px;z-index:1100;transform:translate(-50%,-55%)');
+  }
   for(const [index,plot] of city.plots.entries()){
     const busy=city.job?.index===index;
     const original=!plan.parcels[index];

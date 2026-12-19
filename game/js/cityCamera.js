@@ -1,3 +1,4 @@
+import {network,onFoot} from './streets.js';
 import {mirrorScene} from './regionArt.js';
 import {lotArt,sampleScene,workStage} from './lotArt.js';
 import {aerialPlan,terrainType,surveyURL} from './aerialPlans.js';
@@ -28,6 +29,10 @@ export function cityCamera(panel,q,city,onProject){
   world.add(sun);
   const model=new T.Group();world.add(model);
   const type=terrainType(q),mirror=mirrorScene(q),plan=aerialPlan(type,mirror);
+  const lanes=network(plan);
+  plan.streets=lanes.roads;
+  plan.alleys=lanes.alleys;
+  plan.doors=lanes.doors;
   const layer=document.createElement('div');layer.className='cityLots';
   const styleSeed=Math.imul(q.id+17,2654435761)>>>0;
   const grade=styleSeed%13;
@@ -44,7 +49,7 @@ export function cityCamera(panel,q,city,onProject){
   const sky=world.background;
   const aerialAngle=Math.asin(2/3);
   const pixel=([u,v])=>[w/2+((u-768)/6-x)*scale,h/2+((v-512)/6-z*2/3)*scale];
-  const streetPath=(a,b)=>plan.route(a,b).map(([u,v])=>project([(u-768)/144,(v-512)/96]));
+  const streetPath=(a,b,army)=>(lanes.route(a,b,onFoot(army))?.path||[]).map(([u,v])=>project([(u-768)/144,(v-512)/96]));
   const pins=Array.from(scene.querySelectorAll('[data-plot]'));
   const traffic=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),1800);
   traffic.frustumCulled=false;traffic.receiveShadow=true;world.add(traffic);
@@ -56,13 +61,17 @@ export function cityCamera(panel,q,city,onProject){
       traffic.setMatrixAt(n,dummy.matrix);traffic.setColorAt(n++,new T.Color(color));
     }
     if(panel.classList.contains('tactical')){
+      if(aerial){traffic.count=0;return;}
       for(const [j,pin] of pins.entries())for(const side of [-1,1]){
         if(!pin.querySelector(side<0?'.friendly':'.opposing'))continue;
-        const x=grid[j][0]*24+side*6,z=grid[j][1]*24+5;
+        const [u,v]=lanes.doors[j];
+        const x=(u-768)/6+side*2,z=(v-512)/4;
         const team=side<0?'#37cdbc':'#ec694f',uniform=side<0?'#526147':'#7b654c';
+        if(pin.querySelector(side<0?'.friendly.armor':'.opposing.armor')){
         add(x,.4,z,2.7,.74,4.6,'#222626');add(x,1.06,z,2.53,1.18,4.41,uniform);
         add(x,1.86,z,1.75,.6,2.28,uniform);add(x,1.76,z,1.9,.21,2.32,team);
         add(x-side*1.87,2,z,2.95,.18,.22,slate);
+        }
         for(let m=0;m<4;m++){
           const a=x+side*(m%2)*1.4,b=z-4-Math.floor(m/2)*1.4;
           for(const d of [-1,1])add(a+d*.14,.42,b,.19,.8,.26,slate);
@@ -104,7 +113,7 @@ export function cityCamera(panel,q,city,onProject){
   };
   function position(){
     if(aerial){
-      const fit=Math.min(Math.max(w/1536,h/1024),h/872);
+      const fit=panel.classList.contains('tactical')?h/1024:Math.min(Math.max(w/1536,h/1024),h/872);
       scale=6*fit*zoom;
       const dx=Math.max(0,128-w/scale/2),dz=Math.max(0,128-h/scale*.75);
       x=T.MathUtils.clamp(x,-dx,dx);z=T.MathUtils.clamp(z,-dz,dz);
@@ -123,6 +132,10 @@ export function cityCamera(panel,q,city,onProject){
       const idx=+b.dataset.plot;
       if(aerial){
         const [a,d]=idx===0?[270,182]:idx===4||idx===5?[225,138]:idx===12?[152,76]:[plan.parcels[idx].w,plan.parcels[idx].h*1.16];
+        const [dx,dy]=pixel(lanes.doors[idx]);
+        b.style.setProperty('--front-x',(dx-u)+'px');
+        b.style.setProperty('--front-y',(dy-v)+'px');
+        b.style.setProperty('--unit-scale',Math.max(.75,Math.min(1.8,scale/5)).toFixed(2));
         b.style.width=Math.max(42,a*scale/6)+'px';
         b.style.height=Math.max(38,d*scale/6)+'px';
       }else{b.style.width='';b.style.height='';}
@@ -154,7 +167,7 @@ export function cityCamera(panel,q,city,onProject){
   }
   function update(){
     const stage=workStage(city.job);
-    const nextArt=JSON.stringify([city.plots,city.job?.index,city.job?.id,stage]);
+    const nextArt=JSON.stringify([city.plots,city.works,city.job?.index,city.job?.id,stage]);
     if(nextArt!==lotKey){lotKey=nextArt;lotArt(layer,city,q,plan,pixels,stage);}
     if(!renderer)return;
     const next=pins.map(b=>Number(!!b.querySelector('.friendly'))+2*Number(!!b.querySelector('.opposing'))).join('');
@@ -162,7 +175,7 @@ export function cityCamera(panel,q,city,onProject){
     const key=JSON.stringify([aerial,city.plots,city.job?.index,city.works&&Object.keys(city.works).map(k=>[k,city.works[k].type,city.works[k].tier]),panel.className]);
     if(key!==last){
       last=key;dispose(model);
-      if(!aerial||Object.keys(city.works||{}).length){
+      if(!aerial){
         blocks(model,q,city,grid,materials(),aerial,plan);
       }
       renderer.shadowMap.needsUpdate=dirty=true;

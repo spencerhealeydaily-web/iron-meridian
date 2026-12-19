@@ -8,7 +8,8 @@ import { PACE, BUILDINGS, UNITS } from './data.js';
 
 // Old saves without the city rule tag finish under their original rules.
 const objectives={city:30,transport:20,depot:20,military:15,economy:15};
-export const holdHours=f=>f.cityRules===1?6:rules.secureHours;
+import {localStreet,onFoot} from './streets.js';
+export const holdHours=f=>f.cityRules===1?(f.capital?10:6):rules.secureHours;
 export function captureSummary(f) {
   if(f.cityRules!==1) return f.share+'% + '+Math.floor(f.presence||0)+'% presence · Need '+f.required+'+ sites and '+rules.threshold+'%';
   return f.share+'/'+rules.threshold+' points · '+(f.reason||'Hold center and junction');
@@ -200,7 +201,7 @@ export function refreshSites(G,p) {
 }
 export function newFront(G,p) {
   const owner = G.S.prov.o[p];
-  return {cityRules:1,delayed:[],owner,controller:owner,sites:sites(G,p),timer:0,status:'Contested',share:0,output:1};
+  return {cityRules:1,capital:G.S.nations?.[owner]?.cap===p,delayed:[],owner,controller:owner,sites:sites(G,p),timer:0,status:'Contested',share:0,output:1};
 }
 export function clearFront(S,p) {
   delete S.fronts[p]; S.prov.occ[p]=0; S.prov.occBy[p]=-1;
@@ -297,6 +298,8 @@ export function marchStep(G,p,a,list,to) {
   const scale=Math.max(1,Math.min(3,distance/180));
   const rail=list.find(s=>s.kind==='transport');
   const speed=rail?.owner===a.o && !rail.contested && rail.by==null?1+.2*getB(S,p,'infra'):1;
+  const lane=localStreet(G,p,a,list,to);
+  if(lane)return Math.min(.5,speed*readiness(a)/(1.2+lane.length/(onFoot(a)?55:80)));
   return Math.min(.5,PACE*speed*readiness(a)/(rules.marchHours*scale));
 }
 
@@ -364,7 +367,7 @@ function maneuver(G,p,troops,f) {
     a.march.progress+=a.march.step;
     if(a.march.progress>=1) {
       if(f?.cityRules===1) {
-        const street=arrivalStreet(cityPlan(W.provinces[p]).points(list),a.site,to);
+        const street=localStreet(G,p,a,list,to)?.path.at(-2).join()||arrivalStreet(cityPlan(W.provinces[p]).points(list),a.site,to);
         if(street) a.approach={p,site:to,street,until:S.t+4};
       }
       a.site=to; a.march=null;
