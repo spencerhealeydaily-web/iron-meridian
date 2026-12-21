@@ -181,6 +181,7 @@ export class Residence {
       ${(military?offices.military:desk(art)).map(([key,label,x,y,w,h])=>`<button data-office="${key}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%" aria-label="${label}"></button>`).join('')}
       </section></div>
       <footer><button data-office="world">World map</button><span id="officePulse"></span>
+      ${ui.fieldDraft?.S===ui.G.S?button('resume-field','Resume plan'):''}
       ${!military&&art!=='office'?button('gov','Cabinet')+button('borders','Immigration'):''}
       <button data-switch="operations" id="frontWatch">Operations</button></footer>`;
     $('officeNation').textContent=nm(ui.G,ui.P);
@@ -278,6 +279,7 @@ export class Residence {
         this.refresh();
         return;
       }
+      case 'resume-field':this.leave();return ui.resumeFieldOrder();
       case 'world':return this.leave();
       case 'commander':return conference(ui);
       case 'menu':return ui.menu();

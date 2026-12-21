@@ -370,7 +370,7 @@ export class UI {
       this.command(this.selected(), hit, e?.shiftKey, this.attackMode);
       this.setMove(false); return;
     }
-    // An ordinary second tap offers one contextual order. Inspect and
+    // An ordinary second tap previews contextual orders. Inspect and
     // cancel stay available, and command() still owns all war consent.
     const ready=this.selected();
     if(!e?.shiftKey && ready.length && dest>=0 && hit.site==null &&
@@ -379,7 +379,7 @@ export class UI {
       const owner=S.prov.o[dest],G=this.G;
       const choices=()=>optionsFor(G,ready,dest,this.map.siteList(dest),hit.army?.o);
       const orders=choices();
-      let selected=orders.find(x=>!x.reason&&['occupy','reinforce'].includes(x.id))||orders.find(x=>!x.reason);
+      let selected=orders.find(x=>!x.reason&&x.id===hit.intent)||orders.find(x=>!x.reason&&['occupy','reinforce'].includes(x.id))||orders.find(x=>!x.reason);
       const flight=ready.length===1&&available(G,ready[0])&&runway(G,this.P,dest)?flightQuote(G,ready[0],dest):null;
       const panel=()=>{
         const plan=selected?.plan;
@@ -390,13 +390,21 @@ export class UI {
           (plan?'<section class="field-status"><header>'+esc(orderStrength(plan.reachable.map(it=>it.a)))+' · '+esc(eta)+'</header>'+forecast+'</section>':'')+
           '<div class="actions">'+(plan?'<button class="btn-blue" data-m="advance">'+(plan.wars.length?'Review war declaration':selected.name)+'</button>':'')+
           (flight&&!flight.reason?'<button data-m="fly">Airlift · '+flight.hours+'h</button>':'')+
-          '<button data-m="look">Inspect</button><button data-m="cancel">Cancel</button></div>',key=>{
+          '<button data-m="survey">View city</button><button data-m="suspend">Save plan</button><button data-m="look">Inspect</button><button data-m="cancel">Cancel</button></div>',key=>{
           if(key.startsWith('intent-')){
             const option=orders.find(x=>x.id===key.slice(7));
             if(option&&!option.reason){selected=option;panel();}
             return;
           }
           this.closeModal();
+          if(key==='suspend'||key==='survey'){
+            const draft={S,dest,owner,ids:ready.map(a=>a.id),target:hit.army?.id,intent:selected?.id};
+            this.fieldDraft=draft;
+            if(key==='survey')return this.openLocalCity(dest,()=>{
+              if(this.fieldDraft===draft&&!document.querySelector('#modal:not(.hidden)'))this.resumeFieldOrder();
+            });
+            this.toast('Plan retained · '+pn(G,dest));this.renderSide();return;
+          }
           if(key==='fly'&&flight)return this.flightPlanner(ready[0],dest);
           if(key==='look')return hit.army?this.openArmy(hit.army):this.openProvince(dest);
           if(key!=='advance'||!selected)return;
@@ -406,6 +414,7 @@ export class UI {
           const fresh=choices().find(x=>x.id===selected.id);
           const signature=x=>JSON.stringify([x.site,x.strike,x.plan?.wars,x.plan?.reachable.map(i=>[i.a.id,i.path])]);
           if(fresh.reason||signature(fresh)!==signature(selected))return this.toast('Route changed. Review the destination again.',true);
+          this.fieldDraft=null;
           this.command(fresh.plan.reachable.map(it=>it.a),{prov:dest,site:fresh.site,army:fresh.id==='attack'?hit.army:null},false,fresh.strike!=null);
         });
       };
@@ -430,6 +439,18 @@ export class UI {
     }
     if (hit.army) { this.openArmy(hit.army); return; }
     if (hit.prov >= 0) this.openProvince(hit.prov); else this.close();
+  }
+  resumeFieldOrder(){
+    const d=this.fieldDraft,{S}=this.G;
+    if(!d||d.S!==S)return;
+    const list=d.ids.map(id=>S.armies.find(a=>a.id===id&&a.o===this.P));
+    const target=d.target==null?null:S.armies.find(a=>a.id===d.target&&a.loc===d.dest&&seen(this.G,this.P,a));
+    if(S.prov.o[d.dest]!==d.owner||list.some(a=>!a||armyDomain(a)!=='land')||
+       list.every(a=>a.loc===d.dest)||d.target!=null&&!target){
+      this.fieldDraft=null;this.toast('Plan expired. Select the formation and destination again.',true);return;
+    }
+    list.length===1?this.openArmy(list[0]):this.openGroup(list);
+    this.onMapClick({prov:d.dest,army:target,intent:d.intent},{});
   }
   developmentPlan(key='steelmill',back=null) {
     const G=this.G;
@@ -1033,6 +1054,8 @@ export class UI {
     const localBattle=here && dom==='land'?here.contested && !a.march:this.G.btl.has(a.loc);
     if(!mine || dom!=='land' || a.loc>=W.P) h += `<div>${this.relPill(a.o)} <span class="pill">${localBattle ? 'In battle' : dest != null ? `Moving to ${esc(pn(this.G, dest))} · ${eta}` : 'Holding'}</span></div>`;
     if (mine) h += this.ordersHTML([a]);
+    if(mine&&this.fieldDraft?.S===S&&this.fieldDraft.ids.includes(a.id))
+      h+='<button data-act="resume-field">Resume plan · '+esc(pn(this.G,this.fieldDraft.dest))+'</button>';
     if (mine && dom==='land' && a.loc<W.P) {
       const hp=a.u.reduce((v,u)=>v+u.hp,0)/a.u.reduce((v,u)=>v+maxHP(n,u.t),0);
       const travel=dest!=null && !a.march;
@@ -1238,6 +1261,7 @@ export class UI {
         a.priority={p:a.loc,i,recover:true};
         this.toast('Returning to automatic orders at 90% health'); break;
       }
+      case 'resume-field':return this.resumeFieldOrder();
       case 'resume-auto': {
         if(v.a?.o!==this.P)return;
         v.a.priority=null;v.a.march=null;this.toast('Local objectives delegated. March route retained.');break;

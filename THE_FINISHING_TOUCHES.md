@@ -8,14 +8,14 @@ The player should be able to take a call in the executive office, question an in
 
 | Field | Current handoff |
 | --- | --- |
-| Next task | **FT-2.1** · Contextual land orders |
+| Next task | **FT-3.4** · Street geometry and vehicle clearance |
 | In progress | None |
 | Last verified production revision | [1721082](https://github.com/spencerhealeydaily-web/iron-meridian/commit/1721082) on main and gameplay/city-fronts |
-| Last work | Release 1 tested locally. Next, extend the field order panel. |
+| Last work | Presidency and field orders verified locally. Full regression suite running. |
 | Known blockers | None recorded |
 | Production | [Play Iron Meridian](https://iron-meridian-2jw.pages.dev/) |
 
-**Starting point.** Use onMapClick, command and warPrompt in game/js/ui.js. Preserve the existing marchPlan route and separate consent for war.
+**Starting point.** Audit secondary obstacles in game/js/streets.js against each regional photograph. Validate bypasses after bridge loss.
 
 ## How to leave this ready for another chat
 
@@ -42,11 +42,11 @@ Keep campaign rules independent of the DOM. Use the campaign clock for events. P
 
 ## 2. Simpler military controls · Critical
 
-- [ ] **FT-2.1** Select a formation and destination to see Attack, Defend, Reinforce, Occupy and Withdraw. Explain unavailable actions.
-- [ ] **FT-2.2** Preview route, arrival, supply risk and diplomatic consequences in one panel. Confirm war declarations separately.
-- [ ] **FT-2.3** Let generals handle routing and local objectives by default. Allow manual overrides, cancellation and return to automatic command.
-- [ ] **FT-2.4** Connect ammunition, fatigue, encirclement, weather, damaged infrastructure and morale to order estimates and explanations.
-- [ ] **FT-2.5** Keep the selected formation and destination when switching between the office, map and city on desktop and phone.
+- [x] **FT-2.1** Select a formation and destination to see Attack, Defend, Reinforce, Occupy and Withdraw. Explain unavailable actions.
+- [x] **FT-2.2** Preview route, arrival, supply risk and diplomatic consequences in one panel. Confirm war declarations separately.
+- [x] **FT-2.3** Let generals handle routing and local objectives by default. Allow manual overrides, cancellation and return to automatic command.
+- [x] **FT-2.4** Connect ammunition, fatigue, encirclement, weather, damaged infrastructure and morale to order estimates and explanations.
+- [x] **FT-2.5** Keep the selected formation and destination when switching between the office, map and city on desktop and phone.
 
 **Playtest** — Reinforce a threatened city, change the destination mid-march and withdraw without losing the formation or issuing duplicate orders.
 
@@ -156,6 +156,7 @@ Each station should open the relevant live information, accept its intended orde
 | 9956e03 | FT-1.3 · [Morning meeting](game/js/morning.js), ui.js, conference.js, residence.js and command.css. A dated snapshot and seven earlier attended meetings are saved. Follow-ups use local rules. | tests/morning.test.mjs added to package.json. Legacy save, domestic front and reload passed. Chromium tests/ui/morning.py passed on desktop and touch, including rollover. tests/ui/conference.py and the full `npm test` suite passed. | FT-1.4 |
 | Presidency | FT-1.3–1.6 and FT-1.8 · presidency.js, briefingRoom.js, residence.js and existing government.js | Node save, escalation, callbacks, vacancies and replacement passed. Chromium tested follow-ups, deferral, call outcomes and mobile emergency return. | FT-1.7 |
 | Cabinet | FT-1.7 · presidency.js and briefingRoom.js | Saved 72-hour commitments, loyalty outcomes, one promise at a time and visible dissent tested in Node and Chromium. | FT-2.1 |
+| Field orders | FT-2.1–2.5 · fieldOrders.js, sim.js, ui.js, unitbar.js, residence.js | Node fieldOrders and march, Chromium border_orders, conference and plans passed. Drafts last within the current campaign session. | FT-3.4 |
 
 **Baseline tests** — Under [tests](tests), run the `.test.mjs` files named conversation, cabinet, combined, cityfronts, operations, posture, strongpoints, aerial, borough and integrity. Browser checks are in [tests/ui](tests/ui), including blocks, borough, aerial, defenses, combined, operations, conference and forces.
 
