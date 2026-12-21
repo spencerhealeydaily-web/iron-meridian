@@ -1,3 +1,4 @@
+import {choice,consequence,warChoice,warRecord,peaceRecord} from './decisions.js';
 import {resolveChecks} from './corroboration.js';
 import {recoveryTick,serviceFactor} from './recovery.js';
 import {officeTick} from './presidency.js';
@@ -420,6 +421,7 @@ export function declareWar(G, a, b, reason) {
   addLog(S, 'war', `${nm(G, a)} declared war on ${nm(G, b)}${reason ? ` — ${reason}` : ''}.`, { a, b });
   addNews(S, { kind: 'war', a, b, head: `${nm(G, a)} declares war on ${nm(G, b)}`, text: reason ? `${nm(G, a)} went to war ${reason}.` : '' });
   { const nb = S.nations[b]; if (!(nb.mobT > S.t - 24 * 365)) { const pop = W.coreProvs[b].reduce((t, p) => t + (S.prov.o[p] === b ? S.prov.pop[p] : 0), 0); nb.manpower += pop * 0.004 / 1000; nb.mobT = S.t; addLog(S, b === S.player ? 'war' : 'diplo', `${nm(G, b)} orders a general mobilization: ${Math.round(pop * 0.004 / 1000)}k reservists called up.`, { a: b }); } } // balance pass: invaded nations call up their reserves
+  warChoice(G,a,b,reason,brokeNap,just);
   emit(G, { type: 'war', a, b }); onAttacked(G, b, a); onWar(G, a, b); onDecision(G, a, 'war');
   for (const q of puppetsOf(G, a)) if (q !== b && !atWar(G, q, b)) declareWar(G, q, b, `following ${nm(G, a)} into war`); // puppets follow their master
   for (const q of puppetsOf(G, b)) if (q !== a && !atWar(G, q, a)) declareWar(G, a, q, `as ${nm(G, b)}'s puppet`);
@@ -435,7 +437,7 @@ export function makePeace(G, a, b) {
   const { S } = G; const before = S.wars.length;
   S.wars = S.wars.filter(w => !((w[0] === a && w[1] === b) || (w[0] === b && w[1] === a))); refreshWars(G);
   if (S.wars.length !== before && (a === S.player || b === S.player)) { S.tally ||= {}; S.tally.peace = (S.tally.peace || 0) + 1; }
-  if (S.wars.length !== before) { onDecision(G, a, 'peace'); onDecision(G, b, 'peace'); }
+  if (S.wars.length !== before) { peaceRecord(S,a,b); onDecision(G, a, 'peace'); onDecision(G, b, 'peace'); }
   if (S.wars.length !== before) { addOp(G, a, b, 15); addOp(G, b, a, 15); addLog(S, 'peace', `${nm(G, a)} and ${nm(G, b)} signed a peace agreement.`, { a, b }); addNews(S, { kind: 'peace', a, b, head: `Peace between ${nm(G, a)} and ${nm(G, b)}`, text: `${nm(G, a)} and ${nm(G, b)} signed a peace agreement.` }); reconcile(G); expel(G, a, b); expel(G, b, a); }
 }
 // armies standing in territory they may no longer enter go home
@@ -496,6 +498,7 @@ export function launchNukes(G, a, target, w, opts = {}) {
   n.warheads -= w;
   const yld = opts.yield === 'tactical' ? 'tactical' : 'strategic';
   const m = { a, ...origin, km:Math.round(G.W.dist(origin.from,target)),t0:S.t, to: target, w, t1: S.t + 1, det: G.rnd() < detection(G, to), y: yld }; // seen coming?
+  if(a===S.player)m.decision=choice(S,'Strategic release · '+pn(G,target),w+' '+yld+' warheads authorized','Risk of interception, retaliation and fallout.').id;
   raise(G, a, to, rungOf(G, to, target, yld));
   S.fx.push({ type: 'launch', from: m.from, to: target, at: Date.now() });
   // detection & world reaction at launch
@@ -548,6 +551,7 @@ function nukeImpact(G, m, fxDelay = 0) {
     S.fx.push({ type: 'nuke', p, at: Date.now() + fxDelay, hits }); addSoot(G, p, hits, 'strategic');
   } else addLog(S, 'nuke', `All ${m.w} warheads aimed at ${pn(G, p)} were intercepted.`, { a: m.a, b: to, p });
   const effect=hits?fmtPop(pop-S.prov.pop[p])+' killed · fallout +'+Math.round(S.prov.fall[p]-fall)+' · GDP −'+Math.round(100*(gdp-S.prov.gdp[p])/(gdp||1))+'%':'No detonation or damage';
+  consequence(S,m.decision,hits+' impacts · '+intercepted+' intercepted · '+effect);
   const report=recordStrike(G,m,hits,effect);
   emit(G, { type: 'nuke-impact', a: m.a, to, p, hits,report });
   aiNuclearResponse(G, m.a, to, hits, m.y);
@@ -764,6 +768,7 @@ export function transfer(G, p, to) {
   // liberation: if the core owner is fighting the occupier, return it to them
   const core = G.W.cidx[W.provinces[p].c];
   if (core !== to && S.nations[core].alive && from !== core && (allied(G, to, core)) && atWar(G, core, from)) to = core;
+  consequence(S,warRecord(S,from,to)?.id,nm(G,to)+' took '+pn(G,p)+'.');
   occupiedCity(S.boroughs?.[p],Date.now());
   clearFront(S,p); noteTransfer(S, p, from, to); S.prov.o[p] = to; S.prov.occ[p] = 0; S.prov.occBy[p] = -1; S.prov.q[p] = [];
   S.prov.gdp[p] *= 0.95;

@@ -1,3 +1,4 @@
+import {choice as recordChoice,consequence} from './decisions.js';
 // Decision cards: a steady flow of small choices (a defector, a strike, an ally asking for help...). One arrives
 // every few real minutes at session pace (about every 2.5 real hours at live pace); each waits a while, then the
 // cautious default is taken. Effects only touch stocks, stability and opinions, so they are safe at any time.
@@ -104,7 +105,8 @@ export function decide(G, id, k, ctx, auto = false) {
   const C = cardsOf(G); const i = C.open.findIndex(c => c.id === id); if (i < 0) return { ok: false, msg: 'That matter has been settled' };
   const c = C.open[i]; const d = DECK.find(x => x.k === c.k); const o = d.opts[k]; if (!o) return { ok: false, msg: 'No such choice' };
   const outcome=finding(G,c,k);
-  if(outcome)(C.pending??=[]).push({...outcome,auto,choice:o.label});
+  const record=recordChoice(G.S,c.title,(auto?'No answer · ':'')+o.label,o.hint,{pending:!!outcome});
+  if(outcome)(C.pending??=[]).push({...outcome,auto,choice:o.label,decision:record.id});
   C.open.splice(i, 1); const n = G.S.nations[G.S.player];
   try { o.fx(G, c, n); } catch (e) { /* a stale subject: nothing happens */ }
   n.money = Math.max(n.money, -1e9); C.made++;
@@ -164,6 +166,7 @@ function followUp(G,C,n){
     const blocs=n.gov?.blocs;
     if(blocs)blocs[item.bloc]=Math.min(100,Math.max(0,blocs[item.bloc]+item.delta));
     n.money-=item.bill;stab(n,item.stability);
+    consequence(G.S,item.decision,item.summary,true);
     addLog(G.S,'decision',item.title+' · '+item.summary);
     (C.reports??=[]).unshift(item);C.reports.length=Math.min(6,C.reports.length);
   }

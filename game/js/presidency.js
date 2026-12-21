@@ -1,3 +1,4 @@
+import {responseTick,consequence,choice} from './decisions.js';
 // Saved decisions use game hours. Rendering and speech never advance the simulation.
 import {addLog} from './state.js';
 import {addOp,nm} from './sim.js';
@@ -51,9 +52,12 @@ function close(m,status,line){
   if(line)m.lines.push(['Record',line]);
 }
 function validOffer(S,m){
+  if(m.warId)return S.nations[m.country]?.alive&&S.decisions?.some(r=>r.id===m.warId&&!r.closed)
+    &&S.treaties.some(t=>t.type==='alliance'&&[t.a,t.b].includes(S.player)&&[t.a,t.b].includes(m.country));
   return S.nations[m.country]?.alive&&S.offers?.some(x=>x.id===m.offer&&x.from===m.country&&(x.expires==null||x.expires>S.t));
 }
 function relation(G,m,delta){
+  consequence(G.S,m.warId,nm(G,m.country)+' · '+m.status+' consultation · Relations '+(delta>0?'+':'')+delta);
   addOp(G,m.country,G.S.player,delta);
   addLog(G.S,'diplo',nm(G,m.country)+' · '+m.status+' call · Relations '+(delta>0?'+':'')+delta,{a:m.country,b:G.S.player});
 }
@@ -62,9 +66,16 @@ export function officeTick(G){
   if(S.over||!S.nations[S.player]?.alive||!S.nations[S.player].gov)return;
   const b=agendaState(S);
   settlePromise(G);
+  responseTick(G,(r,ally)=>{
+    file(S,{kind:'leader',warId:r.id,title:nm(G,ally)+' · Alliance call',country:ally,
+      speaker:office(G,ally),due:S.t+6,source:'Alliance liaison',confidence:'confirmed',
+      report:r.title+'. Our cabinet needs to understand your intentions before we brief parliament.',
+      advice:'Consult on the alliance. This call authorizes no deployments.',
+      risk:'Answer for +2 relations. Declining costs 3. A missed call costs 1, recoverable by calling back.'});
+  });
   for(const m of b.items){
     if(!pending(m)&&m.status!=='missed')continue;
-    if(m.kind==='leader'&&!validOffer(S,m)){close(m,'expired','The offer is no longer available.');continue;}
+    if(m.kind==='leader'&&!validOffer(S,m)){close(m,'expired',m.warId?'Alliance consultation closed.':'The offer is no longer available.');continue;}
     if(m.kind==='command'&&(!S.fronts[m.p]||S.prov.o[m.p]!==S.player)){
       close(m,'closed','This front has ended.');continue;
     }
@@ -104,7 +115,7 @@ export function respond(G,m,action){
   if(!agendaState(S).items.includes(m))return false;
   if(m.kind==='leader'&&!validOffer(S,m))return false;
   if(m.kind==='leader'&&m.status==='missed'&&action==='answer'&&S.t<m.due+24){
-    close(m,'returned','Call returned. Relations +1. The proposal remains unsigned.');relation(G,m,1);return true;
+    close(m,'returned',m.warId?'Consultation resumed. Relations +1.':'Call returned. Relations +1. The proposal remains unsigned.');relation(G,m,1);return true;
   }
   if(!pending(m)||S.t>=m.due)return false;
   if(action==='later'){m.status='later';m.remind=S.t+2;return true;}
@@ -154,7 +165,8 @@ export function pledge(G,m,index){
   const member=g.cabinet[c?.role];
   if(!b.items.includes(m)||!pending(m)||S.t>=m.due||b.promise||m.chosen!=null||
     !member||member.name!==c.name||member.since!==c.since)return false;
-  b.promise={...c,id:m.id,due:S.t+72};
+  const entry=choice(S,'Cabinet promise · '+c.name,c.goal,'Missing the target costs 8 loyalty.',{pending:true});
+  b.promise={...c,id:m.id,due:S.t+72,decision:entry.id};
   m.chosen=index;
   m.lines.push(['You','I commit to this target. '+c.goal+'.']);
   const other=m.debate.find(x=>x!==c);
@@ -171,6 +183,7 @@ function settlePromise(G){
   if(same)member.loy=Math.max(0,Math.min(100,member.loy+change));
   const result=c.name+' · '+(kept?'Promise kept':'Promise missed')+' · '+score+'% against '+c.target+'%. '+
     (same?'Loyalty now '+Math.round(member.loy)+'%.':'Minister left office. No successor penalty.');
+  consequence(S,c.decision,result,true);
   b.lastPromise=result;
   b.items.find(m=>m.id===c.id)?.lines.push(['Cabinet record',result]);
   addLog(S,'diplo',result,{a:S.player});

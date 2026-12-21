@@ -1432,6 +1432,7 @@ export class UI {
       ${station('research','Science council',next.length?next.length+' affordable projects':fmtN(n.rp)+' RP available')}
       </div>`;
     h+=inbox(this.G);
+    if(S.decisions?.length)h+='<button data-act="decision-history">Decision history · '+S.decisions.length+'</button>';
     if(S.morningArchive?.length&&!meeting?.history.length)h+='<button class="mini" data-act="morning-log">Earlier meetings</button>';
     const waitingCard=CARDS.cardsOf(this.G).open[0];
     if(waitingCard)h+='<div class="sec"><h3>Awaiting your decision</h3>'+this.cardHTML(waitingCard)+'</div>';
@@ -2432,6 +2433,14 @@ export class UI {
     const b = e.target.closest('[data-act]'); if (!b) return; const act = b.dataset.act; const G = this.G; const S = G.S; const P = this.P; const i = this.dip;
     let r;
     switch (act) {
+      case 'decision-history': {
+        const stamp=t=>'Day '+(1+Math.floor(t/24))+' · '+String(t%24).padStart(2,'0')+':00';
+        const rows=(S.decisions||[]).map(r=>'<article class="sec"><small>'+stamp(r.t)+'</small><h3>'+esc(r.title)+'</h3>'+
+          '<p>'+esc(r.action)+'</p>'+(r.warning?'<p class="note">At the time · '+esc(r.warning)+'</p>':'')+
+          r.events.map(x=>'<p><b>'+stamp(x.t)+'</b> · '+esc(x.text)+'</p>').join('')+
+          (r.pending?'<small>Follow-up pending</small>':'')+'</article>');
+        return this.modal('<button data-m="close">Back to brief</button><h2 class="ttl">Decision history</h2>'+rows.join(''),()=>this.closeModal());
+      }
       case 'meeting':return meeting(this,S.presidency?.items.find(m=>m.id===+b.dataset.id));
       case 'morning-log':return this.morningLog();
       case 'morning-later':

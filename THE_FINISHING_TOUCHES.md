@@ -10,8 +10,8 @@ The player should be able to take a call in the executive office, question an in
 | --- | --- |
 | Next task | **FT-3.4** · Street geometry and vehicle clearance |
 | In progress | None |
-| Last verified production revision | [0a50f30](https://github.com/spencerhealeydaily-web/iron-meridian/commit/0a50f30) on main and gameplay/city-fronts |
-| Last work | Intelligence snapshots and comparisons tested locally. FT-3.4 still requires individual street surveys. |
+| Last verified production revision | [5e09345](https://github.com/spencerhealeydaily-web/iron-meridian/commit/5e09345) on main and gameplay/city-fronts |
+| Last work | Decision history and alliance calls tested locally. FT-3.4 still requires individual street surveys. |
 | Known blockers | None recorded |
 | Production | [Play Iron Meridian](https://iron-meridian-2jw.pages.dev/) |
 
@@ -76,8 +76,8 @@ Keep campaign rules independent of the DOM. Use the campaign clock for events. P
 
 ## 5. Global consequences and diplomacy · Very high
 
-- [ ] **FT-5.1** Give major decisions a saved history linking the original choice, warnings, later events and outcomes.
-- [ ] **FT-5.2** Trigger relevant allied calls and market reactions within hours of an invasion, based on treaties and economic exposure.
+- [x] **FT-5.1** Give major decisions a saved history linking the original choice, warnings, later events and outcomes.
+- [x] **FT-5.2** Trigger relevant allied calls and market reactions within hours of an invasion, based on treaties and economic exposure.
 - [ ] **FT-5.3** Connect international condemnation, emergency UN sessions, votes and sanctions to evidence and diplomatic support.
 - [ ] **FT-5.4** Let protests, investigations and casualty reports change public approval and demands for peace over subsequent days.
 - [ ] **FT-5.5** Accumulate occupation costs, displacement and diplomatic strain over weeks. Let negotiations and withdrawal change the outcome.
@@ -163,6 +163,8 @@ Each station should open the relevant live information, accept its intended orde
 | 0a50f30 | FT-3.5–3.8 | 18 changed game files matched production. Live Chromium follow and relief passed at both sizes. | FT-4.2 |
 | Intelligence | FT-4.2–4.4 · recon.js, spy.js, corroboration.js, sim.js, ui.js | intelFiles, combined and desktop/touch evidence passed. Standard satellite observations persist between passes and across reload. Advanced orbital network and deep agent penetration retain their separate live visibility rules. | FT-4.5 |
 | Source reviews | FT-4.5–4.6 · sources.js, recon.js, corroboration.js, ui.js | Node intelFiles and desktop/touch evidence passed. Investigations clear or remove a named source. Directors revisit contact predictions after new direct observations. | FT-5.1 |
+| 5e09345 | FT-4.2–4.6 | npm test passed. All 22 changed files and desktop and touch evidence matched on production. | FT-5.1 |
+| Decision history | FT-5.1–5.2 · decisions.js, presidency.js, ui.js, cards.js, sim.js | decisions, cabinet and presidency passed. Tested advisory calls and market effects at 1 h and 6 h and peace across saves, Chromium decisions and presidency passed. | FT-5.3 |
 
 **Baseline tests** — Under [tests](tests), run the `.test.mjs` files named conversation, cabinet, combined, cityfronts, operations, posture, strongpoints, aerial, borough and integrity. Browser checks are in [tests/ui](tests/ui), including blocks, borough, aerial, defenses, combined, operations, conference and forces.
 
