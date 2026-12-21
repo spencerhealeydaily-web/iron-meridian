@@ -47,6 +47,7 @@ export function fieldForecast(G,order){
       if(p>=W.P)continue;
       const climate=provSeason(W,p,S.t);
       if(climate.mud||climate.hot||climate.cold)warnings.add(climate.mud||climate.name+' · exposure risk');
+      if(S.damage?.[p]?.severity)warnings.add(pn(G,p)+' · damaged roads reduce pace by '+S.damage[p].severity/2+'%');
       if(!operates(S,p,'infra'))warnings.add('Disrupted infrastructure · road bonus unavailable');
       if(S.fronts[p])warnings.add('Active front · combat can delay arrival');
       if(atWar(G,a.o,S.prov.o[p])&&p!==a.loc)warnings.add('The column stops at the first enemy gate');

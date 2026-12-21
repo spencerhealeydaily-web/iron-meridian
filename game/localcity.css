@@ -182,3 +182,13 @@
 .forceCount.ally{top:50%;transform:translate(-135%,-50%);color:#69e9c2}
 .forceCount.foe{top:50%;transform:translate(35%,-50%);color:#ff896c}
 #localcity .ground>canvas[hidden]{display:none}
+
+#localcity .reliefTab{position:absolute;left:10px;bottom:20%;z-index:5;background:#381d17eb;color:#ffd19d;border:1px solid #ea995a;box-shadow:0 3px 12px #0006}
+#localcity .reliefSheet{z-index:10}
+.reliefSheet p{line-height:1.45;border-bottom:1px solid #b6ac8a40;padding-bottom:12px}
+.nightOps .ground :is(.survey,canvas:not(.ops-routes)){filter:brightness(.53) saturate(.13) sepia(.22) hue-rotate(165deg) !important}
+.blackout .ground :is(.survey,canvas:not(.ops-routes)){filter:brightness(.37) saturate(.4) !important}
+#localcity .townscene button[data-scorched]{background:radial-gradient(ellipse,#241710bc,transparent 73%)}
+#localcity .townscene button[data-burning]::before{content:'';pointer-events:none;position:absolute;width:42%;height:95%;left:28%;bottom:40%;background:radial-gradient(ellipse at 50% 87%,#fff6ad,#fc6e0b99 8%,transparent 21%),radial-gradient(ellipse,#1b1714db,#43404090 39%,transparent 73%);transform-origin:bottom;animation:cityPlume 3.8s ease-in-out infinite alternate}
+@keyframes cityPlume{from{transform:skewX(8deg);opacity:.84}to{transform:skewX(21deg) scale(1.25);opacity:.56}}
+@media(prefers-reduced-motion:reduce){#localcity .townscene button[data-burning]::before{animation:none}}

@@ -1,3 +1,4 @@
+import {recoveryTick,serviceFactor} from './recovery.js';
 import {officeTick} from './presidency.js';
 import {serviceFleets,offshore,spendCells} from './fleetDuty.js';
 import {reviewBases} from './facilities.js';
@@ -126,7 +127,7 @@ export function armySpeed(G, a, sea, loc = a.loc) {
     if (sea) s = 380;
     else { s*=1-fatigue(a)/400; if (interdicted(G, a.o, loc) || (a.path?.[0] != null && interdicted(G, a.o, a.path[0]))) s *= 0.5; // roads under air attack
       s *= cyberSpeed(G, a.o); // logistics systems hacked
-      if (operates(G.S,loc,'infra') && (G.S.prov.o[loc] === a.o || allied(G, a.o, G.S.prov.o[loc]))) s *= 1 + 0.2 * getB(G.S, loc, 'infra'); if (hasT(n, 'logi1')) s *= 1.15; if (a.u.some(u => UNITS[u.t].cls === 'hard')) s *= supplySpeed(a); } // no fuel, no speed
+      s *= serviceFactor(G.S,loc); if (operates(G.S,loc,'infra') && (G.S.prov.o[loc] === a.o || allied(G, a.o, G.S.prov.o[loc]))) s *= 1 + 0.2 * getB(G.S, loc, 'infra'); if (hasT(n, 'logi1')) s *= 1.15; if (a.u.some(u => UNITS[u.t].cls === 'hard')) s *= supplySpeed(a); } // no fuel, no speed
   }
   return s * PACE; // km per game day (PACE: see data.js)
 }
@@ -570,7 +571,7 @@ export function tick(G) {
   tickFronts(G,armyDomain,transfer,()=>{
     combat(G); commandTick(G, btl0, G.btl); airMissions(G); carrierStrikes(G);
   });
-  tickOps(G); tickWorks(G);
+  recoveryTick(G); tickOps(G); tickWorks(G);
   const cre = S.scn?.creative; if (cre) creativeTopUp(G);
   for (let p = 0; p < G.W.P; p++) if (S.prov.q[p].length) processQueue(G, p, cre && S.cre?.instant !== false && S.prov.o[p] === S.player ? 1e9 : 1); // creative: instant building and training
   for (const m of S.missiles.filter(m => m.t1 <= S.t)) nukeImpact(G, m);
@@ -798,7 +799,7 @@ function plantRate(S,p,kind) {
 // what one province makes in a day before national policies (the province panel shows it)
 export function provOutput(G, p) {
   const { S, W } = G; const o = S.prov.o[p]; const n = S.nations[o]; if (!n) return {}; const code = W.codes[o]; const core = W.provinces[p].c === code;
-  const f = (core ? 1 : 0.35) * (1 - S.prov.fall[p] * 0.009) * moraleFactor(moraleOf(G, p)) * (S.fronts?.[p]?.output ?? 1) * protestFactor(S, p) * (n.fair || 1); // province morale (empire.js), not national stability
+  const f = (core ? 1 : 0.35) * (1 - S.prov.fall[p] * 0.009) * moraleFactor(moraleOf(G, p)) * (S.fronts?.[p]?.output ?? 1) * serviceFactor(S,p) * protestFactor(S, p) * (n.fair || 1); // province morale (empire.js), not national stability
   const ind = operates(S,p,'industry') ? getB(S, p, 'industry') : 0; const gdp = S.prov.gdp[p]; const sg = Math.sqrt(Math.max(0, gdp)) * (f / (n.fair || 1));
   return { money: gdp / 1000 * 0.3 / 365 * (1 + 0.25 * ind) * f, manpower: S.prov.pop[p] * 4.5e-5 / 1000 * f, steel: 0.004 * sg * (STEEL[code] || 1) * (1 + 0.5 * ind) * (n.fair || 1) + plantRate(S,p,'steelmill')*f, oil: 0.004 * sg * (OIL[code] || 0.4) * (n.fair || 1), uranium: URANIUM[code] ? 0.0015 * sg * URANIUM[code] : 0 };
 }
@@ -869,7 +870,7 @@ function daily(G) {
     const code = W.codes[o]; const core = W.provinces[p].c === code;
     const occF = core ? 1 : 0.35; const fallF = 1 - S.prov.fall[p] * 0.009; const stabF = moraleFactor(moraleOf(G, p)); // province morale (empire.js)
     const ind = operates(S,p,'industry') ? getB(S, p, 'industry') : 0; const gdp = S.prov.gdp[p];
-    const f = occF * fallF * stabF * (S.fronts?.[p]?.output ?? 1) * protestFactor(S, p); // protests and riots cut output
+    const f = occF * fallF * stabF * (S.fronts?.[p]?.output ?? 1) * serviceFactor(S,p) * protestFactor(S, p); // protests and riots cut output
     A.money += gdp / 1000 * 0.3 / 365 * (1 + 0.25 * ind) * f;
     const sg = Math.sqrt(Math.max(0, gdp)) * f;
     A.steel += 0.004 * sg * (STEEL[code] || 1) * (1 + 0.5 * ind) + plantRate(S,p,'steelmill')*f;

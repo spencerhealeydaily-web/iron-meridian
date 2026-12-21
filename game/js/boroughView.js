@@ -1,3 +1,4 @@
+import {reliefPanel} from './reliefPanel.js';
 import {basePanel,requestBase} from './facilities.js';
 import {terrainType,surveyURL,distributeScenes} from './aerialPlans.js';
 import {deployment} from './deployment.js';
@@ -33,6 +34,7 @@ export function mountBorough(root,ui,p,exit) {
     scene.append(b);return b;
   });
   const ops=deployment(ui,p,panel,buttons,coords,point,city);
+  const relief=reliefPanel(panel,ui,p);
   let tactical=false,camera,loading=false;
   async function loadModel(){
     if(loading||camera)return;
@@ -105,6 +107,7 @@ export function mountBorough(root,ui,p,exit) {
       mode(access!=='owned');
     }
     camera?.update();
+    relief();
     if(tactical && last){ops.update();return;}
     const income=rates(city),j=city.job;
     get('.stock').innerHTML=materials.map((name,i)=>'<div>'+name+' <b>'+Math.floor(city.stock[i])+'</b> <small>+'+income[i]+'/m</small></div>').join('');
