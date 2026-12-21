@@ -55,7 +55,7 @@ export function seen(G, viewer, a) {
 // satellite and spy reports: last-known positions of forces out of sight (kept for the player only)
 export const SAT_EVERY = G => G.hasT(G.S.player, 'space1') ? 6 : 24;
 export function updateIntel(G) {
-  const { S } = G; const P = S.player; const I = (G.intel ||= { sat: -1, spy: -1, at: {} }); // not saved: the next pass after loading refills it
+  const { S } = G; const P = S.player; const I = G.intel = (S.observations ??= { sat: -1, spy: -1, at: {} });
   if (I.last === S.t) return I; I.last = S.t;
   const sats = G.hasT(P, 'sat1') && spaceUp(G, P); const every = SAT_EVERY(G);
   const satPass = sats && Math.floor(S.t / every) !== I.sat; if (satPass) I.sat = Math.floor(S.t / every);
@@ -64,7 +64,8 @@ export function updateIntel(G) {
   for (const a of S.armies) {
     if (a.o === P || G.allied(a.o, P)) continue;
     const vis = seen(G, P, a); if (vis) live.add(a.id);
-    if (vis || satPass || (spyPass && level(G, P, a.o) >= 20)) I.at[a.id] = { o: a.o, loc: a.loc, u: a.u.map(u => ({ t: u.t, hp: u.hp })), t: S.t, by: vis ? 'sight' : satPass ? 'satellite' : 'agents' };
+    const exposed=vis?a.u:a.u.filter(u=>u.t!=='sub');
+    if (exposed.length&&(vis || satPass || (spyPass && level(G, P, a.o) >= 20))) I.at[a.id] = { o: a.o, loc: a.loc, u: exposed.map(u => ({ t: u.t, hp: u.hp })), t: S.t, by: vis ? 'sight' : satPass ? 'satellite' : 'agents' };
   }
   const set = sightSet(G, P);
   for (const [id, g] of Object.entries(I.at)) { // forget reports that are old, or that our own eyes now contradict
@@ -148,13 +149,17 @@ export function intelEstimate(G, o) {
   const rep = Object.entries(I.at).filter(([id, g]) => g.o === o && !live.some(a => a.id === +id)).map(([, g]) => g);
   const units = [...live.flatMap(a => a.u), ...rep.flatMap(g => g.u)];
   if (!units.length) return { known: false, live: 0, reports: 0 };
-  const by = rep.some(g => g.by === 'satellite') ? 'satellite' : rep.some(g => g.by === 'agents') ? 'agents' : 'sight';
+  const by = rep.some(g => g.by === 'agents') ? 'agents' : rep.some(g => g.by === 'satellite') ? 'satellite' : 'sight';
   const age = rep.length ? Math.max(...rep.map(g => S.t - g.t)) : 0;
-  const err = live.length && !rep.length ? 0.05 : by === 'satellite' ? 0.12 : 0.3; // agents' reports are rougher
+  const indirect=rep.some(g=>g.by==='agents');
+  const base=rep.length?(indirect ? .30 : .12):.05;
+  const err=Math.min(.65,base+.08*Math.floor(age/12));
+  const reason=(indirect?'Indirect agent reporting':rep.length?'Dated positions':'Current contact')+
+    (age>=12?' · uncertainty increases every 12 hours without confirmation':'');
   const bias = 1 + (((o * 2654435761 + Math.floor(S.t / 168)) >>> 0) % 1000 / 1000 - 0.5) * err * 2; // a steady misreading, changing weekly
   const round = x => { const v = x * bias; return v >= 1e5 ? Math.round(v / 1e4) * 1e4 : v >= 1e4 ? Math.round(v / 1e3) * 1e3 : Math.round(v / 100) * 100; };
   // where they are massed, in words only: the largest groups by region
   const groups = new Map(); for (const a of live) groups.set(a.loc, (groups.get(a.loc) || 0) + a.u.length); for (const g of rep) groups.set(g.loc, (groups.get(g.loc) || 0) + g.u.length);
   const top = [...groups.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([loc, k]) => ({ loc, k }));
-  return { known: true, troops: round(personnel(units)), air: Math.round(aircraftOf(units) * bias), ships: Math.round(shipsOf(units) * bias), err, by, age, live: live.length, reports: rep.length, top };
+  return { known: true, troops: round(personnel(units)), air: Math.round(aircraftOf(units) * bias), ships: Math.round(shipsOf(units) * bias), err, reason, by, age, live: live.length, reports: rep.length, top };
 }

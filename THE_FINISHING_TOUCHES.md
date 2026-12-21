@@ -10,8 +10,8 @@ The player should be able to take a call in the executive office, question an in
 | --- | --- |
 | Next task | **FT-3.4** · Street geometry and vehicle clearance |
 | In progress | None |
-| Last verified production revision | [2eba554](https://github.com/spencerhealeydaily-web/iron-meridian/commit/2eba554) on main and gameplay/city-fronts |
-| Last work | Civil defense, recovery and formation tracking passed. FT-3.4 still requires individual street surveys. |
+| Last verified production revision | [0a50f30](https://github.com/spencerhealeydaily-web/iron-meridian/commit/0a50f30) on main and gameplay/city-fronts |
+| Last work | Intelligence snapshots and comparisons tested locally. FT-3.4 still requires individual street surveys. |
 | Known blockers | None recorded |
 | Production | [Play Iron Meridian](https://iron-meridian-2jw.pages.dev/) |
 
@@ -66,9 +66,9 @@ Keep campaign rules independent of the DOM. Use the campaign clock for events. P
 ## 4. Intelligence and uncertainty · Very high
 
 - [x] **FT-4.1** Deliver delayed reconnaissance estimates with partial coverage, hidden submerged contacts, 12-hour staleness and 48-hour expiry.
-- [ ] **FT-4.2** Show source, observation time, confidence and uncertainty for each estimate. Explain why confidence changed.
-- [ ] **FT-4.3** Keep contradictory agency reports side by side. Let players request corroboration and compare them with later evidence.
-- [ ] **FT-4.4** Age satellite observations independently of the map background. Show last-known positions and allow undetected movement.
+- [x] **FT-4.2** Show source, observation time, confidence and uncertainty for each estimate. Explain why confidence changed.
+- [x] **FT-4.3** Keep contradictory agency reports side by side. Let players request corroboration and compare them with later evidence.
+- [x] **FT-4.4** Age satellite observations independently of the map background. Show last-known positions and allow undetected movement.
 - [ ] **FT-4.5** Add double agents, compromised sources and deliberate misinformation. Give players discoverable clues and a way to investigate.
 - [ ] **FT-4.6** Let advisers make plausible mistakes and revisit their assessments after events reveal the truth.
 
@@ -160,6 +160,8 @@ Each station should open the relevant live information, accept its intended orde
 | 2eba554 | FT-1–2 | npm test passed. All 12 changed game files matched production. | FT-3.4 |
 | Civil defense | FT-3.5–3.7 · recovery.js, reliefPanel.js, sim.js, boroughView.js | recovery.test and desktop/touch relief passed. Evacuations count residents sheltered via safe neighboring provinces within the home census. | FT-3.8 |
 | Battle camera | FT-3.8 · residence.js, cityCamera.js, deployment.js | npm test passed. Chromium follow and relief passed on desktop and phone. Operations table returns to previous search. | FT-3.4 |
+| 0a50f30 | FT-3.5–3.8 | 18 changed game files matched production. Live Chromium follow and relief passed at both sizes. | FT-4.2 |
+| Intelligence | FT-4.2–4.4 · recon.js, spy.js, corroboration.js, sim.js, ui.js | intelFiles, combined and desktop/touch evidence passed. Standard satellite observations persist between passes and across reload. Advanced orbital network and deep agent penetration retain their separate live visibility rules. | FT-4.5 |
 
 **Baseline tests** — Under [tests](tests), run the `.test.mjs` files named conversation, cabinet, combined, cityfronts, operations, posture, strongpoints, aerial, borough and integrity. Browser checks are in [tests/ui](tests/ui), including blocks, borough, aerial, defenses, combined, operations, conference and forces.
 

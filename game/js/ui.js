@@ -72,7 +72,8 @@ import { depotProblem, buildDepot, DEPOT } from './supply.js';
 import {airlift,available,fields,flightQuote,runway,supportBase} from './airbridge.js';
 import {installations} from './operationsMap.js';
 import {basePanel,requestBase} from './facilities.js';
-import {briefing as reconBrief} from './recon.js';
+import {requestCheck,checkLabel} from './corroboration.js';
+import {briefing as reconBrief,describe,comparison} from './recon.js';
 import {fleetStatus,offshore} from './fleetDuty.js';
 import {delivery,defense,magazine,platforms} from './strategic.js';
 import { adNear, MISSILES as MSL, MSL_ORDER, stock, launchSite, launchMissiles, launchProblem, buyMissiles, buyProblem, coverage } from './missiles.js';
@@ -802,7 +803,7 @@ export class UI {
     let h = `<button class="x" data-act="close" aria-label="Close">×</button><div class="kick">Sea zone</div><h2 class="ttl">${esc(pr.n)}</h2>`;
     const st = (W.straits || []).find(x => x.a === p || x.b === p); if (st) h += `<div><span class="pill">${esc(st.n)}</span></div>`;
     const bt = S.battles?.[p]; if (bt) h += `<div class="actions"><button class="btn-red" data-act="breport" data-id="${bt.id}">Battle under way — report</button></div>`;
-    if(reconBrief(G,p))h+='<p class="note">Air report · '+esc(reconBrief(G,p))+'</p>';
+    if(reconBrief(G,p))h+='<p class="note">Intelligence · '+esc(reconBrief(G,p))+'</p>';
     const here = S.armies.filter(a => a.loc === p&&seen(G,this.P,a));
     const foes = here.filter(a => atWar(G, a.o, this.P) && armyDomain(a) === 'naval'); const mine = here.filter(a => (a.o === this.P || allied(G, a.o, this.P)) && armyDomain(a) === 'naval');
     h += `<div class="sec"><div class="row"><span>Sea lanes</span><span>${foes.length ? `<b style="color:var(--red)">Blockaded by ${esc(nm(G, foes[0].o))}</b>` : mine.length ? 'Held by your fleet' : 'Open'}</span></div>`;
@@ -873,7 +874,7 @@ export class UI {
       <div class="province-census">${fmtPop(S.prov.pop[p])} people &nbsp; · &nbsp; $${fmtB(S.prov.gdp[p]/1000)} GDP</div></div>`;
     h+=`<button class="local-enter" data-act="localcity" data-p="${p}"><span>Inside Province</span><small>Province view &nbsp; ↗</small></button>`;
     h+=basePanel(this.G,p);
-    if(reconBrief(this.G,p))h+='<p class="note">Air report · '+esc(reconBrief(this.G,p))+'</p>';
+    if(reconBrief(this.G,p))h+='<p class="note">Intelligence · '+esc(reconBrief(this.G,p))+'</p>';
     if(n.cap===p)h+='<p class="note">★ National capital · Hold for '+(S.fronts[p]?holdHours(S.fronts[p]):10)+' hours. Wartime loss costs 20 stability and 12% of reserves. Income falls 25% and research suffers a 20% penalty for 14 days.</p>';
     const air=runway(this.G,this.P,p),platform=mine&&platforms(this.G,p);
     const shield=ashore(this.G,p);
@@ -1376,9 +1377,10 @@ export class UI {
     const G = this.G, W = G.W; const e = intelEstimate(G, i);
     let h = `<div class="sec"><h3>Their forces: what we know</h3>`;
     if (!e.known) return h + `<p class="note">No reliable estimate. Their forces are out of sight; Recon Satellites or a spy network of 20+ would report on them.</p></div>`;
-    const pm = Math.round(e.err * 100); const src = e.reports ? (e.by === 'satellite' ? 'satellite imagery' : "agents' reports") : 'our own forces';
+    const pm = Math.round(e.err * 100); const src = e.reports ? (e.by === 'satellite' ? 'satellite imagery' : e.by === 'agents' ? "agents' reports" : 'last visual contact') : 'our own forces';
     h += `<div class="row"><span>Troops</span><b>about ${e.troops.toLocaleString()}</b></div>${e.air ? `<div class="row"><span>Aircraft</span><b>about ${e.air.toLocaleString()}</b></div>` : ''}${e.ships ? `<div class="row"><span>Warships</span><b>about ${e.ships.toLocaleString()}</b></div>` : ''}`;
     h += `<div class="row"><span>Source</span><span>${esc(src)}${e.live ? `, ${e.live} formation${e.live > 1 ? 's' : ''} in sight` : ''}</span></div><div class="row"><span>Accuracy</span><span>±${pm}%${e.age >= 1 ? ` · as of ${e.age < 48 ? Math.round(e.age) + ' game hours' : Math.round(e.age / 24) + ' game days'} ago` : ''}</span></div>`;
+    h+='<p class="note">'+(pm<=12?'High':pm<=25?'Moderate':'Low')+' confidence · '+esc(e.reason)+' · Oldest observation on day '+(1+Math.floor((G.S.t-e.age)/24))+' at '+String((G.S.t-e.age)%24).padStart(2,'0')+':00</p>';
     if (e.top.length) h += `<p class="note">Largest concentrations: ${esc(e.top.map(x => `${W.provinces[x.loc].n} (${x.k} formation${x.k > 1 ? 's' : ''})`).join(', '))}. Positions are not shown on the map unless your forces can see them.</p>`;
     return h + '</div>';
   }
@@ -2247,7 +2249,14 @@ export class UI {
     const recon=mine.filter(a=>a.mis?.k==='recon');
     h+='<div class="sec"><h3>Air reconnaissance</h3><p class="note">Select a wing at an air base, choose Reconnaissance and pick a target. Estimates go stale after 12 h and expire after 48 h.</p>'+
       recon.map(a=>'<p>Wing #'+a.id+' · '+esc(pn(this.G,a.mis.p))+' · '+(a.mis.due-S.t)+' h to report</p>').join('')+
-      (S.recon||[]).slice(0,8).map(r=>'<div class="row"><span><b>'+esc(pn(this.G,r.p))+'</b><br>'+esc(reconBrief(this.G,r.p))+'</span><button data-act="bfocus" data-p="'+r.p+'">Map</button></div>').join('')+'</div>';
+      (S.recon||[]).map(r=>{
+        const label=checkLabel(this.G,r),history=r.history||[];
+        const evidence=[r,...history].map(x=>'<p class="note">'+esc(describe(S,x))+'</p>');
+        return '<section class="reconFile"><div class="row"><b>'+esc(pn(this.G,r.p))+'</b><button data-act="bfocus" data-p="'+r.p+'">Map</button></div>'+
+          '<div class="evidence">'+evidence.slice(0,2).join('')+'</div>'+
+          (history.length>1?'<details><summary>Older observations</summary>'+evidence.slice(2).join('')+'</details>':'')+
+          '<p>'+esc(comparison(S,r))+'</p><button data-act="verify-report" data-p="'+r.p+'" '+(label.startsWith('Corroborate')?'':'disabled')+'>'+esc(label)+'</button></section>';
+      }).join('')+'</div>';
     const fleets=mine.filter(a=>a.u.some(u=>['navy','sub','carrier'].includes(u.t)));
     h+='<div class="sec"><h3>Fleet readiness</h3>'+fleets.map(a=>{
       const f=fleetStatus(this.G,a,false,true);
@@ -2521,6 +2530,10 @@ export class UI {
         const a=S.armies.find(x=>x.id===+b.dataset.id&&x.o===P);
         if(a){this.openTab(null);this.map.focus(a.loc,3);this.openArmy(a);}
         return;
+      }
+      case 'verify-report': {
+        if(!requestCheck(G,+b.dataset.p))this.toast('Source unavailable',true);
+        this._dh=null;this.renderDrawer();return;
       }
       case 'bfocus': { const p = +b.dataset.p; if (p >= 0) { this.openTab(null); this.map.focus(p, Math.max(this.map.cam.k, 2.2)); this.openProvince(p); } return; }
       case 'ttz': { const v = this._tt; v.k = Math.max(0.25, Math.min(2.5, v.k * +b.dataset.k)); const g = $('#ttg'); if (g) g.setAttribute('transform', `translate(${v.x},${v.y}) scale(${v.k})`); return; }

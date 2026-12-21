@@ -7,18 +7,52 @@ import {operates} from './territory.js';
 export function briefing(G,p){
   const r=G.S.recon?.find(x=>x.p===p);
   if(!r)return '';
-  const age=G.S.t-r.at;
+  return describe(G.S,r);
+}
+export function describe(S,r){
+  const age=S.t-r.at;
+  const time='Day '+(1+Math.floor(r.at/24))+' · '+String(r.at%24).padStart(2,'0')+':00';
+  const reason=age>=48?'observation expired':age>=12?'movement possible since observation':r.limited?(r.source==='Agent network'?'indirect account':'air defenses limited coverage'):'direct observation of exposed units';
+  const confidence=age>=48?'None':age>=12||r.limited?'Low':'High';
   const grade=age>=48?'Expired':age>=12?'Stale':r.limited?'Partial':'Recent';
-  return grade+' · '+age+' h ago · '+(age>=48?'Revisit for a new estimate':r.summary);
+  return [grade,age+' h ago',r.source||'Air reconnaissance',time,confidence+' confidence ('+reason+')',
+    age>=48?'Revisit for a new estimate':r.summary].join(' · ');
+}
+export function recordReport(S,r){
+  const prior=S.recon?.find(x=>x.p===r.p);
+  if(prior){
+    const {history=[],check,...last}=prior;
+    r.history=[last,...history].slice(0,4);
+    if(check)r.check=check;
+  }
+  S.recon=[r,...(S.recon||[]).filter(x=>x.p!==r.p)].slice(0,24);
+}
+export function comparison(S,r){
+  const prior=r.history?.[0];
+  if(!prior||S.t-prior.at>=48||!('count' in r)||!('count' in prior))return '';
+  if(prior.limited||r.limited)return 'Partial coverage · strength remains uncertain';
+  return r.count===prior.count?'Same visible unit count':'Reports differ · movement or a missed contact could explain the change';
+
 }
 export function surveyMission(G,a){
   const {S,W}=G,{p,due}=a.mis;
   if(S.t<due)return;
-  const land=p<W.P,owner=land?S.prov.o[p]:null;
   const targets=S.armies.filter(b=>b.loc===p&&G.atWar(a.o,b.o));
   const screened=targets.some(b=>b.u.some(u=>u.t==='airdef'||u.t==='carrier'))||
     S.airsup?.[p]!=null&&G.atWar(a.o,S.airsup[p]);
   const limited=screened&&G.rnd()<.6;
+  if(a.o===S.player){
+    const report=observe(G,p,a.o,'Air wing #'+a.id,limited);
+    recordReport(S,report);
+    addLog(S,'war','Reconnaissance · '+W.provinces[p].n+' · '+report.summary,{p,a:a.o});
+  }
+  for(const u of a.u)u.turnaround=S.t+4;
+  a.mis=null;
+}
+
+export function observe(G,p,o,source,limited){
+  const {S,W}=G,land=p<W.P,owner=land?S.prov.o[p]:null;
+  const targets=S.armies.filter(b=>b.loc===p&&G.atWar(o,b.o));
   const counts={};
   for(const b of targets)for(const u of b.u){
     if(u.t==='sub')continue;
@@ -27,17 +61,11 @@ export function surveyMission(G,a){
   }
   const lines=Object.entries(counts).map(([type,n])=>(limited?'Possible':n)+' '+(!limited&&n===1&&type.endsWith('s')?type.slice(0,-1):type));
   if(!lines.length)lines.push('No enemy formations confirmed');
-  if(!limited&&land&&G.atWar(a.o,owner)){
+  if(!limited&&land&&G.atWar(o,owner)){
     for(const [key,label] of [['airbase','Runway'],['port','Port'],['silo','Silo'],['munitions','Depot']])
       if(getB(S,p,key))lines.push(label+' '+(operates(S,p,key)?'active':'disrupted'));
   }
   if(!land)lines.push('Submerged contacts unconfirmed');
   if(limited)lines.push('Coverage incomplete');
-  if(a.o===S.player){
-    const summary=lines.join(' · ');
-    S.recon=[{p,at:S.t,limited,summary},...(S.recon||[]).filter(x=>x.p!==p)].slice(0,24);
-    addLog(S,'war','Reconnaissance · '+W.provinces[p].n+' · '+summary,{p,a:a.o});
-  }
-  for(const u of a.u)u.turnaround=S.t+4;
-  a.mis=null;
+  return {p,at:S.t,source,limited,summary:lines.join(' · '),count:limited?null:Object.values(counts).reduce((a,b)=>a+b,0)};
 }

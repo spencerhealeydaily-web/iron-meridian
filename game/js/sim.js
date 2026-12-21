@@ -1,3 +1,4 @@
+import {resolveChecks} from './corroboration.js';
 import {recoveryTick,serviceFactor} from './recovery.js';
 import {officeTick} from './presidency.js';
 import {serviceFleets,offshore,spendCells} from './fleetDuty.js';
@@ -13,7 +14,7 @@ import { rng, getB, setB, addLog, addNews, newArmy, fmtDate, migrateState, setSt
 import { weeklyDiplomacy, initBlocs } from './worlddip.js';
 import { initLeaders, weeklyPolitics, onAttacked, isDemocracy } from './personality.js';
 import { initGov, weeklyGov, onDecision, incomeMult, wearMult, agencyCost, dailyBrief, standingOrders, agencyShare } from './government.js';
-import { ghosts, seen as seenBy } from './spy.js';
+import { ghosts, seen as seenBy, SAT_EVERY, updateIntel } from './spy.js';
 import { initCrime, weeklyCrime, crimeIncome } from './crime.js';
 import { initMigration, migrationWeekly } from './migration.js';
 import { initSociety, weeklySociety } from './society.js';
@@ -571,7 +572,8 @@ export function tick(G) {
   tickFronts(G,armyDomain,transfer,()=>{
     combat(G); commandTick(G, btl0, G.btl); airMissions(G); carrierStrikes(G);
   });
-  recoveryTick(G); tickOps(G); tickWorks(G);
+  if(S.t%SAT_EVERY(G)===0&&G.hasT(S.player,'sat1'))updateIntel(G);
+  recoveryTick(G); resolveChecks(G); tickOps(G); tickWorks(G);
   const cre = S.scn?.creative; if (cre) creativeTopUp(G);
   for (let p = 0; p < G.W.P; p++) if (S.prov.q[p].length) processQueue(G, p, cre && S.cre?.instant !== false && S.prov.o[p] === S.player ? 1e9 : 1); // creative: instant building and training
   for (const m of S.missiles.filter(m => m.t1 <= S.t)) nukeImpact(G, m);

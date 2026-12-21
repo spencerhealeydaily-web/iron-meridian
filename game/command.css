@@ -38,3 +38,8 @@
 .morning-source{clear:both;padding:10px 12px;background:#101d21;border-left:2px solid #ae9256;margin:10px 0;overflow-wrap:anywhere}
 .morning-source summary{cursor:pointer}
 @media(max-width:580px){.morning-card{padding:14px;align-items:flex-start;gap:9px}.morning-card img{width:42px;height:52px}.morning-card p{font-size:15px}}
+.reconFile{border-bottom:1px solid #8f9f9959;padding:12px 0}
+.reconFile .evidence{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:6px}
+.reconFile .evidence p{margin:3px 0;padding:9px;border-left:2px solid #8bb09c;background:#607d8017;line-height:1.45}
+.reconFile .evidence p+p{border-color:#b69a6c}
+.reconFile button{white-space:normal}
