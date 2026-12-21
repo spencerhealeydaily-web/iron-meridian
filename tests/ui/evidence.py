@@ -52,6 +52,30 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         text=page.inner_text('.reconFile')
         assert 'Reports differ' in text and 'Air wing #4' in text and 'confidence' in text,text
         assert page.locator('.evidence p').count()==2
+        assert 'I was wrong' in text,text
+        js("""async()=>{
+          const {G,ui}=__im,{S}=G;
+          const {recordReport,observe}=await import('./js/recon.js');
+          const {level}=await import('./js/spy.js');
+          level(G,o,mex);S.spy.net[o+':'+mex]=35;S.sources={};S.recon=[];
+          recordReport(S,observe(G,dest,o,'Air wing #4',false));
+          ui.renderDrawer();
+        }""")
+        page.tap('#drawer [data-source="Agent network"]')
+        js("""async()=>{
+          const {G,ui}=__im,{S}=G;
+          const {resolveChecks}=await import('./js/corroboration.js');
+          const rand=G.rnd;G.rnd=()=>0;
+          S.t=S.recon[0].check.due;resolveChecks(G);G.rnd=rand;ui.renderDrawer();
+        }""")
+        page.tap('[data-act=investigate-source]')
+        assert 'Source review' in page.inner_text('.reconFile')
+        js("""async()=>{
+          const {G,ui}=__im;
+          const {resolveChecks}=await import('./js/corroboration.js');
+          G.S.t+=6;resolveChecks(G);ui.renderDrawer();
+        }""")
+        assert 'Double agent confirmed' in page.inner_text('.reconFile')
         js("__im.ui.openTab(null)")
     assert not errors,errors
     print('Desktop and phone request and comparison passed')

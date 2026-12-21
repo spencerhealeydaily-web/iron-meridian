@@ -72,7 +72,8 @@ import { depotProblem, buildDepot, DEPOT } from './supply.js';
 import {airlift,available,fields,flightQuote,runway,supportBase} from './airbridge.js';
 import {installations} from './operationsMap.js';
 import {basePanel,requestBase} from './facilities.js';
-import {requestCheck,checkLabel} from './corroboration.js';
+import {investigate,sourceStatus} from './sources.js';
+import {requestCheck,checkLabel,agentAvailable} from './corroboration.js';
 import {briefing as reconBrief,describe,comparison} from './recon.js';
 import {fleetStatus,offshore} from './fleetDuty.js';
 import {delivery,defense,magazine,platforms} from './strategic.js';
@@ -2251,10 +2252,19 @@ export class UI {
       recon.map(a=>'<p>Wing #'+a.id+' · '+esc(pn(this.G,a.mis.p))+' · '+(a.mis.due-S.t)+' h to report</p>').join('')+
       (S.recon||[]).map(r=>{
         const label=checkLabel(this.G,r),history=r.history||[];
-        const evidence=[r,...history].map(x=>'<p class="note">'+esc(describe(S,x))+'</p>');
+        const evidence=[r,...history].map(x=>{
+          const file=S.sources?.[x.country];
+          const audit=file&&file.id===x.contact&&!file.cleared&&file.due==null;
+          return '<p class="note">'+esc(describe(S,x))+
+            (x.contact?'<br>'+esc(sourceStatus(S,x)):'')+
+            (audit?'<br><button data-act="investigate-source" data-country="'+x.country+'">Review #'+x.contact+' · $0.05B · 6 h</button>':'')+'</p>';
+        });
+        const estimate=r.withdrawn||r.expected==null||S.t-r.at>=48?'':'<p>Intelligence director · '+esc(r.review||'')+
+          (r.expected?' I expect contact on the next pass.':' I expect no contact on the next pass.')+'</p>';
         return '<section class="reconFile"><div class="row"><b>'+esc(pn(this.G,r.p))+'</b><button data-act="bfocus" data-p="'+r.p+'">Map</button></div>'+
           '<div class="evidence">'+evidence.slice(0,2).join('')+'</div>'+
           (history.length>1?'<details><summary>Older observations</summary>'+evidence.slice(2).join('')+'</details>':'')+
+          estimate+(agentAvailable(this.G,r)&&!label.endsWith('Agent network')?'<button data-act="verify-report" data-source="Agent network" data-p="'+r.p+'">Ask agents</button>':'')+
           '<p>'+esc(comparison(S,r))+'</p><button data-act="verify-report" data-p="'+r.p+'" '+(label.startsWith('Corroborate')?'':'disabled')+'>'+esc(label)+'</button></section>';
       }).join('')+'</div>';
     const fleets=mine.filter(a=>a.u.some(u=>['navy','sub','carrier'].includes(u.t)));
@@ -2531,8 +2541,12 @@ export class UI {
         if(a){this.openTab(null);this.map.focus(a.loc,3);this.openArmy(a);}
         return;
       }
+      case 'investigate-source': {
+        if(!investigate(G,+b.dataset.country))this.toast('Review unavailable or insufficient funding',true);
+        this._dh=null;this.renderDrawer();return;
+      }
       case 'verify-report': {
-        if(!requestCheck(G,+b.dataset.p))this.toast('Source unavailable',true);
+        if(!requestCheck(G,+b.dataset.p,b.dataset.source))this.toast('Source unavailable',true);
         this._dh=null;this.renderDrawer();return;
       }
       case 'bfocus': { const p = +b.dataset.p; if (p >= 0) { this.openTab(null); this.map.focus(p, Math.max(this.map.cam.k, 2.2)); this.openProvince(p); } return; }

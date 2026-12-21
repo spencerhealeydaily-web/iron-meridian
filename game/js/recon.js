@@ -10,6 +10,7 @@ export function briefing(G,p){
   return describe(G.S,r);
 }
 export function describe(S,r){
+  if(r.withdrawn)return 'Withdrawn · Source #'+r.contact+' · Double agent confirmed';
   const age=S.t-r.at;
   const time='Day '+(1+Math.floor(r.at/24))+' · '+String(r.at%24).padStart(2,'0')+':00';
   const reason=age>=48?'observation expired':age>=12?'movement possible since observation':r.limited?(r.source==='Agent network'?'indirect account':'air defenses limited coverage'):'direct observation of exposed units';
@@ -20,6 +21,13 @@ export function describe(S,r){
 }
 export function recordReport(S,r){
   const prior=S.recon?.find(x=>x.p===r.p);
+  // The analyst projects continued contact. Only a later, unobstructed
+  // observation can grade that prediction. Never consult live enemy state.
+  if(r.count!=null||r.limited)r.expected=r.limited?!r.summary.includes('No enemy formations'):r.count>0;
+  if(prior&&!prior.withdrawn&&prior.expected!=null&&r.at>prior.at&&r.at-prior.at<48&&r.count!=null){
+    const matched=prior.expected===(r.count>0);
+    r.review=matched?'My previous forecast held.':'I was wrong. I expected '+(prior.expected?'continued contact':'no contact')+' after the '+prior.source+' report. The new observation changes that assessment.';
+  }
   if(prior){
     const {history=[],check,...last}=prior;
     r.history=[last,...history].slice(0,4);
@@ -29,7 +37,7 @@ export function recordReport(S,r){
 }
 export function comparison(S,r){
   const prior=r.history?.[0];
-  if(!prior||S.t-prior.at>=48||!('count' in r)||!('count' in prior))return '';
+  if(!prior||prior.withdrawn||r.withdrawn||S.t-prior.at>=48||!('count' in r)||!('count' in prior))return '';
   if(prior.limited||r.limited)return 'Partial coverage · strength remains uncertain';
   return r.count===prior.count?'Same visible unit count':'Reports differ · movement or a missed contact could explain the change';
 

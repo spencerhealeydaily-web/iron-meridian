@@ -69,8 +69,8 @@ Keep campaign rules independent of the DOM. Use the campaign clock for events. P
 - [x] **FT-4.2** Show source, observation time, confidence and uncertainty for each estimate. Explain why confidence changed.
 - [x] **FT-4.3** Keep contradictory agency reports side by side. Let players request corroboration and compare them with later evidence.
 - [x] **FT-4.4** Age satellite observations independently of the map background. Show last-known positions and allow undetected movement.
-- [ ] **FT-4.5** Add double agents, compromised sources and deliberate misinformation. Give players discoverable clues and a way to investigate.
-- [ ] **FT-4.6** Let advisers make plausible mistakes and revisit their assessments after events reveal the truth.
+- [x] **FT-4.5** Add double agents, compromised sources and deliberate misinformation. Give players discoverable clues and a way to investigate.
+- [x] **FT-4.6** Let advisers make plausible mistakes and revisit their assessments after events reveal the truth.
 
 **Playtest** — Move an unseen enemy after a report. Check the map, adviser dialogue and tooltips for accidental disclosure of the new position.
 
@@ -162,6 +162,7 @@ Each station should open the relevant live information, accept its intended orde
 | Battle camera | FT-3.8 · residence.js, cityCamera.js, deployment.js | npm test passed. Chromium follow and relief passed on desktop and phone. Operations table returns to previous search. | FT-3.4 |
 | 0a50f30 | FT-3.5–3.8 | 18 changed game files matched production. Live Chromium follow and relief passed at both sizes. | FT-4.2 |
 | Intelligence | FT-4.2–4.4 · recon.js, spy.js, corroboration.js, sim.js, ui.js | intelFiles, combined and desktop/touch evidence passed. Standard satellite observations persist between passes and across reload. Advanced orbital network and deep agent penetration retain their separate live visibility rules. | FT-4.5 |
+| Source reviews | FT-4.5–4.6 · sources.js, recon.js, corroboration.js, ui.js | Node intelFiles and desktop/touch evidence passed. Investigations clear or remove a named source. Directors revisit contact predictions after new direct observations. | FT-5.1 |
 
 **Baseline tests** — Under [tests](tests), run the `.test.mjs` files named conversation, cabinet, combined, cityfronts, operations, posture, strongpoints, aerial, borough and integrity. Browser checks are in [tests/ui](tests/ui), including blocks, borough, aerial, defenses, combined, operations, conference and forces.
 
