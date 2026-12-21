@@ -1,0 +1,59 @@
+import {marchPlan} from './march.js';
+import {atWar,allied,fatigue,armyDomain,nm,pn} from './sim.js';
+import {moraleOf} from './empire.js';
+import {operates,captureGoal} from './territory.js';
+import {provSeason} from './seasons.js';
+
+export function optionsFor(G,list,p,sites,target){
+  const {S,W}=G,o=S.player,owner=S.prov.o[p];
+  const safe=t=>t===o||allied(G,o,t);
+  const friendly=safe(owner);
+  const engagement=target!=null&&atWar(G,o,target);
+  const gate=sites.findIndex(s=>s.kind==='transport');
+  const center=sites.findIndex(s=>s.kind==='city');
+  const behind=list.some(a=>a.path.length||a.march||S.fronts[a.loc]||G.btl.has(a.loc)||atWar(G,o,S.prov.o[a.loc]));
+  const local=sites.findIndex(s=>s.contested);
+  const orders=[
+    ['attack','Attack','Take and hold the gate. Switch to Auto to advance.',gate,friendly&&!engagement?'Select hostile territory or an enemy formation':null],
+    ['defend','Defend','Hold the Capitol until relieved.',center,!friendly?'Choose your own or an allied province':null],
+    ['reinforce','Reinforce',local>=0?'Support the contested position.':'Join the garrison under automatic command.',local>=0?local:undefined,!friendly?'Choose your own or an allied garrison':null],
+    ['occupy','Occupy','Enter through the gate. '+captureGoal(S,p),undefined,friendly?'Already under friendly control':null],
+    ['withdraw','Withdraw','Break off and regroup at the friendly gate.',gate,!behind?'No active march or battle':!friendly||S.fronts[p]||G.btl.has(p)?'Choose a secure friendly province':null]
+  ];
+  return orders.map(([id,name,detail,site,reason])=>{
+    const strike=id==='attack'&&engagement?target:id==='attack'||id==='occupy'?owner:undefined;
+    if(site===-1)reason='Position unavailable';
+    const plan=reason?null:marchPlan(G,list,p,{site,strike});
+    if(plan&&!plan.reachable.length)reason=plan.items[0]?.why?.short||'Route blocked';
+    if(plan&&id==='withdraw'&&(plan.wars.length||plan.reachable.some(x=>x.path.some(i=>i>=W.P||!safe(S.prov.o[i])||S.fronts[i]))))reason='Needs a clear friendly land route';
+    if(plan&&id==='reinforce'&&plan.wars.length)reason='Requires foreign transit rights';
+    return {id,name,detail,site,reason,plan,strike};
+  });
+}
+export function fieldForecast(G,order){
+  if(order.reason)return [];
+  const {S,W}=G,plan=order.plan;
+  const warnings=new Set(),routes=[];
+  for(const {a,path,days,transport} of plan.reachable){
+    const via=[a.loc,...path];
+    const names=via.length>5?[...via.slice(0,2),null,...via.slice(-2)]:via;
+    routes.push('#'+a.id+' · '+names.map(p=>p==null?'…':pn(G,p)).join(' → ')+' · '+Math.ceil(24*days)+' h');
+    if(transport)warnings.add('Sea transport · vulnerable in transit');
+    if(a.supKm===null&&(a.sup??1)<1)warnings.add('Encirclement risk · no connected supply route');
+    if((a.sup??1)<.5)warnings.add(a.supKm===null?'Cut off from supply':'Low supply slows movement and reduces firepower');
+    if(armyDomain(a)==='land'&&fatigue(a)>0)warnings.add('Fatigue reduces current pace by '+Math.ceil(fatigue(a)/4)+'%');
+    if(a.loc<W.P&&moraleOf(G,a.loc)<45)warnings.add('Low local morale · reduced local production');
+    for(const p of via){
+      if(p>=W.P)continue;
+      const climate=provSeason(W,p,S.t);
+      if(climate.mud||climate.hot||climate.cold)warnings.add(climate.mud||climate.name+' · exposure risk');
+      if(!operates(S,p,'infra'))warnings.add('Disrupted infrastructure · road bonus unavailable');
+      if(S.fronts[p])warnings.add('Active front · combat can delay arrival');
+      if(atWar(G,a.o,S.prov.o[p])&&p!==a.loc)warnings.add('The column stops at the first enemy gate');
+    }
+  }
+  const min=Math.min(...plan.reachable.map(x=>x.a.sup??1));
+  if(S.nations[S.player].ammo<=0)warnings.add('Munitions exhausted · half firepower');
+  if(plan.reachable.length<plan.items.length)warnings.add('Only '+plan.reachable.length+' of '+plan.items.length+' formations can join');
+  return [...routes,'Lowest supply '+Math.round(min*100)+'% · '+(plan.wars.length?'War approval required for '+plan.wars.map(i=>nm(G,i)).join(', '):'No new war required'),...warnings];
+}

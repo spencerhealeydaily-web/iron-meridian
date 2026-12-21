@@ -114,13 +114,17 @@ export function atkMult(n, t) {
   return m * (1 + techFx(n, 'atk.' + u.cls) + techFx(n, 'atk.' + t)); // the expanded tree's generic effects
 }
 export function armyDomain(a) { const c = new Set(a.u.map(x => UNITS[x.t].cls)); if (c.size === 1 && c.has('air')) return 'air'; if (c.size === 1 && c.has('naval')) return 'naval'; return 'land'; }
+// Accumulate exertion on units so splitting or merging cannot reset it.
+export function fatigue(a){
+  return a.u.reduce((sum,u)=>sum+(u.exertion||0),0)/Math.max(1,a.u.length);
+}
 export function armySpeed(G, a, sea, loc = a.loc) {
   const n = G.S.nations[a.o]; const dom = armyDomain(a);
   let s = Math.min(...a.u.map(x => UNITS[x.t].spd));
   if (dom === 'land') {
     s *= 1 + techFx(n, 'spd.land');
     if (sea) s = 380;
-    else { if (interdicted(G, a.o, loc) || (a.path?.[0] != null && interdicted(G, a.o, a.path[0]))) s *= 0.5; // roads under air attack
+    else { s*=1-fatigue(a)/400; if (interdicted(G, a.o, loc) || (a.path?.[0] != null && interdicted(G, a.o, a.path[0]))) s *= 0.5; // roads under air attack
       s *= cyberSpeed(G, a.o); // logistics systems hacked
       if (operates(G.S,loc,'infra') && (G.S.prov.o[loc] === a.o || allied(G, a.o, G.S.prov.o[loc]))) s *= 1 + 0.2 * getB(G.S, loc, 'infra'); if (hasT(n, 'logi1')) s *= 1.15; if (a.u.some(u => UNITS[u.t].cls === 'hard')) s *= supplySpeed(a); } // no fuel, no speed
   }
@@ -554,6 +558,14 @@ export function tick(G) {
   if(S.boroughs) for(const town of Object.values(S.boroughs)) if(town.job)settle(town,Date.now());
   reviewBases(G);serviceFleets(G);
   landFlights(G,event=>emit(G,event));
+  for(const a of S.armies){
+    if(armyDomain(a)!=='land')continue;
+    const effort=G.btl.has(a.loc)?3:a.loc<G.W.P&&(a.path.length||a.march)?1:-3;
+    for(const u of a.u){
+      if(effort<0&&!u.exertion)continue;
+      u.exertion=Math.min(100,Math.max(0,(u.exertion||0)+effort));
+    }
+  }
   const btl0 = G.btl; moveArmies(G);
   tickFronts(G,armyDomain,transfer,()=>{
     combat(G); commandTick(G, btl0, G.btl); airMissions(G); carrierStrikes(G);

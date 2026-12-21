@@ -33,6 +33,11 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
       ui.openArmy(a);map.setFlat(true);map.cam.k=1;map.focus(dest,3);
     }""")
     js("__im.ui.onMapClick({prov:dest},{})")
+    assert page.locator(".fieldChoices button").count()==5
+    assert page.is_disabled("[data-m=intent-defend]")
+    assert "Lowest supply" in page.inner_text("#modalCard")
+    page.click("[data-m=intent-attack]")
+    assert not js("__im.G.atWar(o,mex) || a.path.length")
     page.click("[data-m=advance]")
     assert "Declare war on Mexico?" in page.text_content("#modalCard")
     page.click("#modal [data-m=no]")
@@ -61,6 +66,9 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
       ui.command([a],{prov:p,site:1});
       if(a.march.progress!==.3) throw Error('progress lost');
     }""")
+    js("() => {__im.ui.openArmy(a);__im.ui.renderSide()}")
+    page.click("#side [data-act=resume-auto]")
+    assert js("!a.priority && !a.march")
     assert not errors, errors
     print('Border forecast, consent, attack and local march continuity OK')
     browser.close()

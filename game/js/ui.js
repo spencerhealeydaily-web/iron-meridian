@@ -1,3 +1,4 @@
+import {optionsFor,fieldForecast} from './fieldOrders.js';
 import {inbox,meeting,incoming} from './briefingRoom.js';
 import {terrainType,distributeScenes,surveyURL} from './aerialPlans.js';
 import {sectors} from './strongpoints.js';
@@ -369,25 +370,40 @@ export class UI {
     if(!e?.shiftKey && ready.length && dest>=0 && hit.site==null &&
       !hit.stack?.length && (!hit.army || hit.army.o!==this.P) &&
       ready.some(a=>a.loc!==dest) && ready.every(a=>armyDomain(a)==='land') && dest<this.G.W.P) {
-      const owner=S.prov.o[dest],strike=hit.army?.o??owner;
-      const hostile=atWar(this.G,this.P,strike);
-      const plan=marchPlan(this.G,ready,dest,{strike:hostile?strike:undefined});
-      const canFly=ready.length===1&&available(this.G,ready[0])&&runway(this.G,this.P,dest);
-      const action=hostile?'Attack':plan.wars.length?'Review border crossing':'Move';
-      const hours=24*Math.max(0,...plan.reachable.map(it=>it.days));
-      const forecast=plan.reachable.length?orderStrength(plan.reachable.map(it=>it.a))+' · '+this.realDur(hours):
-        plan.items.find(it=>it.why)?.why?.msg||'No route available';
-      this.modal('<div class="kick">Field order</div><h2 class="ttl">'+esc(pn(this.G,dest))+'</h2><p>'+esc(forecast)+'</p>'+
-        '<div class="actions"><button class="btn-blue" data-m="advance" '+(!plan.reachable.length?'disabled':'')+'>'+action+'</button>'+(canFly?'<button data-m="fly">Airlift · '+flightQuote(this.G,ready[0],dest).hours+'h</button>':'')+'<button data-m="look">Inspect</button><button data-m="cancel">Cancel</button></div>',key=>{
-        this.closeModal();
-        if(key==='fly'&&canFly)return this.flightPlanner(ready[0],dest);
-        if(key==='look')return hit.army?this.openArmy(hit.army):this.openProvince(dest);
-        if(key!=='advance')return;
-        if(this.G.S!==S || S.prov.o[dest]!==owner || ready.some(a=>!S.armies.includes(a)) ||
-          (hit.army && (!S.armies.includes(hit.army)||hit.army.loc!==dest||!seen(this.G,this.P,hit.army))))
-          return this.toast('Situation changed. Select the destination again.');
-        this.command(ready,hit,false,hostile);
-      });
+      const owner=S.prov.o[dest],G=this.G;
+      const choices=()=>optionsFor(G,ready,dest,this.map.siteList(dest),hit.army?.o);
+      const orders=choices();
+      let selected=orders.find(x=>!x.reason&&['occupy','reinforce'].includes(x.id))||orders.find(x=>!x.reason);
+      const flight=ready.length===1&&available(G,ready[0])&&runway(G,this.P,dest)?flightQuote(G,ready[0],dest):null;
+      const panel=()=>{
+        const plan=selected?.plan;
+        const forecast=plan?fieldForecast(G,selected).map(line=>'<div>'+esc(line)+'</div>').join(''):'';
+        const eta=plan?this.realDur(24*Math.max(...plan.reachable.map(it=>it.days))):'';
+        this.modal('<div class="kick">Field order</div><h2 class="ttl">'+esc(pn(G,dest))+'</h2>'+
+          '<div class="fieldChoices">'+orders.map(x=>'<button data-m="intent-'+x.id+'" aria-pressed="'+(x===selected)+'" '+(x.reason?'disabled':'')+'><b>'+x.name+'</b><small>'+esc(x.reason||x.detail)+'</small></button>').join('')+'</div>'+
+          (plan?'<section class="field-status"><header>'+esc(orderStrength(plan.reachable.map(it=>it.a)))+' · '+esc(eta)+'</header>'+forecast+'</section>':'')+
+          '<div class="actions">'+(plan?'<button class="btn-blue" data-m="advance">'+(plan.wars.length?'Review war declaration':selected.name)+'</button>':'')+
+          (flight&&!flight.reason?'<button data-m="fly">Airlift · '+flight.hours+'h</button>':'')+
+          '<button data-m="look">Inspect</button><button data-m="cancel">Cancel</button></div>',key=>{
+          if(key.startsWith('intent-')){
+            const option=orders.find(x=>x.id===key.slice(7));
+            if(option&&!option.reason){selected=option;panel();}
+            return;
+          }
+          this.closeModal();
+          if(key==='fly'&&flight)return this.flightPlanner(ready[0],dest);
+          if(key==='look')return hit.army?this.openArmy(hit.army):this.openProvince(dest);
+          if(key!=='advance'||!selected)return;
+          if(this.G!==G||G.S!==S||S.prov.o[dest]!==owner||ready.some(a=>!S.armies.includes(a)||a.o!==this.P)||
+            (hit.army&&(!S.armies.includes(hit.army)||hit.army.loc!==dest||!seen(G,this.P,hit.army))))
+            return this.toast('Situation changed. Select the destination again.');
+          const fresh=choices().find(x=>x.id===selected.id);
+          const signature=x=>JSON.stringify([x.site,x.strike,x.plan?.wars,x.plan?.reachable.map(i=>[i.a.id,i.path])]);
+          if(fresh.reason||signature(fresh)!==signature(selected))return this.toast('Route changed. Review the destination again.',true);
+          this.command(fresh.plan.reachable.map(it=>it.a),{prov:dest,site:fresh.site,army:fresh.id==='attack'?hit.army:null},false,fresh.strike!=null);
+        });
+      };
+      panel();
       return;
     }
     if(hit.site!=null) return this.siteOrders(dest,hit.site);
@@ -1028,6 +1044,7 @@ export class UI {
           ${!a.priority?.recover && !a.path.length && service?.care && hp<serviceRules.release && (a.sup??1)>=.5 && !localBattle?
           '<button class="mini" data-act="recover">Recover</button>':''}</div>`;
       }
+      if(a.priority)h+='<button class="mini" data-act="resume-auto">Resume automatic command</button>';
       if(!a.path.length)h+='<button class="mini" data-act="localcity" data-p="'+a.loc+'">Inside province ↗</button>';
       h+='<button class="mini" data-act="army-details">'+(this.view.expanded?'Less':'Army details')+'</button>';
       if(!this.view.expanded)return h;
@@ -1214,6 +1231,10 @@ export class UI {
         if(a.march?.to!==i) a.march=null;
         a.priority={p:a.loc,i,recover:true};
         this.toast('Returning to automatic orders at 90% health'); break;
+      }
+      case 'resume-auto': {
+        if(v.a?.o!==this.P)return;
+        v.a.priority=null;v.a.march=null;this.toast('Local objectives delegated. March route retained.');break;
       }
       case 'priority': {
         const a=v.a;
