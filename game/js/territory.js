@@ -350,6 +350,9 @@ function maneuver(G,p,troops,f) {
     const manual=a.priority?.p===p;
     let to=manual?a.priority.i:a.march?.to;
     if(!manual && a.path.length && !G.atWar(a.o,S.prov.o[p])) { a.march=null; continue; }
+    const mandate=!manual&&a.o===S.player&&f?.owner===a.o&&S.regional?.[p]?.mandate;
+    if(mandate==='hold'){a.march=null;continue;}
+    if(mandate==='guard'&&to!=null&&!['city','transport'].includes(list[to]?.kind)){a.march=null;to=null;}
     if(to==null && f) {
       if(current.contested && current.owner===a.o)continue;
       if(f.controller===a.o && a.o!==f.owner && !f.sites.some(s=>s.contested || s.by===f.owner)) continue;
@@ -359,6 +362,7 @@ function maneuver(G,p,troops,f) {
       const hasExport=list.some(s=>s.owner===a.o && ['industry','lab','mine','steelmill','munitions'].includes(s.art));
       const candidates=[];
       for(const [i,s] of list.entries()) {
+        if(mandate==='guard'&&!['city','transport'].includes(s.kind))continue;
         const hostile=G.atWar(a.o,s.owner);
         const danger=enemies.some(b=>(b.march?.to??b.site)===i);
         if(!danger && (!hostile || (f.cityRules && !sectors.includes(s.kind)))) continue;

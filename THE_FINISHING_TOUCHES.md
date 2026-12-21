@@ -10,8 +10,8 @@ The player should be able to take a call in the executive office, question an in
 | --- | --- |
 | Next task | **FT-3.4** · Street geometry and vehicle clearance |
 | In progress | None |
-| Last verified production revision | [5e09345](https://github.com/spencerhealeydaily-web/iron-meridian/commit/5e09345) on main and gameplay/city-fronts |
-| Last work | Logistics and naval readiness tested. Long simulation passed after bounding daily approval changes. FT-3.4 still requires individual street surveys. |
+| Last verified production revision | [459959d](https://github.com/spencerhealeydaily-web/iron-meridian/commit/459959d) on main and gameplay/city-fronts |
+| Last work | Situation Room tested on desktop and phone. FT-3.4 still requires individual street surveys. |
 | Known blockers | None recorded |
 | Production | [Play Iron Meridian](https://iron-meridian-2jw.pages.dev/) |
 
@@ -92,7 +92,7 @@ Keep campaign rules independent of the DOM. Use the campaign clock for events. P
 - [x] **FT-6.4** Give overseas bases recurring budgets, staffing, local supply and consequences for underfunding or loss of access.
 - [x] **FT-6.5** Track transport aircraft availability, sortie readiness, maintenance queues and recovery time across missions.
 - [x] **FT-6.6** Extend naval deployments with replenishment, escorts, carrier air groups and return-to-port planning.
-- [ ] **FT-6.7** Assign regional commanders responsibilities and limits. Escalate shortages and conflicting orders to the player.
+- [x] **FT-6.7** Assign regional commanders responsibilities and limits. Escalate shortages and conflicting orders to the player.
 - [ ] **FT-6.8** Connect procurement contracts to industrial capacity, delivery schedules, wartime production and replacement losses.
 - [ ] **FT-6.9** Consolidate mission reports with objectives, observed results, losses, costs, confidence and readiness for the next mission.
 
@@ -123,15 +123,15 @@ Keep campaign rules independent of the DOM. Use the campaign clock for events. P
 
 Each station should open the relevant live information, accept its intended orders and return to the room with context intact. Audit existing interactions first.
 
-- [ ] **FT-9.1** Central table — global operations on a flat neon map with simple military symbols.
-- [ ] **FT-9.2** Intelligence screen — classified assessments, confidence and conflicting reports.
-- [ ] **FT-9.3** Satellite terminal — imagery dates, reconnaissance requests and pending reports.
-- [ ] **FT-9.4** Communications desk — incoming calls, scheduled meetings and commander or leader histories.
-- [ ] **FT-9.5** Strategic command — readiness, Defense conference, release validation and outcome history.
-- [ ] **FT-9.6** Logistics terminal — supply gaps, transport assignments and base budgets.
-- [ ] **FT-9.7** Video wall — live battle feeds and international news with direct navigation to the event.
-- [ ] **FT-9.8** Change staffing, lighting, screens and alarms during emergencies. Clear them on resolution.
-- [ ] **FT-9.9** Audit doors, wall occlusion, overlapping controls, keyboard access and touch targets. Keep routine administrative tools off the combat map.
+- [x] **FT-9.1** Central table — global operations on a flat neon map with simple military symbols.
+- [x] **FT-9.2** Intelligence screen — classified assessments, confidence and conflicting reports.
+- [x] **FT-9.3** Satellite terminal — imagery dates, reconnaissance requests and pending reports.
+- [x] **FT-9.4** Communications desk — incoming calls, scheduled meetings and commander or leader histories.
+- [x] **FT-9.5** Strategic command — readiness, Defense conference, release validation and outcome history.
+- [x] **FT-9.6** Logistics terminal — supply gaps, transport assignments and base budgets.
+- [x] **FT-9.7** Video wall — live battle feeds and international news with direct navigation to the event.
+- [x] **FT-9.8** Change staffing, lighting, screens and alarms during emergencies. Clear them on resolution.
+- [x] **FT-9.9** Audit doors, wall occlusion, overlapping controls, keyboard access and touch targets. Keep routine administrative tools off the combat map.
 
 **Playtest** — Visit every station from both rooms. Trigger an emergency, dismiss it and ensure no click passes through a wall or modal.
 
@@ -168,6 +168,9 @@ Each station should open the relevant live information, accept its intended orde
 | Consequences | FT-5.3–5.5 · un.js, decisions.js, intervene.js, sim.js, ui.js | Node and Chromium decisions passed for emergency evidence, votes, vetoes, public pressure and negotiated occupation relief. Weekly accounts apply to occupation authorities under Interventions. | FT-6.4 |
 | Logistics | FT-6.4–6.5 · airbridge.js, sim.js, ui.js | Node logistics, operations and Chromium logistics and operations passed. Support staff are drawn from deployed personnel. Maintenance duration accounts for waves, distance and diversion. | FT-6.6 |
 | Naval service | FT-6.6 · fleetDuty.js, naval.js, missiles.js, sim.js and ui.js | fleetReturn, Chromium fleet and combined passed. Merge surface ships with carriers for escort protection. Secure port replenishment uses oil and leaves missile service timers intact. | FT-6.7 |
+| 459959d | FT-5.1–5.5 and FT-6.4–6.6 | 31 changed files matched production. Live decisions, logistics, fleet tests passed. | FT-6.7 |
+| Stations | FT-9.1–9.9 · residence.js, ui.js, briefingRoom.js, residence.css | Chromium stations, conference, evidence and residence passed. Room controls checked across 14 countries. Emergency staff are represented by a duty roster. The terrain date belongs to archival imagery. npm test passed after isolating designated convoy interception and giving the scandal test a known approval baseline. | FT-3.4 |
+| Regional defense | FT-6.7 · regions.js, territory.js, presidency.js and ui.js | Node regions and Chromium regional passed. Use Army details to appoint a commander for one province. Explicit local orders win and trigger a conflict report. | FT-6.8 |
 
 **Baseline tests** — Under [tests](tests), run the `.test.mjs` files named conversation, cabinet, combined, cityfronts, operations, posture, strongpoints, aerial, borough and integrity. Browser checks are in [tests/ui](tests/ui), including blocks, borough, aerial, defenses, combined, operations, conference and forces.
 

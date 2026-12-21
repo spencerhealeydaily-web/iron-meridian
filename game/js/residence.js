@@ -18,11 +18,11 @@ const offices={
   civil:[
     ['militaryRoom','Situation room',18.5,29,14,43],
     ['world','World map',51,22,34,30],
-    ['brief','Daily brief',5,45,9,26],
+    ['brief','Daily brief',5,41,9,18],
     ['gov','Cabinet',38,44,6,11],
     ['window','Look outside',89,21,20,39],
-    ['diplo','Diplomatic line',12,56,11,12],
-    ['audience','Call chief of staff',51,53,19,8],
+    ['diplo','Diplomatic line',12,57,11,11],
+    ['audience','Call chief of staff',51,53,19,10],
     ['laws','Bills & laws',22,80,28,24],
     ['borders','Immigration',56,79,32,20],
     ['terminal','Government network',83,56,18,27]
@@ -51,7 +51,9 @@ function desk(name){
   if(china)Object.assign(coords,{militaryRoom:[14,33,12,45],window:[92,23,14,41],audience:[51,53,16,20],brief:[53,81,17,14],world:[51,20,30,30],diplo:[16,66,11,11],terminal:[84,63,17,17]});
   return offices.civil.filter(([key])=>coords[key]).map(([key,label])=>[key,label,...coords[key]]);
 }
+const stations=[['assessments','Intelligence screen'],['satdesk','Satellite terminal'],['communications','Communications desk'],['nuclear','Strategic command'],['logistics','Logistics terminal'],['feeds','Video wall']];
 const departments=[
+ ['Situation room',stations],
  ['Domestic affairs',[['brief','Daily brief'],['gov','Cabinet'],['nation','National accounts'],['econ','Economy & budget'],['laws','Bills & laws'],['borders','Immigration'],['media','Media'],['crime','Justice'],['security','Internal security']]],
  ['Foreign office',[['diplo','Diplomatic cables'],['un','United Nations'],['interv','Interventions'],['incidents','Intelligence'],['news','World news']]],
  ['High command',[['operations','Operations table'],['military','Armed forces'],['nuclear','Nuclear command'],['ops','Missions & decisions'],['world','World map']]],
@@ -112,7 +114,7 @@ export class Residence {
     },true);
     document.addEventListener('keydown',e=>{
       if($('executiveMeeting'))return;
-      if(!this.active || !$('modal').classList.contains('hidden') || $('audience')) return;
+      if(!this.active || ui.tab || !$('modal').classList.contains('hidden') || $('audience')) return;
       if(e.key==='Escape') {
         e.stopImmediatePropagation();
         if(this.station) this.show(this.room);
@@ -195,13 +197,24 @@ export class Residence {
     const {P,G:{S},me:n}=this.ui;
     const seat=this.ui.G.W.provinces[n.cap]?.n;
     $('officeDate').textContent=(seat?seat+'  ·  ':'')+fmtDate(S.t);
-    const wars=S.wars.filter(w=>w.includes(P)).length;
+    const wars=S.wars.filter(([a,b])=>a===P||b===P).length;
     const mail=Object.values(S.unread||{}).reduce((a,b)=>a+b,0);
     $('officePulse').textContent=this.room==='military'?wars+' active wars   ·   '+Math.round(n.ammo||0)+' munitions   ·   '+Math.round(n.oil)+' oil':
       '$'+fmtB(n.money)+' treasury   ·   '+Math.round(n.gov?.approval??n.stab)+'% '+(n.gov?.approval!=null?'approval':'stability');
     const fronts=Object.keys(S.fronts).length;
     $('frontWatch').textContent=fronts?'Battles · '+fronts:'Operations';
-    const threats=(S.ult?.length||0)+Object.keys(S.fronts).filter(p=>S.prov.o[p]===P).length;
+    const threats=Number(!!S.alarm)+(S.ult?.length||0)+Object.keys(S.fronts).filter(p=>S.prov.o[p]===P).length;
+    const emergency=this.room==='military'&&threats>0;
+    this.el.classList.toggle('crisisWatch',emergency);
+    if(emergency&&!this.alerting)sfx('alert');
+    this.alerting=emergency;
+    const shift=this.el.querySelector('.watchRoster');
+    if(shift){
+      const lead=n.gov?.cabinet?.defense?.name||'Duty officer';
+      const staff=S.alarm?'Early warning team · Strategic command':Object.keys(S.fronts).some(p=>S.prov.o[p]===P)?'Regional command · Medical liaison':'Foreign office · Alliance liaison';
+      shift.textContent=emergency?'Emergency watch · '+lead+' · '+staff:'Routine watch · Operations officer';
+    }
+    if(emergency)$('officePulse').textContent='Emergency watch · '+threats+' active alerts · '+(S.alarm?'Strategic command':'Defense staff on duty');
     const signal=(key,count,description)=>{
       const el=this.el.querySelector('.roomScene [data-office='+key+']');
       if(!el)return;
@@ -274,9 +287,11 @@ export class Residence {
         this.el.insertAdjacentHTML('beforeend',`<section class="agencyScreen signals">
           <nav>${button('back','‹ Situation room')}<time></time></nav>
           <div>${labels.map(l=>`<article>${l}<strong></strong></article>`).join('')}</div>
+          <p class="watchRoster" role="status"></p><section class="stationKeys">${stations.map(([key,title])=>button(key,title)).join('')}</section>
           <nav>${button('incidents','Intelligence reports')}${button('military','Force roster')}</nav>
         </section>`);
         this.refresh();
+        this.el.querySelector('.signals button').focus();
         return;
       }
       case 'resume-field':this.leave();return ui.resumeFieldOrder();
@@ -296,7 +311,7 @@ export class Residence {
     const screen=document.createElement('section');
     screen.className='agencyScreen';
     const ops=key==='operations';
-    screen.innerHTML=`<nav>${button('back','← Return')}<strong>${ops?'Operations table':'Government network'}</strong></nav>
+    screen.innerHTML=`<nav>${button('back','← Return')}<strong>${ops?'Operations table':'Government network'}</strong>${ops?button('radar','Tactical map'):''}</nav>
       <input type="search" autocomplete="off" aria-label="${ops?'Find a province':'Find a department'}" placeholder="${ops?'Find a province or country…':'Search departments, e.g. research…'}">
       <div class="agencyResults"></div>`;
     this.el.append(screen);

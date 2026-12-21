@@ -141,3 +141,20 @@ body.in-office #map{pointer-events:none}
 }
 #residence>header>div:first-child{border-left:3px solid color-mix(in srgb,var(--national) 70%,#f6debd);padding-left:13px}
 #residence[data-room=military] .roomScene{box-shadow:inset 0 0 100px #04070c9c,inset 0 18px 65px color-mix(in srgb,var(--national) 17%,transparent)}
+.signals .stationKeys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:7px;margin-bottom:14px}
+#residence .signals .stationKeys button{background:#0d343b;color:#b9f8ed;border:1px solid #35716f;white-space:normal;min-height:44px}
+#residence .signals .stationKeys button:is(:focus-visible,:hover){background:#215a5e;color:white}
+#residence.crisisWatch .roomScene{box-shadow:inset 0 8px 90px #ca391980,inset 0 0 120px #0f0105a1}
+#residence.crisisWatch>header,#residence.crisisWatch>footer{background:linear-gradient(125deg,#521c1a,#130c0c);border-color:#bc6045}
+#residence.crisisWatch .signals{outline-color:#ed8456;background:linear-gradient(125deg,#351b1c,#101820 65%)}
+.watchRoster{color:#92f3cf;font:13px/1.45 monospace;margin:0}
+.crisisWatch .watchRoster{color:#ffc598;border-left:3px solid #eb5530;padding-left:10px}
+#residence .roomScene button:focus-visible{outline:2px solid #ffe993;outline-offset:-3px}
+#residence .agencyScreen nav{flex-wrap:wrap}
+#residence .agencyScreen :is(nav,section) button{min-height:40px}
+@media(pointer:coarse){
+ #residence .roomScene{min-height:490px}
+ #residence:not([hidden]){grid-template-rows:auto minmax(0,1fr) auto}
+ #residence>header,#residence>footer{flex-wrap:wrap;padding:5px 8px}
+ #residence>header button,#residence>footer button{min-height:44px}
+}

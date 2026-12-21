@@ -31,7 +31,7 @@ export function meeting(ui,m){
   function exit(){
     stop();dialog.close();dialog.remove();
     if(prior?.isConnected)prior.focus({preventScroll:true});
-    if(ui.tab==='brief'){ui._dh=null;ui.renderDrawer();}
+    if(ui.tab==='brief'||ui.tab==='communications'){ui._dh=null;ui.renderDrawer();}
   }
   function render(){
     const lead=m.kind==='leader',live=pending(m),callback=m.status==='missed';

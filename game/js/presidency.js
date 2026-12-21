@@ -1,3 +1,4 @@
+import {reviewRegions} from './regions.js';
 import {responseTick,consequence,choice} from './decisions.js';
 // Saved decisions use game hours. Rendering and speech never advance the simulation.
 import {addLog} from './state.js';
@@ -66,6 +67,7 @@ export function officeTick(G){
   if(S.over||!S.nations[S.player]?.alive||!S.nations[S.player].gov)return;
   const b=agendaState(S);
   settlePromise(G);
+  reviewRegions(G,report=>file(S,{kind:'regional',due:S.t+12,...report}));
   responseTick(G,(r,ally)=>{
     file(S,{kind:'leader',warId:r.id,title:nm(G,ally)+' · Alliance call',country:ally,
       speaker:office(G,ally),due:S.t+6,source:'Alliance liaison',confidence:'confirmed',

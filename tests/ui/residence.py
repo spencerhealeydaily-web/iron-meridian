@@ -29,7 +29,13 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     def check_props():
         assert js('''() => [...document.querySelectorAll('.roomScene button')].every(b=>{
             const r=b.getBoundingClientRect();
-            return b.ariaLabel && !b.innerText && !b.title &&
+            const clear=[...document.querySelectorAll('.roomScene button')].every(other=>{
+              if(b===other)return true;
+              const q=other.getBoundingClientRect();
+              return Math.min(q.right,r.right)<=Math.max(q.left,r.left)+.1 ||
+                 Math.min(q.bottom,r.bottom)<=Math.max(q.top,r.top)+.1;
+            });
+            return clear && r.width>=43.9 && r.height>=43.9 && b.ariaLabel && !b.innerText && !b.title &&
               document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b;
         })''')
     js('window.originalNation=__im.G.S.player')

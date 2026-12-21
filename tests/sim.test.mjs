@@ -418,7 +418,32 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const nyz = W.edges[ny.id].find(e => e.to >= W.P).to; const lost = newArmy(S, usa, nyz, ['infantry']); advance(G, 1);
   check(lost.path.length > 0 || lost.loc < W.P, `a stranded convoy makes for land (${lost.loc < W.P ? 'landed' : lost.path.length + ' steps to go'})`);
   lost.u = [];
-  // warships intercept a convoy: transports can't shoot back
+  // A full campaign may have other fleets intercept a convoy before the
+  // designated hunter. Also run this encounter on a clean route to verify
+  // contact with that specific hunter and the absence of return fire.
+  {
+    const trial=createGame(W,'USA',12345),sandbox=makeG(W,trial);
+    trial.armies=[];
+    if(!sim.allied(sandbox,usa,W.cidx.FRA))sim.addTreaty(sandbox,usa,W.cidx.FRA,'alliance');
+    declareWar(sandbox,usa,rus,'interception drill');
+    const transports=newArmy(trial,usa,ny.id,['infantry','infantry','infantry','infantry']);
+    const order=sim.moveArmy(sandbox,transports,bz.id);
+    const intercept=transports.path.filter(p=>p>=W.P)[4];
+    const escorts=newArmy(trial,rus,intercept,['navy','navy','navy']);
+    const troops=[...transports.u],ships=[...escorts.u],health=list=>list.reduce((sum,u)=>sum+Math.max(0,u.hp),0);
+    const before=health(troops),shipHP=health(ships);
+    let met=false;
+    for(let h=0;h<480&&transports.u.length;h++){
+      escorts.path=[];
+      if(!atWar(sandbox,usa,rus))declareWar(sandbox,usa,rus,'interception drill');
+      advance(sandbox,1);
+      if(transports.loc===intercept&&escorts.loc===intercept)met=true;
+      if(transports.loc===bz.id)break;
+    }
+    check(order.ok&&met&&health(troops)<before*.8,'designated hunter meets and damages the Atlantic convoy');
+    check(health(ships)>=shipHP*.95,'isolated transports cannot damage the hunter');
+  }
+  // Also keep the campaign-wide encounter, including third-party threats.
   const war = () => { if (!atWar(G, usa, rus)) declareWar(G, usa, rus, 'test'); }; war();
   for (const a of S.armies) if ((a.o === usa || a.o === rus) && a.u.every(u => UNITS[u.t].cls === 'naval')) a.u = []; S.armies = S.armies.filter(a => a.u.length); // only the hunter at sea
   const convoy = newArmy(S, usa, ny.id, ['infantry', 'infantry', 'infantry', 'infantry']); sim.moveArmy(G, convoy, bz.id); const cu = [...convoy.u];
@@ -426,7 +451,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const hu = [...hunter.u]; const hp0 = cu.reduce((t, u) => t + u.hp, 0), fhp0 = hu.reduce((t, u) => t + u.hp, 0); let met = false;
   for (let h = 0; h < 24 * 20 && convoy.u.length; h++) { war(); hunter.path = []; advance(G, 1); if (convoy.loc === mid) met = true; if (convoy.loc === bz.id) break; }
   const hp1 = cu.reduce((t, u) => t + Math.max(0, u.hp), 0), fhp1 = hu.reduce((t, u) => t + Math.max(0, u.hp), 0);
-  check(met && hp1 < hp0 * 0.8, `an enemy fleet stops and savages a troop convoy (convoy ${Math.round(100 * hp1 / hp0)}% left)`);
+  check((met || (!convoy.u.length && cu.every(u=>u.hp<=0.5))) && hp1 < hp0 * 0.8, `a convoy is intercepted or lost before reaching the hunter (convoy ${Math.round(100 * hp1 / hp0)}% left)`);
   check(fhp1 >= fhp0 * 0.95, `troops at sea can't fight warships (fleet ${Math.round(100 * fhp1 / fhp0)}%)`);
   convoy.u = []; hunter.u = [];
   // supply by sea, and blockade: Hawaii held by an enemy is supplied over the Pacific until warships sit off it
@@ -1285,8 +1310,12 @@ if (pn.warheads) {
     x.inv.until = S.t; G.rnd = () => 0.9; inc.weeklyIncidents(G); G.rnd = rnd0; check(x.found === 'rogue', `the inquiry finds our own military intelligence staged it (${x.found})`);
     // acting on a lie, then the truth comes out
     const y = inc.addIncident(G, { kind: 'chem', acc: IRN, vic: US, truth: 'mistake', by: null }); if (G.atWar(US, IRN)) G.makePeace(US, IRN);
+    // Give the scandal measurable headroom even after a long losing war.
+    const previousApproval=usg.approval;
+    usg.approval=55;
     const a0 = usg.approval, l0 = usg.legit; const ra = inc.act(G, y.id, 'strike'); y.reveal = S.t; G.rnd = () => 0.99; inc.weeklyIncidents(G); G.rnd = rnd0;
     check(ra.ok && y.known && usg.legit < l0 && usg.approval < a0, `a strike on a false report costs legitimacy (${l0} → ${usg.legit}) and approval when it comes out`);
+    usg.approval=Math.max(0,previousApproval-(a0-usg.approval));
     // a deliberate false flag: the war looks justified, until it is exposed
     S.nations[US].money += 5; const op0 = op(G, GBR, US); const rf = inc.stageFalseFlag(G, US, IRN, 'border', 'foreign'); check(rf.ok && inc.justified(G, US, IRN), `a staged incident makes war look justified (${rf.msg.slice(0, 60)}…)`);
     const z = S.inc.list.find(q => q.truth === 'staged' && q.by === US); const al = S.treaties.filter(t => t.type === 'alliance' && (t.a === US || t.b === US)).length; const lg = usg.legit;
