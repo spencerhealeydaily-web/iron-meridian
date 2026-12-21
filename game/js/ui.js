@@ -1,5 +1,6 @@
 import {optionsFor,fieldForecast} from './fieldOrders.js';
 import {inbox,meeting,incoming} from './briefingRoom.js';
+import {dayOf,morningMeeting,startMeeting,citation} from './morning.js';
 import {terrainType,distributeScenes,surveyURL} from './aerialPlans.js';
 import {sectors} from './strongpoints.js';
 import {ashore,battery,batteries,shields,guards} from './posture.js';
@@ -300,6 +301,11 @@ export class UI {
   }
   refresh() {
     if(incoming(this))return;
+    const meeting=$('#modal:not(.hidden) .conference[data-morning-day]');
+    if(meeting && Number(meeting.dataset.morningDay)!==dayOf(this.G.S)){
+      this.closeModal();
+      this.toast('A new brief is ready. The previous meeting is in the transcript.');
+    }
     this.strikeNotice();
     this.announceFronts();
     this.localCity?.refresh();
@@ -1352,10 +1358,35 @@ export class UI {
     if (e.top.length) h += `<p class="note">Largest concentrations: ${esc(e.top.map(x => `${W.provinces[x.loc].n} (${x.k} formation${x.k > 1 ? 's' : ''})`).join(', '))}. Positions are not shown on the map unless your forces can see them.</p>`;
     return h + '</div>';
   }
+  morningCard(m){
+    if(!m)return '';
+    const finished=m.status==='done';
+    const action=m.history.length?'Resume meeting':m.status==='pending'?'Meet now':'Start meeting';
+    return `<section class="morning-card">
+      <img src="assets/advisors/civil.webp" alt="">
+      <div><div class="kick">Chief of staff · Day ${m.day+1} · ${finished?'Meeting complete':m.status==='postponed'?'Postponed':'Morning meeting'}</div>
+      <p>${esc(m.lead.text)}</p><small>${esc(citation(m.lead))}</small>
+      <div class="actions">
+      ${finished?'':'<button class="btn-blue" data-act="morning-start">'+action+'</button>'}
+      ${m.status==='pending'?'<button data-act="morning-later">Later</button>':''}
+      ${m.history.length?'<button data-act="morning-log">Transcript</button>':''}
+      ${m.lead.p!=null?'<button data-act="bfocus" data-p="'+m.lead.p+'">View province</button>':''}
+      </div></div></section>`;
+  }
+  morningLog(){
+    const {S}=this.G;
+    const records=[S.morning,...(S.morningArchive||[])].filter(m=>m?.history.length);
+    const pages=records.map((m,i)=>`<details ${i?'':'open'} class="morning-source">
+      <summary>Day ${m.day+1} · ${esc(fmtDate(m.t))}</summary>
+      ${m.history.map(msg=>'<p><b>'+(msg.role==='player'?'You':'Chief of staff')+'</b><br>'+esc(msg.line)+'</p>').join('')}
+      <h3>Source reports</h3>${m.reports.map(x=>'<p><b>'+esc(citation(x))+'</b><br>'+esc(x.text)+'</p>').join('')}</details>`);
+    this.modal('<h2 class="ttl">Meeting record</h2>'+pages.join('')+'<button data-m="close">Close</button>',()=>this.closeModal());
+  }
   // the daily brief: today's intelligence, home and world items, each with a confidence and a source
   briefHTML() {
     const S = this.G.S; if (!S.brief || S.brief.day !== Math.floor(S.t / 24)) dailyBrief(this.G, govCtx(this.G)); // first morning, or a new day
     const br = S.brief; if (br) br.read = true;
+    const meeting=morningMeeting(this.G,br);
     const {W}=this.G, n=this.me;
     const unread=Object.keys(S.unread||{}).find(code=>S.unread[code] && W.cidx[code]!=null);
     const envoy=S.offers?.[0]?.from ?? (unread ? W.cidx[unread] : null);
@@ -1366,6 +1397,7 @@ export class UI {
     let h=`<header class="chamber"><div class="kick">Situation room &nbsp; / &nbsp; Daily brief</div>
       <h2>${esc(nm(this.G,this.P))}</h2>
       <div>${esc(fmtDate(S.t))} &nbsp; · &nbsp; ${Math.round(n.stab)}% stability</div></header>
+      ${this.morningCard(meeting)}
       <div class="stations">
       ${station('diplo','Foreign office',envoy!=null?'Reply to '+nm(this.G,envoy):'Open a channel',envoy!=null?'data-envoy="'+envoy+'"':'')}
       ${station('military','High command',crisis!=null?'Defend '+pn(this.G,+crisis):wars?wars+' active conflict'+(wars===1?'':'s'):'Review readiness',crisis!=null?'data-front="'+crisis+'"':'')}
@@ -1373,6 +1405,7 @@ export class UI {
       ${station('research','Science council',next.length?next.length+' affordable projects':fmtN(n.rp)+' RP available')}
       </div>`;
     h+=inbox(this.G);
+    if(S.morningArchive?.length&&!meeting?.history.length)h+='<button class="mini" data-act="morning-log">Earlier meetings</button>';
     const waitingCard=CARDS.cardsOf(this.G).open[0];
     if(waitingCard)h+='<div class="sec"><h3>Awaiting your decision</h3>'+this.cardHTML(waitingCard)+'</div>';
     h+=this.findings();
@@ -1385,9 +1418,9 @@ export class UI {
     if (!br || !br.items.length) return h + '<p class="note">Nothing that needs your attention today.</p>';
     const CAT = { intel: 'Intelligence', home: 'Home front', econ: 'Economy', world: 'World' };
     for (const [c, label] of Object.entries(CAT)) {
-      const it = br.items.filter(x => x.cat === c); if (!it.length) continue;
+      const it = (meeting?.reports||br.items).filter(x => x.cat === c); if (!it.length) continue;
       h += `<div class="sec"><h3>${label}</h3>`;
-      for (const x of it) h += `<div class="bitem${x.p != null ? ' bclick' : ''}" title="${x.p != null ? 'Show on the map' : ''}" ${x.p != null ? `data-act="bfocus" data-p="${x.p}"` : ''}><span class="conf ${x.conf}">${esc(CONF[x.conf])}</span><span class="bsrc">${esc(x.src)}</span><div>${esc(x.text)}</div></div>`;
+      for (const x of it) h += `<div class="bitem${x.p != null ? ' bclick' : ''}" title="${x.p != null ? 'Show on the map' : ''}" ${x.p != null ? `data-act="bfocus" data-p="${x.p}"` : ''}><span class="conf ${x.conf}">${esc(CONF[x.conf])}</span><span class="bsrc">${x.number?'#'+x.number+' · ':''}${esc(x.src)}</span><div>${esc(x.text)}</div></div>`;
       h += `</div>`;
     }
     return h;
@@ -2357,6 +2390,18 @@ export class UI {
     let r;
     switch (act) {
       case 'meeting':return meeting(this,S.presidency?.items.find(m=>m.id===+b.dataset.id));
+      case 'morning-log':return this.morningLog();
+      case 'morning-later':
+        if(S.morning?.status==='pending')S.morning.status='postponed';
+        this.renderDrawer();return;
+      case 'morning-start':{
+        const m=S.morning;
+        if(!startMeeting(S,m)){this.renderDrawer();return;}
+        const valid=()=>this.G===G&&S.morning===m&&dayOf(S)===m.day;
+        await conference(this,{morning:m,valid});
+        if(this.G===G&&this.tab==='brief')this.renderDrawer();
+        return;
+      }
       case 'desk': {
         const {dest,envoy,front}=b.dataset;
         if(front!=null) { this.openTab(null); this.map.focusDistrict(+front); this.openProvince(+front); }

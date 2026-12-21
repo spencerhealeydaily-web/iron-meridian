@@ -6,7 +6,7 @@ const pending=m=>['waiting','later','open'].includes(m.status);
 const label=(S,m)=>pending(m)?(m.status==='later'?'Postponed · ':'')+Math.max(0,m.due-S.t)+' h left':m.status==='missed'?'Missed · '+(m.due+24-S.t)+' h to call back':m.status;
 export function inbox(G){
   const {S}=G,book=agendaState(S);
-  morning(G);
+  if(!book.promise)morning(G);
   const c=book.promise;
   const commitment=c?'<p><b>Promise to '+esc(c.name)+'</b> · '+esc(c.goal.split(' in ')[0])+' · '+(c.due-S.t)+' h left · Now '+Math.round(S.nations[S.player].gov.blocs[c.bloc])+'%</p>':'';
   const row=m=>'<button data-act="meeting" data-id="'+m.id+'"><span>'+esc(m.title)+'</span><small>Day '+(Math.floor(m.at/24)+1)+' · '+label(S,m)+'</small></button>';

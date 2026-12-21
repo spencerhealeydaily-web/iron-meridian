@@ -85,6 +85,7 @@ export class UnitBar {
     const onLand=dom==='land'&&a.loc<G.W.P;
     if(onLand){
       h+='<div class="ub-tools">';
+      if(a.priority)h+='<button data-act="resume-auto">Auto</button>';
       if(!a.path.length)h+='<button data-act="localcity" data-p="'+a.loc+'">Inside province</button>';
       h+='<button data-act="army-details">'+(ui.view.expanded?'Less':'Army details')+'</button></div>';
     }

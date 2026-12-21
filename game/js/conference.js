@@ -1,3 +1,4 @@
+import {citation,morningAnswer} from './morning.js';
 import {nationalColors} from './nationalColors.js';
 import {thread,commandReply,leaderLine} from './dialogue.js';
 export {commandReply} from './dialogue.js';
@@ -33,27 +34,28 @@ async function response(G,i,history,baseline,provider,signal) {
   } catch {return baseline;}
 }
 
-export function conference(ui,{country=null,defense='',proposal='',review=null,valid=()=>true}={}) {
+export function conference(ui,{country=null,morning=null,defense='',proposal='',review=null,valid=()=>true}={}) {
   const G=ui.G, leader=country!=null, strict=!!defense;
-  const title=review?review.title:strict?'Secretary of Defense':leader?office(G,country):'Military commander';
+  const title=morning?'Chief of staff':review?review.title:strict?'Secretary of Defense':leader?office(G,country):'Military commander';
   const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-  const provider=!strict && !review && window.__warWeb?.signedIn && window.__warWeb?.provider;
+  const provider=!morning && !strict && !review && window.__warWeb?.signedIn && window.__warWeb?.provider;
   const voiceOnly=strict||!!(review&&Recognition);
   const remote=['openai','gemini'].includes(provider);
   return new Promise(resolve=>{
     let stage=0,recognizer,busy=false,closed=false,request;
     const regular=!strict&&!review&&!proposal;
-    const history=regular?thread(G,country):[];
+    const history=morning?morning.history:regular?thread(G,country):[];
     let auto=false,utterance;
-    ui.modal(`<section class="conference">${leader?'':'<img class="callPortrait" alt="" src="assets/advisors/'+(strict?'civil':'military')+'.webp">'}<div class="kick"></div><h2 class="ttl"></h2>
-      <div role="log" aria-live="polite"></div><p class="note"></p>
+    ui.modal(`<section class="conference">${leader?'':'<img class="callPortrait" alt="" src="assets/advisors/'+(strict||morning?'civil':'military')+'.webp">'}<div class="kick"></div><h2 class="ttl"></h2>
+      ${morning?'<details class="morning-source"><summary></summary><p></p></details>':''}
+      <div role="log"  aria-live="polite"></div><p class="note"></p>
       <div class="actions"><button data-m="mic">Speak</button><button data-m="listen">Hear reply</button>
         ${regular&&Recognition&&window.speechSynthesis?'<button data-m="auto" aria-pressed="false">Hands-free</button>':''}
-        ${regular?'<button data-m="clear">Clear call history</button>':''}
+        ${regular&&!morning?'<button data-m="clear">Clear call history</button>':''}
         ${regular&&leader?'<button data-m="quote" hidden>Review offer</button>':''}</div>
       ${voiceOnly?'':'<form><input maxlength="500" placeholder="Ask a question…" aria-label="Meeting message"><button>Send</button></form>'}
       <div class="actions"><button class="btn-blue" data-m="proceed" disabled>${review?'Sign decision':strict?'Confirm release':proposal?'Continue negotiations':'End meeting'}</button>
-      <button data-m="leave">${strict?'Stand down':'Leave'}</button></div></section>`,action=>{
+      <button data-m="leave">${morning?'Postpone':strict?'Stand down':'Leave'}</button></div></section>`,action=>{
         if(action==='leave')return ui.closeModal();
         if(action==='listen')return speak(history.filter(x=>x.role==='office').at(-1)?.line);
         if(action==='mic')return listen();
@@ -73,9 +75,19 @@ export function conference(ui,{country=null,defense='',proposal='',review=null,v
       });
     const root=document.querySelector('.conference'),get=s=>root.querySelector(s),log=get('[role=log]');
     root.style.setProperty('--caller',nationalColors[G.W.codes[country??G.S.player]]||'#b8955a');
+    if(morning){
+      root.dataset.morningDay=morning.day;
+      get('.morning-source summary').textContent=citation(morning.lead);
+      get('.morning-source p').textContent=morning.lead.text;
+      const input=get('input');
+      input.placeholder='Ask about the evidence or a report number…';
+      input.value=morning.draft;
+      input.oninput=()=>{morning.draft=input.value;};
+    }
     const mic=get('[data-m=mic]'),next=get('[data-m=proceed]'),status=get('.note');
     function finish(ok=false) {
       if(closed)return;closed=true;
+      if(morning)morning.status=ok?'done':'postponed';
       request?.abort();recognizer?.abort();window.speechSynthesis?.cancel();
       ui.endConference=null;resolve(ok);
     }
@@ -97,7 +109,7 @@ export function conference(ui,{country=null,defense='',proposal='',review=null,v
       const p=document.createElement('p');p.className=role;p.textContent=line;
       log.append(p);log.scrollTop=log.scrollHeight;if(!replay){
         history.push({role,line});
-        if(history.length>20)history.shift();
+        if(!morning&&history.length>20)history.shift();
       }
     }
     function update(){
@@ -108,7 +120,7 @@ export function conference(ui,{country=null,defense='',proposal='',review=null,v
         toggle.textContent=auto?'Stop hands-free':'Hands-free';
         toggle.setAttribute('aria-pressed',String(auto));toggle.disabled=busy&&!auto;
       }
-      while(log.children.length>20)log.firstChild.remove();
+      while(!morning&&log.children.length>20)log.firstChild.remove();
       if(get('[data-m=clear]'))get('[data-m=clear]').disabled=busy;
       if(get('[data-m=quote]'))get('[data-m=quote]').hidden=!G.S.offers?.some(o=>o.from===country);
       next.disabled=busy||!!recognizer||stage<2;
@@ -116,7 +128,7 @@ export function conference(ui,{country=null,defense='',proposal='',review=null,v
     }
     const hint=Recognition?'Tap Speak for one turn. Your browser may process speech online.':'Speech recognition is unavailable. '+(strict?'Use a supported browser with microphone access. Release locked.':'Use the keyboard.');
     status.textContent=hint;get('h2').textContent=title;
-    get('.kick').textContent=review?(voiceOnly?'Cabinet review · Voice required':'Cabinet review · Written fallback'):strict?'Defense review · Voice required':remote?'Meeting · '+provider+' · Transcript sent for replies':'Meeting · Local campaign adviser';
+    get('.kick').textContent=morning?'Morning meeting · Day '+(morning.day+1):review?(voiceOnly?'Cabinet review · Voice required':'Cabinet review · Written fallback'):strict?'Defense review · Voice required':remote?'Meeting · '+provider+' · Transcript sent for replies':'Meeting · Local campaign adviser';
     if(!review && !strict && !proposal)stage=2;
     const opening=review?review.opening:strict?defense+' I recommend restraint. What would you like to know about the risks or alternatives?':
       leader?(proposal?'Let’s discuss the '+proposal+' proposal. What are your terms? ':'')+agenda(G,country):
@@ -125,12 +137,16 @@ export function conference(ui,{country=null,defense='',proposal='',review=null,v
     else append('office',opening);
     update();if(voiceOnly)speak(opening);else get('input')?.focus();
     async function send(text,spoken) {
+      if(morning&&!valid()){ui.closeModal();return;}
       text=text.trim().slice(0,500);
       if(!text||closed||busy||ui.G!==G||voiceOnly&&!spoken)return;
       const handsFree=auto;
       append('player',text);busy=true;update();
       let line;
-      if(review){
+      if(morning){
+        morning.draft='';
+        line=morningAnswer(morning,text)||commandReply(G,text,history);
+      }else if(review){
         const result=review.turn(stage,text);
         if(result.cancel){ui.closeModal();return;}
         stage=result.stage;line=result.line;

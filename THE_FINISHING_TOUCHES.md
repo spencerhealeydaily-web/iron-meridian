@@ -153,6 +153,7 @@ Each station should open the relevant live information, accept its intended orde
 | Revision | Work | Evidence | Next |
 | --- | --- | --- | --- |
 | 1721082 | Baseline audit for FT-1.1–1.2, FT-3.1–3.3, FT-4.1, FT-6.1–6.3 and FT-8.1 | Ten Node suites passed. Earlier Chromium checks covered all 29 scenes, fixed upgrades, fleet orders and defenses. | FT-1.3 |
+| 9956e03 | FT-1.3 · [Morning meeting](game/js/morning.js), ui.js, conference.js, residence.js and command.css. A dated snapshot and seven earlier attended meetings are saved. Follow-ups use local rules. | tests/morning.test.mjs added to package.json. Legacy save, domestic front and reload passed. Chromium tests/ui/morning.py passed on desktop and touch, including rollover. tests/ui/conference.py and the full `npm test` suite passed. | FT-1.4 |
 | Presidency | FT-1.3–1.6 and FT-1.8 · presidency.js, briefingRoom.js, residence.js and existing government.js | Node save, escalation, callbacks, vacancies and replacement passed. Chromium tested follow-ups, deferral, call outcomes and mobile emergency return. | FT-1.7 |
 | Cabinet | FT-1.7 · presidency.js and briefingRoom.js | Saved 72-hour commitments, loyalty outcomes, one promise at a time and visible dissent tested in Node and Chromium. | FT-2.1 |
 

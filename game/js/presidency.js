@@ -44,7 +44,7 @@ export function morning(G){
     advice:intel?'Request a fresh reconnaissance pass before committing reserves.':n.money<0?'Review debt service before promising new spending.':'Check the least supportive constituencies in Cabinet before bringing forward a bill.',
     risk:intel?'Positions may have changed since the report.':n.money<0?'Additional commitments could increase the cost of borrowing.':'Low support makes it harder to keep the cabinet together.'};
   b.approval=n.gov.approval;b.day=day(S);
-  return file(S,{kind:'morning',day:b.day,title:'Morning briefing',debate:b.promise?[]:cabinetDebate(G),prior:b.lastPromise,speaker:'National security adviser',due:24*(b.day+1),...info});
+  return file(S,{kind:'morning',day:b.day,title:'Cabinet priorities',debate:b.promise?[]:cabinetDebate(G),prior:b.lastPromise,speaker:'Cabinet secretary',due:24*(b.day+1),...info});
 }
 function close(m,status,line){
   m.status=status;
@@ -75,7 +75,7 @@ export function officeTick(G){
       else close(m,'archived',m.kind==='command'?'The commander proceeded under existing orders.':'The next briefing replaces this assessment.');
     }
   }
-  if(S.t%24===8)morning(G);
+  if(S.t%24===8&&!b.promise)morning(G);
   const active={};
   for(const [p,f] of fronts(S)){
     const stage=f.timer>0?3:f.held>=Math.ceil(areaGoal(f)/2)?2:f.held>=1?1:0;

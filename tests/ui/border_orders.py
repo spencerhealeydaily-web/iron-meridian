@@ -15,7 +15,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     errors = []
     page.on("pageerror",lambda e: (errors.append(str(e)),print(e.stack,flush=True)))
     page.on('response', lambda r: errors.append(r.url) if r.status >= 400 and '127.0.0.1' in r.url else None)
-    page.set_default_timeout(90000)
+    page.set_default_timeout(18000)
     page.goto(f'http://127.0.0.1:{server.server_port}/')
     page.click('[data-c=USA]')
     page.click('[data-act=start]')
@@ -67,7 +67,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
       if(a.march.progress!==.3) throw Error('progress lost');
     }""")
     js("() => {__im.ui.openArmy(a);__im.ui.renderSide()}")
-    page.click("#side [data-act=resume-auto]")
+    page.click(":is(#side,#unitbar) [data-act=resume-auto]:visible")
     assert js("!a.priority && !a.march")
     assert not errors, errors
     print('Border forecast, consent, attack and local march continuity OK')
