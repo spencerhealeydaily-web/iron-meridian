@@ -1,3 +1,4 @@
+import {personnel as postPersonnel} from './forces.js';
 import {publicResponse,choice,consequence,warChoice,warRecord,peaceRecord} from './decisions.js';
 import {resolveChecks} from './corroboration.js';
 import {recoveryTick,serviceFactor} from './recovery.js';
@@ -445,6 +446,7 @@ export function makePeace(G, a, b) {
 function expel(G,a,b) {
   if(canPass(G,a,b)) return;
   for(const ar of G.S.armies) if(ar.o===a && G.S.prov.o[ar.loc]===b) {
+    delete ar.billet;
     const home=G.S.nations[a].cap;
     ar.path=[]; ar.prog=0; ar.site=0; ar.march=null; ar.priority=null; ar.mis=null;
     if (!moveArmy(G, ar, home).ok) { ar.loc = home; ar.path = []; }
@@ -457,8 +459,32 @@ export function station(G,a) {
   if(host==null || host===a.o || atWar(G,a.o,host) || !canPass(G,a.o,host)
       || armyDomain(a)!=='land' || a.path.length || a.march) return null;
   const fee=(supportBase(G,a.o,a.loc) ? .0015 : .003)*a.u.length;
-  const ready=G.S.nations[a.o].money>=fee && (a.sup??1)>=.5;
-  return {host,fee,ready,agreement:allied(G,a.o,host)?'Alliance':'Military access'};
+  const staff=Math.floor(postPersonnel(a.u)*.05),needed=50*a.u.length;
+  const ready=staff>=needed&&G.S.nations[a.o].money>=fee && (a.sup??1)>=.5;
+  return {host,fee,ready,staff,needed,agreement:allied(G,a.o,host)?'Alliance':'Military access'};
+}
+export function servicePosts(G){
+  const {S,W}=G,day=Math.floor(S.t/24);
+  for(const a of S.armies){
+    const post=station(G,a);
+    if(!post){delete a.billet;continue;}
+    if(a.billet?.day===day)continue;
+    const n=S.nations[a.o],level=supportBase(G,a.o,a.loc);
+    const funded=n.money>=post.fee,staffed=post.staff>=post.needed;
+    const fuel=.01*a.u.length;
+    const supplied=funded&&staffed&&level>0&&n.oil>=fuel;
+    if(funded)n.money-=post.fee;
+    if(supplied){
+      n.oil-=fuel;a.sup=Math.min(1,(a.sup??1)+.15*level);
+    }else if(!funded||!staffed){
+      a.sup=Math.min(a.sup??1,.35);
+      if(a.o!==S.player)moveArmy(G,a,n.cap,{quiet:true});
+    }
+    const status=!funded?'Unfunded':!staffed?'Understaffed':!level?'No local depot':supplied?'Resupplied':'No fuel';
+    if(a.o===S.player&&a.billet?.status!==status&&(!funded||!staffed||level&&!supplied))
+      addLog(S,'war',W.provinces[a.loc].n+' · Garrison #'+a.id+' · '+status,{p:a.loc});
+    a.billet={day,p:a.loc,status,spent:funded?post.fee:0};
+  }
 }
 export function addTreaty(G, a, b, type) {
   if (a === b || !G.S.nations[a]?.alive || !G.S.nations[b]?.alive || hasTreaty(G, a, b, type) || atWar(G, a, b)) return false; // bug bash: fallen nations sign nothing
@@ -911,20 +937,7 @@ function daily(G) {
   }
   resupplyShields(G);
   tickDepots(G); dailySupply(G, allied, (S2, p) => getB(S2, p, 'port') > 0 && operates(S2,p,'port'));
-  for(const a of S.armies) {
-    const post=station(G,a);
-    if(!post) continue;
-    const n=S.nations[a.o];
-    if(n.money>=post.fee){
-      n.money-=post.fee;
-      const level=supportBase(G,a.o,a.loc);
-      if(level&&n.oil>0)a.sup=Math.min(1,(a.sup??1)+.15*level);
-    }
-    else {
-      a.sup=Math.min(a.sup,.35);
-      if(a.o!==S.player) moveArmy(G,a,n.cap,{quiet:true});
-    }
-  }
+  servicePosts(G);
   updateBlockades(G);
   if (S.t % (24 * 7) === 0) { weeklyDiplomacy(G); weeklyPolitics(G); weeklyHomeFront(G); weeklyAlarms(G, nukeCtx(G)); weeklyNonProlif(G, nukeCtx(G)); weeklyTechTrade(G); weeklyEvents(G, { emit: ev => emit(G, ev), neighbors: i => neighborsOf(G, i), revolution: i => revolution(G, i) }); recordStats(G); warAid(G); } // blocs, demands, cables, elections: world news
   if (S.t % (24 * 7) === 0) { weeklyGov(G, govCtx(G)); weeklyCrime(G); weeklySociety(G, { ...govCtx(G), media: i => mediaDrift(G, i), protest: (i, riot) => startProtest(G, i, riot) }); weeklyMedia(G); weeklyIncidents(G); weeklyIntervene(G); weeklyTerror(G); weeklyLiving(G, { protest: (i, riot) => startProtest(G, i, riot) }); weeklyStrategy(G); weeklyFrontier(G); weeklyEnd(G); for (let i = 0; i < W.N; i++) if (i !== S.player && S.nations[i].alive) { aiFrontier(G, i); aiCosmos(G, i); aiFront(G, i); aiStar(G, i); aiEnd(G, i); aiStarWar(G, i); } } // power blocs, agencies and ministers; crime and the drug trade

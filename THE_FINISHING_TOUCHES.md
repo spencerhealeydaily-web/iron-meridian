@@ -89,8 +89,8 @@ Keep campaign rules independent of the DOM. Use the campaign clock for events. P
 - [x] **FT-6.1** Request domestic facilities and sponsor foreign air bases with access checks, host review and payment on approval.
 - [x] **FT-6.2** Move formations by air with runway, fuel, access and diversion checks.
 - [x] **FT-6.3** Track ship launch capacity, cooldowns, blockaded port service and carrier cover. Record missile origins and outcomes.
-- [ ] **FT-6.4** Give overseas bases recurring budgets, staffing, local supply and consequences for underfunding or loss of access.
-- [ ] **FT-6.5** Track transport aircraft availability, sortie readiness, maintenance queues and recovery time across missions.
+- [x] **FT-6.4** Give overseas bases recurring budgets, staffing, local supply and consequences for underfunding or loss of access.
+- [x] **FT-6.5** Track transport aircraft availability, sortie readiness, maintenance queues and recovery time across missions.
 - [ ] **FT-6.6** Extend naval deployments with replenishment, escorts, carrier air groups and return-to-port planning.
 - [ ] **FT-6.7** Assign regional commanders responsibilities and limits. Escalate shortages and conflicting orders to the player.
 - [ ] **FT-6.8** Connect procurement contracts to industrial capacity, delivery schedules, wartime production and replacement losses.
@@ -166,6 +166,7 @@ Each station should open the relevant live information, accept its intended orde
 | 5e09345 | FT-4.2–4.6 | npm test passed. All 22 changed files and desktop and touch evidence matched on production. | FT-5.1 |
 | Decision history | FT-5.1–5.2 · decisions.js, presidency.js, ui.js, cards.js, sim.js | decisions, cabinet and presidency passed. Tested advisory calls and market effects at 1 h and 6 h and peace across saves, Chromium decisions and presidency passed. | FT-5.3 |
 | Consequences | FT-5.3–5.5 · un.js, decisions.js, intervene.js, sim.js, ui.js | Node and Chromium decisions passed for emergency evidence, votes, vetoes, public pressure and negotiated occupation relief. Weekly accounts apply to occupation authorities under Interventions. | FT-6.4 |
+| Logistics | FT-6.4–6.5 · airbridge.js, sim.js, ui.js | Node logistics, operations and Chromium logistics and operations passed. Support staff are drawn from deployed personnel. Maintenance duration accounts for waves, distance and diversion. | FT-6.6 |
 
 **Baseline tests** — Under [tests](tests), run the `.test.mjs` files named conversation, cabinet, combined, cityfronts, operations, posture, strongpoints, aerial, borough and integrity. Browser checks are in [tests/ui](tests/ui), including blocks, borough, aerial, defenses, combined, operations, conference and forces.
 

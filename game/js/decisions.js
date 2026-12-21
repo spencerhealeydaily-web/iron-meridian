@@ -73,7 +73,8 @@ export function responseTick(G,notify){
 }
 
 // Read casualties before homeFront clears today's counters. The approval
-// modifier fades with the same weekly decay as other government shocks.
+// effect is a rolling penalty. Repeated coverage of the same protests
+// should never subtract the full penalty from approval every day.
 export function publicResponse(G){
   const {S,W}=G,o=S.player,n=S.nations[o],gov=n?.gov;
   if(!gov||!n.alive)return;
@@ -87,9 +88,11 @@ export function publicResponse(G){
   const impact=Math.min(5,Math.ceil(losses/3)+Math.min(2,protests)+inquiries);
   const pressure=fighting?Math.min(100,Math.max(0,prior+(impact?impact*4:-1))):Math.max(0,prior-10);
   const penalty=Math.min(4,impact+(pressure>=50&&fighting?1:0));
-  gov.amod=Math.max(-40,(gov.amod||0)-penalty);
-  gov.approval=Math.max(0,gov.approval-penalty);
-  const report=losses+' formations lost · '+protests+' provinces protesting · '+inquiries+' adverse findings · Approval −'+penalty;
+  const previous=gov.homePenalty||0;
+  gov.homePenalty=Math.max(penalty,previous-1);
+  const change=previous-gov.homePenalty;
+  gov.approval=Math.min(100,Math.max(0,gov.approval+change));
+  const report=losses+' formations lost · '+protests+' provinces protesting · '+inquiries+' adverse findings · Approval '+(change>0?'+':'')+change;
   S.homeResponse={day,pressure,report};
   if(pressure>=30&&prior<30)addLog(S,'diplo','Public calls for peace talks are growing. '+report,{a:o});
 }

@@ -69,7 +69,7 @@ import { buildingArt, unitArt } from './art.js';
 import { WORKS, WORK_ORDER, workProblem, startWork, cancelWork, strikeWork, buildTime } from './works.js';
 import { provSeason } from './seasons.js';
 import { depotProblem, buildDepot, DEPOT } from './supply.js';
-import {airlift,available,fields,flightQuote,runway,supportBase} from './airbridge.js';
+import {liftPool,airlift,available,fields,flightQuote,runway,supportBase} from './airbridge.js';
 import {installations} from './operationsMap.js';
 import {basePanel,requestBase} from './facilities.js';
 import {investigate,sourceStatus} from './sources.js';
@@ -2022,7 +2022,7 @@ export class UI {
     const to=$('#liftTo'), army=()=>armies.find(a=>a.id===+$('#liftArmy').value);
     const quote=()=>{
       const p=+to.value,a=army(),q=flightQuote(G,a,p);
-      $('#liftQuote').textContent=q.reason||q.km.toLocaleString()+' km · '+q.waves+' waves · '+q.hours+' game hours ('+this.realDur(q.hours)+') · '+q.oil+' oil · $'+fmtB(q.money)+
+      $('#liftQuote').textContent=q.reason||q.km.toLocaleString()+' km · '+q.waves+' waves · '+q.aircraft+' transports · '+q.recovery+' h service after arrival · '+q.hours+' game hours ('+this.realDur(q.hours)+') · '+q.oil+' oil · $'+fmtB(q.money)+
         (S.prov.o[p]!==o?' · $'+fmtB(.0015*a.u.length)+'/day to station abroad':'');
       if(!q.reason){
         const plan=marchPlan(G,[a],p),route=plan.reachable[0];
@@ -2279,13 +2279,16 @@ export class UI {
     }).join('')+'</div>';
     for(const r of S.hostRequests||[])h+='<p>'+esc(pn(this.G,r.p))+' · Base review in '+(r.due-S.t)+' h</p>';
     h+='<div class="sec"><h3>Base network · '+bases.length+'</h3><p class="note">Fly land forces between secure air bases. Each level adds runway capacity. Hosted forts and air bases halve garrison fees and boost daily supply by 15 points per level with oil and funding.</p><button class="btn-blue" data-act="fly">Airlift troops</button>';
+    const pool=liftPool(S,this.P);
+    h+='<h4>Transport aircraft</h4><p class="note">'+pool.ready+' of '+pool.total+' ready · '+pool.active+' airborne · '+pool.service+' in service</p>';
+    for(const batch of pool.queue)h+='<p>'+esc(pn(this.G,batch.p))+' · '+batch.aircraft+' in maintenance · '+(batch.until-S.t)+' h remaining</p>';
     for(const f of S.airlifts||[])if(f.army.o===this.P)h+='<div class="row"><span>✈ Army #'+f.army.id+' · '+esc(pn(this.G,f.from))+' → '+esc(pn(this.G,f.to))+'</span><b>'+(f.holding?'Holding':(f.t1-S.t)+'h left')+'</b></div>';
     h+='<details><summary>Locate bases and launch platforms</summary>';
     for(const b of bases)h+='<div class="row"><span>'+esc(pn(this.G,b.p))+' · '+W.codes[S.prov.o[b.p]]+'<small> '+[b.fixed&&'Silo',b.mobile?'Mobile launcher':b.depot?'Depot':null,b.air&&'Air base '+b.air,b.fort&&!b.air&&'Fort '+b.fort].filter(Boolean).join(' · ')+'</small></span><button class="mini" data-act="bfocus" data-p="'+b.p+'">Map</button></div>';
     h+='</details></div>';
     const posts=mine.map(a=>[a,station(this.G,a)]).filter(([,post])=>post);
     h+=`<div class="sec"><h3>Foreign garrisons · ${posts.length}</h3><p class="note">Station land forces by moving into an allied country or one granting military access. Losing consent triggers withdrawal.</p><button class="mini" data-act="post-force">Post a formation</button>`;
-    for(const [a,post] of posts) h+=`<div class="row"><span>${esc(pn(this.G,a.loc))} · ${W.codes[post.host]}<small> ${post.agreement} · $${fmtB(post.fee)}/day</small></span><span>${post.ready?'Ready':'Low readiness'} · ${Math.round((a.sup??1)*100)}% supply</span><button class="mini" data-act="recall-force" data-id="${a.id}">Recall</button></div>`;
+    for(const [a,post] of posts) h+=`<div class="row"><span>${esc(pn(this.G,a.loc))} · ${W.codes[post.host]}<small> ${post.agreement} · $${fmtB(post.fee)}/day · ${post.staff}/${post.needed} support staff · ${a.billet?.p===a.loc?esc(a.billet.status):"Awaiting first supply run"}</small></span><span>${post.ready?'Ready':'Low readiness'} · ${Math.round((a.sup??1)*100)}% supply</span><button class="mini" data-act="recall-force" data-id="${a.id}">Recall</button></div>`;
     h+='</div>';
     h += this.commanderHTML();
     const en = enemiesOf(this.G, this.P);

@@ -175,7 +175,7 @@ const avgFund = g => Object.values(g.agencies).reduce((t, a) => t + a.fund, 0) /
 // public approval 0..100: stability, the economy, war weariness, wars
 export function publicApproval(G, i) {
   const n = G.S.nations[i]; const g = gov(G, i); const wars = G.S.wars.filter(w => w[0] === i || w[1] === i).length;
-  return clamp(15 + n.stab * 0.7 - (n.ww || 0) * 0.4 + (wars ? 3 : 0) + (n.money > 0 ? 4 : -10) + ((g?.blocs.media ?? 50) - 50) / 5 + livingApproval(G, i) + (g?.amod || 0)); // prices and jobs; lasting shocks (attacks, scandals, exposures)
+  return clamp(15 + n.stab * 0.7 - (n.ww || 0) * 0.4 + (wars ? 3 : 0) + (n.money > 0 ? 4 : -10) + ((g?.blocs.media ?? 50) - 50) / 5 + livingApproval(G, i) + (g?.amod || 0) - (g?.homePenalty || 0)); // prices and jobs; lasting shocks (attacks, scandals, exposures)
 }
 function leak(G, i, role) {
   const { S } = G; const g = gov(G, i); const m = g.cabinet[role]; g.blocs.media = clamp(g.blocs.media - 4); g.approval = clamp(g.approval - 3);
