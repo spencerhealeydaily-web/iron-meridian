@@ -1432,6 +1432,7 @@ export class UI {
       ${station('research','Science council',next.length?next.length+' affordable projects':fmtN(n.rp)+' RP available')}
       </div>`;
     h+=inbox(this.G);
+    if(S.homeResponse)h+='<section class="sec"><h3>Home front · Peace pressure '+S.homeResponse.pressure+'/100</h3><p>'+esc(S.homeResponse.report)+'</p>'+(S.homeResponse.pressure>=30?'<b>Voters are calling for peace negotiations.</b>':'')+'</section>';
     if(S.decisions?.length)h+='<button data-act="decision-history">Decision history · '+S.decisions.length+'</button>';
     if(S.morningArchive?.length&&!meeting?.history.length)h+='<button class="mini" data-act="morning-log">Earlier meetings</button>';
     const waitingCard=CARDS.cardsOf(this.G).open[0];
@@ -1636,6 +1637,8 @@ export class UI {
     const mine = Object.entries(K.occ).filter(([, o]) => o.by === P);
     if (mine.length) { h += `<div class="sec"><h3>Occupations</h3>`; for (const [k, o] of mine) { const j = +k; const days = Math.round((S.t - o.since) / 24); const ep = IV.electProblem(G, P, j), rp = IV.reconProblem(G, P, j);
       h += `<div class="agency"><div class="row"><b>${esc(nm(G, j))}</b><small class="note">${o.phase === 'authority' ? 'Occupation authority' : o.phase === 'client' ? 'Elected client government' : 'Left to itself'} · ${days} days · ${o.deaths} of our soldiers killed</small></div><div class="row"><span>Insurgency</span><b>${Math.round(o.insurg)}/100</b></div><div class="hp"><i style="width:${Math.round(o.insurg)}%;background:var(--red)"></i></div>
+      <p class="note">Administration · $${((o.weeklyCost||0)*1000).toFixed(1)}M this week · $${(o.spent||0).toFixed(3)}B to date · ${(o.displaced||0).toLocaleString()} displaced</p>
+      ${o.left?'':o.compact?'Municipal relief agreement in force':o.talks?'Relief talks · '+Math.max(0,o.talks-S.t)+' h to review':'<button data-act="vtalks" data-n="'+j+'">Negotiate civilian relief</button><p class="note">Requires reconstruction or elections. Talks take a week. Insurgency must be below 65 at review.</p>'}
       <div class="actions">${o.purge ? '' : `<button class="mini btn-red" data-act="vpurge" data-n="${j}" title="Ban the old regime's officials and officers from public life. The insurgency grows.">Purge the old regime</button>`}<button class="mini" data-act="vrecon" data-n="${j}" ${rp ? `disabled title="${esc(rp)}"` : ''}>Reconstruction ($${IV.reconCost(G, j).toFixed(1)}B)</button><button class="mini" data-act="velect" data-n="${j}" ${ep ? `disabled title="${esc(ep)}"` : ''}>Hold elections</button>${o.left ? '' : `<button class="mini" data-act="vleave" data-n="${j}">Bring the troops home</button>`}</div></div>`; } h += `<p class="note">Troops in the country, reconstruction and time wear the insurgency down; the purge, foreign fighters from hostile neighbours and a divided society feed it. Leave while it is strong and the government you installed may fall.</p></div>`; }
     h += `<div class="sec"><div class="row"><span>Target</span><select data-in="vtgt">${list.slice(0, 60).map(j => `<option value="${j}" ${j === t ? 'selected' : ''}>${esc(nm(G, j))}${atWar(G, P, j) ? ' (at war)' : ''}</option>`).join('')}</select></div><small class="note">Opinion of you ${op(G, t, P)} · stability ${Math.round(tn.stab)}%${IV.isFailed(G, t) ? ' · a failed state' : ''}</small></div>`;
     const rc = IV.rcProblem(G, P, t);
@@ -1963,6 +1966,7 @@ export class UI {
     h += `<div class="sec"><h3>Votes under way</h3>`;
     if (!voting.length) h += `<p class="note">No votes at the moment.</p>`;
     for (const r of voting) {
+      if(r.emergency)h+='<p class="note">Emergency session · Confirmed evidence · '+esc(r.evidence)+'</p>';
       const v = liveTally(G, r); const K = UNK[r.kind]; const mine = K.body === 'GA' || sc.includes(P);
       h += `<div class="opcard"><div class="row"><span><b>${esc(K.name)}</b>: ${nat(r.a)}${r.b != null ? ` / ${nat(r.b)}` : ''}</span><span>${K.body === 'SC' ? 'Council' : 'Assembly'}</span></div><p class="note">Tabled by ${nat(r.by)}${r.why ? ` ${esc(r.why)}` : ''}. Closes ${esc(fmtDate(r.due))}. Projected: ${v.yes.length} for, ${v.no.length} against, ${v.abst.length} abstaining${K.body === 'SC' && v.no.some(i => P5.includes(W.codes[i])) ? ` — <b style="color:var(--red)">veto expected (${v.no.filter(i => P5.includes(W.codes[i])).map(nat).join(', ')})</b>` : ''}.</p>`;
       if (mine) h += `<div class="actions">${[[1, 'Vote for'], [-1, 'Against'], [0, 'Abstain']].map(([x, l]) => `<button class="mini${r.pv === x ? ' btn-blue' : ''}" data-act="unvote" data-id="${r.id}" data-v="${x}">${l}</button>`).join('')}</div>`;
@@ -2500,6 +2504,7 @@ export class UI {
       case 'vpurge': r = IV.setPurge(G, P, +b.dataset.n); if (r.ok) this.toast(r.msg); break;
       case 'vrecon': r = IV.reconstruct(G, P, +b.dataset.n); if (r.ok) { sfx('order'); this.toast(r.msg); } break;
       case 'velect': r = IV.holdElections(G, P, +b.dataset.n); if (r.ok) { sfx('order'); this.toast(r.msg); } break;
+      case 'vtalks': r=IV.negotiateRelief(G,P,+b.dataset.n);this.toast(r.msg,!r.ok);break;
       case 'vleave': r = IV.leave(G, P, +b.dataset.n); if (r.ok) this.toast(r.msg); break;
       case 'vstrike': r = IV.precisionStrike(G, P, +b.dataset.n, b.dataset.k); if (r.ok) { sfx('alert'); this.toast(r.msg); } break;
       case 'vnfz': r = IV.toggleNfz(G, P, +b.dataset.n); if (r.ok) { sfx('order'); this.toast(r.msg); } break;

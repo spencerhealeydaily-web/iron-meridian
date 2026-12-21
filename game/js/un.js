@@ -1,3 +1,4 @@
+import {consequence} from './decisions.js';
 // The United Nations (no DOM; runs in Node). DESIGN.md "United Nations".
 // Resolutions are tabled by computer nations (after wars of aggression) or by the player, voted on over
 // three days, then take effect:
@@ -45,6 +46,7 @@ export function voteOf(G, i, r) {
   if (op(G, i, t) < -35) return 1;
   const lead = leaderOf(G, i);
   let s = (op(G, i, r.by) - op(G, i, t)) / 50 + (r.kind === 'ceasefire' || r.kind === 'peacekeep' ? 0.3 : 0) - (r.kind === 'sanctions' ? 0.15 : 0);
+  if(r.emergency&&r.evidence)s+=r.kind==='condemn' ? .35 : .2;
   if (lead === 'dove') s += 0.2; if (lead === 'isolationist') s *= 0.4; if (lead === 'hawk' && r.kind !== 'condemn') s -= 0.1;
   return s > 0.25 ? 1 : s < -0.25 ? -1 : 0;
 }
@@ -86,6 +88,16 @@ function resolve(G, r) {
   const K = KINDS[r.kind]; const who = `${nm(G, r.a)}${r.b != null ? ` and ${nm(G, r.b)}` : ''}`;
   addNews(S, { kind: 'un', a: r.a, b: r.b, head: pass ? `UN passes ${K.name.toLowerCase()}: ${who}` : veto !== undefined ? `${nm(G, veto)} vetoes UN ${K.name.toLowerCase()} on ${who}` : `UN ${K.name.toLowerCase()} on ${who} fails`, text: `${v.yes.length} in favour, ${v.no.length} against, ${v.abst.length} abstaining.` });
   if (r.a === S.player || r.b === S.player || r.by === S.player) addLog(S, 'diplo', `UN vote on the ${K.name.toLowerCase()} (${who}): ${r.status} — ${v.yes.length} for, ${v.no.length} against.`);
+  if(r.emergency){
+    consequence(S,r.decision,'UN '+r.kind+' · '+r.status+' · '+v.yes.length+' for, '+v.no.length+' against'+(veto!=null?' · veto by '+nm(G,veto):''));
+    if(pass&&r.kind==='condemn'&&v.yes.length>=2*v.no.length&&atWar(G,r.a,r.victim)){
+      const vote=propose(G,r.by,'sanctions',r.a,null,'after Assembly condemnation over '+r.evidence);
+      if(vote.ok){
+        Object.assign(vote.r,{emergency:true,evidence:r.evidence,decision:r.decision,victim:r.victim});
+        consequence(S,r.decision,'Security Council sanctions vote opened.');
+      }
+    }
+  }
   if (!pass) return;
   if (r.kind === 'condemn') { for (let j = 0; j < W.N; j++) if (j !== r.a && !allied(G, j, r.a)) addOp(G, j, r.a, -5); S.nations[r.a].stab = Math.max(0, S.nations[r.a].stab - 2); }
   if (r.kind === 'sanctions') { r.until = S.t + 24 * REGIME_D; for (const j of v.yes) if (j !== r.a && j !== S.player && hasTreaty(G, j, r.a, 'trade')) cancelTreaty(G, j, r.a, 'trade'); }
@@ -122,4 +134,15 @@ export function onWar(G, a, b) {
     addNews(S, { kind: 'un', a, b, head: `${nm(G, a)} attacks across a UN peacekeeping line`, text: `The attack on ${nm(G, b)} breaks a UN mission. Governments around the world condemn it.` });
     propose(G, b, 'sanctions', a, null, 'for attacking UN peacekeepers');
   }
+}
+
+// Table an emergency session only on a verified campaign event. The Assembly
+// vote is advisory. A sanctions mandate still needs nine votes and no veto.
+export function emergencySession(G,a,b,evidence,decision){
+  if(a===b||!G.S.nations[b]?.alive)return;
+  const motion=propose(G,b,'condemn',a,null,'over '+evidence);
+  if(!motion.ok)return;
+  Object.assign(motion.r,{emergency:true,evidence,decision,victim:b});
+  consequence(G.S,decision,'UN emergency session opened over '+evidence+'.');
+  return motion.r;
 }

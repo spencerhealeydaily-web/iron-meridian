@@ -39,6 +39,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
           const {officeTick}=await import('./js/presidency.js');
           const {addTreaty,declareWar,makePeace}=await import('./js/sim.js');
           S.treaties=[];addTreaty(G,o,W.cidx.CAN,'alliance');
+          addTreaty(G,o,mex,'nap');
           declareWar(G,o,mex,'border crisis');
           S.t++;officeTick(G);
           ui.openTab('brief');
@@ -54,6 +55,22 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         for word in ['border crisis','Relations +2','oil','Peace signed']:
             assert word in content,content
         page.tap('#modalCard [data-m=close]')
+        js("__im.ui.openTab('un')")
+        assert 'Emergency session' in page.inner_text('#drawer')
+        js("""async()=>{
+          const {G,ui}=__im,{S}=G;
+          const {intervState}=await import('./js/intervene.js');
+          const {publicResponse}=await import('./js/decisions.js');
+          S.nations[o]._lostToday=2;S.t+=24;publicResponse(G);
+          intervState(G).occ[mex]={by:o,since:S.t,phase:'authority',recon:1,deaths:0,insurg:25,displaced:200};
+          ui.openTab('brief');
+        }""")
+        assert 'peace pressure' in page.text_content('#drawer').lower(),page.text_content('#drawer')[:500]
+        js("__im.ui.openTab('interv')")
+        page.tap('[data-act=vtalks]')
+        page.wait_for_function("__im.G.S.interv.occ[mex].talks>__im.G.S.t")
+        js("__im.ui.renderDrawer()")
+        assert 'Relief talks' in page.inner_text('#drawer')
         js("__im.ui.openTab(null)")
     assert not errors,errors
     print('Alliance and decision timeline passed desktop and touch')

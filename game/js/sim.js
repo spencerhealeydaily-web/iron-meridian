@@ -1,4 +1,4 @@
-import {choice,consequence,warChoice,warRecord,peaceRecord} from './decisions.js';
+import {publicResponse,choice,consequence,warChoice,warRecord,peaceRecord} from './decisions.js';
 import {resolveChecks} from './corroboration.js';
 import {recoveryTick,serviceFactor} from './recovery.js';
 import {officeTick} from './presidency.js';
@@ -34,7 +34,7 @@ import { dailyEnd, weeklyEnd, aiEnd, pactBlocks } from './endgame.js';
 import { dailyStarWar, aiStarWar } from './starwar.js';
 import { startProtest, coup } from './politics.js';
 import { redeploy } from './ai.js';
-import { unDaily, onWar, unSanctionLoss, closeVotes, propose as unPropose } from './un.js';
+import { emergencySession, unDaily, onWar, unSanctionLoss, closeVotes, propose as unPropose } from './un.js';
 import { spyDaily, setSpyEmitter } from './spy.js';
 import { stabParts, homeFront, protestFactor, weeklyHomeFront, noteLosses, setPoliticsEmitter } from './politics.js';
 import { peaceDaily, puppetsOf, masterOf } from './peace.js';
@@ -422,6 +422,7 @@ export function declareWar(G, a, b, reason) {
   addNews(S, { kind: 'war', a, b, head: `${nm(G, a)} declares war on ${nm(G, b)}`, text: reason ? `${nm(G, a)} went to war ${reason}.` : '' });
   { const nb = S.nations[b]; if (!(nb.mobT > S.t - 24 * 365)) { const pop = W.coreProvs[b].reduce((t, p) => t + (S.prov.o[p] === b ? S.prov.pop[p] : 0), 0); nb.manpower += pop * 0.004 / 1000; nb.mobT = S.t; addLog(S, b === S.player ? 'war' : 'diplo', `${nm(G, b)} orders a general mobilization: ${Math.round(pop * 0.004 / 1000)}k reservists called up.`, { a: b }); } } // balance pass: invaded nations call up their reserves
   warChoice(G,a,b,reason,brokeNap,just);
+  if(brokeNap&&(a===S.player||b===S.player))emergencySession(G,a,b,'the broken nonaggression pact with '+nm(G,b),warRecord(S,a,b)?.id);
   emit(G, { type: 'war', a, b }); onAttacked(G, b, a); onWar(G, a, b); onDecision(G, a, 'war');
   for (const q of puppetsOf(G, a)) if (q !== b && !atWar(G, q, b)) declareWar(G, q, b, `following ${nm(G, a)} into war`); // puppets follow their master
   for (const q of puppetsOf(G, b)) if (q !== a && !atWar(G, q, a)) declareWar(G, a, q, `as ${nm(G, b)}'s puppet`);
@@ -552,6 +553,7 @@ function nukeImpact(G, m, fxDelay = 0) {
   } else addLog(S, 'nuke', `All ${m.w} warheads aimed at ${pn(G, p)} were intercepted.`, { a: m.a, b: to, p });
   const effect=hits?fmtPop(pop-S.prov.pop[p])+' killed · fallout +'+Math.round(S.prov.fall[p]-fall)+' · GDP −'+Math.round(100*(gdp-S.prov.gdp[p])/(gdp||1))+'%':'No detonation or damage';
   consequence(S,m.decision,hits+' impacts · '+intercepted+' intercepted · '+effect);
+  if(hits&&(m.a===S.player||to===S.player))emergencySession(G,m.a,to,'confirmed nuclear impacts at '+pn(G,p),m.decision);
   const report=recordStrike(G,m,hits,effect);
   emit(G, { type: 'nuke-impact', a: m.a, to, p, hits,report });
   aiNuclearResponse(G, m.a, to, hits, m.y);
@@ -980,6 +982,7 @@ function daily(G) {
     if (A.provs) { const ps = W.provinces.filter(q => S.prov.o[q.id] === i); const wsum = ps.reduce((s, q) => s + 1 + getB(S, q.id, 'infra'), 0); for (const q of ps) S.prov.gdp[q.id] = S.prov.gdp[q.id] * (1 + BASE_GROWTH / 365) + dGdp * (1 + getB(S, q.id, 'infra')) / wsum; }
     // stability
     const wars = enemiesOf(G, i).length;
+    if(i===S.player)publicResponse(G);
     homeFront(G, i, wars); // war weariness, protests
     const target = stabParts(G, i, { wars, sanc, unSanc: unSanctionLoss(G, i) > 0 }).target;
     n.stab += Math.sign(target - n.stab) * Math.min(1.2, Math.abs(target - n.stab));

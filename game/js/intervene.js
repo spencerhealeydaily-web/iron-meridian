@@ -79,7 +79,7 @@ export function leave(G, a, t) {
   const o = X(G).occ[t]; if (!o || o.by !== a) return { ok: false, msg: 'Not yours' }; const { S } = G;
   for (const ar of S.armies) if (ar.o === a && S.prov.o[ar.loc] === t) { ar.path = []; ar.loc = S.nations[a].cap; }
   S.treaties = S.treaties.filter(x => !(x.type === 'access' && ((x.a === a && x.b === t) || (x.a === t && x.b === a))));
-  o.left = S.t; o.phase = o.phase === 'authority' ? 'abandoned' : o.phase;
+  o.left = S.t || true; delete o.talks; o.weeklyCost=0; o.phase = o.phase === 'authority' ? 'abandoned' : o.phase;
   const msg = o.insurg > 45 ? `You leave ${nm(G, t)} with the insurgency strong. The government may not survive.` : `Your troops come home. ${nm(G, t)} stands on its own.`;
   addNews(S, { kind: 'politics', a, b: t, head: `${nm(G, a)} withdraws from ${nm(G, t)}`, text: msg }); return { ok: true, msg };
 }
@@ -88,6 +88,7 @@ function weeklyOcc(G) {
   for (const [k, o] of Object.entries(K.occ)) {
     const t = +k; const a = o.by; const n = S.nations[t]; if (!n.alive || !S.nations[a].alive) { delete K.occ[k]; continue; }
     const core = W.coreProvs[t].length || 1; const troops = o.left ? 0 : unitsIn(G, a, t, u => UNITS[u.t].cls !== 'air' && UNITS[u.t].cls !== 'naval');
+    occupationCosts(G,t,o,troops);
     const foreign = (G.neighbors?.(t) || []).filter(j => j !== a && G.op(j, a) < -30).length; const tol = S.soc?.nat[t]?.val.tol ?? 50;
     const d = 0.6 + (o.purge ? 1.4 : 0) + foreign * 0.35 + Math.max(0, 50 - tol) / 50 * 0.8 - Math.min(2.5, troops / core * 1.2) - (o.phase === 'client' ? 0.6 : 0) - Math.min(1, (S.t - o.since) / (DAY * 1500));
     o.insurg = clamp(o.insurg + d + (G.rnd() - 0.5));
@@ -222,4 +223,39 @@ export function interveneBrief(G) {
   for (const [k, o] of Object.entries(K.occ)) if (o.by === P) out.push({ cat: 'world', conf: 'moderate', src: 'Occupation authority', text: `${nm(G, +k)}: insurgency ${Math.round(o.insurg)}/100, ${o.deaths} of our soldiers killed so far${o.phase === 'authority' && S.t - o.since >= DAY * 60 ? '. Elections can be held.' : '.'}` });
   for (const [a, t] of K.swift) if (t === P) { out.push({ cat: 'world', conf: 'high', src: 'Central bank', text: `${nm(G, a)} has cut us off from international payments: income −${Math.round(strangleLoss(G, P) * 100)}%.` }); break; }
   return out;
+}
+
+// A municipal agreement trades authority for civilian access. It requires
+// reconstruction or an elected local partner, then a week of negotiations.
+export function negotiateRelief(G,a,t){
+  const o=X(G).occ[t];
+  if(!o||o.by!==a||o.left||o.talks||o.compact)return {ok:false,msg:'No occupation available for talks.'};
+  if(!o.recon&&o.phase!=='client')return {ok:false,msg:'Fund reconstruction or hold elections first.'};
+  o.talks=G.S.t+WEEK;
+  return {ok:true,msg:'Municipal relief talks opened. Review progress in seven days.'};
+}
+export function occupationCosts(G,t,o,troops){
+  const {S,W}=G,by=o.by;
+  if(o.left){
+    o.weeklyCost=0;
+    o.displaced=Math.floor((o.displaced||0)*.75);
+    return;
+  }
+  const week=Math.floor(S.t/WEEK);
+  if(o.accounted===week)return;
+  o.accounted=week;
+  if(o.talks&&S.t>=o.talks){
+    delete o.talks;
+    o.compact=o.insurg<65;
+    if(o.compact){o.insurg=clamp(o.insurg-8);G.addOp(t,by,6);}
+    if(by===S.player)addLog(S,'diplo',nm(G,t)+(o.compact?' signed a municipal relief agreement.':' suspended talks amid heavy fighting.'),{b:t});
+  }
+  const pop=W.coreProvs[t].reduce((sum,p)=>sum+S.prov.pop[p],0);
+  const strain=o.insurg/100;
+  const returns=o.compact ? .28 : .04;
+  o.displaced=Math.round(Math.min(pop*.2,(o.displaced||0)*(1-returns)+pop*.003*strain*(o.compact ? .2 : 1)));
+  o.weeklyCost=(.01+troops*.002+o.displaced/1e6*.06)*(o.compact ? .65 : 1);
+  S.nations[by].money-=o.weeklyCost;
+  o.spent=(o.spent||0)+o.weeklyCost;
+  if(!o.compact&&o.insurg>=20)G.addOp(t,by,-1);
 }

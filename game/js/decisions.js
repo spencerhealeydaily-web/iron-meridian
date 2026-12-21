@@ -71,3 +71,25 @@ export function responseTick(G,notify){
     }
   }
 }
+
+// Read casualties before homeFront clears today's counters. The approval
+// modifier fades with the same weekly decay as other government shocks.
+export function publicResponse(G){
+  const {S,W}=G,o=S.player,n=S.nations[o],gov=n?.gov;
+  if(!gov||!n.alive)return;
+  const day=Math.floor(S.t/24);
+  if(S.homeResponse?.day===day)return;
+  const prior=S.homeResponse?.pressure||0;
+  const losses=n._lostToday||0;
+  const protests=W.coreProvs[o].filter(p=>S.prot?.[p]?.until>S.t).length;
+  const inquiries=(S.cards?.reports||[]).filter(x=>x.at>S.t-24&&x.at<=S.t&&x.delta<0).length;
+  const fighting=S.wars.some(([a,b])=>a===o||b===o);
+  const impact=Math.min(5,Math.ceil(losses/3)+Math.min(2,protests)+inquiries);
+  const pressure=fighting?Math.min(100,Math.max(0,prior+(impact?impact*4:-1))):Math.max(0,prior-10);
+  const penalty=Math.min(4,impact+(pressure>=50&&fighting?1:0));
+  gov.amod=Math.max(-40,(gov.amod||0)-penalty);
+  gov.approval=Math.max(0,gov.approval-penalty);
+  const report=losses+' formations lost · '+protests+' provinces protesting · '+inquiries+' adverse findings · Approval −'+penalty;
+  S.homeResponse={day,pressure,report};
+  if(pressure>=30&&prior<30)addLog(S,'diplo','Public calls for peace talks are growing. '+report,{a:o});
+}

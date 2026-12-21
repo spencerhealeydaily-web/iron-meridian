@@ -78,9 +78,9 @@ Keep campaign rules independent of the DOM. Use the campaign clock for events. P
 
 - [x] **FT-5.1** Give major decisions a saved history linking the original choice, warnings, later events and outcomes.
 - [x] **FT-5.2** Trigger relevant allied calls and market reactions within hours of an invasion, based on treaties and economic exposure.
-- [ ] **FT-5.3** Connect international condemnation, emergency UN sessions, votes and sanctions to evidence and diplomatic support.
-- [ ] **FT-5.4** Let protests, investigations and casualty reports change public approval and demands for peace over subsequent days.
-- [ ] **FT-5.5** Accumulate occupation costs, displacement and diplomatic strain over weeks. Let negotiations and withdrawal change the outcome.
+- [x] **FT-5.3** Connect international condemnation, emergency UN sessions, votes and sanctions to evidence and diplomatic support.
+- [x] **FT-5.4** Let protests, investigations and casualty reports change public approval and demands for peace over subsequent days.
+- [x] **FT-5.5** Accumulate occupation costs, displacement and diplomatic strain over weeks. Let negotiations and withdrawal change the outcome.
 
 **Playtest** — Compare two runs from the same save. Check reactions after one hour, six hours and days 1, 3, 5, 10 and 30. Actual events depend on campaign conditions.
 
@@ -165,6 +165,7 @@ Each station should open the relevant live information, accept its intended orde
 | Source reviews | FT-4.5–4.6 · sources.js, recon.js, corroboration.js, ui.js | Node intelFiles and desktop/touch evidence passed. Investigations clear or remove a named source. Directors revisit contact predictions after new direct observations. | FT-5.1 |
 | 5e09345 | FT-4.2–4.6 | npm test passed. All 22 changed files and desktop and touch evidence matched on production. | FT-5.1 |
 | Decision history | FT-5.1–5.2 · decisions.js, presidency.js, ui.js, cards.js, sim.js | decisions, cabinet and presidency passed. Tested advisory calls and market effects at 1 h and 6 h and peace across saves, Chromium decisions and presidency passed. | FT-5.3 |
+| Consequences | FT-5.3–5.5 · un.js, decisions.js, intervene.js, sim.js, ui.js | Node and Chromium decisions passed for emergency evidence, votes, vetoes, public pressure and negotiated occupation relief. Weekly accounts apply to occupation authorities under Interventions. | FT-6.4 |
 
 **Baseline tests** — Under [tests](tests), run the `.test.mjs` files named conversation, cabinet, combined, cityfronts, operations, posture, strongpoints, aerial, borough and integrity. Browser checks are in [tests/ui](tests/ui), including blocks, borough, aerial, defenses, combined, operations, conference and forces.
 
