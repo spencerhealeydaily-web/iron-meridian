@@ -39,7 +39,7 @@ export function adNear(G, owner, p) {
   // coastal protection. Only stationary, operational decks contribute.
   for(const e of W.edges[p]||[])if(e.to>=W.P){
     if(S.armies.some(a=>a.screen&&a.loc===e.to&&!a.path.length&&(a.o===owner||G.allied(a.o,owner))&&
-      a.u.some(u=>u.t==='carrier'&&u.hp>65))){n+=2;break;}
+      a.u.some(u=>u.t==='carrier'&&u.hp>65&&!(u.deckUntil>S.t)))){n+=2;break;}
   }
   return n;
 }

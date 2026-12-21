@@ -1,3 +1,4 @@
+import {carrierReady} from './fleetDuty.js';
 // Naval warfare (no DOM; runs in Node). DESIGN.md "Seas".
 //  - Carrier strike groups: their air wings hit enemy forces on the coasts next to the carrier's sea zone
 //    (or port) every hour, and enemy ships in neighbouring zones. Air defense on the coast shoots back.
@@ -25,10 +26,14 @@ function reach(G, loc) {
 export function carrierStrikes(G) {
   const { S, W } = G; const hits = []; let dmgDone = new Map();
   for (const a of S.armies) {
-    const cv = a.u.filter(u => u.t === 'carrier' && u.hp > UNITS.carrier.hp * 0.25); if (!cv.length || a.path.length || a.screen) continue;
+    const cv = a.u.filter(u=>carrierReady(S,u)); if (!cv.length || a.path.length || a.screen) continue;
     const targets = [];
     for (const p of reach(G, a.loc)) for (const b of S.armies) if (b.loc === p && G.atWar(a.o, b.o)) targets.push(b);
     if (!targets.length) continue;
+    for(const u of cv){
+      u.sorties=(u.sorties||0)+1;
+      if(u.sorties>=4){u.deckUntil=S.t+3;u.sorties=0;}
+    }
     const power = cv.reduce((s, u) => s + 2.5 * (0.5 + 0.5 * u.hp / UNITS.carrier.hp), 0) * (G.hasT?.(a.o, 'navy2') ? 1.2 : 1);
     const units = targets.flatMap(b => b.u.map(u => [b, u])); const per = power / units.length;
     for (const [b, u] of units) {

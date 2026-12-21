@@ -11,7 +11,7 @@ The player should be able to take a call in the executive office, question an in
 | Next task | **FT-3.4** · Street geometry and vehicle clearance |
 | In progress | None |
 | Last verified production revision | [5e09345](https://github.com/spencerhealeydaily-web/iron-meridian/commit/5e09345) on main and gameplay/city-fronts |
-| Last work | Decision history and alliance calls tested locally. FT-3.4 still requires individual street surveys. |
+| Last work | Logistics and naval readiness tested. Long simulation passed after bounding daily approval changes. FT-3.4 still requires individual street surveys. |
 | Known blockers | None recorded |
 | Production | [Play Iron Meridian](https://iron-meridian-2jw.pages.dev/) |
 
@@ -91,7 +91,7 @@ Keep campaign rules independent of the DOM. Use the campaign clock for events. P
 - [x] **FT-6.3** Track ship launch capacity, cooldowns, blockaded port service and carrier cover. Record missile origins and outcomes.
 - [x] **FT-6.4** Give overseas bases recurring budgets, staffing, local supply and consequences for underfunding or loss of access.
 - [x] **FT-6.5** Track transport aircraft availability, sortie readiness, maintenance queues and recovery time across missions.
-- [ ] **FT-6.6** Extend naval deployments with replenishment, escorts, carrier air groups and return-to-port planning.
+- [x] **FT-6.6** Extend naval deployments with replenishment, escorts, carrier air groups and return-to-port planning.
 - [ ] **FT-6.7** Assign regional commanders responsibilities and limits. Escalate shortages and conflicting orders to the player.
 - [ ] **FT-6.8** Connect procurement contracts to industrial capacity, delivery schedules, wartime production and replacement losses.
 - [ ] **FT-6.9** Consolidate mission reports with objectives, observed results, losses, costs, confidence and readiness for the next mission.
@@ -167,6 +167,7 @@ Each station should open the relevant live information, accept its intended orde
 | Decision history | FT-5.1–5.2 · decisions.js, presidency.js, ui.js, cards.js, sim.js | decisions, cabinet and presidency passed. Tested advisory calls and market effects at 1 h and 6 h and peace across saves, Chromium decisions and presidency passed. | FT-5.3 |
 | Consequences | FT-5.3–5.5 · un.js, decisions.js, intervene.js, sim.js, ui.js | Node and Chromium decisions passed for emergency evidence, votes, vetoes, public pressure and negotiated occupation relief. Weekly accounts apply to occupation authorities under Interventions. | FT-6.4 |
 | Logistics | FT-6.4–6.5 · airbridge.js, sim.js, ui.js | Node logistics, operations and Chromium logistics and operations passed. Support staff are drawn from deployed personnel. Maintenance duration accounts for waves, distance and diversion. | FT-6.6 |
+| Naval service | FT-6.6 · fleetDuty.js, naval.js, missiles.js, sim.js and ui.js | fleetReturn, Chromium fleet and combined passed. Merge surface ships with carriers for escort protection. Secure port replenishment uses oil and leaves missile service timers intact. | FT-6.7 |
 
 **Baseline tests** — Under [tests](tests), run the `.test.mjs` files named conversation, cabinet, combined, cityfronts, operations, posture, strongpoints, aerial, borough and integrity. Browser checks are in [tests/ui](tests/ui), including blocks, borough, aerial, defenses, combined, operations, conference and forces.
 

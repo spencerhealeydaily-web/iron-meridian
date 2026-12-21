@@ -3,7 +3,7 @@ import {publicResponse,choice,consequence,warChoice,warRecord,peaceRecord} from 
 import {resolveChecks} from './corroboration.js';
 import {recoveryTick,serviceFactor} from './recovery.js';
 import {officeTick} from './presidency.js';
-import {serviceFleets,offshore,spendCells} from './fleetDuty.js';
+import {openPort,escortCount,serviceFleets,offshore,spendCells} from './fleetDuty.js';
 import {reviewBases} from './facilities.js';
 import {resupplyShields} from './posture.js';
 import {SUPPORT} from './data.js';
@@ -198,6 +198,16 @@ export function routeBlock(G, a, dest) {
   const free = findPath(G, a, dest, { ignoreTerrain: true }); if (!free) return null;
   let loc = a.loc; for (const q of free) { const e = G.W.edges[loc].find(x => x.to === q); const r = e && blockReason(G.W, a, loc, e); if (r) return r; loc = q; }
   return null;
+}
+export function returnPort(G,a){
+  if(a?.o!==G.S.player||!G.S.armies.includes(a)||armyDomain(a)!=='naval')return;
+  const ports=[];
+  for(let p=0;p<G.W.P;p++)if(openPort(G,a.o,p)&&G.W.provinces[p].coast)ports.push(p);
+  ports.sort((p,q)=>G.W.dist(a.loc,p)-G.W.dist(a.loc,q));
+  for(const p of ports){
+    const path=findPath(G,a,p);
+    if(path)return {p,path,hours:Math.ceil(pathDays(G,path[0]===a.path[0]?a:{...a,prog:0},path)*24)};
+  }
 }
 export function moveArmy(G, army, dest, opts = {}) {
   let path = findPath(G, army, dest, opts.noSea ? { noSea: true } : {});
@@ -720,6 +730,7 @@ function combat(G) {
       for (const [B, u] of targets) {
         const c = tcls(B, u);
         let d = fire[c] / cnt[c] * UNITS[u.t].def * navalTaken(u, ships) * lvlDef(u);
+        if(atSea&&u.t==='carrier'&&escortCount(B))d*=.8;
         const owner = S.prov.o[loc];
         if (atSea) { if (armyDomain(B) === 'land') d *= 1.5; } // a troopship going down takes everyone with it
         else if (B.o === owner || allied(G, B.o, owner)) d /= (1.1 + 0.15 * (operates(S,loc,'fort') ? getB(S, loc, 'fort') : 0)) * (W.provinces[loc].c === W.codes[B.o] ? 1.15 : 1); // defending your own homeland (balance pass)

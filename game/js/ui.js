@@ -19,7 +19,7 @@ import { moraleOf } from './empire.js';
 import { PACE, UNITS, UNIT_ORDER, BUILDINGS, BLD_ORDER, TECHS, BRANCHES, TECH_BY_ID, RES_LABEL } from './data.js';
 import { getB, fmtDate, fmtCal, nowCal, hourFrac, RATE, calMs } from './state.js';
 import {
-  op, atWar, allied, hasTreaty, enemiesOf, treatiesOf, nationStrength, armyDomain, armySpeed, moveArmy, extendMove, pathDays, build, recruit, canBuild, canRecruit,
+  op, atWar, allied, hasTreaty, enemiesOf, treatiesOf, nationStrength, armyDomain, armySpeed, returnPort, moveArmy, extendMove, pathDays, build, recruit, canBuild, canRecruit,
   bCost, uCost, station, formation, trainingHours, rush, rushCost, cancelItem, provOutput, buyTech, splitArmy, splitCounts, splitByType, canMerge, mergeInto, mergeAt, declareWar, makePeace, addTreaty, cancelTreaty, gift, sanction, launchNukes,
   nukeDelivery, mdLevel, dailyIncome, hasT, nm, pn, fmtB, fmtPop, maxHP, TREATY_NAME, missing, findPath,
 } from './sim.js';
@@ -75,7 +75,7 @@ import {basePanel,requestBase} from './facilities.js';
 import {investigate,sourceStatus} from './sources.js';
 import {requestCheck,checkLabel,agentAvailable} from './corroboration.js';
 import {briefing as reconBrief,describe,comparison} from './recon.js';
-import {fleetStatus,offshore} from './fleetDuty.js';
+import {fleetStatus,offshore,openPort,escortCount,carrierReady,resupply} from './fleetDuty.js';
 import {delivery,defense,magazine,platforms} from './strategic.js';
 import { adNear, MISSILES as MSL, MSL_ORDER, stock, launchSite, launchMissiles, launchProblem, buyMissiles, buyProblem, coverage } from './missiles.js';
 import { droneTargets, dispatchDrone, MISSIONS, setMission, clearMission, missionProblem, airRange, isAir } from './airwar.js';
@@ -1211,6 +1211,21 @@ export class UI {
     const b = e.target.closest('[data-act]'); if (!b) return; const act = b.dataset.act; const G = this.G;
     let r;
     switch (act) {
+      case 'fleet-supply':
+        this.toast(resupply(G,v.a)?'Stores replenished.':'Check port access and oil reserves.');
+        this.renderTop();this.renderSide();return;
+      case 'fleet-home':{
+        const a=v.a,route=returnPort(G,a);
+        if(!route)return this.toast('No secure home port reachable.',true);
+        this.modal('<h2>Return to '+esc(pn(G,route.p))+'</h2><p>'+route.hours+' h · '+route.path.length+' legs. Replaces current sailing orders. Port conditions may change en route.</p><button data-m="sail">Sail to port</button><button data-m="cancel">Cancel</button>',key=>{
+          this.closeModal();
+          if(key!=='sail')return;
+          const check=returnPort(G,a);
+          if(!check||check.p!==route.p)return this.toast('Port or fleet status changed. Review again.',true);
+          const result=moveArmy(G,a,route.p);this.toast(result.msg,!result.ok);this.renderSide();
+        });
+        return;
+      }
       case 'deck':{
         const a=v.a;
         if(a?.o===this.P&&a.u.some(u=>u.t==='carrier'))a.screen=!a.screen;
@@ -2116,9 +2131,13 @@ export class UI {
     const servicing=a.u.find(u=>u.service)?.service;
     const stage=servicing?'Reloading · '+servicing.work+'/12':battery(this.G,a)?.reason||state.reason||(a.loc<this.G.W.P?'Ready in port':'Ready at sea');
     const carrier=a.u.some(u=>u.t==='carrier');
+    const docked=openPort(this.G,a.o,a.loc)&&!a.path.length&&!a.prog;
+    const decks=a.u.filter(u=>u.t==='carrier');
+    const deckReport=decks.map(u=>carrierReady(this.G.S,u)?'Ready · '+(4-(u.sorties||0))+' sorties before service':u.deckUntil>this.G.S.t?'Deck service · '+(u.deckUntil-this.G.S.t)+' h':'Hull repair required').join(' · ');
+    const stores=docked?((a.sup??1)<1?'<button data-act="fleet-supply">Replenish · '+Math.ceil((1-a.sup)*a.u.length)+' oil</button>':'Stores full in port'):'<button data-act="fleet-home">Plan return to port</button>';
     return '<section class="sec"><h3>Fleet #'+a.id+' · '+esc(pn(this.G,a.loc))+'</h3>'+
       (state.total?'<b>'+state.cells+'/'+state.total+' cells · '+stage+'</b><p class="note">Select a hostile province to launch. Reload at a secure home port. Each port level restores one service point per hour.</p>':'')+
-      (carrier?'<p>Deck duty · '+(a.screen?'Coastal air cover':'Strike patrol')+'</p><button data-act="deck" data-id="'+a.id+'">'+(a.screen?'Resume strikes':'Cover nearby coasts')+'</button><small> Air cover replaces offensive sorties with +2 air defense on adjacent friendly coasts while stationary.</small>':'')+'</section>';
+      stores+(carrier?'<p>Air group · '+deckReport+'</p><p>'+escortCount(a)+' escorts · '+(escortCount(a)?'20% less carrier damage in sea battles':'Merge with surface ships for protection')+'</p><p>Deck duty · '+(a.screen?'Coastal air cover':'Strike patrol')+'</p><button data-act="deck" data-id="'+a.id+'">'+(a.screen?'Resume strikes':'Cover nearby coasts')+'</button><small> Air cover replaces offensive sorties with +2 air defense on adjacent friendly coasts while stationary.</small>':'')+'</section>';
   }
   forceDesk(tab='land',query=''){
     const G=this.G,{S,W}=G,o=this.P;

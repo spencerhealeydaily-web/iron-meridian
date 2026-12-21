@@ -57,7 +57,7 @@ export function serviceFleets(G){
       if(!u.fired)continue;
       const port=p<W.P&&S.prov.o[p]===a.o&&!a.path.length&&!a.prog&&!S.fronts[p]&&
         !G.btl.has(p)&&operates(S,p,'port')&&getB(S,p,'port');
-      if(!port||W.edges[p].some(e=>e.to>=W.P&&S.armies.some(b=>b.loc===e.to&&G.atWar(a.o,b.o)&&b.u.some(x=>UNITS[x.t].cls==='naval')))){
+      if(!port||!openPort(G,a.o,p)){
         delete u.service;continue;
       }
       if(u.service?.p!==p)u.service={p,work:0};
@@ -67,4 +67,28 @@ export function serviceFleets(G){
       if(a.o===S.player)addLog(S,'build','Fleet #'+a.id+' · '+UNITS[u.t].name+' reloaded at '+W.provinces[p].n,{p});
     }
   }
+}
+
+export function openPort(G,o,p){
+  const {S,W}=G;
+  if(p>=W.P||S.prov.o[p]!==o||S.fronts[p]||G.btl.has(p)||!operates(S,p,'port')||!getB(S,p,'port'))return false;
+  return !W.edges[p].some(e=>e.to>=W.P&&S.armies.some(a=>a.loc===e.to&&G.atWar(o,a.o)&&a.u.some(u=>UNITS[u.t].cls==='naval')));
+}
+export function escortCount(a){
+  return a.u.filter(u=>u.t==='navy'&&serviceable(u)).length;
+}
+export function carrierReady(S,u){
+  return u.t==='carrier'&&u.hp>UNITS.carrier.hp*.25&&!(u.deckUntil>S.t);
+}
+export function resupply(G,a){
+  if(!a||a.o!==G.S.player||!G.S.armies.includes(a)||a.path.length||a.prog||!openPort(G,a.o,a.loc))return false;
+  const deficit=1-(a.sup??1);
+  if(deficit<=0||!a.u.length||!a.u.every(u=>UNITS[u.t].cls==='naval'))return false;
+  const oil=Math.ceil(deficit*a.u.length);
+  const n=G.S.nations[a.o];
+  if(n.oil<oil)return false;
+  n.oil-=oil;
+  a.sup=1;
+  addLog(G.S,'build','Fleet #'+a.id+' resupplied · '+oil+' oil',{p:a.loc});
+  return true;
 }
