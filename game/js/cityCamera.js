@@ -7,7 +7,7 @@ import {citySurfaces} from './citySurfaces.js';
 import * as T from '../vendor/three.js';
 import {blocks} from './cityBlocks.js';
 
-export function cityCamera(panel,q,city,onProject){
+export function cityCamera(panel,q,city,onProject,getTarget){
   const ground=panel.querySelector('.ground'),scene=ground.querySelector('.townscene');
   const canvas=document.createElement('canvas');
   const context=canvas.getContext('webgl2',{antialias:true,alpha:true});
@@ -144,8 +144,30 @@ export function cityCamera(panel,q,city,onProject){
   switcher.onclick=e=>{e.stopPropagation();view(!aerial);};
   if(renderer)controls.append(switcher);
   for(const [label,title,fn] of [['+','Zoom in',()=>magnify(1.3)],['−','Zoom out',()=>magnify(1/1.3)],['↶','Rotate left',()=>angle-=Math.PI/4],['↷','Rotate right',()=>angle+=Math.PI/4],['Tilt','Change angle',()=>tilt=tilt>.75?.46:tilt+.19],['Fit','Reset camera',reset]]){
-    const b=document.createElement('button');b.setAttribute('aria-label',title);b.textContent=label;if(['↶','↷','Tilt'].includes(label))b.className='orbitOnly';b.onclick=e=>{e.stopPropagation();fn();position();};controls.append(b);
+    const b=document.createElement('button');b.setAttribute('aria-label',title);b.textContent=label;if(['↶','↷','Tilt'].includes(label))b.className='orbitOnly';b.onclick=e=>{e.stopPropagation();if(label==='Fit')release();fn();position();};controls.append(b);
   }
+  const follow=document.createElement('button');
+  follow.hidden=true;follow.textContent='Follow';follow.dataset.camera='follow';
+  let tracked=null;
+  function release(){
+    tracked=null;follow.textContent='Follow';follow.setAttribute('aria-pressed','false');
+  }
+  function track(target){
+    follow.hidden=!target||!aerial||target.slot<0;
+    if(follow.hidden||tracked!==target.id){release();return;}
+    if(touch.size)return;
+    const [u,v]=target.pixel||pixel(lanes.doors[target.slot]);
+    if(Math.abs(u-w/2)+Math.abs(v-h/2)>1)pan(w/2-u,h/2-v);
+  }
+  follow.onclick=e=>{
+    e.stopPropagation();
+    const target=getTarget?.();
+    if(!target||tracked!=null)return release();
+    tracked=target.id;
+    follow.textContent='#'+tracked+' ×';follow.setAttribute('aria-pressed','true');
+    zoom=Math.max(zoom,2.2);position();track(getTarget());
+  };
+  controls.append(follow);
   panel.append(controls);ground.prepend(survey,canvas);ground.classList.add('threeCity');scene.style.zoom=1;
   const touch=new Map();
   const distance=()=>{const [a,b]=touch.values();return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);};
@@ -162,7 +184,7 @@ export function cityCamera(panel,q,city,onProject){
     const prev=touch.size===2?distance():0;touch.set(e.pointerId,e);
     const dx=e.clientX-a.clientX,dy=e.clientY-a.clientY;
     travel+=Math.hypot(dx,dy);if(travel<5&&!moved)return;
-    moved=true;
+    moved=true;release();
     if(prev){
       const [one,two]=touch.values(),r=ground.getBoundingClientRect();
       magnify(distance()/prev,(one.clientX+two.clientX)/2-r.left,(one.clientY+two.clientY)/2-r.top);
@@ -190,7 +212,7 @@ export function cityCamera(panel,q,city,onProject){
     if(u<20||u>w-20||v<20||v>h-20){x=i*24;z=j*24;position();}
   });
   view(true);
-  return {resize,update,stop(){
+  return {resize,update,track,stop(){
     cancelAnimationFrame(frame);dispose(model);
     survey.onload=survey.onerror=null;light?.dispose();surfaces?.dispose();sun.shadow.dispose();renderer?.dispose();renderer?.forceContextLoss();
   }};

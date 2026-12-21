@@ -44,7 +44,7 @@ export function mountBorough(root,ui,p,exit) {
     ground.style.setProperty('--terrain','url("'+surveyURL(terrainType(q))+'")');
     try{
       const {cityCamera}=await import('./cityCamera.js');
-      if(root.isConnected&&active)camera=cityCamera(panel,q,city,ops.project);
+      if(root.isConnected&&active)camera=cityCamera(panel,q,city,ops.project,ops.track);
 
     }catch(err){console.warn('City terrain unavailable',err);}
     finally{loading=false;ground.classList.remove('surveyLoading');}
@@ -108,6 +108,7 @@ export function mountBorough(root,ui,p,exit) {
     }
     camera?.update();
     relief();
+    camera?.track(tactical?ops.track():null);
     if(tactical && last){ops.update();return;}
     const income=rates(city),j=city.job;
     get('.stock').innerHTML=materials.map((name,i)=>'<div>'+name+' <b>'+Math.floor(city.stock[i])+'</b> <small>+'+income[i]+'/m</small></div>').join('');

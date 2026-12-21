@@ -341,7 +341,7 @@ export class Residence {
         const b=document.createElement('button');
         b.dataset.sector=p;
         const action=document.createElement('small');
-        action.textContent=S.fronts[p]?'Contested · '+Math.floor(S.prov.occ[p]*100)+'%':owner===P?'Inspect':'Recon';
+        action.textContent=S.fronts[p]?'Battle camera · '+Math.floor(S.prov.occ[p]*100)+'%':owner===P?'Inspect':'Recon';
         b.append(label,action);
         group.append(b);
       }

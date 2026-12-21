@@ -46,7 +46,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     if(i<0)return '';
     return i===gate?titles[i]:catalog[city.plots[i].id][0];
   }
-  let animation;
+  let animation,tracker;
   function drawRoutes(all,list) {
     if(!animation && all.some(a=>a.march)){
       // Interpolate only visible formations. Stop when the province closes.
@@ -55,6 +55,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
         if(panel.isConnected&&!panel.hidden&&panel.classList.contains('tactical'))drawRoutes(units(),map.siteList(p));
       },80);
     }
+    tracker=null;
     c.clearRect(0,0,routes.width,routes.height);
     for(const a of all) {
       if(!a.march)continue;
@@ -76,6 +77,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       c.stroke();
       c.setLineDash([8,6]);c.strokeStyle=color;c.lineWidth=3;c.stroke();c.setLineDash([]);
       c.save();
+      if(a.id===armyId)tracker=[x+(u-x)*t,y+(v-y)*t];
       c.translate(x+(u-x)*t,y+(v-y)*t);
       c.rotate(Math.atan2(v-y,u-x));
       c.fillStyle=color;c.strokeStyle='#111';c.lineWidth=2;
@@ -202,7 +204,11 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     }
     last='';update();
   }
-  return {update,act,project(fn,w,h,streets){
+  return {update,act,track(){
+    const a=units().find(a=>a.o===me&&a.id===armyId&&!a.path.length);
+    if(!a)return;
+    return {id:a.id,slot:slot(map.siteList(p),a.site),pixel:a.march&&tracker};
+  },project(fn,w,h,streets){
     streetPath=streets;
     point=fn;grid[gate]=[2,2];
     if(routes.width!==w||routes.height!==h){routes.width=w;routes.height=h;}

@@ -11,7 +11,7 @@ The player should be able to take a call in the executive office, question an in
 | Next task | **FT-3.4** · Street geometry and vehicle clearance |
 | In progress | None |
 | Last verified production revision | [2eba554](https://github.com/spencerhealeydaily-web/iron-meridian/commit/2eba554) on main and gameplay/city-fronts |
-| Last work | Civil defense and recovery tested locally. FT-3.4 still requires individual street surveys. |
+| Last work | Civil defense, recovery and formation tracking passed. FT-3.4 still requires individual street surveys. |
 | Known blockers | None recorded |
 | Production | [Play Iron Meridian](https://iron-meridian-2jw.pages.dev/) |
 
@@ -59,7 +59,7 @@ Keep campaign rules independent of the DOM. Use the campaign clock for events. P
 - [x] **FT-3.5** Show damage, smoke, night fighting and blackouts linked to battle events. Keep normal upgrades visually unchanged and avoid building sprites.
 - [x] **FT-3.6** Model evacuation routes, civilian displacement, hospital capacity and overflow during sieges.
 - [x] **FT-3.7** Carry damage into occupation. Let reconstruction restore services, roads and production over time.
-- [ ] **FT-3.8** Open a live battle camera from the Situation Room. Follow a formation, inspect district transfers and return to the previous view.
+- [x] **FT-3.8** Open a live battle camera from the Situation Room. Follow a formation, inspect district transfers and return to the previous view.
 
 **Playtest** — Watch a gate assault, interrupt a capture, save during a blackout and finish rebuilding after occupation.
 
@@ -159,6 +159,7 @@ Each station should open the relevant live information, accept its intended orde
 | Field orders | FT-2.1–2.5 · fieldOrders.js, sim.js, ui.js, unitbar.js, residence.js | Node fieldOrders and march, Chromium border_orders, conference and plans passed. Drafts last within the current campaign session. | FT-3.4 |
 | 2eba554 | FT-1–2 | npm test passed. All 12 changed game files matched production. | FT-3.4 |
 | Civil defense | FT-3.5–3.7 · recovery.js, reliefPanel.js, sim.js, boroughView.js | recovery.test and desktop/touch relief passed. Evacuations count residents sheltered via safe neighboring provinces within the home census. | FT-3.8 |
+| Battle camera | FT-3.8 · residence.js, cityCamera.js, deployment.js | npm test passed. Chromium follow and relief passed on desktop and phone. Operations table returns to previous search. | FT-3.4 |
 
 **Baseline tests** — Under [tests](tests), run the `.test.mjs` files named conversation, cabinet, combined, cityfronts, operations, posture, strongpoints, aerial, borough and integrity. Browser checks are in [tests/ui](tests/ui), including blocks, borough, aerial, defenses, combined, operations, conference and forces.
 
