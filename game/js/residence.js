@@ -1,6 +1,8 @@
 import {duty} from './duty.js';
 import {nationalColors} from './nationalColors.js';
-import {family} from './architecture.js';
+import {officeFor,seat} from './seats.js';
+import {standard} from './standards.js';
+import {surveyURL} from './aerialPlans.js';
 import {conference} from './conference.js';
 import {sfx} from './sound.js';
 import {fmtDate} from './state.js';
@@ -9,12 +11,7 @@ import {receiveAdvisor,dismissAdvisor} from './audience.js';
 
 // The four desktop props and wall landmarks are placed in artwork coordinates.
 // Keep country-specific landmarks out of the regional fallback pool.
-export function officeFor(code){
-  const national={USA:'office',CHN:'beijing',FRA:'eur0',GBR:'eur1',RUS:'eur2',IND:'world0',JPN:'asia0'};
-  const regional={north:'eur3',east:'eur3',maghreb:'world1',india:'world0',brazil:'world2',mexico:'world2',
-    andes:'world2',guinea:'world3',sahel:'world3',highland:'world3',southeast:'asia1',med:'asia3'};
-  return national[code]||regional[family({c:code})]||'asia2';
-}
+export {officeFor} from './seats.js';
 const offices={
   civil:[
     ['militaryRoom','Situation room',18.5,29,14,43],
@@ -189,6 +186,12 @@ export class Residence {
       ${!military&&art!=='office'?button('gov','Cabinet')+button('borders','Immigration'):''}
       <button data-switch="operations" id="frontWatch">Operations</button></footer>`;
     $('officeNation').textContent=nm(ui.G,ui.P);
+    const flag=standard(ui.G.W.codes[ui.P]);
+    if(flag)this.el.querySelector('header').prepend(flag);
+    const scene=this.el.querySelector('.roomScene');
+    const backdrop=new Image();
+    backdrop.onerror=()=>scene.classList.add('missingRoom');
+    backdrop.src=military?'assets/situation.webp':'assets/'+(art==='office'?'':'offices/')+art+'.webp';
     this.el.style.setProperty('--national',nationalColors[ui.G.W.codes[ui.P]]||'#ba9552');
     this.refresh();
     const sc=this.el.querySelector('.roomWindow');
@@ -272,12 +275,28 @@ export class Residence {
         $('atlasNav').querySelector('[data-room]').setAttribute('aria-label','Return to Situation Room');
         ui.map.focus(ui.me.cap,4);
         return;
+      case 'skyline': {
+        const outlook=this.el.querySelector('.outlook');
+        if(!outlook)return;
+        const site=seat(ui.G,ui.P);
+        if(!site)return;
+        const wide=outlook.classList.toggle('skyline');
+        const panel=outlook.querySelector('div');
+        panel.style.setProperty('--vista','url("'+surveyURL(site.scene)+'")');
+        panel.style.setProperty('--facing',site.mirror?'-1':'1');
+        outlook.querySelector('[data-office=skyline]').textContent=wide?'Window':'Capital';
+        const image=new Image();
+        image.onerror=()=>{outlook.classList.remove('skyline');outlook.querySelector('[data-office=skyline]').hidden=true;};
+        image.src=surveyURL(site.scene);
+        duty(this);
+        return;
+      }
       case 'window': {
         this.station='window';
         this.el.querySelector('.roomWindow').inert=true;
         const [, ,x,y,w,h]=desk(this.el.dataset.interior).find(([k])=>k==='window');
         this.el.insertAdjacentHTML('beforeend',`<section class="agencyScreen outlook">
-          <nav>${button('back','‹ Executive office')}<strong></strong></nav>
+          <nav>${button('back','‹ Executive office')}<strong></strong>${button('skyline','Capital')}</nav>
           <div style="aspect-ratio:${w*16}/${h*9};background:var(--interior) ${(x-w/2)*100/(100-w)}% ${(y-h/2)*100/(100-h)}% / ${10000/w}% ${10000/h}%"></div></section>`);
         duty(this);
         this.el.querySelector('.outlook button').focus();

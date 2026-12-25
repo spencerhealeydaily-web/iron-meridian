@@ -11,7 +11,7 @@ The player should be able to take a call in the executive office, question an in
 | Next task | FT-10.8 · Reduced motion, touch and missing assets |
 | In progress | None |
 | Last verified production revision | [853dea1](https://github.com/spencerhealeydaily-web/iron-meridian/commit/853dea1) on main and gameplay/city-fronts |
-| Last work | frontages.js and streets.js model 118 secondary blocks and their side paths in 29 surveys. 18,096 clear routes, 2,040 infantry shortcuts, a destroyed bridge detour and local city UI passed. Collision geometry approximates roof clusters. |
+| Last work | seats.js and CAPITAL_SCENES.md audit all 186 seats. 45 scene orientations, 14 office layouts, national standards and both US and Chinese capital windows tested. Washington has dedicated artwork. Other capitals use regional scenes. |
 | Known blockers | None recorded |
 | Production | [Play Iron Meridian](https://iron-meridian-2jw.pages.dev/) |
 
@@ -100,11 +100,11 @@ Keep campaign rules independent of the DOM. Use the campaign clock for events. P
 
 ## 7. Country-specific environments · High
 
-- [ ] **FT-7.1** Audit existing regional offices and expand country-specific interiors, government buildings, window views and local architecture.
+- [x] **FT-7.1** Audit existing regional offices and expand country-specific interiors, government buildings, window views and local architecture.
 - [x] **FT-7.2** Make leadership structures, government systems and available advisers change the decision process.
 - [x] **FT-7.3** Give military doctrines and economic dependencies visible effects on strategy, procurement and vulnerability to shocks.
 - [x] **FT-7.4** Tie domestic challenges, historical rivalries and national holidays to the campaign calendar and current relations.
-- [ ] **FT-7.5** Track bespoke national capital scenes by country. Validate rooftop alignment and navigation for each. Keep regional fallbacks until each replacement passes.
+- [x] **FT-7.5** Track bespoke national capital scenes by country. Validate rooftop alignment and navigation for each. Keep regional fallbacks until each replacement passes.
 
 **Playtest** — Compare the opening week in the US, China and a smaller country. Record differences in rooms, authority, advice, risks and available actions.
 
@@ -175,6 +175,7 @@ Each station should open the relevant live information, accept its intended orde
 | 2026-12-25 | FT-10.1,10.2,10.3,10.7 | Local solar weather, synthesized office ambience, staff arrivals and emergency shelter. Residence and six-station browser checks passed. | FT-3.4 |
 | 2026-12-25 | FT-7.2,7.3,7.4,8.2,8.3,8.4,8.5,8.6,10.4,10.5,10.6 | State business from Daily brief or Directory. Opt in per save. Council, leadership, press, summit, save and touch tests passed. 21 national observances plus New Year elsewhere. | FT-3.4 |
 | 2026-12-25 | FT-3.4 | frontages.js and streets.js model 118 secondary blocks and their side paths in 29 surveys. 18,096 clear routes, 2,040 infantry shortcuts, a destroyed bridge detour and local city UI passed. Collision geometry approximates roof clusters. | FT-3.4 |
+| 2026-12-25 | FT-7.1,7.5 | seats.js and CAPITAL_SCENES.md audit all 186 seats. 45 scene orientations, 14 office layouts, national standards and both US and Chinese capital windows tested. Washington has dedicated artwork. Other capitals use regional scenes. | FT-3.4 |
 
 **Baseline tests** — Under [tests](tests), run the `.test.mjs` files named conversation, cabinet, combined, cityfronts, operations, posture, strongpoints, aerial, borough and integrity. Browser checks are in [tests/ui](tests/ui), including blocks, borough, aerial, defenses, combined, operations, conference and forces.
 

@@ -46,6 +46,10 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         if code in ['CHN','USA']:
             hit('window')
             assert page.is_visible('.outlook')
+            hit('skyline')
+            assert page.is_visible('.outlook.skyline')
+            assert ('White House' if code=='USA' else 'Zhongnanhai') in page.text_content('.outlook strong')
+            hit('skyline')
             hit('back')
         if code in ['CHN','GBR','CAN']:
             shot('office-'+code)

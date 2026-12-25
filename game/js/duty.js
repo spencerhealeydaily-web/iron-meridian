@@ -1,3 +1,4 @@
+import {seat} from './seats.js';
 import {calMs} from './state.js';
 import {dayOfYear,provSeason} from './seasons.js';
 import {sfx,ambience} from './sound.js';
@@ -46,5 +47,5 @@ export function duty(room){
     sfx(street?'traffic':'vent');room.nextNoise=now+7600;
   }
   const look=el.querySelector('.outlook strong');
-  if(look)look.textContent=secure?'Secure link · Exterior feed unavailable':G.W.provinces[n.cap]?.n+' · '+hour+'h solar · '+sky;
+  if(look)look.textContent=secure?'Secure link · Exterior feed unavailable':(look.closest('.skyline')?seat(G,S.player)?.title:G.W.provinces[n.cap]?.n)+' · '+hour+'h solar · '+sky;
 }
