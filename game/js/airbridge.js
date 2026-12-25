@@ -1,3 +1,4 @@
+import {fileMission} from './serviceRecords.js';
 // A flight owns its formation until touchdown. This keeps it out of land
 // combat, capture, merge and movement while preserving its ID across saves.
 import {getB,addLog} from './state.js';
@@ -63,7 +64,7 @@ export function airlift(G,a,to){
   const {S}=G,n=S.nations[a.o];
   n.oil-=q.oil;n.money-=q.money;
   S.armies.splice(S.armies.indexOf(a),1);
-  (S.airlifts??=[]).push({army:a,from:a.loc,to,t0:S.t,t1:S.t+q.hours,aircraft:q.aircraft,recovery:q.recovery});
+  (S.airlifts??=[]).push({army:a,from:a.loc,to,t0:S.t,t1:S.t+q.hours,aircraft:q.aircraft,recovery:q.recovery,oil:q.oil,money:q.money});
   const msg='Army #'+a.id+' airborne to '+G.W.provinces[to].n+' · '+q.hours+' game hours';
   addLog(S,'move',msg,{a:a.o,p:to});
   return {ok:true,msg};
@@ -91,6 +92,9 @@ export function landFlights(G,notify){
     (S.transportService??=[]).push({owner:o,p,aircraft:f.aircraft||1,until:S.t+(f.recovery||4)+(p===f.to?0:3)});
     const msg='Army #'+a.id+(p===f.to?' landed at ':' diverted to ')+W.provinces[p].n+
       (p===f.to?'':' · destination unavailable');
+    if(o===S.player)fileMission(S,{objective:'Airlift #'+a.id+' to '+W.provinces[f.to].n,result:msg,
+      losses:'Formation accounted for',cost:f.money==null?'Cost unrecorded':'$'+f.money.toFixed(3)+'B · '+f.oil+' oil',
+      confidence:'Confirmed',ready:'Aircraft service',until:S.t+(f.recovery||4)+(p===f.to?0:3)});
     addLog(S,'move',msg,{a:o,p});
     notify({type:'landing',o,p,msg});
     return false;

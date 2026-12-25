@@ -1,3 +1,4 @@
+import {remaining as contractHours} from './serviceRecords.js';
 import {assignCommand,mandates} from './regions.js';
 import {optionsFor,fieldForecast} from './fieldOrders.js';
 import {inbox,meeting,incoming} from './briefingRoom.js';
@@ -2299,6 +2300,28 @@ export class UI {
       }).join('')+'</div>';
     return h;
   }
+  contractReport(){
+    const {S}=this.G;
+    const losses=Object.entries(S.replacementNeeds||{}).filter(([,n])=>n>0);
+    return '<section class="sec"><h3>Procurement contracts</h3><p class="note">Recruit in an industrial province to prioritize combat replacements during war. Each factory queue works on one formation at a time.</p>'+
+      (losses.length?'<p>Replacement needs · '+losses.map(([type,n])=>n+' '+esc(UNITS[type].name)).join(' · ')+'</p>':'')+
+      (S.contracts||[]).map(r=>{
+        const hours=contractHours(S,r);
+        return '<div class="row"><span>#'+r.id+' · '+esc(UNITS[r.type].name)+' · '+esc(pn(this.G,r.p))+
+          '<br><small>'+esc(costStr(r.cost))+' · '+r.replace.length+(r.replace.length===1?' replacement':' replacements')+'</small></span><b>'+
+          (hours!=null?hours+' h to delivery':r.status==='Ordered'?'Interrupted':r.status)+'</b></div>';
+      }).join('')+'</section>';
+  }
+  missionHistory(){
+    const {S}=this.G;
+    return '<section class="sec"><h3>Mission reports</h3>'+
+      ((S.missionReports||[]).map(r=>{
+        const expired=r.expires!=null&&r.expires<=S.t;
+        const status=r.until==null?r.ready:r.until>S.t?r.ready+' · '+(r.until-S.t)+' h remaining':r.ready+' complete';
+        return '<details><summary>'+esc(r.objective)+' · '+(S.t-r.at)+' h ago</summary><p>'+
+          esc(expired?'Observation expired':r.result+' · '+r.confidence)+'</p><p class="note">'+esc(r.losses)+' · '+esc(r.cost)+'</p><b>'+esc(status)+'</b></details>';
+      }).join('')||'<p>No completed operations yet.</p>')+'</section>';
+  }
   logisticsReports(mine,bases){
     const {S,W}=this.G;
     let h='';
@@ -2348,7 +2371,7 @@ export class UI {
     const short=mine.filter(a=>(a.sup??1)<.5);
     return '<div class="kick">Situation room</div><h2 class="ttl">Logistics terminal</h2><h3>Supply gaps · '+short.length+'</h3>'+
       short.map(a=>'<button data-act="armyF" data-id="'+a.id+'">#'+a.id+' · '+esc(pn(this.G,a.loc))+' · '+Math.round(a.sup*100)+'%</button>').join('')+
-      this.logisticsReports(mine,installations(this.G));
+      this.logisticsReports(mine,installations(this.G))+this.contractReport()+this.missionHistory();
   }
   feedsHTML(){
     const {S}=this.G;
@@ -2368,7 +2391,7 @@ export class UI {
     const bases=installations(this.G);
     h+='<button class="btn-blue" data-act="posture">Missile readiness &nbsp; ↗</button>';
     h+=this.strikeHistory();
-    h+=this.reconReports(mine)+this.logisticsReports(mine,bases);
+    h+=this.reconReports(mine)+this.logisticsReports(mine,bases)+this.contractReport()+this.missionHistory();
     h += this.commanderHTML();
     const en = enemiesOf(this.G, this.P);
     h += `<div class="row"><span>Your strength</span><span>${Math.round(nationStrength(this.G, this.P))}</span></div>`;
@@ -2906,7 +2929,7 @@ export class UI {
     h += o.active.length ? o.active.map(m => `<div class="offer"><b>${esc(m.title)}</b> · ${this.realLeft(m.due)} left<br><small>${esc(m.desc)}</small><div class="actions"><button data-act="opsDrop" data-id="${m.id}">Abandon</button></div></div>`).join('') : '<p class="note">None. Pick one below.</p>';
     h += `</div><div class="sec"><h3>Offered today</h3>` + (o.offers.length ? o.offers.map(m => `<div class="offer"><b>${esc(m.title)}</b> · ${m.days} game days<br><small>${esc(m.desc)} Reward: ${m.pay} days of income${m.rp ? `, ${m.rp} research` : ''}${m.xp ? ', experience for a general' : ''}.</small><div class="actions"><button class="btn-green" data-act="opsTake" data-id="${m.id}" ${o.active.length >= MIS.MAX_ACTIVE ? 'disabled' : ''}>Accept</button></div></div>`).join('') : '<p class="note">New offers arrive every game day.</p>') + `</div>`;
     h += `<div class="sec"><h3>Decisions${C.open.length ? ` (${C.open.length})` : ''}</h3>` + (C.open.length ? C.open.map(c => this.cardHTML(c)).join('') : '<p class="note">Nothing waiting. A new matter comes up every few minutes.</p>') + `</div>`;
-    h+=this.findings();
+    h+=this.findings()+this.missionHistory();
     // covert
     const tgt = this._cvT ?? S.nations.findIndex((n, i) => i !== this.P && n.alive && atWar(G, i, this.P)); const T = tgt >= 0 ? tgt : S.nations.findIndex((n, i) => i !== this.P && n.alive);
     h += `<div class="sec"><h3>Covert missions</h3>${o.covert.map(c => `<div class="offer"><b>${esc(MIS.COVERT[c.kind].name)}</b> in ${esc(nm(G, c.j))} · phase ${c.phase + 1} of 3: ${MIS.PHASES[c.phase]} (${Math.round(MIS.covertOdds(c, c.phase) * 100)}% odds)<div class="bar"><i style="width:${Math.round((c.phase + Math.max(0, Math.min(1, 1 - (c.next - S.t) / 8))) / 3 * 100)}%"></i></div></div>`).join('')}

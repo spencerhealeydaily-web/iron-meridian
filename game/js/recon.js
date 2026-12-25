@@ -1,3 +1,4 @@
+import {fileMission} from './serviceRecords.js';
 import {addLog,getB} from './state.js';
 import {UNITS} from './data.js';
 import {operates} from './territory.js';
@@ -52,6 +53,10 @@ export function surveyMission(G,a){
   if(a.o===S.player){
     const report=observe(G,p,a.o,'Air wing #'+a.id,limited);
     recordReport(S,report);
+    fileMission(S,{objective:'Reconnaissance · '+W.provinces[p].n,result:report.summary,
+      losses:a.mis.count==null?'No baseline':Math.max(0,a.mis.count-a.u.length)+' units lost',
+      cost:a.mis.fuel==null?'Fuel unrecorded':a.mis.fuel+' oil',confidence:limited?'Limited coverage':'Direct observation',
+      ready:'Wing turnaround',until:S.t+4,expires:S.t+48});
     addLog(S,'war','Reconnaissance · '+W.provinces[p].n+' · '+report.summary,{p,a:a.o});
   }
   for(const u of a.u)u.turnaround=S.t+4;

@@ -10,8 +10,8 @@ The player should be able to take a call in the executive office, question an in
 | --- | --- |
 | Next task | **FT-3.4** · Street geometry and vehicle clearance |
 | In progress | None |
-| Last verified production revision | [459959d](https://github.com/spencerhealeydaily-web/iron-meridian/commit/459959d) on main and gameplay/city-fronts |
-| Last work | Situation Room tested on desktop and phone. FT-3.4 still requires individual street surveys. |
+| Last verified production revision | [96ff136](https://github.com/spencerhealeydaily-web/iron-meridian/commit/96ff136) on main and gameplay/city-fronts |
+| Last work | Procurement and mission records passed the full Node suite and desktop and touch contracts tests. |
 | Known blockers | None recorded |
 | Production | [Play Iron Meridian](https://iron-meridian-2jw.pages.dev/) |
 
@@ -93,8 +93,8 @@ Keep campaign rules independent of the DOM. Use the campaign clock for events. P
 - [x] **FT-6.5** Track transport aircraft availability, sortie readiness, maintenance queues and recovery time across missions.
 - [x] **FT-6.6** Extend naval deployments with replenishment, escorts, carrier air groups and return-to-port planning.
 - [x] **FT-6.7** Assign regional commanders responsibilities and limits. Escalate shortages and conflicting orders to the player.
-- [ ] **FT-6.8** Connect procurement contracts to industrial capacity, delivery schedules, wartime production and replacement losses.
-- [ ] **FT-6.9** Consolidate mission reports with objectives, observed results, losses, costs, confidence and readiness for the next mission.
+- [x] **FT-6.8** Connect procurement contracts to industrial capacity, delivery schedules, wartime production and replacement losses.
+- [x] **FT-6.9** Consolidate mission reports with objectives, observed results, losses, costs, confidence and readiness for the next mission.
 
 **Playtest** — Lose access to a forward base during an airlift, interrupt a fleet reload and verify that inventories reconcile after saving.
 
@@ -168,9 +168,10 @@ Each station should open the relevant live information, accept its intended orde
 | Consequences | FT-5.3–5.5 · un.js, decisions.js, intervene.js, sim.js, ui.js | Node and Chromium decisions passed for emergency evidence, votes, vetoes, public pressure and negotiated occupation relief. Weekly accounts apply to occupation authorities under Interventions. | FT-6.4 |
 | Logistics | FT-6.4–6.5 · airbridge.js, sim.js, ui.js | Node logistics, operations and Chromium logistics and operations passed. Support staff are drawn from deployed personnel. Maintenance duration accounts for waves, distance and diversion. | FT-6.6 |
 | Naval service | FT-6.6 · fleetDuty.js, naval.js, missiles.js, sim.js and ui.js | fleetReturn, Chromium fleet and combined passed. Merge surface ships with carriers for escort protection. Secure port replenishment uses oil and leaves missile service timers intact. | FT-6.7 |
-| 459959d | FT-5.1–5.5 and FT-6.4–6.6 | 31 changed files matched production. Live decisions, logistics, fleet tests passed. | FT-6.7 |
+| 96ff136 | FT-5.1–5.5 and FT-6.4–6.6 | 31 changed files matched production. Live decisions, logistics, fleet tests passed. | FT-6.7 |
 | Stations | FT-9.1–9.9 · residence.js, ui.js, briefingRoom.js, residence.css | Chromium stations, conference, evidence and residence passed. Room controls checked across 14 countries. Emergency staff are represented by a duty roster. The terrain date belongs to archival imagery. npm test passed after isolating designated convoy interception and giving the scandal test a known approval baseline. | FT-3.4 |
 | Regional defense | FT-6.7 · regions.js, territory.js, presidency.js and ui.js | Node regions and Chromium regional passed. Use Army details to appoint a commander for one province. Explicit local orders win and trigger a conflict report. | FT-6.8 |
+| 2026-12-25 | FT-6.8,6.9 | Procurement and mission records passed the full Node suite and desktop and touch contracts tests. | FT-3.4 |
 
 **Baseline tests** — Under [tests](tests), run the `.test.mjs` files named conversation, cabinet, combined, cityfronts, operations, posture, strongpoints, aerial, borough and integrity. Browser checks are in [tests/ui](tests/ui), including blocks, borough, aerial, defenses, combined, operations, conference and forces.
 

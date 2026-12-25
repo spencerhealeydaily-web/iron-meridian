@@ -161,3 +161,4 @@ body:has(#strikeNotice) #toast{top:auto;bottom:84px;width:min(420px,88vw)}
 #unitbar .ub-tools button{padding:4px 7px;min-height:28px;font-size:12px;letter-spacing:0}
 #unitbar .ub-act:has([data-act="attack"]){flex-basis:204px;min-width:204px}
 #unitbar .ub-hp .ub-k{white-space:nowrap;flex:none}
+body:has(#drawer:not(.hidden)) #unitbar{visibility:hidden;pointer-events:none}

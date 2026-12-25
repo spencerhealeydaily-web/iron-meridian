@@ -56,7 +56,7 @@ export function setMission(G, a, kind, p) {
     const fuel=hours*a.u.length;
     if(G.S.nations[a.o].oil<fuel)return {ok:false,msg:'Reconnaissance needs '+fuel+' oil'};
     G.S.nations[a.o].oil-=fuel;
-    a.mis={k:kind,p,t:G.S.t,due:G.S.t+hours};
+    a.mis={k:kind,p,t:G.S.t,due:G.S.t+hours,fuel,count:a.u.length};
     return {ok:true,msg:'Report in '+hours+' h · '+fuel+' oil committed'};
   }
   a.mis = { k: kind, p, t: G.S.t }; return { ok: true, msg: `${MISSIONS[kind].name}: ${pn(G, p)}` };

@@ -1,3 +1,4 @@
+import {fileMission} from './serviceRecords.js';
 import {ashore} from './posture.js';
 // Campaign abstractions. Local infrastructure and readiness are derived from
 // the current owner so losing a district takes it offline immediately.
@@ -72,6 +73,9 @@ export function recordStrike(G,m,hits,effect){
   if(m.a!==S.player&&S.prov.o[m.to]!==S.player)return;
   const count=m.w??m.n;
   const report={a:m.a,to:m.to,from:m.from,platform:m.platform,km:m.km,elapsed:S.t-(m.t0??S.t),t:S.t,kind:m.y||m.k,count,hits,shot:count-hits,effect};
+  if(m.a===S.player)fileMission(S,{objective:'Strike · '+G.W.provinces[m.to].n,result:hits+' impacts · '+effect,
+    losses:report.shot+' intercepted',cost:count+' '+(m.w?'warheads':'missiles'),confidence:'Confirmed',
+    ready:'Review current platform readiness in Strategic command'});
   (S.strikes??=[]).unshift(report);
   S.strikes.length=Math.min(40,S.strikes.length);
   return report;

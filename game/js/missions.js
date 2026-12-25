@@ -1,3 +1,4 @@
+import {fileMission} from './serviceRecords.js';
 // The operations board: short missions with a deadline and a reward, so there is always a goal within reach,
 // and covert missions that play out in three phases (infiltrate, act, get out) that can each go wrong.
 // Offers are refreshed every game day from the situation (wars, borders, research, building); the player
@@ -44,10 +45,10 @@ export function refreshOffers(G) {
 export function accept(G, id) {
   const o = opsOf(G); const k = o.offers.findIndex(m => m.id === id); if (k < 0) return { ok: false, msg: 'That mission is no longer offered' };
   if (o.active.length >= MAX_ACTIVE) return { ok: false, msg: `At most ${MAX_ACTIVE} missions at once` };
-  const m = o.offers.splice(k, 1)[0]; m.t = G.S.t; m.due = G.S.t + m.days * H; o.active.push(m);
+  const m = o.offers.splice(k, 1)[0]; m.startLosses=G.S.totalCombatLosses||0; m.t = G.S.t; m.due = G.S.t + m.days * H; o.active.push(m);
   return { ok: true, msg: `Mission accepted: ${m.title} (${m.days} game days).` };
 }
-export function abandon(G, id) { const o = opsOf(G); const k = o.active.findIndex(m => m.id === id); if (k < 0) return false; o.active.splice(k, 1); o.failed++; return true; }
+export function abandon(G, id) { const o = opsOf(G); const k = o.active.findIndex(m => m.id === id); if (k < 0) return false; closeMission(G,o.active[k],'Abandoned'); o.active.splice(k, 1); o.failed++; return true; }
 
 const met = (G, m) => {
   const { S } = G; const P = S.player; const n = S.nations[P];
@@ -71,13 +72,18 @@ function reward(G, m) {
   return `+$${cash >= 1 ? cash.toFixed(1) + 'B' : Math.round(cash * 1000) + 'M'}${m.rp ? `, +${m.rp} research` : ''}${who ? `, ${who}` : ''}`;
 }
 
+function closeMission(G,m,result){
+  const {S}=G;
+  const losses=m.startLosses==null?'No baseline':((S.totalCombatLosses||0)-m.startLosses)+' combat units lost nationwide during mission';
+  fileMission(S,{objective:m.title,result,losses,cost:'No separate mission fee',confidence:'Confirmed',ready:'Mission slot released'});
+}
 // every game hour
 export function missionsTick(G, ctx) {
   const { S } = G; const o = opsOf(G);
   if (S.t % H === 0) refreshOffers(G);
   for (const m of [...o.active]) {
-    if (lost(G, m) || (S.t >= m.due && !met(G, m))) { o.active.splice(o.active.indexOf(m), 1); o.failed++; addLog(S, 'ops', `Mission failed: ${m.title}.`); ctx?.emit({ type: 'mission', ok: false, m }); continue; }
-    if (met(G, m)) { o.active.splice(o.active.indexOf(m), 1); o.done++; const r = reward(G, m); addLog(S, 'ops', `Mission complete: ${m.title} (${r}).`); ctx?.emit({ type: 'mission', ok: true, m, r }); }
+    if (lost(G, m) || (S.t >= m.due && !met(G, m))) { o.active.splice(o.active.indexOf(m), 1); o.failed++; closeMission(G,m,lost(G,m)?'Province lost':'Deadline missed'); addLog(S, 'ops', `Mission failed: ${m.title}.`); ctx?.emit({ type: 'mission', ok: false, m }); continue; }
+    if (met(G, m)) { o.active.splice(o.active.indexOf(m), 1); o.done++; const r = reward(G, m); closeMission(G,m,'Completed · '+r); addLog(S, 'ops', `Mission complete: ${m.title} (${r}).`); ctx?.emit({ type: 'mission', ok: true, m, r }); }
   }
   covertTick(G, ctx);
 }
@@ -99,11 +105,16 @@ export function launchCovert(G, j, kind) {
   const cost = covertCost(G, kind); if (n.money < cost) return { ok: false, msg: 'Not enough money' };
   n.money -= cost;
   const edge = (n.techs.filter(t => /cyber|intel|spy/.test(t)).length - S.nations[j].techs.filter(t => /cyber|intel|spy/.test(t)).length) * 0.03;
-  o.covert.push({ id: ++o.n, j, kind, t: S.t, phase: 0, next: S.t + PHASE_H, edge, log: [] });
+  o.covert.push({ id: ++o.n, j, kind, cost, t: S.t, phase: 0, next: S.t + PHASE_H, edge, log: [] });
   return { ok: true, msg: `${K.name} in ${nm(G, j)}: agents on their way (3 phases, about ${PHASE_H * 3} game hours).` };
 }
 export const covertOdds = (c, ph) => Math.max(0.2, Math.min(0.97, COVERT[c.kind].odds[ph] + c.edge));
 
+function covertReport(G,c,who,result){
+  fileMission(G.S,{objective:COVERT[c.kind].name+' · '+who,result,confidence:'Agent report',
+    losses:c.phase===2&&!result.startsWith('Completed')?'Team captured':'No capture reported',
+    cost:c.cost==null?'Cost unrecorded':'$'+c.cost.toFixed(3)+'B',ready:'Covert slot released'});
+}
 function covertTick(G, ctx) {
   const { S } = G; const o = opsOf(G); const P = S.player;
   for (const c of [...o.covert]) {
@@ -114,12 +125,12 @@ function covertTick(G, ctx) {
       if (c.phase === 2) { c.log.push('Caught on the way out.'); addOp(G, c.j, P, -15); addNews(S, { kind: 'spy', a: c.j, b: P, head: `${who} catches foreign agents`, text: `${who} says it caught agents working for ${nm(G, P)}.` }); }
       else if (c.phase === 1) { c.log.push('Blown during the operation; the team got away.'); addOp(G, c.j, P, -6); }
       else c.log.push('The cover was blown before they got in. Nothing gained.');
-      o.failed++; addLog(S, 'ops', `Covert mission in ${who} failed: ${c.log.at(-1)}`); ctx?.emit({ type: 'covert', ok: false, c }); continue;
+      o.failed++; covertReport(G,c,who,c.log.at(-1)); addLog(S, 'ops', `Covert mission in ${who} failed: ${c.log.at(-1)}`); ctx?.emit({ type: 'covert', ok: false, c }); continue;
     }
     c.log.push(`${PHASES[c.phase]}: done.`);
     if (c.phase === 1) c.result = covertEffect(G, c);
     c.phase++; c.next = S.t + PHASE_H;
-    if (c.phase >= 3) { o.covert.splice(o.covert.indexOf(c), 1); o.done++; addLog(S, 'ops', `Covert mission in ${who} succeeded: ${c.result}`); ctx?.emit({ type: 'covert', ok: true, c }); }
+    if (c.phase >= 3) { o.covert.splice(o.covert.indexOf(c), 1); o.done++; covertReport(G,c,who,'Completed · '+c.result); addLog(S, 'ops', `Covert mission in ${who} succeeded: ${c.result}`); ctx?.emit({ type: 'covert', ok: true, c }); }
   }
 }
 function covertEffect(G, c) {

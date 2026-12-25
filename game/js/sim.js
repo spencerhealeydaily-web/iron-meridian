@@ -1,3 +1,4 @@
+import {contract,settleContract,noteDestroyed} from './serviceRecords.js';
 import {personnel as postPersonnel} from './forces.js';
 import {publicResponse,choice,consequence,warChoice,warRecord,peaceRecord} from './decisions.js';
 import {resolveChecks} from './corroboration.js';
@@ -267,7 +268,10 @@ export function bCost(G, nat, p, k, lvl = getB(G.S,p,k) + G.S.prov.q[p].filter(q
 export function formation(t) { return [t,...(SUPPORT[t]||[])]; }
 export function trainingHours(G,p,t) {
   const industry=p!=null && operates(G.S,p,'industry') ? getB(G.S,p,'industry') : 0;
-  return formation(t).reduce((h,k)=>h+24*UNITS[k].days,0)/(1+.15*industry+.1*townLevel(G.S.boroughs?.[p],1));
+  const o=G.S.prov.o[p];
+  const surge=o===G.S.player&&industry&&G.S.wars.some(([a,b])=>a===o||b===o)&&
+    formation(t).some(k=>G.S.replacementNeeds?.[k]>0);
+  return formation(t).reduce((h,k)=>h+24*UNITS[k].days,0)/(1+.15*industry+.1*townLevel(G.S.boroughs?.[p],1)+(surge ? .25 : 0));
 }
 export function uCost(G,nat,t) {
   const c={};
@@ -327,7 +331,9 @@ export function recruit(G, nat, p, t) {
   const n = G.S.nations[nat]; const c = uCost(G, nat, t);
   if (!canPay(n, c)) return { ok: false, msg: 'Not enough ' + missing(n, c).join(', ') };
   pay(n, c); const h = trainingHours(G,p,t);
-  G.S.prov.q[p].push({ k: 'u', id: t, members:formation(t), left: h, tot: h, c });
+  const order={k:'u',id:t,members:formation(t),left:h,tot:h,c};
+  if(nat===G.S.player)contract(G.S,p,order);
+  G.S.prov.q[p].push(order);
   return { ok: true };
 }
 // cancel a queued item: a full refund if work had not started, half once under way
@@ -335,6 +341,7 @@ export function cancelItem(G, nat, p, i) {
   const { S } = G; const q = S.prov.q[p]?.[i]; if (!q || S.prov.o[p] !== nat) return { ok: false, msg: 'Nothing to cancel' };
   const started = q.left < q.tot; const f = started ? 0.5 : 1; const n = S.nations[q.sponsor??nat];
   for (const [r, v] of Object.entries(q.c || {})) n[r] = (n[r] || 0) + v * f;
+  settleContract(S,q,'Cancelled');
   S.prov.q[p].splice(i, 1);
   return { ok: true, msg: `Cancelled: ${q.k === 'b' ? BUILDINGS[q.id].name : UNITS[q.id].name} (${started ? 'half' : 'full'} refund).` };
 }
@@ -581,6 +588,7 @@ function nukeImpact(G, m, fxDelay = 0) {
     for (const q of W.provinces[p].nb) { S.prov.fall[q] = Math.min(100, S.prov.fall[q] + 8 * s); S.prov.pop[q] = Math.round(S.prov.pop[q] * 0.98); }
     for (const ar of S.armies) if (ar.loc === p) for (const u of ar.u) u.hp *= Math.max(0, 1 - 0.7 * s);
     S.armies = S.armies.filter(ar => (ar.u = ar.u.filter(u => u.hp > 1)).length);
+    for(const q of S.prov.q[p])settleContract(S,q,'Destroyed');
     S.prov.q[p] = [];
     tn.stab = Math.max(0, tn.stab - 15);
     S.casualties = (S.casualties || 0) + dead;
@@ -649,6 +657,7 @@ function finishItem(G, p, q) {
     if (o === S.player||q.sponsor===S.player) addLog(S, 'build', `${BUILDINGS[q.id].name} level ${getB(S, p, q.id)} completed in ${pn(G, p)}.`, { p }); }
   else {
     const dom = UNITS[q.id].cls === 'air' ? 'air' : UNITS[q.id].cls === 'naval' ? 'naval' : 'land';
+    settleContract(S,q,'Delivered');
     const members=q.members||[q.id];
     let ar = S.armies.find(a => a.o === o && a.loc === p && !a.path.length && !a.march && !a.site && armyDomain(a) === dom && !a.mis && !busyArmy(G,a) && a.u.length+members.length<=12);
     if (!ar) ar = newArmy(S, o, p, []);
@@ -757,7 +766,7 @@ function combat(G) {
   }
   trackBattles(G, byLoc, newBtl, dealt, dmg);
   let lost = 0;
-  for (const a of S.armies) { const before = a.u.length; a.u = a.u.filter(u => u.hp > 0.5); if (before > a.u.length) { noteLosses(S, a.o, before - a.u.length); noteBattleLoss(S, a.loc, a.o, before - a.u.length); } if (a.o === S.player) lost += before - a.u.length; }
+  for (const a of S.armies) { const before = a.u.length; if(a.o===S.player)noteDestroyed(S,a.u); a.u = a.u.filter(u => u.hp > 0.5); if (before > a.u.length) { noteLosses(S, a.o, before - a.u.length); noteBattleLoss(S, a.loc, a.o, before - a.u.length); } if (a.o === S.player) lost += before - a.u.length; }
   if (lost) addLog(S, 'loss', `${lost} of your unit${lost > 1 ? 's were' : ' was'} destroyed.`);
   S.armies = S.armies.filter(a => a.u.length);
   for (const loc of newBtl) if (!G.btl.has(loc)) G.btlT.set(loc, S.t); for (const loc of G.btlT.keys()) if (!newBtl.has(loc)) G.btlT.delete(loc);
@@ -809,6 +818,7 @@ export function transfer(G, p, to) {
   if (core !== to && S.nations[core].alive && from !== core && (allied(G, to, core)) && atWar(G, core, from)) to = core;
   consequence(S,warRecord(S,from,to)?.id,nm(G,to)+' took '+pn(G,p)+'.');
   occupiedCity(S.boroughs?.[p],Date.now());
+  for(const q of S.prov.q[p])settleContract(S,q,'Factory lost');
   clearFront(S,p); noteTransfer(S, p, from, to); S.prov.o[p] = to; S.prov.occ[p] = 0; S.prov.occBy[p] = -1; S.prov.q[p] = [];
   S.prov.gdp[p] *= 0.95;
   const fn = S.nations[from];
