@@ -1,3 +1,4 @@
+import {businessHTML,businessAction} from './stateBusiness.js';
 import {remaining as contractHours} from './serviceRecords.js';
 import {assignCommand,mandates} from './regions.js';
 import {optionsFor,fieldForecast} from './fieldOrders.js';
@@ -1333,7 +1334,7 @@ export class UI {
   openTab(t) { this.tab = t; if(this.residence?.active) this.residence.el.inert=!!t; $('#drawer').classList.toggle('hidden', !t); const home = !!t && HOME_TABS.has(t); $('#drawer').classList.toggle('home', home); document.body.classList.toggle('homeopen', home); if (t) { $('#drawer').scrollTop = 0; this.renderDrawer(); } this.renderBadges(); }
   openDiplo(i) { this.dip = i; const k = this.G.W.codes[i]; if (this.G.S.unread) delete this.G.S.unread[k]; this.openTab('diplo'); }
   renderDrawer() {
-    const el = $('#drawer'); const st = el.scrollTop; const f = { assessments:this.assessmentsHTML,satdesk:this.satdeskHTML,communications:this.communicationsHTML,logistics:this.logisticsHTML,feeds:this.feedsHTML,ops: this.opsHTML, brief: this.briefHTML, gov: this.govHTML, crime: this.crimeHTML, borders: this.bordersHTML, laws: this.lawsHTML, media: this.mediaHTML, incidents: this.incidentsHTML, frontier: this.frontierHTML, space: this.spaceHTML, interv: this.intervHTML, security: this.securityHTML, econ: this.econHTML, nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, news: this.newsHTML, un: this.unHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, stats: this.statsHTML, log: this.logHTML, help: this.helpHTML }[this.tab];
+    const el = $('#drawer'); const st = el.scrollTop; const f = { business:()=>businessHTML(this.G,esc),assessments:this.assessmentsHTML,satdesk:this.satdeskHTML,communications:this.communicationsHTML,logistics:this.logisticsHTML,feeds:this.feedsHTML,ops: this.opsHTML, brief: this.briefHTML, gov: this.govHTML, crime: this.crimeHTML, borders: this.bordersHTML, laws: this.lawsHTML, media: this.mediaHTML, incidents: this.incidentsHTML, frontier: this.frontierHTML, space: this.spaceHTML, interv: this.intervHTML, security: this.securityHTML, econ: this.econHTML, nation: this.nationHTML, research: this.researchHTML, diplo: this.diploHTML, news: this.newsHTML, un: this.unHTML, military: this.militaryHTML, nuclear: this.nuclearHTML, stats: this.statsHTML, log: this.logHTML, help: this.helpHTML }[this.tab];
     if (!f) return; const html = `<button class="x" data-act="closeTab" aria-label="Close">×</button>` + f.call(this);
     el.classList.toggle('wide', ['research','brief','space'].includes(this.tab));
     if (html !== this._dh) { el.innerHTML = html; arrangeDesk(el,this.tab); this._dh = html; el.scrollTop = st; const th = el.querySelector('.thread'); if (th && this._scrollThread) { th.scrollTop = th.scrollHeight; this._scrollThread = false; } }
@@ -1460,6 +1461,7 @@ export class UI {
       ${station('research','Science council',next.length?next.length+' affordable projects':fmtN(n.rp)+' RP available')}
       </div>`;
     h+=inbox(this.G);
+    h+='<button data-act="desk" data-dest="business">State business · Cabinet, press and visits</button>';
     if(S.homeResponse)h+='<section class="sec"><h3>Home front · Peace pressure '+S.homeResponse.pressure+'/100</h3><p>'+esc(S.homeResponse.report)+'</p>'+(S.homeResponse.pressure>=30?'<b>Voters are calling for peace negotiations.</b>':'')+'</section>';
     if(S.decisions?.length)h+='<button data-act="decision-history">Decision history · '+S.decisions.length+'</button>';
     if(S.morningArchive?.length&&!meeting?.history.length)h+='<button class="mini" data-act="morning-log">Earlier meetings</button>';
@@ -2566,6 +2568,7 @@ export class UI {
         if(!Number.isInteger(p)||!atWar(G,P,S.prov.o[p]))return this.toast('The situation has changed.',true);
         return this.nukeModal(p);
       }
+      case 'business':this.toast(businessAction(G,b.dataset.key,Number(document.getElementById('summitHost')?.value)));this._dh=null;this.renderDrawer();return;
       case 'decision-history': {
         const stamp=t=>'Day '+(1+Math.floor(t/24))+' · '+String(t%24).padStart(2,'0')+':00';
         const rows=(S.decisions||[]).map(r=>'<article class="sec"><small>'+stamp(r.t)+'</small><h3>'+esc(r.title)+'</h3>'+

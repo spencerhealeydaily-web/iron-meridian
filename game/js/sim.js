@@ -1,3 +1,4 @@
+import {orderFactor} from './stateBusiness.js';
 import {contract,settleContract,noteDestroyed} from './serviceRecords.js';
 import {personnel as postPersonnel} from './forces.js';
 import {publicResponse,choice,consequence,warChoice,warRecord,peaceRecord} from './decisions.js';
@@ -271,7 +272,7 @@ export function trainingHours(G,p,t) {
   const o=G.S.prov.o[p];
   const surge=o===G.S.player&&industry&&G.S.wars.some(([a,b])=>a===o||b===o)&&
     formation(t).some(k=>G.S.replacementNeeds?.[k]>0);
-  return formation(t).reduce((h,k)=>h+24*UNITS[k].days,0)/(1+.15*industry+.1*townLevel(G.S.boroughs?.[p],1)+(surge ? .25 : 0));
+  return (o===G.S.player?orderFactor(G,t):1)*formation(t).reduce((h,k)=>h+24*UNITS[k].days,0)/(1+.15*industry+.1*townLevel(G.S.boroughs?.[p],1)+(surge ? .25 : 0));
 }
 export function uCost(G,nat,t) {
   const c={};

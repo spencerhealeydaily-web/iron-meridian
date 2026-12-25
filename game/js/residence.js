@@ -55,7 +55,7 @@ function desk(name){
 const stations=[['assessments','Intelligence screen'],['satdesk','Satellite terminal'],['communications','Communications desk'],['nuclear','Strategic command'],['logistics','Logistics terminal'],['feeds','Video wall']];
 const departments=[
  ['Situation room',stations],
- ['Domestic affairs',[['brief','Daily brief'],['gov','Cabinet'],['nation','National accounts'],['econ','Economy & budget'],['laws','Bills & laws'],['borders','Immigration'],['media','Media'],['crime','Justice'],['security','Internal security']]],
+ ['Domestic affairs',[['business','State business'],['brief','Daily brief'],['gov','Cabinet'],['nation','National accounts'],['econ','Economy & budget'],['laws','Bills & laws'],['borders','Immigration'],['media','Media'],['crime','Justice'],['security','Internal security']]],
  ['Foreign office',[['diplo','Diplomatic cables'],['un','United Nations'],['interv','Interventions'],['incidents','Intelligence'],['news','World news']]],
  ['High command',[['operations','Operations table'],['military','Armed forces'],['nuclear','Nuclear command'],['ops','Missions & decisions'],['world','World map']]],
  ['Analysis',[['research','Research'],['frontier','AI & automation'],['space','Space'],['stats','Statistics'],['log','Events'],['help','Handbook']]]

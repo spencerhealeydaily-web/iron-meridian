@@ -11,7 +11,7 @@ The player should be able to take a call in the executive office, question an in
 | Next task | **FT-3.4** · Street geometry and vehicle clearance |
 | In progress | None |
 | Last verified production revision | [acd240a](https://github.com/spencerhealeydaily-web/iron-meridian/commit/acd240a) on main and gameplay/city-fronts |
-| Last work | Local solar weather, synthesized office ambience, staff arrivals and emergency shelter. Residence and six-station browser checks passed. |
+| Last work | State business from Daily brief or Directory. Opt in per save. Council, leadership, press, summit, save and touch tests passed. 21 national observances plus New Year elsewhere. |
 | Known blockers | None recorded |
 | Production | [Play Iron Meridian](https://iron-meridian-2jw.pages.dev/) |
 
@@ -101,9 +101,9 @@ Keep campaign rules independent of the DOM. Use the campaign clock for events. P
 ## 7. Country-specific environments · High
 
 - [ ] **FT-7.1** Audit existing regional offices and expand country-specific interiors, government buildings, window views and local architecture.
-- [ ] **FT-7.2** Make leadership structures, government systems and available advisers change the decision process.
-- [ ] **FT-7.3** Give military doctrines and economic dependencies visible effects on strategy, procurement and vulnerability to shocks.
-- [ ] **FT-7.4** Tie domestic challenges, historical rivalries and national holidays to the campaign calendar and current relations.
+- [x] **FT-7.2** Make leadership structures, government systems and available advisers change the decision process.
+- [x] **FT-7.3** Give military doctrines and economic dependencies visible effects on strategy, procurement and vulnerability to shocks.
+- [x] **FT-7.4** Tie domestic challenges, historical rivalries and national holidays to the campaign calendar and current relations.
 - [ ] **FT-7.5** Track bespoke national capital scenes by country. Validate rooftop alignment and navigation for each. Keep regional fallbacks until each replacement passes.
 
 **Playtest** — Compare the opening week in the US, China and a smaller country. Record differences in rooms, authority, advice, risks and available actions.
@@ -111,11 +111,11 @@ Keep campaign rules independent of the DOM. Use the campaign clock for events. P
 ## 8. Domestic politics and elections · High
 
 - [x] **FT-8.1** Support opt-in political campaigns, caucus votes, hearings and constitutional transitions.
-- [ ] **FT-8.2** Add televised debates, campaign promises and election consequences tied to the incumbent’s record.
-- [ ] **FT-8.3** Connect legislative opposition, cabinet divisions and coalition support to budgets and wartime authority.
-- [ ] **FT-8.4** Link investigative reporting, intelligence leaks and scandals to evidence, public trust and corruption investigations.
-- [ ] **FT-8.5** Provide institution-appropriate impeachment, removal, succession and recovery paths.
-- [ ] **FT-8.6** Model military loyalty and public demands for peace. Allow victory abroad to coincide with losing office at home.
+- [x] **FT-8.2** Add televised debates, campaign promises and election consequences tied to the incumbent’s record.
+- [x] **FT-8.3** Connect legislative opposition, cabinet divisions and coalition support to budgets and wartime authority.
+- [x] **FT-8.4** Link investigative reporting, intelligence leaks and scandals to evidence, public trust and corruption investigations.
+- [x] **FT-8.5** Provide institution-appropriate impeachment, removal, succession and recovery paths.
+- [x] **FT-8.6** Model military loyalty and public demands for peace. Allow victory abroad to coincide with losing office at home.
 
 **Playtest** — Follow one disputed decision through a hearing, press coverage and the next election or constitutional transition.
 
@@ -140,9 +140,9 @@ Each station should open the relevant live information, accept its intended orde
 - [x] **FT-10.1** Match daylight, weather and rain on office windows to location and game time.
 - [x] **FT-10.2** Mix ambient office sounds, distant traffic and incoming phone calls. Provide volume, mute and visual equivalents.
 - [x] **FT-10.3** Have staff enter and leave for scheduled meetings, emergencies and shift changes.
-- [ ] **FT-10.4** Connect motorcades and head-of-state aircraft, including Air Force One for the US, to travel time and destination.
-- [ ] **FT-10.5** Stage international summits with agendas, bilateral meetings, agreements and follow-up commitments.
-- [ ] **FT-10.6** Hold press conferences and publish breaking news reflecting the player’s decisions and public knowledge.
+- [x] **FT-10.4** Connect motorcades and head-of-state aircraft, including Air Force One for the US, to travel time and destination.
+- [x] **FT-10.5** Stage international summits with agendas, bilateral meetings, agreements and follow-up commitments.
+- [x] **FT-10.6** Hold press conferences and publish breaking news reflecting the player’s decisions and public knowledge.
 - [x] **FT-10.7** Move leadership into a secure bunker during severe emergencies and restore normal operations when safe.
 - [ ] **FT-10.8** Test reduced motion, captions, low-performance devices, touch layouts and missing media across the full experience.
 
@@ -173,6 +173,7 @@ Each station should open the relevant live information, accept its intended orde
 | Regional defense | FT-6.7 · regions.js, territory.js, presidency.js and ui.js | Node regions and Chromium regional passed. Use Army details to appoint a commander for one province. Explicit local orders win and trigger a conflict report. | FT-6.8 |
 | 2026-12-25 | FT-6.8,6.9 | Procurement and mission records passed the full Node suite and desktop and touch contracts tests. | FT-3.4 |
 | 2026-12-25 | FT-10.1,10.2,10.3,10.7 | Local solar weather, synthesized office ambience, staff arrivals and emergency shelter. Residence and six-station browser checks passed. | FT-3.4 |
+| 2026-12-25 | FT-7.2,7.3,7.4,8.2,8.3,8.4,8.5,8.6,10.4,10.5,10.6 | State business from Daily brief or Directory. Opt in per save. Council, leadership, press, summit, save and touch tests passed. 21 national observances plus New Year elsewhere. | FT-3.4 |
 
 **Baseline tests** — Under [tests](tests), run the `.test.mjs` files named conversation, cabinet, combined, cityfronts, operations, posture, strongpoints, aerial, borough and integrity. Browser checks are in [tests/ui](tests/ui), including blocks, borough, aerial, defenses, combined, operations, conference and forces.
 

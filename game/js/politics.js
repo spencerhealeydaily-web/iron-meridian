@@ -1,3 +1,4 @@
+import {mandateReview,electionResult} from './stateBusiness.js';
 // Internal politics (no DOM; runs in Node). DESIGN.md "Home front".
 //  - Stability moves toward a target built from welfare spending, research perks, wars, war weariness,
 //    sanctions, blockade, cyber damage, occupied homeland, debt, fallout and protests (see stabParts)
@@ -89,10 +90,12 @@ export function approval(G, i) {
 export function weeklyHomeFront(G) {
   const { S, W } = G; const P = S.player; const n = S.nations[P];
   if (n.alive && holdsElections(G, P) && n.lead?.elect != null && S.t >= n.lead.elect) {
+    mandateReview(G);
     n.lead.elect = S.t + 24 * 1461; const a = Math.max(0.03, Math.min(0.97, approval(G, P) + meddleShift(G, P))); const won = G.rnd() < a;
     if (won) { n.mandate = S.t + 24 * 180; addLog(S, 'diplo', `Election: your government wins re-election (${Math.round(a * 100)}% approval going in). A fresh mandate steadies the country.`); }
     else { n.stab = Math.max(0, n.stab - 15); n.lameDuck = S.t + 24 * 180; addLog(S, 'war', `Election: your government lost its majority (${Math.round(a * 100)}% approval). A hostile parliament cuts research and the country is restless for six months.`); }
     addNews(S, { kind: 'politics', a: P, head: won ? `${nm(G, P)} re-elects its government` : `${nm(G, P)}'s government loses its majority`, text: `Approval before the vote: ${Math.round(a * 100)}%.` });
+    electionResult(G,won);
     emitFn?.(G, { type: 'election', won });
   }
   for (let i = 0; i < W.N; i++) {
