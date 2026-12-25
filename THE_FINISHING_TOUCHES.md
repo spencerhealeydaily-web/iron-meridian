@@ -8,9 +8,9 @@ The player should be able to take a call in the executive office, question an in
 
 | Field | Current handoff |
 | --- | --- |
-| Next task | All 69 checklist items checked. Verify production and gather campaign feedback. |
+| Next task | 69 of 69 checked. Public build verified. Collect campaign feedback. |
 | In progress | None |
-| Last verified production revision | [853dea1](https://github.com/spencerhealeydaily-web/iron-meridian/commit/853dea1) on main and gameplay/city-fronts |
+| Last verified production revision | [cdb45c7](https://github.com/spencerhealeydaily-web/iron-meridian/commit/cdb45c7) on main and gameplay/city-fronts |
 | Last work | business.py passed reduced motion, ambient captions, desktop, 390px touch, missing Beijing office, and missing Texas survey with WebGL disabled. Fallback controls support keyboard inspection. Low-end hardware was simulated. |
 | Known blockers | None recorded |
 | Production | [Play Iron Meridian](https://iron-meridian-2jw.pages.dev/) |
@@ -176,7 +176,12 @@ Each station should open the relevant live information, accept its intended orde
 | 853dea1 | FT-7.2,7.3,7.4,8.2,8.3,8.4,8.5,8.6,10.4,10.5,10.6 | State business from Daily brief or Directory. Opt in per save. Council, leadership, press, summit, save and touch tests passed. 21 national observances plus New Year elsewhere. | FT-3.4 |
 | c661d23 | FT-3.4 | frontages.js and streets.js model 118 secondary blocks and their side paths in 29 surveys. 18,096 clear routes, 2,040 infantry shortcuts, a destroyed bridge detour and local city UI passed. Collision geometry approximates roof clusters. | FT-7.1 |
 | cab8dcc | FT-7.1,7.5 | seats.js and CAPITAL_SCENES.md audit all 186 seats. 45 scene orientations, 14 office layouts, national standards and both US and Chinese capital windows tested. Washington has dedicated artwork. Other capitals use regional scenes. | FT-10.8 |
-| Accessibility | FT-10.8 | business.py passed reduced motion, ambient captions, desktop, 390px touch, missing Beijing office, and missing Texas survey with WebGL disabled. Fallback controls support keyboard inspection. Low-end hardware was simulated. | Production verification |
+| cdb45c7 | FT-10.8 | business.py passed reduced motion, ambient captions, desktop, 390px touch, missing Beijing office, and missing Texas survey with WebGL disabled. Fallback controls support keyboard inspection. Low-end hardware was simulated. | Production verification |
+| cdb45c7 | Public release | All 21 changed game files matched production against the 96ff136 baseline. Live business, residence and localcity browser flows passed. The earlier live procurement flow passed on acd240a. | Feedback |
+
+**Release verification.** The full npm suite passed. The street and capital tests passed again after adding secondary pedestrian paths. Local Chromium checks covered contracts, station navigation, leadership calls, morning save reloads, decisions, capital windows, order placement, touch and missing imagery. Reduced motion and software rendering were tested through browser settings. Physical low-end devices remain unverified.
+
+Run `node tests/officeWeek.test.mjs` from the project root for the additional campaign continuity test. US, Chinese and Kenyan campaigns completed their visits and seven-day funding reviews with saves between stages. A separate US campaign restored a staged call, questioned the evidence, answered the leader, placed and received a production order and took an approval loss after declining press questions. This is a simulation test with controlled diplomatic conditions.
 
 **Baseline tests** — Under [tests](tests), run the `.test.mjs` files named conversation, cabinet, combined, cityfronts, operations, posture, strongpoints, aerial, borough and integrity. Browser checks are in [tests/ui](tests/ui), including blocks, borough, aerial, defenses, combined, operations, conference and forces.
 
