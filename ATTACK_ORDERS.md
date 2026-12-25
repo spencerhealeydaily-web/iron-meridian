@@ -20,3 +20,13 @@ Open Daily brief → Field operations to follow an approved assault or withdraw 
 ## Regression checks
 
 Run `node tests/attacking.test.mjs` and `python3 tests/ui/assault.py` from the repository root. The tests isolate the Texas crossing, exercise both peaceful and wartime previews, inject a dated reconnaissance report, authorize, inspect, withdraw, reload at the gate and check a single final report. The transfer test advances the city simulation in isolation after reload.
+
+## Blitz
+
+Choose Modify order → Blitz with a fully armored column and a clear land route. The initial advance has a 45% speed bonus, 75% higher hourly fuel use and three times normal march fatigue. It ends automatically when fatigue, supply, fuel or a damaged route prevents continuation. Normal gate and capture requirements remain in effect. Check the operation in the Daily brief for the reason. The estimate uses the available burst hours at planning time.
+
+## Desktop checks
+
+- At 1366 × 768 and 1920 × 1080, open a stacked square, choose a formation, click the neighboring province, expand Modify order, cancel and reopen. The earlier screen made a static gate hold look like a complete attack. Assault now delegates the advance. An unavailable choice explains the restriction.
+- The primary button during war authorizes the selected order once. The neutral-border path has one additional confirmation. Gather intel is optional. A fresh observation appears on the resumed plan alongside any conflicting prior report.
+- Check [regional detail](docs/attacking/tactical.png) and the [world view](docs/attacking/world.png) against the map after visual changes. Both are browser captures from the development campaign.

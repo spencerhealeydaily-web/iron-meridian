@@ -128,3 +128,22 @@ import {recordReport} from '../game/js/recon.js';
   S.t=60;
   assert.ok(!visible().summary.observation.includes('Four observed'));
 }
+
+// With every land crossing destroyed, the order must fail for either side.
+// No sea lane in this fixture, so a ship cannot hide a routing error.
+import {findPath} from '../game/js/sim.js';
+{
+  const {G,S,W,p,dest,o,mex}=borderFixture();
+  declareWar(G,o,mex,'Crossing test');
+  for(const [from,to,side] of [[p,dest,o],[dest,p,mex]]){
+    const tank=newArmy(S,side,from,['armor']);
+    const foot=newArmy(S,side,from,['infantry']);
+    const edges=W.edges[from];
+    const crossing=edges.find(e=>e.to===to);
+    W.edges[from]=[{...crossing,blown:true,mv:{...crossing.mv,big:true,riverX:true}}];
+    assert.equal(findPath(G,tank,to,{noSea:true}),null);
+    assert.deepEqual(findPath(G,foot,to,{noSea:true}),[to]);
+    W.edges[from]=edges;
+  }
+}
+console.log('Closed terrain in both directions blocks vehicles and permits infantry');

@@ -1,3 +1,4 @@
+import {burstPace,burstFuel,burstEffort} from './blitz.js';
 import {checkAssaults,updateAssaults} from './assault.js';
 import {orderFactor} from './stateBusiness.js';
 import {contract,settleContract,noteDestroyed} from './serviceRecords.js';
@@ -217,6 +218,7 @@ export function moveArmy(G, army, dest, opts = {}) {
   if (!path && opts.noSea && opts.seaFallback) path = findPath(G, army, dest);
   if (!path && opts.quiet) return { ok: false, msg: 'No route' }; // the AI doesn't need the reason
   if (!path) { const tb = routeBlock(G, army, dest); return tb ? { ok: false, terrain: tb, msg: tb.msg } : { ok: false, msg: 'No route — you need war, an alliance or military access to enter that territory.' }; }
+  delete army.burst;
   if (army.mis) army.mis=null;
   // An onward order along the same road should not send the column back.
   if (!path.length || path[0]!==army.path[0]) army.prog=0;
@@ -259,7 +261,7 @@ export function displayProg(G, a, frac) {
   const e = G.W.edges[a.loc].find(x => x.to === a.path[0]); if (!e) return 0;
   if (!frac || armyHolds(G, a)) return Math.min(e.km, a.prog);
   const tm = armyDomain(a) === 'land' ? moveMul(e, armyMobility(a), G.S.nations[a.o], a) : 1;
-  return Math.min(e.km, a.prog + armySpeed(G, a, e.sea) * tm / 24 * Math.max(0, Math.min(1, frac)));
+  return Math.min(e.km, a.prog + armySpeed(G, a, e.sea) * tm * (a.burst?burstPace:1) / 24 * Math.max(0, Math.min(1, frac)));
 }
 
 export function bCost(G, nat, p, k, lvl = getB(G.S,p,k) + G.S.prov.q[p].filter(q=>q.k==='b' && q.id===k).length) {
@@ -612,15 +614,15 @@ export function tick(G) {
   if(S.boroughs) for(const town of Object.values(S.boroughs)) if(town.job)settle(town,Date.now());
   reviewBases(G);serviceFleets(G);
   landFlights(G,event=>emit(G,event));
+  checkAssaults(G);
   for(const a of S.armies){
     if(armyDomain(a)!=='land')continue;
-    const effort=G.btl.has(a.loc)?3:a.loc<G.W.P&&(a.path.length||a.march)?1:-3;
+    const effort=a.burst?burstEffort:G.btl.has(a.loc)?3:a.loc<G.W.P&&(a.path.length||a.march)?1:-3;
     for(const u of a.u){
       if(effort<0&&!u.exertion)continue;
       u.exertion=Math.min(100,Math.max(0,(u.exertion||0)+effort));
     }
   }
-  checkAssaults(G);
   const btl0 = G.btl; moveArmies(G);
   tickFronts(G,armyDomain,transfer,()=>{
     combat(G); commandTick(G, btl0, G.btl); airMissions(G); carrierStrikes(G);
@@ -681,7 +683,7 @@ function moveArmies(G) {
     if (armyHolds(G, a)) continue; // capturing, or AI holding while fighting
     { const n = S.nations[a.o]; let f = 0; for (const u of a.u) f += FUEL[UNITS[u.t].cls] || 0; if (dom === 'land' && a.loc >= W.P) f = 0; /* carried on transports: the fleet's fuel */ if (f) {
       const before=n.oil;
-      n.oil = Math.max(0, n.oil - f * PACE);
+      n.oil = Math.max(0, n.oil - f * PACE * (a.burst?burstFuel:1));
       if(a.o===S.player){
         const record=S.assaults?.find(r=>r.ended==null&&r.dest===a.path.at(-1)&&r.ids.includes(a.id));
         if(record)record.oil+=before-n.oil;
@@ -691,7 +693,7 @@ function moveArmies(G) {
     if (!e) { a.path = []; a.prog = 0; continue; }
     const mob = dom === 'land' ? armyMobility(a) : null; const tm = mob ? moveMul(e, mob, S.nations[a.o], a) : 1;
     if (mob && tm <= 0) { a.path = []; a.prog = 0; continue; } // orders made before terrain rules, or a road lost
-    a.prog += armySpeed(G, a, e.sea) * tm / 24;
+    a.prog += armySpeed(G, a, e.sea) * tm * (a.burst?burstPace:1) / 24;
     if (mob === 'foot' && exposed(e, S.nations[a.o], a)) for (const u of a.u) u.hp -= maxHP(S.nations[a.o], u.t) * 0.015 / 24; // exposure on a high, trackless crossing
     if (a.prog >= e.km) {
       const owner = S.prov.o[next];

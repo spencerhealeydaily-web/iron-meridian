@@ -1,3 +1,4 @@
+import {burstProblem,burstCost} from './blitz.js';
 // Forecasts contain observations and friendly readiness only. No live entity
 // references cross the save boundary. The normal movement and combat ticks
 // own fuel, ammunition, fatigue, occupation and changes of sovereignty.
@@ -5,7 +6,7 @@ import {addLog} from './state.js';
 import {genOf,genTitle} from './command.js';
 import {fileMission} from './serviceRecords.js';
 import {briefing,comparison,describe} from './recon.js';
-import {captureGoal,captureSummary,sites} from './territory.js';
+import {captureGoal,captureSummary,sites,holdHours} from './territory.js';
 import {findPath,canPass,moveArmy} from './sim.js';
 import {optionsFor} from './fieldOrders.js';
 
@@ -28,16 +29,18 @@ export function orderSummary(G,p,order){
   const population=S.prov.pop[p];
   const civilian=population>=1e6?'High':population>=150000?'Elevated':'Lower';
   const earliest=Math.min(...hours),latest=Math.max(...hours);
+  const hold=holdHours(S.fronts[p]||{cityRules:1,capital:S.nations[S.prov.o[p]]?.cap===p});
   return {earliest,latest,supply,risk,exposure,civilian,conflict,
     prior:conflict?describe(S,report.history[0]):'',
     observed:report?.at??null,
-    duration:current&&report.count?'Contact likely. Battle duration uncertain.':'No reliable battle duration.',
+    duration:'Plan for '+earliest+' h to first arrival and '+hold+' h of control, plus time to secure the city. '+
+      (current&&report.count?'Contact likely.':'Insufficient observations for a loss estimate.'),
     observation:briefing(G,p)||'No dated observation. Defender strength unknown.',
-    objective:order.id==='attack'?captureGoal(S,p):order.detail};
+    objective:['attack','blitz'].includes(order.id)?captureGoal(S,p):order.detail};
 }
 export const activeAssaults=S=>(S.assaults||[]).filter(r=>r.ended==null);
 const assigned=(S,r)=>S.armies.filter(a=>a.o===r.owner&&r.ids.includes(a.id));
-const label=(G,r)=>'Assault #'+r.id+' · '+G.W.provinces[r.dest].n;
+const label=(G,r)=>(r.kind==='blitz'?'Blitz #':'Assault #')+r.id+' · '+G.W.provinces[r.dest].n;
 const fail=msg=>({ok:false,msg});
 
 export function startAssault(G,units,p,owner,expected){
@@ -45,9 +48,10 @@ export function startAssault(G,units,p,owner,expected){
   if(!expected?.routes||!units.length||new Set(units).size!==units.length||S.prov.o[p]!==owner||!G.atWar(o,owner))return fail('Control or war status changed. Review the target.');
   if(units.some(a=>!S.armies.includes(a)||a.o!==o||a.loc===p||!a.u.length))return fail('Formation unavailable. Select again.');
   if(activeAssaults(S).some(r=>units.some(a=>r.ids.includes(a.id))))return fail('A formation already has an assault. Withdraw it or choose another.');
-  const order=optionsFor(G,units,p,S.fronts[p]?.sites||sites(G,p)).find(x=>x.id==='attack');
+  const kind=expected.kind==='blitz'?'blitz':'attack';
+  const order=optionsFor(G,units,p,S.fronts[p]?.sites||sites(G,p)).find(x=>x.id===kind);
   if(!order?.plan||order.reason||order.plan.wars.length||order.plan.reachable.length!==units.length)
-    return fail('No approved route. Review access and crossings.');
+    return fail(order?.reason||'No approved route. Review access and crossings.');
   const routes=order.plan.reachable.map(({a,path})=>({id:a.id,from:a.loc,path}));
   if(JSON.stringify(routes)!==JSON.stringify(expected.routes))return fail('Route changed. Review the new plan.');
   if(routes.some(r=>r.path.slice(0,-1).some(j=>j<W.P&&G.atWar(o,S.prov.o[j]))))
@@ -62,10 +66,11 @@ export function startAssault(G,units,p,owner,expected){
       return result;
     }
   }
-  const record={id:S.nextAssault=(S.nextAssault||0)+1,owner:o,dest:p,opponent:owner,
+  const record={kind,id:S.nextAssault=(S.nextAssault||0)+1,owner:o,dest:p,opponent:owner,
     ids:units.map(a=>a.id),routes,commander:genTitle(genOf(G,units[0])),
     authorized:S.t,phase:'Approach',forecast,eta:S.t+forecast.latest,oil:0,
     events:[],initial:units.reduce((sum,a)=>sum+a.u.length,0)};
+  if(kind==='blitz')for(const a of units)a.burst=record.id;
   (S.assaults??=[]).unshift(record);
   S.assaults=S.assaults.filter((r,i)=>r.ended==null||i<24);
   addLog(S,'ops',label(G,record)+' authorized · '+record.commander,{p});
@@ -75,6 +80,7 @@ export function startAssault(G,units,p,owner,expected){
 function finish(G,r,result){
   if(r.ended!=null)return;
   const {S}=G,group=assigned(S,r);
+  for(const a of group)if(a.burst===r.id)delete a.burst;
   r.ended=S.t;r.result=result;
   const count=group.reduce((n,a)=>n+a.u.length,0);
   fileMission(S,{objective:label(G,r),result:result+' · '+(S.t-r.authorized)+' h · '+r.commander,
@@ -101,6 +107,16 @@ export function checkAssaults(G){
       continue;
     }
     const group=assigned(S,r);
+    const rushing=group.filter(a=>a.burst===r.id&&a.path.at(-1)===r.dest);
+    if(rushing.length){
+      const reason=rushing.map(a=>burstProblem(G,a,a.path)).find(Boolean)||
+        (rushing.reduce((n,a)=>n+burstCost(a),0)>S.nations[r.owner].oil?'Insufficient fuel':null);
+      if(reason){
+        for(const a of rushing)delete a.burst;
+        r.slowed=reason;
+        addLog(S,'ops',label(G,r)+' · Returning to normal pace. '+reason,{p:r.dest});
+      }
+    }
     if(group.some(a=>a.path.at(-1)===r.dest&&a.path.some(p=>p<W.P&&(!canPass(G,r.owner,S.prov.o[p])||
        p!==r.dest&&G.atWar(r.owner,S.prov.o[p])))))stop(G,r,'Halted · transit no longer safe');
   }
@@ -113,6 +129,7 @@ export function updateAssaults(G){
     if(S.prov.o[r.dest]!==r.opponent||!G.atWar(r.owner,r.opponent)){stop(G,r,'Stood down · diplomacy or control changed');continue;}
     const group=assigned(S,r);
     if(!group.length){finish(G,r,'No formations remaining');continue;}
+    for(const a of group)if(a.burst===r.id&&a.path.at(-1)!==r.dest)delete a.burst;
     const here=group.filter(a=>a.loc===r.dest&&!a.path.length);
     if(!here.length&&!group.some(a=>a.path.at(-1)===r.dest)){finish(G,r,'Stopped · route lost or orders changed');continue;}
     const f=S.fronts[r.dest];

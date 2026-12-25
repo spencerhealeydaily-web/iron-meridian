@@ -12,10 +12,10 @@ Select an army, choose a province, review one recommendation and authorize. The 
 | --- | --- |
 | Baseline | `3a152ba` on main and gameplay/city-fronts. See [The Finishing Touches](THE_FINISHING_TOUCHES.md). |
 | First playable milestone | One assault from the map through city capture and an after-action report, including a mid-battle reload |
-| Next for Chat A | AT-02, AT-12, AT-27 |
+| Next for Chat A | AT-08 · Encirclement and siege |
 | Next for Chat B | AT-14 · Control levels and handoff |
-| Claimed work | Chat A · desktop stack test, forecast refinements and interception checks. Chat B can take AT-14 or AT-19 after fetching. |
-| Verified implementation | 11 of 40 tasks |
+| Claimed work | Chat A · release verification. Chat B may take AT-14. |
+| Verified implementation | 15 of 40 tasks |
 | Production | [Play current build](https://iron-meridian-2jw.pages.dev/) |
 
 ### Working together
@@ -30,10 +30,10 @@ See [field order behavior and save contract](ATTACK_ORDERS.md).
 
 ## 1. First playable assault
 
-**Start AT-01 and AT-02 in parallel.** Use the same seeded US campaign, an infantry formation in Texas and an adjacent Mexican province. Test both peace and an existing war. No new art required.
+**Regression scenario for AT-01 and AT-02.** Use the same seeded US campaign, an infantry formation in Texas and an adjacent Mexican province. Test both peace and an existing war. No new art required.
 
 - [x] **AT-01 · A** Trace selection through forecast, march, gate arrival, combat and transfer. Save a repeatable test fixture. Prove that opening or dismissing a preview consumes no resources, moves no troops and starts no war.
-- [ ] **AT-02 · B** Record the current laptop and large desktop flow. Identify duplicate prompts, hidden buttons and unexplained outcomes. Add a browser test for selecting a stack, choosing a target, cancelling and reopening without losing selection.
+- [x] **AT-02 · B** Record the current laptop and large desktop flow. Identify duplicate prompts, hidden buttons and unexplained outcomes. Add a browser test for selecting a stack, choosing a target, cancelling and reopening without losing selection.
 - [x] **AT-03 · A + B** Agree on one operation record and a separate player-visible forecast. Document IDs, participating formations, objective, authorization, commander, phase, deadlines, observations, costs and outcome. Test an older save and prevent duplicate orders after reload.
 - [x] **AT-04 · A** Carry an Assault order through the existing movement and city systems. Revalidate the target, route, ownership and resources at authorization and arrival. Explain blocked orders and allow withdrawal.
 - [x] **AT-05 · B** Show one recommended action, ETA range, readiness, supply risk, diplomatic impact and a plain-language reason. Offer Authorize, Modify, Gather Intel and Cancel. Keep friendly reinforcement and movement accessible. Require explicit confirmation for a new war.
@@ -45,12 +45,12 @@ See [field order behavior and save contract](ATTACK_ORDERS.md).
 
 After AT-03, A can build order rules while B tests previews with the agreed fixtures. Treat the names as proposed player-facing choices. Reuse equivalent existing orders.
 
-- [ ] **AT-07 · A** Distinguish Assault and Blitz through tempo, fuel use, fatigue and a visible reason to halt. Compare both on the same seed and on unsuitable terrain.
+- [x] **AT-07 · A** Distinguish Assault and Blitz through tempo, fuel use, fatigue and a visible reason to halt. Compare both on the same seed and on unsuitable terrain.
 - [ ] **AT-08 · A** Make Encircle depend on actual open supply routes. Make Siege depend on time, supplies, relief and civilian strain. Reopening a corridor must change the forecast and outcome.
 - [ ] **AT-09 · A** Give Raid a limited objective and automatic return. Prevent annexation by raid. Offer Occupy only where control permits it and explain the required garrison.
 - [ ] **AT-10 · B** Put all applicable choices under Modify. Show the trade-off, expected end state and unavailable reasons. Let the player revise or abandon a draft without committing.
 - [x] **AT-11 · A** Derive defender estimates from observed reports, age and confidence. Preserve conflicting sources. Test that changing an unobserved enemy stack cannot reveal its strength through recommendations, route colors or ETA.
-- [ ] **AT-12 · B** Present estimated losses, duration, civilian risk and source age. Explain when an estimate is unavailable. Return from reconnaissance to the same draft and highlight what changed before approval.
+- [x] **AT-12 · B** Present estimated losses, duration, civilian risk and source age. Explain when an estimate is unavailable. Return from reconnaissance to the same draft and highlight what changed before approval.
 
 ## 3. Commanders and delegation
 
@@ -80,7 +80,7 @@ Depends on AT-18. Keep the photographic city backgrounds and existing upgrade be
 - [x] **AT-24 · A** Preserve the gate and Capitol requirement within 7 of 13 areas held for six hours, or 9 for ten hours in a national capital. Test interruption, defender recapture, reinforcements and an uncontested entry.
 - [ ] **AT-25 · A** Map government, airfield, base, communications, power, hospital, depot and fortress effects onto existing districts where applicable. Document each effect and its reversal. Prevent double counting.
 - [ ] **AT-26 · B** Make each objective selectable with its owner, strategic effect, defenders if observed and control timer. Show exactly which condition prevents capture. Offer automatic assignments and manual redirection.
-- [ ] **AT-27 · A** Verify both sides respect buildings, narrow streets, roadblocks, traps, fortresses, bunkers and destroyed bridges. Test an infantry shortcut, an armored detour and a completely blocked route.
+- [x] **AT-27 · A** Verify both sides respect buildings, narrow streets, roadblocks, traps, fortresses, bunkers and destroyed bridges. Test an infantry shortcut, an armored detour and a completely blocked route.
 - [ ] **AT-28 · B** Follow formations from a movable bird’s-eye camera. Link effects, smoke, damage and changes of control to recorded events. Offer night and thermal observation only with appropriate coverage and preserve reduced-motion and low-GPU modes.
 - [ ] **AT-29 · A + B** Watch a battle without input, then replay the same seed with manual intervention. Explain the outcome difference in the report. Verify damage, evacuation, wounded and service outages survive occupation and reload.
 
@@ -150,4 +150,5 @@ npm test
 | --- | --- | --- | --- |
 | 3a152ba baseline | Planning | Shared checklist created. Gameplay has not been changed by this handoff. | A can claim AT-01 and B can claim AT-02 |
 | 4a3af9b | Chat A · 01,37,38,39,40 | attackFixture.mjs and attacking.test.mjs passed peaceful and wartime previews, gate combat and saved occupation. tactical.py passed both desktop sizes, selection, mouse wheel, drag, layers, Escape and camera restoration. Reviewed regional and world screenshots. Map changes in strategicmap.js, tacticalDesk.js, residence.js, atlas.js, operationsMap.js, map.js and residence.css. | AT-03 through AT-06 |
-| Assault workflow | Chat A · 03,04,05,06,11,24 | See ATTACK_ORDERS.md. attacking.test.mjs verified saved control, gate combat, explicit authorization, hidden contacts, single outcome, duplicates and peace. Browser assault.py verified intel, withdrawal and reload to city. border_orders.py and plans.py passed. cityfronts.test.mjs covers timed capture and recapture. | AT-02, AT-12, AT-27 |
+| c092799 | Chat A · 03,04,05,06,11,24 | See ATTACK_ORDERS.md. attacking.test.mjs verified saved control, gate combat, explicit authorization, hidden contacts, single outcome, duplicates and peace. Browser assault.py verified intel, withdrawal and reload to city. border_orders.py and plans.py passed. cityfronts.test.mjs covers timed capture and recapture. | AT-02, AT-12, AT-27 |
+| Desktop orders and Blitz | Chat A · 02,07,12,27 | desktopOrders.py passed stack and cancellation at both sizes. assault.py verified the revised intel return. blitz.test.mjs compared speed, oil, fatigue and unsuitable ground. attacking.test.mjs added closed crossings for both sides. Existing street, strongpoint and city tests cover barriers and clearance. Risk bands are qualitative and timing separates arrival and hold from uncertain fighting. | AT-08 · Encirclement and siege |

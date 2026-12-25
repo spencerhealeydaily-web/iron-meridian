@@ -392,18 +392,19 @@ export class UI {
         const plan=selected?.plan;
         const forecast=plan?fieldForecast(G,selected).map(line=>'<div>'+esc(line)+'</div>').join(''):'';
         const summary=plan?orderSummary(G,dest,selected):null;
+        const offensive=['attack','blitz'].includes(selected?.id);
         const reason=selected?.id==='attack'?'One entry point. The commander will secure the gate and advance automatically.':
           selected?.id==='reinforce'?'Friendly territory. Join the local garrison.':selected?.detail;
         const eta=summary?(summary.earliest===summary.latest?summary.latest:summary.earliest+'–'+summary.latest)+' h':'';
         const changed=hit.priorReport!==undefined&&summary&&summary.observation!==hit.priorReport;
-        const intel=summary&&selected.id==='attack'?'<div class="orderIntel">'+(changed?'<b>Updated since your draft · </b>':'')+esc(summary.observation)+
+        const intel=summary&&offensive?'<div class="orderIntel">'+(changed?'<b>Updated since your draft · </b>':'')+esc(summary.observation)+
           (summary.conflict?'<br>'+esc(summary.conflict)+'<br>Prior · '+esc(summary.prior):'')+'</div>'+
           '<p>Loss risk · '+summary.exposure+'　 Civilian exposure · '+summary.civilian+'<br><small>'+esc(summary.duration)+' Loss risk compares recent observed units to yours and accounts for supply. Civilian exposure reflects population.</small></p>':'';
         this.modal('<div class="orderBrief"><div class="kick">Field order · '+esc(nm(G,owner))+'</div><h2 class="ttl">'+esc(pn(G,dest))+'</h2>'+
           (summary?'<header><strong>'+esc(selected.name)+'</strong><small>'+(selected===recommended?'Recommended':'Manual choice')+'</small></header>'+
             '<p>'+esc(reason)+'</p><div class="orderStats"><div>Committed<b>'+esc(orderStrength(plan.reachable.map(it=>it.a)))+'</b></div>'+
             '<div>Travel estimate<b>'+esc(eta)+'</b></div><div>Readiness<b>'+esc(summary.risk)+' · '+summary.supply+'%</b></div></div>'+
-            (selected.id==='attack'?'<p>'+esc(summary.objective)+'</p>':'')+
+            (offensive?'<p>'+esc(summary.objective)+'</p>':'')+
             intel+
             '<div class="field-status">'+forecast+'</div>':'<p>No valid order. Check the reasons below.</p>')+
           '<details '+(!plan||selected!==recommended?'open':'')+'><summary>Modify order</summary><div class="fieldChoices">'+orders.map(x=>'<button data-m="intent-'+x.id+'" aria-pressed="'+(x===selected)+'" '+(x.reason?'disabled':'')+'><b>'+x.name+'</b><small>'+esc(x.reason||x.detail)+'</small></button>').join('')+'</div></details>'+
@@ -434,13 +435,13 @@ export class UI {
           const fresh=choices().find(x=>x.id===selected.id);
           const signature=x=>JSON.stringify([x.site,x.strike,x.plan?.wars,x.plan?.reachable.map(i=>[i.a.id,i.path])]);
           if(fresh.reason||signature(fresh)!==signature(selected))return this.toast('Route changed. Review the destination again.',true);
-          if(selected.id==='attack'&&orderSummary(G,dest,fresh).observation!==summary.observation)
+          if(offensive&&orderSummary(G,dest,fresh).observation!==summary.observation)
             return this.onMapClick({...hit,priorReport:summary.observation,intent:selected.id},{});
           this.fieldDraft=null;
-          const assault=fresh.id==='attack'&&fresh.strike===owner&&owner!==this.P&&!allied(G,this.P,owner);
+          const assault=offensive&&fresh.strike===owner&&owner!==this.P&&!allied(G,this.P,owner);
           if(assault){
             const units=fresh.plan.reachable.map(i=>i.a);
-            const expected={routes:fresh.plan.reachable.map(({a,path})=>({id:a.id,from:a.loc,path}))};
+            const expected={kind:fresh.id,routes:fresh.plan.reachable.map(({a,path})=>({id:a.id,from:a.loc,path}))};
             const issue=()=>{
               const result=startAssault(G,units,dest,owner,expected);
               this.toast(result.msg,!result.ok);
@@ -450,8 +451,8 @@ export class UI {
             const wars=fresh.plan.wars;
             const valid=()=>this.G===G&&G.S===S&&orderSummary(G,dest,fresh).observation===summary.observation&&S.prov.o[dest]===owner&&units.every((a,i)=>S.armies.includes(a)&&a.o===this.P&&a.loc===expected.routes[i].from)&&
               (!hit.army||S.armies.includes(hit.army)&&hit.army.loc===dest&&seen(G,this.P,hit.army))&&
-              choices().some(x=>x.id==='attack'&&!x.reason&&signature(x)===signature(fresh));
-            return this.warPrompt(wars[0],issue,{wars,valid,detail:'<p>Assault · '+esc(pn(G,dest))+' · '+esc(orderStrength(units))+'</p>'});
+              choices().some(x=>x.id===fresh.id&&!x.reason&&signature(x)===signature(fresh));
+            return this.warPrompt(wars[0],issue,{wars,valid,detail:'<p>'+esc(fresh.name)+' · '+esc(pn(G,dest))+' · '+esc(orderStrength(units))+'</p>'});
           }
           this.command(fresh.plan.reachable.map(it=>it.a),{prov:dest,site:fresh.site,army:fresh.id==='attack'?hit.army:null},false,fresh.strike!=null);
         });
@@ -2353,7 +2354,7 @@ export class UI {
     const last=S.assaults?.find(r=>r.ended!=null);
     return '<section class="sec"><h3>Field operations</h3>'+
       (this.fieldDraft?.S===S?'<button data-act="resume-assault">Resume plan · '+esc(pn(this.G,this.fieldDraft.dest))+'</button>':'')+
-      list.map(r=>'<article><b>#'+r.id+' · '+esc(pn(this.G,r.dest))+' · '+esc(r.phase)+'</b><p>'+esc(r.commander)+' · '+
+      list.map(r=>'<article><b>#'+r.id+' · '+esc(pn(this.G,r.dest))+' · '+esc(r.phase)+'</b><p>'+esc(r.commander)+(r.slowed?' · Blitz ended · '+esc(r.slowed):r.kind==='blitz'?' · Blitz':'')+' · '+
         esc(r.progress||(r.eta>S.t?'Estimated arrival in '+(r.eta-S.t)+' h':'Past original ETA'))+'</p><div class="actions">'+
         '<button data-act="follow-assault" data-id="'+r.id+'">Follow</button>'+
         '<button data-act="withdraw-assault" data-id="'+r.id+'">Withdraw</button></div></article>').join('')+

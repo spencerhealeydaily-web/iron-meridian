@@ -1,3 +1,4 @@
+import {burstProblem,burstEstimate,burstCost} from './blitz.js';
 import {marchPlan} from './march.js';
 import {atWar,allied,fatigue,armyDomain,nm,pn} from './sim.js';
 import {moraleOf} from './empire.js';
@@ -15,19 +16,26 @@ export function optionsFor(G,list,p,sites,target){
   const local=sites.findIndex(s=>s.contested);
   const orders=[
     ['attack','Assault','Enter through the gate. The commander advances to secure the city.',gate,friendly&&!engagement?'Select hostile territory or an enemy formation':null],
+    ['blitz','Blitz','Armored advance · 45% faster, 75% more fuel per hour and triple fatigue. Reverts to Assault when exhausted.',gate,friendly?'Choose a hostile province':null],
     ['defend','Defend','Hold the Capitol until relieved.',center,!friendly?'Choose your own or an allied province':null],
     ['reinforce','Reinforce',local>=0?'Support the contested position.':'Join the garrison under automatic command.',local>=0?local:undefined,!friendly?'Choose your own or an allied garrison':null],
     ['occupy','Occupy','Enter through the gate. '+captureGoal(S,p),undefined,friendly?'Already under friendly control':null],
     ['withdraw','Withdraw','Break off and regroup at the friendly gate.',gate,!behind?'No active march or battle':!friendly||S.fronts[p]||G.btl.has(p)?'Choose a secure friendly province':null]
   ];
   return orders.map(([id,name,detail,site,reason])=>{
-    const strike=id==='attack'&&engagement?target:id==='attack'||id==='occupy'?owner:undefined;
-    if(id==='attack'&&!friendly&&list.some(a=>S.assaults?.some(r=>r.ended==null&&r.ids.includes(a.id))))reason='Already assigned to an assault';
+    const assault=id==='attack'||id==='blitz';
+    const strike=id==='attack'&&engagement?target:assault||id==='occupy'?owner:undefined;
+    if(assault&&!friendly&&list.some(a=>S.assaults?.some(r=>r.ended==null&&r.ids.includes(a.id))))reason='Already assigned to an assault';
     if(site===-1)reason='Position unavailable';
     const plan=reason?null:marchPlan(G,list,p,{site,strike});
     if(plan&&!plan.reachable.length)reason=plan.items[0]?.why?.short||'Route blocked';
-    if(plan&&id==='attack'&&plan.reachable.some(x=>x.path.slice(0,-1).some(i=>i<W.P&&(atWar(G,o,S.prov.o[i])||plan.wars.includes(S.prov.o[i])))))
+    if(plan&&assault&&plan.reachable.some(x=>x.path.slice(0,-1).some(i=>i<W.P&&(atWar(G,o,S.prov.o[i])||plan.wars.includes(S.prov.o[i])))))
       reason='Secure the first hostile province along the route first';
+    if(plan&&id==='blitz'&&!reason){
+      reason=plan.reachable.map(x=>burstProblem(G,x.a,x.path)).find(Boolean)||null;
+      if(!reason&&plan.reachable.reduce((sum,x)=>sum+burstCost(x.a),0)>S.nations[o].oil)reason='Insufficient fuel for all formations';
+      if(!reason)for(const item of plan.reachable)item.days=burstEstimate(item.days,item.a);
+    }
     if(plan&&id==='withdraw'&&(plan.wars.length||plan.reachable.some(x=>x.path.some(i=>i>=W.P||!safe(S.prov.o[i])||S.fronts[i]))))reason='Needs a clear friendly land route';
     if(plan&&id==='reinforce'&&plan.wars.length)reason='Requires foreign transit rights';
     return {id,name,detail,site,reason,plan,strike};
