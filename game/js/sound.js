@@ -11,7 +11,7 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {
 function ctx() {
   if (ac) return ac;
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
-  ac = new AC(); master = ac.createGain(); master.gain.value = st.vol * 0.5; master.connect(ac.destination);
+  ac = new AC(); master = ac.createGain(); master.gain.value = st.on ? st.vol * 0.5 : 0; master.connect(ac.destination);
   const len = ac.sampleRate * 1.5; noise = ac.createBuffer(1, len, ac.sampleRate); const d = noise.getChannelData(0);
   for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
   return ac;
@@ -19,8 +19,8 @@ function ctx() {
 
 export const sound = {
   get on() { return st.on; }, get vol() { return st.vol; },
-  setOn(v) { st.on = !!v; save(); if (st.on) { ctx(); ac?.resume?.(); sfx('click'); } ambience.sync(); },
-  setVol(v) { st.vol = Math.max(0, Math.min(1, v)); save(); if (master) master.gain.value = st.vol * 0.5; },
+  setOn(v) { st.on = !!v; save(); if(master) master.gain.value = st.on ? st.vol * .5 : 0; if (st.on) { ctx(); ac?.resume?.(); sfx('click'); } ambience.sync(); },
+  setVol(v) { st.vol = Math.max(0, Math.min(1, v)); save(); if (master) master.gain.value = st.on ? st.vol * 0.5 : 0; },
 };
 
 // ---- building blocks ----
@@ -36,6 +36,8 @@ function hiss(t, dur, peak, lp, hp = 20, q = 0.7) {
 }
 
 const FX = {
+  traffic(t){ hiss(t,7.5,.052,480,80);const f=hiss(t+1.7,3,.075,850,140);f.frequency.exponentialRampToValueAtTime(280,t+4.7); },
+  vent(t){ hiss(t,7.5,.045,350,65);hiss(t+3,.26,.015,3200,1200); },
   steps(t) {
     for(const [delay,volume] of [[.26,.045],[.56,.085],[.84,.12]]) {
       tone('sine',105,51,t+delay,.17,volume); hiss(t+delay,.14,volume*.6,1150,100);

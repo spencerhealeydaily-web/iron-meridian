@@ -158,3 +158,22 @@ body.in-office #map{pointer-events:none}
  #residence>header,#residence>footer{flex-wrap:wrap;padding:5px 8px}
  #residence>header button,#residence>footer button{min-height:44px}
 }
+#residence .dutyStrip{position:absolute;bottom:62px;left:1.5%;pointer-events:none;display:grid;gap:3px;color:#fff4d9;font:13px Georgia,serif;max-width:95%;z-index:2}
+.dutyStrip>*{background:#0d161ee0;border-left:2px solid var(--national);padding:6px 10px;width:fit-content}
+.dutyStrip span{grid-area:2/1;padding:10px 10px 10px 46px;background-size:36px auto;background-repeat:no-repeat;background-position:left 25%;animation:staffIn .45s ease-out}
+.dutyStrip .officer{background-image:url(assets/advisors/military.webp)}
+.dutyStrip .minister{background-image:url(assets/advisors/civil.webp)}
+.dutyStrip span.depart{animation:staffOut .4s both}
+@keyframes staffIn{from{opacity:0;transform:translateX(-24px)}}
+@keyframes staffOut{to{opacity:0;transform:translateX(-24px)}}
+#residence:has(.agencyScreen) .dutyStrip{display:none}
+#residence .outlook div{position:relative}
+#residence [data-office=window]:before,#residence .outlook div:before{content:"";position:absolute;inset:0;pointer-events:none;background-color:rgb(4 15 46 / var(--shade));transition:background-color 1s}
+#residence [data-office=window]:before{mask:radial-gradient(ellipse,#000 28%,transparent 74%)}
+#residence[data-sky=Rain] :is([data-office=window],.outlook div):before{background-image:repeating-linear-gradient(107deg,transparent 0 18px,#def2ff4d 19px,transparent 20px 32px);background-size:73px 61px;animation:rainfall .7s linear infinite}
+#residence[data-sky=Snow] :is([data-office=window],.outlook div):before{background-image:radial-gradient(#fff9 1px,transparent 2px);background-size:23px 31px;animation:rainfall 4s linear infinite}
+@keyframes rainfall{to{background-position:0 122px}}
+#residence.shelter .roomScene{background:linear-gradient(#34080055,#0007),url(assets/situation.webp) center / 100% 100%;box-shadow:inset 0 0 90px #8e2606}
+#residence.shelter .roomScene button:before{content:attr(aria-label);background:#071017e6;color:#ffd8a6;font:12px sans-serif;padding:3px;white-space:normal}
+#residence.shelter .outlook div{visibility:hidden}
+@media(prefers-reduced-motion:reduce){#residence *,#residence *:before,#residence *:after{animation:none!important;transition:none!important}.dutyStrip .depart{display:none}}

@@ -10,8 +10,8 @@ The player should be able to take a call in the executive office, question an in
 | --- | --- |
 | Next task | **FT-3.4** · Street geometry and vehicle clearance |
 | In progress | None |
-| Last verified production revision | [96ff136](https://github.com/spencerhealeydaily-web/iron-meridian/commit/96ff136) on main and gameplay/city-fronts |
-| Last work | Procurement and mission records passed the full Node suite and desktop and touch contracts tests. |
+| Last verified production revision | [acd240a](https://github.com/spencerhealeydaily-web/iron-meridian/commit/acd240a) on main and gameplay/city-fronts |
+| Last work | Local solar weather, synthesized office ambience, staff arrivals and emergency shelter. Residence and six-station browser checks passed. |
 | Known blockers | None recorded |
 | Production | [Play Iron Meridian](https://iron-meridian-2jw.pages.dev/) |
 
@@ -137,13 +137,13 @@ Each station should open the relevant live information, accept its intended orde
 
 ## 10. Cinematic immersion and polish · High
 
-- [ ] **FT-10.1** Match daylight, weather and rain on office windows to location and game time.
-- [ ] **FT-10.2** Mix ambient office sounds, distant traffic and incoming phone calls. Provide volume, mute and visual equivalents.
-- [ ] **FT-10.3** Have staff enter and leave for scheduled meetings, emergencies and shift changes.
+- [x] **FT-10.1** Match daylight, weather and rain on office windows to location and game time.
+- [x] **FT-10.2** Mix ambient office sounds, distant traffic and incoming phone calls. Provide volume, mute and visual equivalents.
+- [x] **FT-10.3** Have staff enter and leave for scheduled meetings, emergencies and shift changes.
 - [ ] **FT-10.4** Connect motorcades and head-of-state aircraft, including Air Force One for the US, to travel time and destination.
 - [ ] **FT-10.5** Stage international summits with agendas, bilateral meetings, agreements and follow-up commitments.
 - [ ] **FT-10.6** Hold press conferences and publish breaking news reflecting the player’s decisions and public knowledge.
-- [ ] **FT-10.7** Move leadership into a secure bunker during severe emergencies and restore normal operations when safe.
+- [x] **FT-10.7** Move leadership into a secure bunker during severe emergencies and restore normal operations when safe.
 - [ ] **FT-10.8** Test reduced motion, captions, low-performance devices, touch layouts and missing media across the full experience.
 
 **Final playtest** — Receive a call in the office, question a disputed report, consult a foreign leader, issue an order, watch its outcome and face the political response. Save and resume between each stage.
@@ -172,6 +172,7 @@ Each station should open the relevant live information, accept its intended orde
 | Stations | FT-9.1–9.9 · residence.js, ui.js, briefingRoom.js, residence.css | Chromium stations, conference, evidence and residence passed. Room controls checked across 14 countries. Emergency staff are represented by a duty roster. The terrain date belongs to archival imagery. npm test passed after isolating designated convoy interception and giving the scandal test a known approval baseline. | FT-3.4 |
 | Regional defense | FT-6.7 · regions.js, territory.js, presidency.js and ui.js | Node regions and Chromium regional passed. Use Army details to appoint a commander for one province. Explicit local orders win and trigger a conflict report. | FT-6.8 |
 | 2026-12-25 | FT-6.8,6.9 | Procurement and mission records passed the full Node suite and desktop and touch contracts tests. | FT-3.4 |
+| 2026-12-25 | FT-10.1,10.2,10.3,10.7 | Local solar weather, synthesized office ambience, staff arrivals and emergency shelter. Residence and six-station browser checks passed. | FT-3.4 |
 
 **Baseline tests** — Under [tests](tests), run the `.test.mjs` files named conversation, cabinet, combined, cityfronts, operations, posture, strongpoints, aerial, borough and integrity. Browser checks are in [tests/ui](tests/ui), including blocks, borough, aerial, defenses, combined, operations, conference and forces.
 

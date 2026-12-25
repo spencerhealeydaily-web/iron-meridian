@@ -1,3 +1,4 @@
+import {duty} from './duty.js';
 import {nationalColors} from './nationalColors.js';
 import {family} from './architecture.js';
 import {conference} from './conference.js';
@@ -182,6 +183,7 @@ export class Residence {
       <div class="roomWindow" tabindex="0" aria-label="Look around the room"><section class="roomScene" aria-label="${military?'Situation room':'Executive office'}">
       ${(military?offices.military:desk(art)).map(([key,label,x,y,w,h])=>`<button data-office="${key}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%" aria-label="${label}"></button>`).join('')}
       </section></div>
+      <aside class="dutyStrip" aria-live="polite"><small></small></aside>
       <footer><button data-office="world">World map</button><span id="officePulse"></span>
       ${ui.fieldDraft?.S===ui.G.S?button('resume-field','Resume plan'):''}
       ${!military&&art!=='office'?button('gov','Cabinet')+button('borders','Immigration'):''}
@@ -195,6 +197,7 @@ export class Residence {
   refresh(){
     if(!this.active) return;
     const {P,G:{S},me:n}=this.ui;
+    duty(this);
     const seat=this.ui.G.W.provinces[n.cap]?.n;
     $('officeDate').textContent=(seat?seat+'  ·  ':'')+fmtDate(S.t);
     const wars=S.wars.filter(([a,b])=>a===P||b===P).length;
@@ -276,7 +279,7 @@ export class Residence {
         this.el.insertAdjacentHTML('beforeend',`<section class="agencyScreen outlook">
           <nav>${button('back','‹ Executive office')}<strong></strong></nav>
           <div style="aspect-ratio:${w*16}/${h*9};background:var(--interior) ${(x-w/2)*100/(100-w)}% ${(y-h/2)*100/(100-h)}% / ${10000/w}% ${10000/h}%"></div></section>`);
-        this.el.querySelector('.outlook strong').textContent=nm(ui.G,ui.P);
+        duty(this);
         this.el.querySelector('.outlook button').focus();
         return;
       }
