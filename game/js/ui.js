@@ -1,3 +1,4 @@
+import {activeAssaults,orderSummary,startAssault,withdrawAssault} from './assault.js';
 import {businessHTML,businessAction} from './stateBusiness.js';
 import {remaining as contractHours} from './serviceRecords.js';
 import {assignCommand,mandates} from './regions.js';
@@ -379,32 +380,46 @@ export class UI {
     // cancel stay available, and command() still owns all war consent.
     const ready=this.selected();
     if(!e?.shiftKey && ready.length && dest>=0 && hit.site==null &&
-      !hit.stack?.length && (!hit.army || hit.army.o!==this.P) &&
+      (!hit.stack?.length||hit.stack.every(a=>a.o!==this.P&&a.loc===dest)) && (!hit.army || hit.army.o!==this.P) &&
       ready.some(a=>a.loc!==dest) && ready.every(a=>armyDomain(a)==='land') && dest<this.G.W.P) {
       const owner=S.prov.o[dest],G=this.G;
       const choices=()=>optionsFor(G,ready,dest,this.map.siteList(dest),hit.army?.o);
       const orders=choices();
-      let selected=orders.find(x=>!x.reason&&x.id===hit.intent)||orders.find(x=>!x.reason&&['occupy','reinforce'].includes(x.id))||orders.find(x=>!x.reason);
+      const recommended=orders.find(x=>!x.reason&&x.id==='attack')||orders.find(x=>!x.reason&&x.id==='reinforce')||orders.find(x=>!x.reason);
+      let selected=orders.find(x=>!x.reason&&x.id===hit.intent)||recommended;
       const flight=ready.length===1&&available(G,ready[0])&&runway(G,this.P,dest)?flightQuote(G,ready[0],dest):null;
       const panel=()=>{
         const plan=selected?.plan;
         const forecast=plan?fieldForecast(G,selected).map(line=>'<div>'+esc(line)+'</div>').join(''):'';
-        const eta=plan?this.realDur(24*Math.max(...plan.reachable.map(it=>it.days))):'';
-        this.modal('<div class="kick">Field order</div><h2 class="ttl">'+esc(pn(G,dest))+'</h2>'+
-          '<div class="fieldChoices">'+orders.map(x=>'<button data-m="intent-'+x.id+'" aria-pressed="'+(x===selected)+'" '+(x.reason?'disabled':'')+'><b>'+x.name+'</b><small>'+esc(x.reason||x.detail)+'</small></button>').join('')+'</div>'+
-          (plan?'<section class="field-status"><header>'+esc(orderStrength(plan.reachable.map(it=>it.a)))+' · '+esc(eta)+'</header>'+forecast+'</section>':'')+
-          '<div class="actions">'+(plan?'<button class="btn-blue" data-m="advance">'+(plan.wars.length?'Review war declaration':selected.name)+'</button>':'')+
+        const summary=plan?orderSummary(G,dest,selected):null;
+        const reason=selected?.id==='attack'?'One entry point. The commander will secure the gate and advance automatically.':
+          selected?.id==='reinforce'?'Friendly territory. Join the local garrison.':selected?.detail;
+        const eta=summary?(summary.earliest===summary.latest?summary.latest:summary.earliest+'–'+summary.latest)+' h':'';
+        const changed=hit.priorReport!==undefined&&summary&&summary.observation!==hit.priorReport;
+        const intel=summary&&selected.id==='attack'?'<div class="orderIntel">'+(changed?'<b>Updated since your draft · </b>':'')+esc(summary.observation)+
+          (summary.conflict?'<br>'+esc(summary.conflict)+'<br>Prior · '+esc(summary.prior):'')+'</div>'+
+          '<p>Loss risk · '+summary.exposure+'　 Civilian exposure · '+summary.civilian+'<br><small>'+esc(summary.duration)+' Loss risk compares recent observed units to yours and accounts for supply. Civilian exposure reflects population.</small></p>':'';
+        this.modal('<div class="orderBrief"><div class="kick">Field order · '+esc(nm(G,owner))+'</div><h2 class="ttl">'+esc(pn(G,dest))+'</h2>'+
+          (summary?'<header><strong>'+esc(selected.name)+'</strong><small>'+(selected===recommended?'Recommended':'Manual choice')+'</small></header>'+
+            '<p>'+esc(reason)+'</p><div class="orderStats"><div>Committed<b>'+esc(orderStrength(plan.reachable.map(it=>it.a)))+'</b></div>'+
+            '<div>Travel estimate<b>'+esc(eta)+'</b></div><div>Readiness<b>'+esc(summary.risk)+' · '+summary.supply+'%</b></div></div>'+
+            (selected.id==='attack'?'<p>'+esc(summary.objective)+'</p>':'')+
+            intel+
+            '<div class="field-status">'+forecast+'</div>':'<p>No valid order. Check the reasons below.</p>')+
+          '<details '+(!plan||selected!==recommended?'open':'')+'><summary>Modify order</summary><div class="fieldChoices">'+orders.map(x=>'<button data-m="intent-'+x.id+'" aria-pressed="'+(x===selected)+'" '+(x.reason?'disabled':'')+'><b>'+x.name+'</b><small>'+esc(x.reason||x.detail)+'</small></button>').join('')+'</div></details>'+
+          '<div class="actions">'+(plan?'<button class="btn-blue" data-m="advance">'+(plan.wars.length?'Review war declaration':'Authorize '+selected.name.toLowerCase())+'</button>':'')+
           (flight&&!flight.reason?'<button data-m="fly">Airlift · '+flight.hours+'h</button>':'')+
-          '<button data-m="survey">View city</button><button data-m="suspend">Save plan</button><button data-m="look">Inspect</button><button data-m="cancel">Cancel</button></div>',key=>{
+          '<button data-m="gather">Gather intel</button><button data-m="survey">View city</button><button data-m="suspend">Save plan</button><button data-m="look">Inspect</button><button data-m="cancel">Cancel</button></div></div>',key=>{
           if(key.startsWith('intent-')){
             const option=orders.find(x=>x.id===key.slice(7));
             if(option&&!option.reason){selected=option;panel();}
             return;
           }
           this.closeModal();
-          if(key==='suspend'||key==='survey'){
-            const draft={S,dest,owner,ids:ready.map(a=>a.id),target:hit.army?.id,intent:selected?.id};
+          if(key==='suspend'||key==='survey'||key==='gather'){
+            const draft={S,dest,owner,ids:ready.map(a=>a.id),target:hit.army?.id,intent:selected?.id,priorReport:summary?.observation};
             this.fieldDraft=draft;
+            if(key==='gather'){this.openTab('satdesk');return;}
             if(key==='survey')return this.openLocalCity(dest,()=>{
               if(this.fieldDraft===draft&&!document.querySelector('#modal:not(.hidden)'))this.resumeFieldOrder();
             });
@@ -419,7 +434,25 @@ export class UI {
           const fresh=choices().find(x=>x.id===selected.id);
           const signature=x=>JSON.stringify([x.site,x.strike,x.plan?.wars,x.plan?.reachable.map(i=>[i.a.id,i.path])]);
           if(fresh.reason||signature(fresh)!==signature(selected))return this.toast('Route changed. Review the destination again.',true);
+          if(selected.id==='attack'&&orderSummary(G,dest,fresh).observation!==summary.observation)
+            return this.onMapClick({...hit,priorReport:summary.observation,intent:selected.id},{});
           this.fieldDraft=null;
+          const assault=fresh.id==='attack'&&fresh.strike===owner&&owner!==this.P&&!allied(G,this.P,owner);
+          if(assault){
+            const units=fresh.plan.reachable.map(i=>i.a);
+            const expected={routes:fresh.plan.reachable.map(({a,path})=>({id:a.id,from:a.loc,path}))};
+            const issue=()=>{
+              const result=startAssault(G,units,dest,owner,expected);
+              this.toast(result.msg,!result.ok);
+              if(result.ok){this.map.preview=null;this.close();sfx('order');}
+            };
+            if(!fresh.plan.wars.length)return issue();
+            const wars=fresh.plan.wars;
+            const valid=()=>this.G===G&&G.S===S&&orderSummary(G,dest,fresh).observation===summary.observation&&S.prov.o[dest]===owner&&units.every((a,i)=>S.armies.includes(a)&&a.o===this.P&&a.loc===expected.routes[i].from)&&
+              (!hit.army||S.armies.includes(hit.army)&&hit.army.loc===dest&&seen(G,this.P,hit.army))&&
+              choices().some(x=>x.id==='attack'&&!x.reason&&signature(x)===signature(fresh));
+            return this.warPrompt(wars[0],issue,{wars,valid,detail:'<p>Assault · '+esc(pn(G,dest))+' · '+esc(orderStrength(units))+'</p>'});
+          }
           this.command(fresh.plan.reachable.map(it=>it.a),{prov:dest,site:fresh.site,army:fresh.id==='attack'?hit.army:null},false,fresh.strike!=null);
         });
       };
@@ -455,7 +488,7 @@ export class UI {
       this.fieldDraft=null;this.toast('Plan expired. Select the formation and destination again.',true);return;
     }
     list.length===1?this.openArmy(list[0]):this.openGroup(list);
-    this.onMapClick({prov:d.dest,army:target,intent:d.intent},{});
+    this.onMapClick({prov:d.dest,army:target,intent:d.intent,priorReport:d.priorReport},{});
   }
   developmentPlan(key='steelmill',back=null) {
     const G=this.G;
@@ -667,7 +700,7 @@ export class UI {
     const names=wars.map(j=>esc(nm(G,j))).join(', ');
     const extra=wars.length>1?`<p class="note">This route requires ${wars.length} declarations. The estimates below concern ${esc(nm(G,t))}. Cancel to seek military access instead.</p>`:'';
     const body = `<h2 class="ttl">Declare war on ${names}?</h2>${detail}${extra}<p>${ally ? `<b>${esc(nm(G, t))} is your ally.</b> Attacking ends the alliance and is seen everywhere as betrayal. ` : nap ? 'You have a non-aggression pact with them: breaking it is seen as betrayal. ' : ''}Your armies will move in as soon as war is declared.</p>
-      <div class="sec"><div class="row"><span>Their strength</span><b>${Math.round(nationStrength(G, t))} vs your ${Math.round(nationStrength(G, P))}</b></div>
+      <div class="sec"><div class="row"><span>National strength</span><b>Your forces · ${Math.round(nationStrength(G, P))}</b></div>
       <div class="row"><span>Likely to join them</span><span>${joins.length ? joins.map(j => esc(nm(G, j))).join(', ') : 'no one we know of'}</span></div>
       <div class="row"><span>The world's view</span><span>${just ? 'justified by the recent incident' : ally || nap ? 'a betrayal' : 'unprovoked aggression'}</span></div>${S.nations[t].warheads ? `<div class="row"><span>Nuclear weapons</span><b style="color:var(--red)">${S.nations[t].warheads} warheads</b></div>` : ''}</div>
       <div class="actions"><button class="btn-red" data-m="ok">${wars.length>1?'Declare all '+wars.length+' wars and march':'Declare war and attack'}</button><button data-m="no">Cancel</button></div>`;
@@ -1460,7 +1493,7 @@ export class UI {
       ${station('gov','Cabinet',n.gov?.approval!=null?Math.round(n.gov.approval)+'% public approval':'Meet the ministers')}
       ${station('research','Science council',next.length?next.length+' affordable projects':fmtN(n.rp)+' RP available')}
       </div>`;
-    h+=inbox(this.G);
+    h+=this.assaultDesk()+inbox(this.G);
     h+='<button data-act="desk" data-dest="business">State business · Cabinet, press and visits</button>';
     if(S.homeResponse)h+='<section class="sec"><h3>Home front · Peace pressure '+S.homeResponse.pressure+'/100</h3><p>'+esc(S.homeResponse.report)+'</p>'+(S.homeResponse.pressure>=30?'<b>Voters are calling for peace negotiations.</b>':'')+'</section>';
     if(S.decisions?.length)h+='<button data-act="decision-history">Decision history · '+S.decisions.length+'</button>';
@@ -2314,9 +2347,21 @@ export class UI {
           (hours!=null?hours+' h to delivery':r.status==='Ordered'?'Interrupted':r.status)+'</b></div>';
       }).join('')+'</section>';
   }
+  assaultDesk(){
+    const {S}=this.G,list=activeAssaults(S);
+    if(!list.length&&!S.assaults?.length&&!this.fieldDraft)return '';
+    const last=S.assaults?.find(r=>r.ended!=null);
+    return '<section class="sec"><h3>Field operations</h3>'+
+      (this.fieldDraft?.S===S?'<button data-act="resume-assault">Resume plan · '+esc(pn(this.G,this.fieldDraft.dest))+'</button>':'')+
+      list.map(r=>'<article><b>#'+r.id+' · '+esc(pn(this.G,r.dest))+' · '+esc(r.phase)+'</b><p>'+esc(r.commander)+' · '+
+        esc(r.progress||(r.eta>S.t?'Estimated arrival in '+(r.eta-S.t)+' h':'Past original ETA'))+'</p><div class="actions">'+
+        '<button data-act="follow-assault" data-id="'+r.id+'">Follow</button>'+
+        '<button data-act="withdraw-assault" data-id="'+r.id+'">Withdraw</button></div></article>').join('')+
+      (last?'<p>Last report · '+esc(pn(this.G,last.dest))+' · '+esc(last.result)+' · '+(last.ended-last.authorized)+' h</p>':'')+'</section>';
+  }
   missionHistory(){
     const {S}=this.G;
-    return '<section class="sec"><h3>Mission reports</h3>'+
+    return this.assaultDesk()+'<section class="sec"><h3>Mission reports</h3>'+
       ((S.missionReports||[]).map(r=>{
         const expired=r.expires!=null&&r.expires<=S.t;
         const status=r.until==null?r.ready:r.until>S.t?r.ready+' · '+(r.until-S.t)+' h remaining':r.ready+' complete';
@@ -2361,7 +2406,7 @@ export class UI {
     const status=!this.G.hasT(o,'sat1')?'Recon satellites require research':S.spaceDown?.[o]>S.t?'Orbital service interrupted':'Next observation in '+(period-S.t%period)+' h';
     return '<div class="kick">Situation room</div><h2 class="ttl">Satellite terminal</h2>'+
       '<p class="note">NASA GIBS · Landsat annual composite, 2000. Blue Marble provides the wider view. Terrain imagery is archival. Formation reports use campaign time.</p>'+
-      '<h3>'+status+'</h3><p>Choose a ready wing, then select a province or sea zone on the map.</p>'+
+      this.assaultDesk()+'<h3>'+status+'</h3><p>Choose a ready wing, then select a province or sea zone on the map.</p>'+
       (wings.length?wings.map(a=>'<button data-act="recon-target" data-id="'+a.id+'">Wing #'+a.id+' · '+esc(pn(this.G,a.loc))+' · '+airRange(a)+' km</button>').join(''):'<p>No ready fighters or drones at a secure runway.</p>')+
       this.reconReports(mine);
   }
@@ -2547,6 +2592,27 @@ export class UI {
     const b = e.target.closest('[data-act]'); if (!b) return; const act = b.dataset.act; const G = this.G; const S = G.S; const P = this.P; const i = this.dip;
     let r;
     switch (act) {
+      case 'resume-assault':
+        this.openTab(null);if(this.residence.active)this.residence.leave(false);
+        return this.resumeFieldOrder();
+      case 'follow-assault': {
+        const r=activeAssaults(S).find(x=>x.id===+b.dataset.id);
+        if(!r)return this.toast('Operation already closed.');
+        this.openTab(null);
+        if(this.residence.active)this.residence.leave(false);
+        this.map.focus(r.dest,5);
+        if(S.fronts[r.dest])return this.openLocalCity(r.dest);
+        const a=S.armies.find(a=>a.o===P&&r.ids.includes(a.id));
+        if(a){this.map.focus(a.loc,5);this.openArmy(a);}
+        return;
+      }
+      case 'withdraw-assault': {
+        const id=+b.dataset.id;
+        return this.modal('<h2 class="ttl">Withdraw from assault #'+id+'?</h2><p>Halt on friendly ground or return to a safe province.</p><button data-m="withdraw">Withdraw</button><button data-m="cancel">Cancel</button>',key=>{
+          this.closeModal();
+          if(key==='withdraw'){const result=withdrawAssault(G,id);this.toast(result.msg,!result.ok);this.renderDrawer();}
+        });
+      }
       case 'recon-target': {
         const a=S.armies.find(a=>a.o===P&&a.id===+b.dataset.id);
         if(!a||a.mis||a.path.length)return this.toast('Wing unavailable',true);

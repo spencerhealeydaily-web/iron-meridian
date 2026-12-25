@@ -36,6 +36,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     assert page.locator(".fieldChoices button").count()==5
     assert page.is_disabled("[data-m=intent-defend]")
     assert "Lowest supply" in page.inner_text("#modalCard")
+    page.click(".orderBrief summary")
     page.click("[data-m=intent-attack]")
     assert not js("__im.G.atWar(o,mex) || a.path.length")
     page.click("[data-m=advance]")

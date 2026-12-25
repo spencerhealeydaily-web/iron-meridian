@@ -1,0 +1,145 @@
+// Forecasts contain observations and friendly readiness only. No live entity
+// references cross the save boundary. The normal movement and combat ticks
+// own fuel, ammunition, fatigue, occupation and changes of sovereignty.
+import {addLog} from './state.js';
+import {genOf,genTitle} from './command.js';
+import {fileMission} from './serviceRecords.js';
+import {briefing,comparison,describe} from './recon.js';
+import {captureGoal,captureSummary,sites} from './territory.js';
+import {findPath,canPass,moveArmy} from './sim.js';
+import {optionsFor} from './fieldOrders.js';
+
+export function orderSummary(G,p,order){
+  const {S}=G,items=order.plan.reachable;
+  const hours=items.map(i=>Math.ceil(i.days*24));
+  const supply=Math.round(100*Math.min(...items.map(i=>i.a.sup??1)));
+  const low=items.some(i=>i.a.supKm===null&&(i.a.sup??1)<1);
+  const risk=low?'Disconnected':supply<50?'Low supply':S.nations[S.player].ammo<=0?'No munitions':
+    items.some(i=>i.transport)?'Sea crossing':'Supplied';
+  // Compare like-for-like observed game units, never hidden armies or a
+  // numeric strength value inferred from a partial report.
+  const report=S.recon?.find(x=>x.p===p);
+  const conflict=report?comparison(S,report):'';
+  const age=report?S.t-report.at:Infinity;
+  const current=report&&!report.withdrawn&&!report.limited&&age>=0&&age<12&&report.count!=null;
+  const size=items.reduce((n,i)=>n+i.a.u.length,0);
+  const ratio=current?report.count/size:null;
+  const exposure=ratio==null||!report.count?'Unknown':ratio>=1||risk!=='Supplied'?'High':ratio>=.5?'Elevated':'Lower';
+  const population=S.prov.pop[p];
+  const civilian=population>=1e6?'High':population>=150000?'Elevated':'Lower';
+  const earliest=Math.min(...hours),latest=Math.max(...hours);
+  return {earliest,latest,supply,risk,exposure,civilian,conflict,
+    prior:conflict?describe(S,report.history[0]):'',
+    observed:report?.at??null,
+    duration:current&&report.count?'Contact likely. Battle duration uncertain.':'No reliable battle duration.',
+    observation:briefing(G,p)||'No dated observation. Defender strength unknown.',
+    objective:order.id==='attack'?captureGoal(S,p):order.detail};
+}
+export const activeAssaults=S=>(S.assaults||[]).filter(r=>r.ended==null);
+const assigned=(S,r)=>S.armies.filter(a=>a.o===r.owner&&r.ids.includes(a.id));
+const label=(G,r)=>'Assault #'+r.id+' · '+G.W.provinces[r.dest].n;
+const fail=msg=>({ok:false,msg});
+
+export function startAssault(G,units,p,owner,expected){
+  const {S,W}=G,o=S.player;
+  if(!expected?.routes||!units.length||new Set(units).size!==units.length||S.prov.o[p]!==owner||!G.atWar(o,owner))return fail('Control or war status changed. Review the target.');
+  if(units.some(a=>!S.armies.includes(a)||a.o!==o||a.loc===p||!a.u.length))return fail('Formation unavailable. Select again.');
+  if(activeAssaults(S).some(r=>units.some(a=>r.ids.includes(a.id))))return fail('A formation already has an assault. Withdraw it or choose another.');
+  const order=optionsFor(G,units,p,S.fronts[p]?.sites||sites(G,p)).find(x=>x.id==='attack');
+  if(!order?.plan||order.reason||order.plan.wars.length||order.plan.reachable.length!==units.length)
+    return fail('No approved route. Review access and crossings.');
+  const routes=order.plan.reachable.map(({a,path})=>({id:a.id,from:a.loc,path}));
+  if(JSON.stringify(routes)!==JSON.stringify(expected.routes))return fail('Route changed. Review the new plan.');
+  if(routes.some(r=>r.path.slice(0,-1).some(j=>j<W.P&&G.atWar(o,S.prov.o[j]))))
+    return fail('An enemy province blocks the route. Secure its gate first.');
+  const forecast=orderSummary(G,p,order);
+  // All formations must validate before any existing order is replaced.
+  const prior=units.map(a=>({...a}));
+  for(const a of units){
+    const result=moveArmy(G,a,p,{noSea:true,seaFallback:true});
+    if(!result.ok){
+      units.forEach((u,i)=>Object.assign(u,prior[i]));
+      return result;
+    }
+  }
+  const record={id:S.nextAssault=(S.nextAssault||0)+1,owner:o,dest:p,opponent:owner,
+    ids:units.map(a=>a.id),routes,commander:genTitle(genOf(G,units[0])),
+    authorized:S.t,phase:'Approach',forecast,eta:S.t+forecast.latest,oil:0,
+    events:[],initial:units.reduce((sum,a)=>sum+a.u.length,0)};
+  (S.assaults??=[]).unshift(record);
+  S.assaults=S.assaults.filter((r,i)=>r.ended==null||i<24);
+  addLog(S,'ops',label(G,record)+' authorized · '+record.commander,{p});
+  return {ok:true,msg:label(G,record)+' · '+record.commander+' leading',record};
+}
+
+function finish(G,r,result){
+  if(r.ended!=null)return;
+  const {S}=G,group=assigned(S,r);
+  r.ended=S.t;r.result=result;
+  const count=group.reduce((n,a)=>n+a.u.length,0);
+  fileMission(S,{objective:label(G,r),result:result+' · '+(S.t-r.authorized)+' h · '+r.commander,
+    confidence:'Command report',losses:r.initial+' units assigned · '+count+' still in original formations',
+    cost:r.oil.toFixed(2)+' oil on approach',ready:group.length?'Check formation readiness before redeploying':'No formations available'});
+  addLog(S,'ops',label(G,r)+' · '+result,{p:r.dest});
+}
+
+function stop(G,r,reason){
+  for(const a of assigned(G.S,r))if(a.path.at(-1)===r.dest){
+    a.path=[];a.prog=0;
+  }
+  finish(G,r,reason);
+}
+
+// Revalidate at the start of the hour, before spending fuel or entering a
+// province. A new owner never inherits authorization to be attacked.
+export function checkAssaults(G){
+  const {S,W}=G;
+  if(!S.assaults)return;
+  for(const r of activeAssaults(S)){
+    if(S.prov.o[r.dest]!==r.opponent||!G.atWar(r.owner,r.opponent)){
+      stop(G,r,S.prov.o[r.dest]===r.owner?'Province secured':'Stood down · diplomacy or control changed');
+      continue;
+    }
+    const group=assigned(S,r);
+    if(group.some(a=>a.path.at(-1)===r.dest&&a.path.some(p=>p<W.P&&(!canPass(G,r.owner,S.prov.o[p])||
+       p!==r.dest&&G.atWar(r.owner,S.prov.o[p])))))stop(G,r,'Halted · transit no longer safe');
+  }
+}
+export function updateAssaults(G){
+  const {S}=G;
+  if(!S.assaults)return;
+  for(const r of activeAssaults(S)){
+    if(S.prov.o[r.dest]===r.owner){finish(G,r,'Province secured');continue;}
+    if(S.prov.o[r.dest]!==r.opponent||!G.atWar(r.owner,r.opponent)){stop(G,r,'Stood down · diplomacy or control changed');continue;}
+    const group=assigned(S,r);
+    if(!group.length){finish(G,r,'No formations remaining');continue;}
+    const here=group.filter(a=>a.loc===r.dest&&!a.path.length);
+    if(!here.length&&!group.some(a=>a.path.at(-1)===r.dest)){finish(G,r,'Stopped · route lost or orders changed');continue;}
+    const f=S.fronts[r.dest];
+    const phase=!here.length?'Approach':!f||!f.sites.some(s=>s.kind==='transport'&&s.owner===r.owner)?'City gate':
+      f.timer?'Consolidating':'Urban combat';
+    if(phase!==r.phase){
+      r.events.push({at:S.t,phase});r.events=r.events.slice(-24);r.phase=phase;
+      addLog(S,'ops',label(G,r)+' · '+phase,{p:r.dest});
+    }
+    r.progress=here.length&&f?captureSummary(f):null;
+  }
+}
+export function withdrawAssault(G,id){
+  const {S,W}=G,r=activeAssaults(S).find(x=>x.id===id);
+  if(!r||r.owner!==S.player)return fail('Operation already closed.');
+  const moves=[];
+  for(const a of assigned(S,r)){
+    if(a.loc!==r.dest&&a.path.at(-1)!==r.dest)continue;
+    if(S.prov.o[a.loc]===S.player&&!S.fronts[a.loc]){moves.push([a,a.loc]);continue;}
+    const home=r.routes.find(x=>x.id===a.id).from;
+    const options=[home,...W.edges[a.loc].map(e=>e.to)];
+    const safe=options.find(p=>p<W.P&&S.prov.o[p]===S.player&&!S.fronts[p]&&
+      findPath(G,a,p,{noSea:true})?.every(q=>S.prov.o[q]===S.player&&!S.fronts[q]));
+    if(safe==null)return fail('No safe return for #'+a.id+'. Choose a withdrawal destination on the map.');
+    moves.push([a,safe]);
+  }
+  for(const [a,p] of moves)moveArmy(G,a,p,{noSea:true});
+  finish(G,r,'Withdrawal ordered');
+  return {ok:true,msg:'Withdrawal ordered'};
+}

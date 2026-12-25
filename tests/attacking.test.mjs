@@ -56,3 +56,75 @@ import {newArmy} from '../game/js/state.js';
   assert.equal(S.prov.o[dest],mex);
   assert.equal(S.fronts[dest].timer,0);
 }
+
+import {startAssault,activeAssaults,updateAssaults,withdrawAssault,checkAssaults} from '../game/js/assault.js';
+import {makePeace} from '../game/js/sim.js';
+{
+  const {S,G,W,o,mex,p,dest,a,preview}=borderFixture();
+  assert.deepEqual(activeAssaults(S),[]);
+  const expected={routes:[{id:a.id,from:p,path:[dest]}]};
+  const issue=()=>startAssault(G,[a],dest,mex,expected);
+  assert.equal(issue().ok,false);
+  declareWar(G,o,mex,'Assault contract');
+  assert.equal(startAssault(G,[a],dest,mex,{routes:[]}).ok,false);
+  assert.deepEqual(a.path,[]);
+  const order=issue();
+  assert.ok(order.ok,order.msg);
+  assert.equal(issue().ok,false);
+  assert.equal(S.assaults.length,1);
+  assert.equal(a.priority,null);
+  const old=S.assaults[0];
+  assert.ok(withdrawAssault(G,old.id).ok);
+  assert.deepEqual(a.path,[]);
+  assert.ok(!withdrawAssault(G,old.id).ok);
+  assert.ok(issue().ok);
+  makePeace(G,o,mex);
+  checkAssaults(G);
+  assert.equal(activeAssaults(S).length,0);
+  assert.deepEqual(a.path,[]);
+  assert.equal(S.missionReports.length,2);
+}
+{
+  const {S,G,W,o,mex,p,dest,a}=borderFixture();
+  declareWar(G,o,mex,'Saved assault');
+  const r=startAssault(G,[a],dest,mex,{routes:[{id:a.id,from:p,path:[dest]}]});
+  assert.ok(r.ok,r.msg);
+  a.prog=W.edges[p].find(e=>e.to===dest).km-1;
+  tick(G);
+  assert.equal(a.loc,dest);
+  assert.ok(activeAssaults(S)[0].progress);
+  const save=await unpackState(await packState(S)),restored=makeG(W,save);
+  assert.equal(save.assaults[0].commander,r.record.commander);
+  for(let i=0;i<240&&activeAssaults(save).length;i++){
+    save.t++;tickFronts(restored,armyDomain,transfer);updateAssaults(restored);
+  }
+  updateAssaults(restored);
+  assert.equal(save.prov.o[dest],o);
+  assert.equal(save.missionReports.filter(x=>x.objective.startsWith('Assault #')).length,1);
+  assert.equal(save.assaults[0].result,'Province secured');
+  assert.ok(save.assaults[0].events.some(e=>e.phase==='Consolidating'));
+}
+console.log('Authorized assault, duplicate rejection, cancellation, peace and single saved outcome passed');
+
+import {orderSummary} from '../game/js/assault.js';
+import {recordReport} from '../game/js/recon.js';
+{
+  const {G,S,mex,dest,preview}=borderFixture();
+  const visible=()=>({forecast:fieldForecast(G,preview()),summary:orderSummary(G,dest,preview())});
+  const before=visible();
+  newArmy(S,mex,dest,['infantry','armor','armor']);
+  assert.deepEqual(visible(),before,'Unobserved stack changed the forecast');
+  recordReport(S,{at:0,p:dest,source:'Flight one',count:1,summary:'One observed unit'});
+  S.t=2;
+  recordReport(S,{at:2,p:dest,source:'Flight two',count:4,summary:'Four observed units'});
+  const recent=visible();
+  assert.match(recent.summary.conflict,/Reports differ/);
+  assert.match(recent.summary.prior,/Flight one/);
+  assert.equal(recent.summary.exposure,'High');
+  newArmy(S,mex,dest,['infantry']);
+  assert.deepEqual(visible(),recent);
+  S.t=15;
+  assert.equal(visible().summary.exposure,'Unknown');
+  S.t=60;
+  assert.ok(!visible().summary.observation.includes('Four observed'));
+}

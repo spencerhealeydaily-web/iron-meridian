@@ -1,0 +1,75 @@
+"""Desktop assault, neutral consent, intelligence and recall."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import os
+out = Path(__file__).parent / 'out'
+out.mkdir(exist_ok=True)
+handler = partial(SimpleHTTPRequestHandler, directory=Path(__file__).resolve().parents[2] / 'game')
+with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
+    Thread(target=server.serve_forever, daemon=True).start()
+    browser = pw.chromium.launch(executable_path=os.getenv('CHROME'))
+    page = browser.new_page(viewport=dict(width=1400,height=850),has_touch=False)
+    errors = []
+    page.on("pageerror",lambda e: (errors.append(str(e)),print(e.stack,flush=True)))
+    page.on('response', lambda r: errors.append(r.url) if r.status >= 400 and '127.0.0.1' in r.url else None)
+    page.set_default_timeout(18000)
+    page.goto(f'http://127.0.0.1:{server.server_port}/')
+    page.click('[data-c=USA]')
+    page.click('[data-act=start]')
+    page.wait_for_function('!!window.__im?.G?.S')
+    page.wait_for_timeout(1200)
+    js=page.evaluate
+    js("""async () => {
+      const {G,map,ui}=__im, {S,W}=G;
+      S.paused=true;
+      window.o=S.player; window.mex=W.cidx.MEX;
+      window.p=W.provinces.find(q=>q.n==='Texas').id;
+      window.dest=W.edges[p].find(e=>S.prov.o[e.to]===mex).to;
+      const {newArmy}=await import('./js/state.js');
+      window.a=newArmy(S,o,p,['infantry']);
+      ui.openArmy(a);map.setFlat(true);map.cam.k=1;map.focus(dest,3);
+    }""")
+    page.set_viewport_size(dict(width=1366,height=768))
+    js("__im.ui.onMapClick({prov:dest},{})")
+    assert 'Assault' in page.inner_text('.orderBrief header')
+    page.click('[data-m=gather]')
+    page.wait_for_selector('#drawer[data-desk=satdesk]')
+    js("""async()=>{const {recordReport}=await import('./js/recon.js');const {S}=__im.G;recordReport(S,{at:S.t,p:dest,source:'Test flight',count:2,summary:'Two observed units'})}""")
+    page.click('[data-act=resume-assault]')
+    assert "Updated since your draft" in page.inner_text(".orderIntel")
+    page.click('[data-m=advance]')
+    page.click('[data-m=no]')
+    assert not js('__im.G.atWar(o,mex)||a.path.length||__im.G.S.assaults?.length')
+    js("__im.ui.onMapClick({prov:dest},{})")
+    page.click('[data-m=advance]')
+    page.click('[data-m=ok]')
+    assert js('__im.G.atWar(o,mex)&&a.path.includes(dest)&&__im.G.S.assaults.length===1')
+    js("__im.ui.openTab('brief')")
+    page.click('[data-act=follow-assault]')
+    assert js('__im.ui.view.a===a')
+    js("__im.ui.openTab('brief')")
+    page.click('[data-act=withdraw-assault]')
+    page.click('[data-m=withdraw]')
+    assert js("a.path.length===0&&__im.G.S.missionReports[0].result.includes('Withdrawal')")
+    js("__im.ui.openTab(null);__im.ui.openArmy(a);__im.ui.onMapClick({prov:dest},{})")
+    page.screenshot(path=out/'assaultOrder.png')
+    page.click('[data-m=advance]')
+    assert js('__im.G.S.assaults.length===2&&a.path[0]===dest')
+    js("""async()=>{
+      const {G,ui}=__im,{W,S}=G;
+      const {tick,makeG}=await import('./js/sim.js');
+      const {packState,unpackState}=await import('./js/state.js');
+      S.armies=S.armies.filter(u=>u.loc!==dest);
+      a.prog=W.edges[p].find(e=>e.to===dest).km-1;tick(G);
+      if(!S.fronts[dest])throw Error("No front at gate");
+      const restored=makeG(W,await unpackState(await packState(S)));
+      ui.setG(restored);ui.openTab("brief");
+    }""")
+    page.click("[data-act=follow-assault]")
+    page.wait_for_selector(".borough .survey")
+    page.click(".borough [data-action=back]")
+    assert not errors,errors
+    print('Diplomatic approval, intel, follow, withdrawal and wartime authorization passed')

@@ -162,3 +162,21 @@ body:has(#strikeNotice) #toast{top:auto;bottom:84px;width:min(420px,88vw)}
 #unitbar .ub-act:has([data-act="attack"]){flex-basis:204px;min-width:204px}
 #unitbar .ub-hp .ub-k{white-space:nowrap;flex:none}
 body:has(#drawer:not(.hidden)) #unitbar{visibility:hidden;pointer-events:none}
+#modal #modalCard:has(.orderBrief){width:min(680px,94vw);padding:24px 26px;border:1px solid #506573;background:#101e29;color:#d7e5ee;box-shadow:0 22px 64px #050c14ad}
+#modalCard .orderBrief{font:14px/1.48 system-ui}
+#modalCard .orderBrief .kick{color:#81dbc6;font:600 11px system-ui;text-transform:uppercase;letter-spacing:.16em}
+#modalCard .orderBrief .ttl{font:600 27px system-ui;color:#f0f5f8;margin:4px 0 15px}
+.orderBrief header{display:flex;align-items:center;gap:12px}
+.orderBrief header strong{font-size:17px;color:white}
+.orderBrief header small{border-left:1px solid #536979;padding-left:12px;color:#82decb}
+#modalCard .orderBrief p{color:#c0d2df;margin:6px 0 12px}
+.orderBrief .orderStats{display:grid;grid-template-columns:1.4fr 1fr 1.25fr;gap:1px;background:#334758;border:1px solid #334758;margin-bottom:12px}
+.orderBrief .orderStats div{background:#172b3a;color:#99b5c6;font-size:12px;padding:10px}
+.orderBrief .orderStats b{display:block;color:#f2f7fb;font:600 14px/1.5 system-ui}
+.orderBrief .orderIntel{font-size:13px;color:#e8ce96}
+#modalCard .orderBrief .field-status{border:none;border-left:2px solid #629eae;border-radius:0;background:#0d1822;color:#c1d3de;margin:12px 0;font:13px/1.65 system-ui;max-height:132px;overflow:auto}
+.orderBrief details summary{cursor:pointer;color:#cfe7f5;font-weight:600}
+#modalCard .orderBrief button{font:500 13px system-ui;background:#1c3243;border:1px solid #415a6b;color:#e2ebef;border-radius:4px;box-shadow:none;padding:8px 10px;text-shadow:none}
+#modalCard .orderBrief button:hover{background:#2b495e}
+#modalCard .orderBrief button.btn-blue{background:#85e0c9;border-color:#85e0c9;color:#0e2729;font-weight:700}
+#modalCard .orderBrief .actions{margin:14px 0 0;gap:6px}

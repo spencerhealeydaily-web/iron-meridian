@@ -1,3 +1,4 @@
+import {checkAssaults,updateAssaults} from './assault.js';
 import {orderFactor} from './stateBusiness.js';
 import {contract,settleContract,noteDestroyed} from './serviceRecords.js';
 import {personnel as postPersonnel} from './forces.js';
@@ -619,10 +620,12 @@ export function tick(G) {
       u.exertion=Math.min(100,Math.max(0,(u.exertion||0)+effort));
     }
   }
+  checkAssaults(G);
   const btl0 = G.btl; moveArmies(G);
   tickFronts(G,armyDomain,transfer,()=>{
     combat(G); commandTick(G, btl0, G.btl); airMissions(G); carrierStrikes(G);
   });
+  updateAssaults(G);
   if(S.t%SAT_EVERY(G)===0&&G.hasT(S.player,'sat1'))updateIntel(G);
   recoveryTick(G); resolveChecks(G); tickOps(G); tickWorks(G);
   const cre = S.scn?.creative; if (cre) creativeTopUp(G);
@@ -676,7 +679,14 @@ function moveArmies(G) {
     // hold to finish capturing an enemy province (land armies)
     const dom = armyDomain(a);
     if (armyHolds(G, a)) continue; // capturing, or AI holding while fighting
-    { const n = S.nations[a.o]; let f = 0; for (const u of a.u) f += FUEL[UNITS[u.t].cls] || 0; if (dom === 'land' && a.loc >= W.P) f = 0; /* carried on transports: the fleet's fuel */ if (f) n.oil = Math.max(0, n.oil - f * PACE); }
+    { const n = S.nations[a.o]; let f = 0; for (const u of a.u) f += FUEL[UNITS[u.t].cls] || 0; if (dom === 'land' && a.loc >= W.P) f = 0; /* carried on transports: the fleet's fuel */ if (f) {
+      const before=n.oil;
+      n.oil = Math.max(0, n.oil - f * PACE);
+      if(a.o===S.player){
+        const record=S.assaults?.find(r=>r.ended==null&&r.dest===a.path.at(-1)&&r.ids.includes(a.id));
+        if(record)record.oil+=before-n.oil;
+      }
+    } }
     const next = a.path[0]; const e = W.edges[a.loc].find(e => e.to === next);
     if (!e) { a.path = []; a.prog = 0; continue; }
     const mob = dom === 'land' ? armyMobility(a) : null; const tm = mob ? moveMul(e, mob, S.nations[a.o], a) : 1;
