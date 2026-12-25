@@ -1,0 +1,138 @@
+# Attacking
+
+**Iron Meridian · Shared implementation roadmap**
+
+Select an army, choose a province, review one recommendation and authorize. The commander can take it from there. At any point the player can inspect the reasoning, intervene in a city or hand control back. The game should always explain what happened, what is still uncertain and what needs a decision.
+
+## Resume here
+
+| Field | Handoff |
+| --- | --- |
+| Baseline | `3a152ba` on main and gameplay/city-fronts. See [The Finishing Touches](THE_FINISHING_TOUCHES.md). |
+| First playable milestone | One assault from the map through city capture and an after-action report, including a mid-battle reload |
+| Next for Chat A | AT-01, simulation and saves |
+| Next for Chat B | AT-02, controls and feedback |
+| Claimed work | None |
+| Verified implementation | 0 of 36 tasks. Existing features are starting points. This document introduces no gameplay changes. |
+| Production | [Play current build](https://iron-meridian-2jw.pages.dev/) |
+
+### Working together
+
+1. Fetch both branches, read this table and the latest log entries, and preserve newer work. Claim an open ID by adding your chat name, branch, files and base revision to **Claimed work**. Push that small claim before editing shared files. If a push is rejected, fetch and reconcile.
+2. Work on separate branches from the latest shared revision. A owns campaign rules, save compatibility and Node tests. B owns presentation, input and browser tests. Agree on AT-03 before integrating. Assign one editor to shared files such as `sim.js`, `ui.js` and `package.json` at a time.
+3. Check off each ID as it passes. Include the checklist update with the implementation. Add evidence to the log, update your next task and release the claim. Leave partial tasks open with the precise failing case or remaining step. If existing code already meets a task, demonstrate it with a regression test.
+4. Keep gameplay decisions on the campaign clock. Preserve older saves, fog of war, one entry point per province, existing diplomatic approvals and the Defense conference for strategic release. Routine orders and conversations must work without a microphone.
+5. Run focused tests per task and the full suite before release. Record local, merged and live results separately. Keep [PROGRESS.md](PROGRESS.md) linked here.
+
+## 1. First playable assault
+
+**Start AT-01 and AT-02 in parallel.** Use the same seeded US campaign, an infantry formation in Texas and an adjacent Mexican province. Test both peace and an existing war. No new art required.
+
+- [ ] **AT-01 · A** Trace selection through forecast, march, gate arrival, combat and transfer. Save a repeatable test fixture. Prove that opening or dismissing a preview consumes no resources, moves no troops and starts no war.
+- [ ] **AT-02 · B** Record the current desktop and 390px touch flow. Identify duplicate prompts, hidden buttons and unexplained outcomes. Add a browser test for selecting a stack, choosing a target, cancelling and reopening without losing selection.
+- [ ] **AT-03 · A + B** Agree on one operation record and a separate player-visible forecast. Document IDs, participating formations, objective, authorization, commander, phase, deadlines, observations, costs and outcome. Test an older save and prevent duplicate orders after reload.
+- [ ] **AT-04 · A** Carry an Assault order through the existing movement and city systems. Revalidate the target, route, ownership and resources at authorization and arrival. Explain blocked orders and allow withdrawal.
+- [ ] **AT-05 · B** Show one recommended action, ETA range, readiness, supply risk, diplomatic impact and a plain-language reason. Offer Authorize, Modify, Gather Intel and Cancel. Keep friendly reinforcement and movement accessible. Require explicit confirmation for a new war.
+- [ ] **AT-06 · A + B** Follow a single operation from the office to the map and city, reload during combat, then show the result. Verify one charge, one final report and no early ownership change.
+
+**Pass condition** — In an existing war, select a force, tap the target and authorize without opening a second planning screen. A player can explain who is in command, what is happening and how to stop it.
+
+## 2. Operation choices and intelligence
+
+After AT-03, A can build order rules while B tests previews with the agreed fixtures. Treat the names as proposed player-facing choices. Reuse equivalent existing orders.
+
+- [ ] **AT-07 · A** Distinguish Assault and Blitz through tempo, fuel use, fatigue and a visible reason to halt. Compare both on the same seed and on unsuitable terrain.
+- [ ] **AT-08 · A** Make Encircle depend on actual open supply routes. Make Siege depend on time, supplies, relief and civilian strain. Reopening a corridor must change the forecast and outcome.
+- [ ] **AT-09 · A** Give Raid a limited objective and automatic return. Prevent annexation by raid. Offer Occupy only where control permits it and explain the required garrison.
+- [ ] **AT-10 · B** Put all applicable choices under Modify. Show the trade-off, expected end state and unavailable reasons. Let the player revise or abandon a draft without committing.
+- [ ] **AT-11 · A** Derive defender estimates from observed reports, age and confidence. Preserve conflicting sources. Test that changing an unobserved enemy stack cannot reveal its strength through recommendations, route colors or ETA.
+- [ ] **AT-12 · B** Present estimated losses, duration, civilian risk and source age. Explain when an estimate is unavailable. Return from reconnaissance to the same draft and highlight what changed before approval.
+
+## 3. Commanders and delegation
+
+Depends on AT-06. A player managing several wars should only be interrupted by consequential decisions.
+
+- [ ] **AT-13 · A** Audit existing commanders. Connect experience, competence, aggression, specialization, loyalty and reputation to observable decisions. Persist appointments and give reasons for recommendations.
+- [ ] **AT-14 · B** Provide Presidential, Operational and Tactical control. Show the active commander, objective and limits at every level. Preserve camera, selection and queued orders on handoff.
+- [ ] **AT-15 · A** Support delegated objectives with loss limits, reinforcement permissions and withdrawal conditions. Test a commander reaching a limit, losing contact and receiving a manual override.
+- [ ] **AT-16 · B** Route significant changes to the office or Situation Room. Offer questions about evidence, alternatives and delay. Show the default action and deadline. Deduplicate repeat calls.
+- [ ] **AT-17 · A + B** Run two simultaneous fronts. Take over one city, change an order and return it to the commander. Verify the other front continues independently and no stale order returns after reload.
+
+## 4. Frontlines and combined operations
+
+Depends on AT-04 and AT-11. The detailed world map and flat Situation Room map must agree on control and uncertainty.
+
+- [ ] **AT-18 · A** Track Approach, Outskirts, Urban combat and Occupation with phase-specific entry, interruption, retreat and completion rules. Let defenders delay the approach without creating a second provincial capture point.
+- [ ] **AT-19 · B** Draw observed frontlines, contested areas, supply links, reinforcement movement and selectable operation arrows. Keep square military symbols in the Situation Room. At world zoom show only essential status.
+- [ ] **AT-20 · A** Connect air support, interception, transport and base readiness to actual available assets, schedules, range and turnaround. Explain missed or cancelled support.
+- [ ] **AT-21 · A** Connect sea transport, escorts, blockade, port access and landing delays to the same operation. Handle a lost port or diverted fleet without teleporting units.
+- [ ] **AT-22 · B** Show support requests, arrival windows, remaining capacity, cost and confirmed results. Clearly distinguish launched, intercepted, missed, hit and unconfirmed reports.
+- [ ] **AT-23 · A + B** Exercise a failed support request and a successful joint operation. Verify resource deductions and losses against saved mission reports and ensure changing views never advances combat.
+
+## 5. City battles and observation
+
+Depends on AT-18. Keep the photographic city backgrounds and existing upgrade behavior. No decorative traffic or replacement building sprites.
+
+- [ ] **AT-24 · A** Preserve the gate and Capitol requirement within 7 of 13 areas held for six hours, or 9 for ten hours in a national capital. Test interruption, defender recapture, reinforcements and an uncontested entry.
+- [ ] **AT-25 · A** Map government, airfield, base, communications, power, hospital, depot and fortress effects onto existing districts where applicable. Document each effect and its reversal. Prevent double counting.
+- [ ] **AT-26 · B** Make each objective selectable with its owner, strategic effect, defenders if observed and control timer. Show exactly which condition prevents capture. Offer automatic assignments and manual redirection.
+- [ ] **AT-27 · A** Verify both sides respect buildings, narrow streets, roadblocks, traps, fortresses, bunkers and destroyed bridges. Test an infantry shortcut, an armored detour and a completely blocked route.
+- [ ] **AT-28 · B** Follow formations from a movable bird’s-eye camera. Link effects, smoke, damage and changes of control to recorded events. Offer night and thermal observation only with appropriate coverage and preserve reduced-motion and low-GPU modes.
+- [ ] **AT-29 · A + B** Watch a battle without input, then replay the same seed with manual intervention. Explain the outcome difference in the report. Verify damage, evacuation, wounded and service outages survive occupation and reload.
+
+## 6. War goals, occupation and political consequences
+
+AT-30 can start after the shared record is agreed. Integrate with AT-24 before testing settlements.
+
+- [ ] **AT-30 · A** Record war aims before declaration. Support territorial concessions, surrender, allied defense, liberation, independence, negotiated settlement and government change where eligible. Define success, failure and settlement conditions for each.
+- [ ] **AT-31 · A** Calculate willingness to negotiate from losses, economic strain, territory, public support, government stability and remaining goals. Allow peace without total conquest and disclose only credible diplomatic signals.
+- [ ] **AT-32 · A** Carry resistance, garrison costs, rebuilding, disrupted services and displacement into occupation. Test a stable handover, renewed unrest and withdrawal.
+- [ ] **AT-33 · B** Add a per-war Situation Room briefing with objectives, gains, losses, equipment, daily costs, public support, international reaction, commander advice and peace options. Link every active battle to its map and city.
+- [ ] **AT-34 · A + B** Connect major outcomes to cabinet advice, press questions, promises, elections and leadership reviews. Demonstrate a military victory followed by domestic loss of office where the campaign rules allow it.
+
+## 7. Release and handoff
+
+- [ ] **AT-35 · A + B** Run the scenarios below, the full Node suite and affected browser flows. Compare a new save with a pre-roadmap save. Record regressions and retest each fix.
+- [ ] **AT-36 · Release owner** Merge without overwriting concurrent work. Record the tested revision and rollback point. After publication, verify changed assets against production and repeat the basic assault, cancellation, reload and result checks on desktop and touch.
+
+### Minimum playtests
+
+| Scenario | Evidence required |
+| --- | --- |
+| Peaceful border | Cancelled preview leaves diplomacy, stockpiles and formation position unchanged |
+| Active war | One authorization starts an assault and the player can always find its status |
+| Weak intelligence | Unknown defenders stay hidden until a report arrives |
+| Interrupted capture | Lost required area resets the timer and the UI explains why |
+| Two fronts | Delegation survives manual intervention, room changes and save reload |
+| Overseas operation | A lost port or unavailable aircraft causes an explained delay or cancellation |
+| Political aftermath | A settlement ends fighting and the office records its consequences |
+| Accessibility | Touch, keyboard, captions, reduced motion, missing imagery and disabled WebGL retain usable orders |
+
+### Starting code and checks
+
+| Area | Existing entry points |
+| --- | --- |
+| Orders and movement | [fieldOrders.js](game/js/fieldOrders.js), [march.js](game/js/march.js), [ops.js](game/js/ops.js), [sim.js](game/js/sim.js) |
+| Command and campaign | [command.js](game/js/command.js), [posture.js](game/js/posture.js), [presidency.js](game/js/presidency.js), [stateBusiness.js](game/js/stateBusiness.js) |
+| City control and camera | [territory.js](game/js/territory.js), [strongpoints.js](game/js/strongpoints.js), [streets.js](game/js/streets.js), [cityCamera.js](game/js/cityCamera.js) |
+| Support and outcomes | [airwar.js](game/js/airwar.js), [airbridge.js](game/js/airbridge.js), [serviceRecords.js](game/js/serviceRecords.js), [peace.js](game/js/peace.js) |
+| Player controls | [ui.js](game/js/ui.js), [residence.js](game/js/residence.js), [localcity.js](game/js/localcity.js) |
+
+Run from the repository root. Browser flows require Playwright and Chromium.
+
+```sh
+node tests/fieldOrders.test.mjs
+node tests/march.test.mjs
+node tests/operations.test.mjs
+node tests/territory.test.mjs
+python3 tests/ui/plans.py
+python3 tests/ui/border_orders.py
+python3 tests/ui/cityfronts.py
+npm test
+```
+
+## Handoff log
+
+| Revision | IDs and owner | Files and evidence | Next step |
+| --- | --- | --- | --- |
+| 3a152ba baseline | Planning | Shared checklist created. Gameplay has not been changed by this handoff. | A can claim AT-01 and B can claim AT-02 |
