@@ -93,11 +93,11 @@ export function drawOperations(map,c,now){
     map.bases={at:now,t:S.t,rows:rows.sort((a,b)=>Number(!!b.shield)-Number(!!a.shield)),
       field:batteries(map.G,S.player).concat(guards(map.G,S.player)).filter(b=>!b.reason.startsWith('Research')&&!b.a.path.length)};
   }
-  if(map.mode==='airdef'){
+  if((!map.wall||map.wallLayers?.bases!==false)&&map.mode==='airdef'){
     for(const field of map.bases.field)if(S.armies.includes(field.a)&&field.p===field.a.loc)
       pin(map,c,{p:field.p,field,own:true});
   }
-  for(const b of map.bases.rows)if(map.sel===b.p||map.mode==='airdef'||(b.air&&map.cam.k>=2.5))pin(map,c,b);
+  if(!map.wall||map.wallLayers?.bases!==false)for(const b of map.bases.rows)if(map.sel===b.p||map.mode==='airdef'||(b.air&&map.cam.k>=2.5))pin(map,c,b);
   for(const f of [...(S.airlifts||[]),...(S.cmsl||[])]){
     if(f.done||(f.army?.o??f.a)!==S.player)continue;
     const start=f.t0??f.t1-1;

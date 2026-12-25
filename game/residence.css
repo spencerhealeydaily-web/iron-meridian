@@ -101,7 +101,6 @@ body.in-office :is(#ticker,#atlasNav,#newsband,#dispatch,#side,.dock){visibility
 
 /* Keep the tactical display on the campaign's interactive map surface. */
 .radar-mode #gearth,.radar-mode #map{animation:wall-focus .46s ease-out}
-.radar-mode::before{content:"";position:fixed;inset:0;z-index:2;pointer-events:none;background:linear-gradient(#65fff315 1px,transparent 1px),linear-gradient(90deg,#65fff315 1px,transparent 1px);background-size:54px 54px;box-shadow:inset 0 0 90px #002829aa}
 @keyframes wall-focus{from{transform:scale(.64);opacity:.4}}
 #residence .signals{max-width:880px;margin:auto;height:fit-content;max-height:90%;overflow:auto;background:repeating-linear-gradient(#081d26 0 2px,#0a222c 2px 4px);color:#8cd4de;font:12px monospace}
 .signals>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,42%),1fr));gap:10px;margin:18px 0}
@@ -185,3 +184,28 @@ body.in-office #map{pointer-events:none}
 #residence .roomScene.missingRoom button{background:#10272e;border:1px solid #c9a868}
 #residence .roomScene.missingRoom button:before{content:attr(aria-label);white-space:normal;color:white;font:12px sans-serif}
 @media(max-width:720px){#residence .deskStandard{display:none}#residence .outlook nav{gap:5px;padding:3px}#residence .outlook nav button{font-size:12px;padding:4px}}
+/* Situation Room. Keep the clock and game controls while the wall is open. */
+body.radar-mode :is(#res,#ticker,#newsband,#modes,#legend,#frontBtn,#natChip){display:none!important}
+body.radar-mode #top{background:#0c1721;border-bottom:1px solid #3d5262;box-shadow:none;gap:20px;padding:0 20px}
+body.radar-mode #top .nat,body.radar-mode #top #natName{font:600 14px system-ui;color:#dfebf2;text-shadow:none;letter-spacing:0;text-transform:none;max-width:24vw;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+body.radar-mode #date{font:12px monospace;color:#c5d1d9;text-shadow:none}
+body.radar-mode #rtclock{color:#87e2c9;border-color:#355059}
+#wallControls{flex:1;display:flex;align-items:center;gap:6px;white-space:nowrap}
+#wallControls strong{font:600 11px system-ui;text-transform:uppercase;letter-spacing:1.6px;color:#87e2c9;border-left:1px solid #3d5262;padding:4px 14px}
+#wallControls button,body.radar-mode #menuBtn,body.radar-mode #atlasNav button{background:#101e2a;color:#adc1cf;border:1px solid #344858;border-radius:4px;font:500 13px system-ui;text-shadow:none;box-shadow:none;letter-spacing:0;text-transform:none;padding:6px 12px;min-height:30px}
+#wallControls button:before{content:"";display:inline-block;width:6px;height:6px;margin:0 8px 2px 0;border-radius:50%;background:#60717e}
+#wallControls button[aria-pressed=true]:before{background:#87e2c9}
+#wallControls button[aria-pressed=true],body.radar-mode #atlasNav button[aria-pressed=true]{color:#defff7;background:#1e393e;border-color:#396363}
+#wallControls button:hover,body.radar-mode #atlasNav button:hover{background:#2e4657;color:white}
+#wallKey,#wallPosition,body.radar-mode #atlasNav{position:fixed;bottom:18px;background:#0c1721f5;border:1px solid #395060;border-radius:6px;color:#c5d6df;box-shadow:0 5px 16px #020d1538}
+body.radar-mode #atlasNav{padding:4px;gap:2px}
+body.radar-mode #atlasNav button{border:0;min-height:32px;padding:4px 13px}
+body.radar-mode #atlasNav svg{width:23px;height:23px;color:#87e2c9}
+#wallKey,#wallPosition{z-index:3;pointer-events:none;display:flex;align-items:center;gap:15px;padding:0 15px;height:42px;font:12px system-ui}
+#wallKey{left:18px}
+#wallPosition{right:18px;white-space:pre;font:12px monospace}
+#wallKey span:before{content:"";display:inline-block;vertical-align:-1px;width:10px;height:10px;margin-right:6px;border:1.5px solid #87e2c9}
+#wallKey span:nth-child(2):before{border-color:#ff907b;box-shadow:inset 0 2px #ff907b}
+#wallKey span:nth-child(3):before{border-color:#f6c275;background:linear-gradient(135deg,transparent 43%,#f6c275 44% 56%,transparent 57%)}
+#wallKey span:nth-child(4):before{border:dashed 1.5px #a6c8ea}
+body:has(#unitbar:not(.hidden),#movehint:not(.hidden),#localcity:not(.hidden),#side:not(.hidden),#drawer:not(.hidden)) :is(#wallPosition,#wallKey){visibility:hidden}

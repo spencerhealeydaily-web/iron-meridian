@@ -12,10 +12,10 @@ Select an army, choose a province, review one recommendation and authorize. The 
 | --- | --- |
 | Baseline | `3a152ba` on main and gameplay/city-fronts. See [The Finishing Touches](THE_FINISHING_TOUCHES.md). |
 | First playable milestone | One assault from the map through city capture and an after-action report, including a mid-battle reload |
-| Next for Chat A | AT-01, simulation and saves |
+| Next for Chat A | AT-03 through AT-06 |
 | Next for Chat B | AT-02, controls and feedback |
-| Claimed work | Chat A · 55d3c89 · gameplay/city-fronts · AT-01 and AT-37–40 · strategicmap.js, map.js, residence.js, residence.css, tactical UI and tests. Chat B can claim AT-02 in parallel. |
-| Verified implementation | 0 of 40 tasks. Existing features are starting points. |
+| Claimed work | Chat A · AT-03,04,05,06 · game/js/ui.js, sim.js, fieldOrders.js, attack records, tests and order styling. Chat B can work on AT-02 baseline browser coverage. |
+| Verified implementation | 5 of 40 tasks |
 | Production | [Play current build](https://iron-meridian-2jw.pages.dev/) |
 
 ### Working together
@@ -30,7 +30,7 @@ Select an army, choose a province, review one recommendation and authorize. The 
 
 **Start AT-01 and AT-02 in parallel.** Use the same seeded US campaign, an infantry formation in Texas and an adjacent Mexican province. Test both peace and an existing war. No new art required.
 
-- [ ] **AT-01 · A** Trace selection through forecast, march, gate arrival, combat and transfer. Save a repeatable test fixture. Prove that opening or dismissing a preview consumes no resources, moves no troops and starts no war.
+- [x] **AT-01 · A** Trace selection through forecast, march, gate arrival, combat and transfer. Save a repeatable test fixture. Prove that opening or dismissing a preview consumes no resources, moves no troops and starts no war.
 - [ ] **AT-02 · B** Record the current laptop and large desktop flow. Identify duplicate prompts, hidden buttons and unexplained outcomes. Add a browser test for selecting a stack, choosing a target, cancelling and reopening without losing selection.
 - [ ] **AT-03 · A + B** Agree on one operation record and a separate player-visible forecast. Document IDs, participating formations, objective, authorization, commander, phase, deadlines, observations, costs and outcome. Test an older save and prevent duplicate orders after reload.
 - [ ] **AT-04 · A** Carry an Assault order through the existing movement and city systems. Revalidate the target, route, ownership and resources at authorization and arrival. Explain blocked orders and allow withdrawal.
@@ -101,10 +101,10 @@ AT-30 can start after the shared record is agreed. Integrate with AT-24 before t
 
 Start independently of AT-03. Open Situation Room → Tactical map. Keep the flat command view and square contacts. Review screenshots at world, theater and provincial zoom.
 
-- [ ] **AT-37 · A** Replace the bright outlines and screen grid with shaded terrain, geographic grid lines, restrained boundaries and legible labels. Show a usable fallback if relief is unavailable.
-- [ ] **AT-38 · A** Differentiate friendly, hostile, mixed and other visible contacts by shape detail and color. Give selected units clear emphasis, suppress collisions with objective markers and keep stack selection and fog of war intact.
-- [ ] **AT-39 · A** Replace unrelated campaign chrome with a compact tactical header, map legend, cursor position and layer controls. Keep orders, installations, the room exit and the original camera accessible.
-- [ ] **AT-40 · A** Verify mouse selection, layer changes, wheel zoom, panning, keyboard exit and regular-map restoration at both desktop resolutions. Review world and busy regional views for clutter.
+- [x] **AT-37 · A** Replace the bright outlines and screen grid with shaded terrain, geographic grid lines, restrained boundaries and legible labels. Show a usable fallback if relief is unavailable.
+- [x] **AT-38 · A** Differentiate friendly, hostile, mixed and other visible contacts by shape detail and color. Give selected units clear emphasis, suppress collisions with objective markers and keep stack selection and fog of war intact.
+- [x] **AT-39 · A** Replace unrelated campaign chrome with a compact tactical header, map legend, cursor position and layer controls. Keep orders, installations, the room exit and the original camera accessible.
+- [x] **AT-40 · A** Verify mouse selection, layer changes, wheel zoom, panning, keyboard exit and regular-map restoration at both desktop resolutions. Review world and busy regional views for clutter.
 
 ### Minimum playtests
 
@@ -147,3 +147,4 @@ npm test
 | Revision | IDs and owner | Files and evidence | Next step |
 | --- | --- | --- | --- |
 | 3a152ba baseline | Planning | Shared checklist created. Gameplay has not been changed by this handoff. | A can claim AT-01 and B can claim AT-02 |
+| Desktop tactical display | Chat A · 01,37,38,39,40 | attackFixture.mjs and attacking.test.mjs passed peaceful and wartime previews, gate combat and saved occupation. tactical.py passed both desktop sizes, selection, mouse wheel, drag, layers, Escape and camera restoration. Reviewed regional and world screenshots. Map changes in strategicmap.js, tacticalDesk.js, residence.js, atlas.js, operationsMap.js, map.js and residence.css. | AT-03 through AT-06 |

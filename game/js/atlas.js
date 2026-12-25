@@ -80,7 +80,10 @@ export function mountAtlas(map,ui) {
     if(p==null) return;
     const level=+button.dataset.level;
     map.fling=null;
-    if(level===0) {
+    if(level===0 && map.wall){
+      map.fitWorld();
+      map.invalidate();
+    } else if(level===0) {
       map.cam.k=map.minK();
       map.focus(p,1.3);
     } else if(level===1) map.focusDistrict(p);

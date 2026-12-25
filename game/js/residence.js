@@ -1,3 +1,4 @@
+import {tacticalDesk} from './tacticalDesk.js';
 import {duty} from './duty.js';
 import {nationalColors} from './nationalColors.js';
 import {officeFor,seat} from './seats.js';
@@ -144,6 +145,7 @@ export class Residence {
     this.ui.map.dirty=true;
   }
   resetRadar(){
+    this.clearWall?.();this.clearWall=null;
     const map=this.ui.map;
     if(this.radar && this.savedView) {
       Object.assign(map,this.savedView);
@@ -274,6 +276,7 @@ export class Residence {
         $('atlasNav').querySelector('[data-room] span').textContent='Situation room';
         $('atlasNav').querySelector('[data-room]').setAttribute('aria-label','Return to Situation Room');
         ui.map.focus(ui.me.cap,4);
+        this.clearWall=tacticalDesk(map);
         return;
       case 'skyline': {
         const outlook=this.el.querySelector('.outlook');

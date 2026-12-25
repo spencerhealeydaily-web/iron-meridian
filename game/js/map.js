@@ -516,7 +516,7 @@ export class MapView {
     const orbit=geo && this.showRelief && !this.wall;
     const natural=orbit && this.earth?1:0;
     const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, '#5f7c86'); g.addColorStop(1, '#55717b');
-    ctx.fillStyle = this.wall?'#03111c':g; ctx.fillRect(0, 0, VW, VH);
+    ctx.fillStyle = this.wall?'#0e202e':g; ctx.fillRect(0, 0, VW, VH);
     const fs = geo ? this.forestShare() : null; const rl = this.relief && this.showRelief ? this._rl : null; // built off the first frame, once the relief image loads
     // the world wraps east–west like a globe: draw every copy that shows
     for (const off of this.wrapOffs(c.x, VW)) { const cx = c.x + off;
