@@ -8,10 +8,10 @@ The player should be able to take a call in the executive office, question an in
 
 | Field | Current handoff |
 | --- | --- |
-| Next task | **FT-3.4** · Street geometry and vehicle clearance |
+| Next task | FT-10.8 · Reduced motion, touch and missing assets |
 | In progress | None |
-| Last verified production revision | [acd240a](https://github.com/spencerhealeydaily-web/iron-meridian/commit/acd240a) on main and gameplay/city-fronts |
-| Last work | State business from Daily brief or Directory. Opt in per save. Council, leadership, press, summit, save and touch tests passed. 21 national observances plus New Year elsewhere. |
+| Last verified production revision | [853dea1](https://github.com/spencerhealeydaily-web/iron-meridian/commit/853dea1) on main and gameplay/city-fronts |
+| Last work | frontages.js and streets.js model 118 secondary blocks and their side paths in 29 surveys. 18,096 clear routes, 2,040 infantry shortcuts, a destroyed bridge detour and local city UI passed. Collision geometry approximates roof clusters. |
 | Known blockers | None recorded |
 | Production | [Play Iron Meridian](https://iron-meridian-2jw.pages.dev/) |
 
@@ -55,7 +55,7 @@ Keep campaign rules independent of the DOM. Use the campaign clock for events. P
 - [x] **FT-3.1** Tie upgrades to existing rooftops in all 29 regional scenes. Keep the aerial image fixed through five levels and remove moving city traffic.
 - [x] **FT-3.2** Require gate and Capitol control within 7 of 13 areas for six hours, or 9 for ten hours in a national capital. Reset consolidation when interrupted.
 - [x] **FT-3.3** Resolve bunkers, fortresses, roadblocks, traps, engineer clearing and local control changes.
-- [ ] **FT-3.4** Trace remaining building footprints and narrow streets. Verify infantry shortcuts, vehicle clearance and rerouting around destroyed bridges.
+- [x] **FT-3.4** Trace remaining building footprints and narrow streets. Verify infantry shortcuts, vehicle clearance and rerouting around destroyed bridges.
 - [x] **FT-3.5** Show damage, smoke, night fighting and blackouts linked to battle events. Keep normal upgrades visually unchanged and avoid building sprites.
 - [x] **FT-3.6** Model evacuation routes, civilian displacement, hospital capacity and overflow during sieges.
 - [x] **FT-3.7** Carry damage into occupation. Let reconstruction restore services, roads and production over time.
@@ -174,6 +174,7 @@ Each station should open the relevant live information, accept its intended orde
 | 2026-12-25 | FT-6.8,6.9 | Procurement and mission records passed the full Node suite and desktop and touch contracts tests. | FT-3.4 |
 | 2026-12-25 | FT-10.1,10.2,10.3,10.7 | Local solar weather, synthesized office ambience, staff arrivals and emergency shelter. Residence and six-station browser checks passed. | FT-3.4 |
 | 2026-12-25 | FT-7.2,7.3,7.4,8.2,8.3,8.4,8.5,8.6,10.4,10.5,10.6 | State business from Daily brief or Directory. Opt in per save. Council, leadership, press, summit, save and touch tests passed. 21 national observances plus New Year elsewhere. | FT-3.4 |
+| 2026-12-25 | FT-3.4 | frontages.js and streets.js model 118 secondary blocks and their side paths in 29 surveys. 18,096 clear routes, 2,040 infantry shortcuts, a destroyed bridge detour and local city UI passed. Collision geometry approximates roof clusters. | FT-3.4 |
 
 **Baseline tests** — Under [tests](tests), run the `.test.mjs` files named conversation, cabinet, combined, cityfronts, operations, posture, strongpoints, aerial, borough and integrity. Browser checks are in [tests/ui](tests/ui), including blocks, borough, aerial, defenses, combined, operations, conference and forces.
 

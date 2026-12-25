@@ -11,6 +11,7 @@ import {prepare,bunker,wearBunker} from '../game/js/strongpoints.js';
 let checked=0,shortcuts=0;
 for(const name of aerialTypes)for(const mirror of [false,true]){
   const net=network(aerialPlan(name,mirror));
+  assert.ok(net.boxes.length>=17);assert.equal(net.doors.length,13);
   for(let i=0;i<13;i++)for(let j=0;j<13;j++)if(i!==j){
     const vehicle=net.route(i,j),foot=net.route(i,j,true);
     assert.ok(vehicle&&foot,name+' '+i+' to '+j);
@@ -44,3 +45,29 @@ assert.ok(Math.abs(n.money-money*.88)<1e-5);
 assert.equal(n.capitalShock,S.t+336);
 assert.notEqual(n.cap,p);
 console.log(checked+' routes clear, '+shortcuts+' pedestrian shortcuts, fortress wear and capital loss OK');
+
+// Exercise a real alternate route, not merely refusal at the river.
+import {hasBridge,demolish} from '../game/js/bridges.js';
+import {findPath} from '../game/js/sim.js';
+import {newArmy} from '../game/js/state.js';
+const owner=S.player;
+let detour;
+for(const from of W.coreProvs[owner]){
+  if(S.prov.o[from]!==owner)continue;
+  for(const edge of W.edges[from]){
+    if(!hasBridge(edge)||!edge.mv.big||S.prov.o[edge.to]!==owner)continue;
+    const armor=newArmy(S,owner,from,['armor','engineer']);
+    const path=()=>findPath(G,armor,edge.to,{noSea:true});
+    if(path()?.length!==1||!demolish(G,owner,from,edge.to).ok)continue;
+    detour=path();
+    if(detour){
+      assert.ok(detour.length>1);
+      assert.equal(detour.at(-1),edge.to);
+      assert.notEqual(detour[0],edge.to);
+      break;
+    }
+  }
+  if(detour)break;
+}
+assert.ok(detour);
+console.log('Destroyed crossing detour',detour);

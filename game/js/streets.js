@@ -1,3 +1,4 @@
+import {frontages} from './frontages.js';
 // Street coordinates use the survey's 6 horizontal / 4 vertical pixels per
 // model metre. Paths terminate on the frontage, never at the building centre.
 import {aerialPlan,terrainType,distributeScenes} from './aerialPlans.js';
@@ -33,20 +34,30 @@ export function network(plan){
     return [x,y,...(lot?[Math.max(47,lot.w*.48),Math.max(32,lot.h*.5)]:i===0?[138,72]:i===12?[50,29]:[90,49])];
   });
   const junctions=plan.streets.flat();
+  boxes.push(...frontages(plan));
   const safe=p=>p[0]>5&&p[0]<1531&&p[1]>5&&p[1]<1019&&clearLane(boxes,p,p,3);
   const corners=boxes.flatMap(([x,y,w,h])=>[-1,1].flatMap(s=>[-1,1].map(t=>[x+s*(w+18),y+t*(h+12)]))).filter(safe);
-  const doors=boxes.map(([x,y,w,h],i)=>{
+  const doors=boxes.slice(0,plan.sites.length).map(([x,y,w,h],i)=>{
     const candidates=[[x,y+h+12],[x,y-h-12],[x-w-18,y],[x+w+18,y]].filter(safe);
     const nearest=p=>Math.min(...junctions.map(j=>distance(j,p)));
     return candidates.sort((a,b)=>nearest(a)-nearest(b))[0]||
       corners.slice().sort((a,b)=>distance(a,[x,y])-distance(b,[x,y]))[0];
   });
   const nodes=[...doors,...new Map([...junctions.filter(safe),...corners].map(p=>[p.join(),p])).values()];
+  // Walkways run along the surveyed flanks. Include inside turns where a
+  // pedestrian clears both facades but a six-metre approach cannot fit.
+  const vehicleNodes=nodes.length;
+  for(const [x,y,w,h] of boxes.slice(doors.length)){
+    for(const sx of [-1,1])for(const sy of [-1,1]){
+      const pt=[x+sx*(w+4.5),y+sy*(h+3)];
+      if(pt[0]>5&&pt[0]<1531&&pt[1]>5&&pt[1]<1019&&clearLane(boxes,pt,pt,.75))nodes.push(pt);
+    }
+  }
   const edges=nodes.map(()=>[]);
   for(const [i,a] of nodes.entries())for(let j=0;j<i;j++){
     const b=nodes[j],d=distance(a,b);
     if(!d)continue;
-    const broad=clearLane(boxes,a,b,3);
+    const broad=i<vehicleNodes&&clearLane(boxes,a,b,3);
     if(!broad&&!clearLane(boxes,a,b,.75))continue;
     // Reserve lanes between frontages for pedestrians. Vehicles use junctions.
     const width=broad&&i>=doors.length?6:1.5;
