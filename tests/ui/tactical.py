@@ -56,6 +56,11 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         js('__im.map.focus(p,6)')
         page.wait_for_timeout(550)
         page.screenshot(path=out/f'texas-{width}.png')
+        # A counter on a province must leave its objective independently selectable.
+        assert js('''() => {
+          const m=__im.map, pin=m.objectives.find(q=>q.p===p&&!q.half);
+          return !!pin && m.pick(pin.x,pin.y).prov===p;
+        }''')
         js("__im.map.fitWorld();__im.map.invalidate()")
         page.wait_for_timeout(350)
         page.mouse.move(430,340)

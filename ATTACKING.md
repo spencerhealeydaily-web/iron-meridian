@@ -16,7 +16,7 @@ Select an army, choose a province, review one recommendation and authorize. The 
 | Next for Chat B | AT-14 · Control levels and handoff |
 | Claimed work | Chat A · deployment verification |
 | Verified implementation | 17 of 40 tasks |
-| Production | [Play current build](https://iron-meridian-2jw.pages.dev/) |
+| Production | [Play current build](https://iron-meridian-2jw.pages.dev/) · verified game revision `1783b82` · [Regional view](docs/attacking/tactical.png) · [World view](docs/attacking/world.png) |
 
 ### Working together
 
@@ -152,4 +152,5 @@ npm test
 | 4a3af9b | Chat A · 01,37,38,39,40 | attackFixture.mjs and attacking.test.mjs passed peaceful and wartime previews, gate combat and saved occupation. tactical.py passed both desktop sizes, selection, mouse wheel, drag, layers, Escape and camera restoration. Reviewed regional and world screenshots. Map changes in strategicmap.js, tacticalDesk.js, residence.js, atlas.js, operationsMap.js, map.js and residence.css. | AT-03 through AT-06 |
 | c092799 | Chat A · 03,04,05,06,11,24 | See ATTACK_ORDERS.md. attacking.test.mjs verified saved control, gate combat, explicit authorization, hidden contacts, single outcome, duplicates and peace. Browser assault.py verified intel, withdrawal and reload to city. border_orders.py and plans.py passed. cityfronts.test.mjs covers timed capture and recapture. | AT-02, AT-12, AT-27 |
 | 3a68e0c | Chat A · 02,07,12,27 | desktopOrders.py passed stack and cancellation at both sizes. assault.py verified the revised intel return. blitz.test.mjs compared speed, oil, fatigue and unsuitable ground. attacking.test.mjs added closed crossings for both sides. Existing street, strongpoint and city tests cover barriers and clearance. Risk bands are qualitative and timing separates arrival and hold from uncertain fighting. | AT-08 · Encirclement and siege |
-| Objective selection | Chat A · 10,26 | Modify order lists the six current order types with unavailable reasons. desktopOrders.py verified revision and cancellation at both sizes. deployment.js and assault.py cover ownership and control roles at all 13 objectives, manual orders and Auto. tactical.py and cityfronts.py cover selection and camera return. | AT-08 · Encirclement and siege |
+| 1783b82 | Chat A · 10,26 | Modify order lists the six current order types with unavailable reasons. desktopOrders.py verified revision and cancellation at both sizes. deployment.js and assault.py cover ownership and control roles at all 13 objectives, manual orders and Auto. tactical.py and cityfronts.py cover selection and camera return. | AT-08 · Encirclement and siege |
+| 1783b82 | Desktop release verification | Full npm test passed. All 14 changed game files matched production. Chromium passed tactical.py, desktopOrders.py and assault.py on the public site. The map and order checks ran at 1366 × 768 and 1920 × 1080. Added a regression check for selecting an occupied objective. See [order behavior and save format](ATTACK_ORDERS.md). | 23 open. A can start AT-08 and B can start AT-14. Add future orders under Modify. |
