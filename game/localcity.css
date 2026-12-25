@@ -192,3 +192,5 @@
 #localcity .townscene button[data-burning]::before{content:'';pointer-events:none;position:absolute;width:42%;height:95%;left:28%;bottom:40%;background:radial-gradient(ellipse at 50% 87%,#fff6ad,#fc6e0b99 8%,transparent 21%),radial-gradient(ellipse,#1b1714db,#43404090 39%,transparent 73%);transform-origin:bottom;animation:cityPlume 3.8s ease-in-out infinite alternate}
 @keyframes cityPlume{from{transform:skewX(8deg);opacity:.84}to{transform:skewX(21deg) scale(1.25);opacity:.56}}
 @media(prefers-reduced-motion:reduce){#localcity .townscene button[data-burning]::before{animation:none}}
+#localcity .ground.missingSurvey:before{background:repeating-linear-gradient(90deg,#173537,#173537 39px,#224c4c 40px);filter:none}
+#localcity .missingSurvey .townscene button:after{content:attr(aria-label);display:block;white-space:normal;background:#122a30;color:#ffeac2;font:12px sans-serif;border:1px solid #c6ad78;padding:4px}

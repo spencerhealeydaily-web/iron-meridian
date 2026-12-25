@@ -8,14 +8,14 @@ The player should be able to take a call in the executive office, question an in
 
 | Field | Current handoff |
 | --- | --- |
-| Next task | FT-10.8 · Reduced motion, touch and missing assets |
+| Next task | All 69 checklist items checked. Verify production and gather campaign feedback. |
 | In progress | None |
 | Last verified production revision | [853dea1](https://github.com/spencerhealeydaily-web/iron-meridian/commit/853dea1) on main and gameplay/city-fronts |
-| Last work | seats.js and CAPITAL_SCENES.md audit all 186 seats. 45 scene orientations, 14 office layouts, national standards and both US and Chinese capital windows tested. Washington has dedicated artwork. Other capitals use regional scenes. |
+| Last work | business.py passed reduced motion, ambient captions, desktop, 390px touch, missing Beijing office, and missing Texas survey with WebGL disabled. Fallback controls support keyboard inspection. Low-end hardware was simulated. |
 | Known blockers | None recorded |
 | Production | [Play Iron Meridian](https://iron-meridian-2jw.pages.dev/) |
 
-**Starting point.** Audit secondary obstacles in game/js/streets.js against each regional photograph. Validate bypasses after bridge loss.
+**Starting point.** Open Daily brief → State business → Convene cabinet. This enables political reviews and state visits for the current save. Choose a promise, hold a press conference and schedule a summit. In the office, look outside and select Capital. See [capital coverage](CAPITAL_SCENES.md) for the complete survey registry.
 
 ## How to leave this ready for another chat
 
@@ -144,7 +144,7 @@ Each station should open the relevant live information, accept its intended orde
 - [x] **FT-10.5** Stage international summits with agendas, bilateral meetings, agreements and follow-up commitments.
 - [x] **FT-10.6** Hold press conferences and publish breaking news reflecting the player’s decisions and public knowledge.
 - [x] **FT-10.7** Move leadership into a secure bunker during severe emergencies and restore normal operations when safe.
-- [ ] **FT-10.8** Test reduced motion, captions, low-performance devices, touch layouts and missing media across the full experience.
+- [x] **FT-10.8** Test reduced motion, captions, low-performance devices, touch layouts and missing media across the full experience.
 
 **Final playtest** — Receive a call in the office, question a disputed report, consult a foreign leader, issue an order, watch its outcome and face the political response. Save and resume between each stage.
 
@@ -171,11 +171,12 @@ Each station should open the relevant live information, accept its intended orde
 | 96ff136 | FT-5.1–5.5 and FT-6.4–6.6 | 31 changed files matched production. Live decisions, logistics, fleet tests passed. | FT-6.7 |
 | Stations | FT-9.1–9.9 · residence.js, ui.js, briefingRoom.js, residence.css | Chromium stations, conference, evidence and residence passed. Room controls checked across 14 countries. Emergency staff are represented by a duty roster. The terrain date belongs to archival imagery. npm test passed after isolating designated convoy interception and giving the scandal test a known approval baseline. | FT-3.4 |
 | Regional defense | FT-6.7 · regions.js, territory.js, presidency.js and ui.js | Node regions and Chromium regional passed. Use Army details to appoint a commander for one province. Explicit local orders win and trigger a conflict report. | FT-6.8 |
-| 2026-12-25 | FT-6.8,6.9 | Procurement and mission records passed the full Node suite and desktop and touch contracts tests. | FT-3.4 |
-| 2026-12-25 | FT-10.1,10.2,10.3,10.7 | Local solar weather, synthesized office ambience, staff arrivals and emergency shelter. Residence and six-station browser checks passed. | FT-3.4 |
-| 2026-12-25 | FT-7.2,7.3,7.4,8.2,8.3,8.4,8.5,8.6,10.4,10.5,10.6 | State business from Daily brief or Directory. Opt in per save. Council, leadership, press, summit, save and touch tests passed. 21 national observances plus New Year elsewhere. | FT-3.4 |
-| 2026-12-25 | FT-3.4 | frontages.js and streets.js model 118 secondary blocks and their side paths in 29 surveys. 18,096 clear routes, 2,040 infantry shortcuts, a destroyed bridge detour and local city UI passed. Collision geometry approximates roof clusters. | FT-3.4 |
-| 2026-12-25 | FT-7.1,7.5 | seats.js and CAPITAL_SCENES.md audit all 186 seats. 45 scene orientations, 14 office layouts, national standards and both US and Chinese capital windows tested. Washington has dedicated artwork. Other capitals use regional scenes. | FT-3.4 |
+| acd240a | FT-6.8,6.9 | Procurement and mission records passed the full Node suite and desktop and touch contracts tests. | FT-3.4 |
+| df7d3d0 | FT-10.1,10.2,10.3,10.7 | Local solar weather, synthesized office ambience, staff arrivals and emergency shelter. Residence and six-station browser checks passed. | FT-3.4 |
+| 853dea1 | FT-7.2,7.3,7.4,8.2,8.3,8.4,8.5,8.6,10.4,10.5,10.6 | State business from Daily brief or Directory. Opt in per save. Council, leadership, press, summit, save and touch tests passed. 21 national observances plus New Year elsewhere. | FT-3.4 |
+| c661d23 | FT-3.4 | frontages.js and streets.js model 118 secondary blocks and their side paths in 29 surveys. 18,096 clear routes, 2,040 infantry shortcuts, a destroyed bridge detour and local city UI passed. Collision geometry approximates roof clusters. | FT-7.1 |
+| cab8dcc | FT-7.1,7.5 | seats.js and CAPITAL_SCENES.md audit all 186 seats. 45 scene orientations, 14 office layouts, national standards and both US and Chinese capital windows tested. Washington has dedicated artwork. Other capitals use regional scenes. | FT-10.8 |
+| Accessibility | FT-10.8 | business.py passed reduced motion, ambient captions, desktop, 390px touch, missing Beijing office, and missing Texas survey with WebGL disabled. Fallback controls support keyboard inspection. Low-end hardware was simulated. | Production verification |
 
 **Baseline tests** — Under [tests](tests), run the `.test.mjs` files named conversation, cabinet, combined, cityfronts, operations, posture, strongpoints, aerial, borough and integrity. Browser checks are in [tests/ui](tests/ui), including blocks, borough, aerial, defenses, combined, operations, conference and forces.
 

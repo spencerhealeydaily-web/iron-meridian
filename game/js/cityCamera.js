@@ -205,7 +205,11 @@ export function cityCamera(panel,q,city,onProject,getTarget){
     const idx=grid.findIndex(([i,j])=>Math.abs(i*24-hit.x)<10 && Math.abs(j*24-hit.z)<10);
     if(idx>=0&&!pins[idx].hidden&&(idx!==12||panel.classList.contains('tactical')))pins[idx].click();
   },true);
-  survey.onerror=()=>{if(renderer)view(false);switcher.hidden=true;};
+  survey.onerror=()=>{
+    if(renderer)view(false);
+    else {ground.classList.add('missingSurvey');survey.hidden=true;}
+    switcher.hidden=true;
+  };
   for(const b of pins)b.addEventListener('focus',()=>{
     if(!aerial||!b.matches(':focus-visible'))return;
     const [i,j]=grid[+b.dataset.plot], [u,v]=project([i,j]);

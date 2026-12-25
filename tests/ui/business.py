@@ -34,6 +34,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     }""")
     js("__im.ui.residence.show('civil')")
     assert page.locator('.dutyStrip').is_visible()
+    assert 'Distant traffic' in page.text_content('.dutyStrip')
+    assert page.locator('.deskStandard').count()==1
     assert js("getComputedStyle(document.querySelector('.dutyStrip span')).animationName==='none'")
     js("__im.G.S.alarm={from:mex};__im.ui.residence.refresh()")
     assert page.locator('#residence.shelter').count()==1
@@ -53,5 +55,28 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     page.tap('[data-key=relief]')
     assert js("__im.G.S.business.trip.stage==='Motorcade'")
     assert js("document.querySelector('#drawer').scrollWidth<=document.querySelector('#drawer').clientWidth+1")
+    page.keyboard.press('Escape')
+    page.route('**/assets/offices/beijing.webp',lambda route:route.abort())
+    js("__im.G.S.player=__im.G.W.cidx.CHN;__im.ui.residence.show('civil')")
+    page.wait_for_selector('.missingRoom')
+    page.tap('.roomScene [data-office=window]')
+    page.tap('[data-office=skyline]')
+    assert 'Zhongnanhai' in page.text_content('.outlook strong')
+    page.tap('.outlook [data-office=back]')
+    page.tap('.roomScene [data-office=brief]')
+    page.wait_for_selector('#drawer:not(.hidden)')
+    page.route('**/assets/aerial/river.png',lambda route:route.abort())
+    js('''() => {
+        const {ui,G}=__im;G.S.player=o;ui.residence.leave(false);
+        const context=HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext=function(t,...args){return t==='webgl2'?null:context.call(this,t,...args)};
+        ui.openLocalCity(p);
+    }''')
+    page.wait_for_selector('.ground.noGPU.missingSurvey')
+    page.locator('.townscene [data-plot="0"]').focus()
+    page.keyboard.press('Enter')
+    page.wait_for_selector('[data-action=close]')
+    page.tap('[data-action=close]')
+    page.tap('.borough [data-action=back]')
     assert not errors,errors
     print('Office watch, shelter, press, cabinet, travel and touch passed')
