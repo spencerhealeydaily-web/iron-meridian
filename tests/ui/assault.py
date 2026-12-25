@@ -70,6 +70,16 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     }""")
     page.click("[data-act=follow-assault]")
     page.wait_for_selector(".borough .survey")
+    page.wait_for_selector(".borough.tactical")
+    assert page.locator(".tactical .position").count()==13
+    for i in range(13):
+        pin=page.locator(f'.tactical [data-plot="{i}"]')
+        assert "Owner " in pin.get_attribute("aria-label")
+        assert "control" in pin.get_attribute("aria-label")
+    page.click('.tactical [data-plot="0"]')
+    page.click("[data-action=post]")
+    assert "required for control" in page.inner_text(".tactical .stock")
+    page.click("[data-action=auto]")
     page.click(".borough [data-action=back]")
     assert not errors,errors
     print('Diplomatic approval, intel, follow, withdrawal and wartime authorization passed')

@@ -121,13 +121,25 @@ export function strategicLabels(map,c,placed=[]) {
     c.letterSpacing='0px';
   }
   if(k>=3 && (!map.wall||map.wallLayers?.goals!==false||map.targetSites)) for(let p=0;p<W.P;p++) {
-    const q=map.anchors[p], [x,y]=map.toScreen(q.x,q.y);
+    const q=map.anchors[p];let [x,y]=map.toScreen(q.x,q.y);
     if(x<0||y<0||x>map.vw||y>map.vh) continue;
     const selected=map.sel===p;
     if(map.wall){
       const active=!!S.fronts[p],capital=!!W.provinces[p].cap;
       if(!active&&!selected&&!capital&&k<4.5&&!map.targetSites)continue;
-      if(overlaps(placed,[x-7,y-7,x+7,y+7])&&!map.targetSites)continue;
+      if(overlaps(placed,[x-7,y-7,x+7,y+7])&&!map.targetSites){
+        // Retain one clickable objective at province zoom even when troops
+        // occupy the anchor. A leader line keeps its geography unambiguous.
+        if(k<4.5&&!active&&!selected)continue;
+        const offset=[[29,0],[-29,0],[0,27],[26,-22],[-26,-22]].find(([dx,dy])=>{
+          const u=x+dx,v=y+dy;
+          return u>9&&u<map.vw-9&&v>9&&v<map.vh-9&&!overlaps(placed,[u-9,v-9,u+9,v+9]);
+        });
+        if(!offset)continue;
+        const [dx,dy]=offset;
+        c.beginPath();c.moveTo(x+dx*.57,y+dy*.57);x+=dx;y+=dy;c.lineTo(x,y);
+        c.lineWidth=1;c.strokeStyle='#b8ced8a8';c.stroke();
+      }
       const size=selected||active?6:capital?4.5:3;
       c.beginPath();c.moveTo(x,y-size);c.lineTo(x+size,y);c.lineTo(x,y+size);c.lineTo(x-size,y);c.closePath();
       c.fillStyle=active?'#fa8c69':capital?'#f7da9d':'#12212c';c.fill();

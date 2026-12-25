@@ -137,11 +137,14 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       b.dataset.control=s.contested?'clash':danger?'hostile':s.owner===me?'held':'neutral';
       const state=s.contested?(s.flank!=null?'FLANK':'FIGHT'):f?.delayed?.includes(idx)?'BLOCKED':s.by!=null?Math.floor(100*s.progress)+'%':W.codes[s.owner];
       const strength=group=>badge(group.flatMap(a=>a.u));
-      const caption=name(i)+(i===0||i===gate?' · Required':'');
+      const caption=name(i);
       b.insertAdjacentHTML('beforeend',(friends.length?squad(false,friends):'')+(foes.length?squad(true,foes):'')+
         (s.contested?'<div class="smoke"></div>':'')+
         (visible?'<div class="post">'+defenses[w.type].name+'</div>':''));
-      const summary=[caption,state,friends.length?'Friendly '+strength(friends):'',
+      const effect=s.kind==='transport'?'Entry point · required for control':
+        s.kind==='city'?'Capitol · required for control':s.kind==='military'?'Garrison · one control area':
+        s.kind==='depot'?'Depot · one control area':'One control area';
+      const summary=[caption,'Owner '+W.codes[s.owner],state===W.codes[s.owner]?'':state,effect,friends.length?'Friendly '+strength(friends):'',
         foes.length?'Enemy '+strength(foes):'',visible?defenses[w.type].name+' '+w.hp+'/'+endurance(w.type,w):''].filter(Boolean).join(' · ');
       b.title=summary;b.setAttribute('aria-label',summary);
       if(i===pos)bar.lastChild.textContent=summary+(f?' · '+bar.lastChild.textContent:'');
