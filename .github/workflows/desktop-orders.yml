@@ -25,3 +25,7 @@ jobs:
         run: python tests/ui/desktopOrders.py
       - name: Verify assault player path
         run: python tests/ui/assault.py
+      - name: Verify roster image decoding and fitted sprites
+        run: |
+          python tests/ui/roster.py | tee /tmp/roster.log
+          grep -q '^ALL OK$' /tmp/roster.log

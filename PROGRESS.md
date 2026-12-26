@@ -2,6 +2,12 @@
 
 **Current handoff** — [Attacking](ATTACKING.md#resume-here) contains the shared task list and work assignments. [The Finishing Touches](THE_FINISHING_TOUCHES.md#resume-here) records the previous release.
 
+## 2026-12-26: Required artwork and City Fronts reconciliation
+
+- All seven required unit illustrations in ART_HANDOFF.md now have fitted transparent original PNG sprites. Mapped swarm, bridging, crane and ropeway to their new roster art and replaced the three placeholders. Verified asset dimensions, alpha channels, file existence and all roster mappings with `node tests/rosterArt.test.mjs`. Original style retained; no change to tactical square counters or Citizens. Optional high-resolution replacements for older assets remain separate.
+- Reconciled the later fixed aerial design with two obsolete City Fronts checklist items (3.1 superseded, 3.4 already implemented). Re-ran aerial, cityfronts and districts tests; coverage and stable geometry pass for 2,788 provinces. Other city and Frontier tasks remain open.
+- AT-13 full local regression and cloud desktop checks passed and its roadmap item is verified. Changes are on the review branch, not yet published.
+
 ## 2026-12-26: AT-13 review candidate and AT-08/09 verification
 
 - GitHub Actions passed both the full simulation suite and desktop order/assault checks for `cf8fa2c`; AT-08 and AT-09 are verified on the review branch. The Haiti 30-day simulation has the same two existing morale/output assertions on unchanged main and review branch. No merge or live publication yet.

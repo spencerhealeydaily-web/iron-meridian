@@ -15,16 +15,18 @@ Each side updates it when they finish something, so the other can pick up from h
 - Must read clearly when shrunk to about 60 px wide.
 - Original designs only: don't copy pictures from Call of War or other games.
 
-## Still needed (highest priority first)
-| id | name | category | note |
-|---|---|---|---|
-| anti_aircraft_infantry | Anti-Aircraft Infantry | infantry | soldier aiming a shoulder-fired air-defence missile upward (now reuses the anti-tank soldier) |
-| mortar | Mortar | artillery | two-person mortar team with a tube on a baseplate (now reuses the field gun) |
-| amphibious_assault_ship | Amphibious Assault Ship | naval | flat-deck ship with helicopters and a stern well deck (now reuses a warship) |
-| drone_swarm | Drone Swarm | air | a cluster of small quadcopter/fixed-wing drones flying together |
-| bridging_unit | Bridging Unit | ground | armoured vehicle carrying a folding bridge |
-| crane_rig | Crane & Winch Rig | ground | military truck crane |
-| ropeway_rig | Ropeway Rig | infantry | soldiers with a small cableway tower and cable |
+## Required artwork — seven review-branch assets integrated
+| id | category | status |
+|---|---|---|
+| anti_aircraft_infantry | infantry | original replacement |
+| mortar | artillery | original replacement |
+| amphibious_assault_ship | naval | original replacement |
+| drone_swarm | air | original sprite, mapped to `swarm` |
+| bridging_unit | ground | original sprite, mapped to `bridging` |
+| crane_rig | ground | original sprite, mapped to `crane` |
+| ropeway_rig | infantry | original sprite, mapped to `ropeway` |
+
+All seven required assets now have transparent PNGs and 512-pixel-wide fitted sprite canvases. The three old placeholders are replaced; the four missing game-type mappings are added. Original generated sheets are preserved outside the runtime asset directory. The original soldier is portrait-shaped and accordingly resampled to 512px wide. Existing tactical square counters and ordinary vehicle artwork remain unchanged. `tests/rosterArt.test.mjs` verifies the file metadata and mapping. No live deployment yet.
 
 ## Nice to have
 - Every existing unit again as its own large image (512 px+), so cards and close zoom are sharp.
@@ -33,3 +35,5 @@ Each side updates it when they finish something, so the other can pick up from h
 ## Log
 - 2026-12-15 (Claude): cut the reference sheet into 46 units + 23 spares, wrote units.json, wired sprites into
   panels and the map. Waiting on the pictures above.
+
+- 2026-12-26 (Astra): created and integrated the seven required original unit illustrations on the War review branch. The separate optional upgrade of every old sprite remains nice-to-have, not a missing required illustration.
