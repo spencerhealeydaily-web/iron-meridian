@@ -12,10 +12,10 @@ Select an army, choose a province, review one recommendation and authorize. The 
 | --- | --- |
 | Baseline | `3a152ba` on main and gameplay/city-fronts. See [The Finishing Touches](THE_FINISHING_TOUCHES.md). |
 | First playable milestone | One assault from the map through city capture and an after-action report, including a mid-battle reload |
-| Next for Chat A | AT-13 · desktop CI pending; next AT-15 |
+| Next for Chat A | AT-15 · Delegated objectives and limits |
 | Next for Chat B | AT-14 · Control levels and handoff |
-| Claimed work | Codex · all 23 remaining IDs · gameplay/attacking · campaign, orders, UI, tests · e25c327; ChatGPT · AT-13 candidate on gameplay/roadmap-completion; claim released pending desktop CI (preserve concurrent Codex work) |
-| Verified implementation | 19 of 40 tasks (review branch) |
+| Claimed work | Codex · all 23 remaining IDs · gameplay/attacking · campaign, orders, UI, tests · e25c327; ChatGPT · AT-13 verified on gameplay/roadmap-completion; claim released (preserve concurrent Codex work) |
+| Verified implementation | 20 of 40 tasks (review branch) |
 | Production | [Play current build](https://iron-meridian-2jw.pages.dev/) · verified game revision `1783b82` · [Regional view](docs/attacking/tactical.png) · [World view](docs/attacking/world.png) |
 
 ### Working together
@@ -56,7 +56,7 @@ After AT-03, A can build order rules while B tests previews with the agreed fixt
 
 Depends on AT-06. A player managing several wars should only be interrupted by consequential decisions.
 
-- [~] **AT-13 · A** Audit existing commanders. Connect experience, competence, aggression, specialization, loyalty and reputation to observable decisions. Persist appointments and give reasons for recommendations. **Review branch:** commander profile and appointment regression passed; desktop CI pending.
+- [x] **AT-13 · A** Audit existing commanders. Connect experience, competence, aggression, specialization, loyalty and reputation to observable decisions. Persist appointments and give reasons for recommendations. **Review branch:** commander profile, appointment regression, full local simulation and cloud desktop verification passed.
 - [ ] **AT-14 · B** Provide Presidential, Operational and Tactical control. Show the active commander, objective and limits at every level. Preserve camera, selection and queued orders on handoff.
 - [ ] **AT-15 · A** Support delegated objectives with loss limits, reinforcement permissions and withdrawal conditions. Test a commander reaching a limit, losing contact and receiving a manual override.
 - [ ] **AT-16 · B** Route significant changes to the office or Situation Room. Offer questions about evidence, alternatives and delay. Show the default action and deadline. Deduplicate repeat calls.
@@ -162,3 +162,5 @@ npm test
 | cf8fa2c | ChatGPT · AT-08/09 verified | [Verify game](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52002321026) and [Desktop order verification](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52002321280) both succeeded. USA suite passed; Haiti has two identical pre-existing failures on main and review branch (morale/output). No merge or publication yet. | AT-13 |
 
 | gameplay/roadmap-completion | ChatGPT · AT-13 partial | `commanders.test.mjs` passes pure profile, trait-based ranking, legacy general, manual appointment, saved appointment, mission reputation and single credit. Desktop drill adds multi-formation appointment and draft recall. | Verify cloud CI, then delegated limits (AT-15) and control handoff (AT-14). |
+
+| 4cda868 | ChatGPT · AT-13 verified | Full local npm test and [cloud desktop order/assault verification](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52019111367) passed, including manual appointment and draft recall. No main merge/live publication. | AT-15; AT-14 remains open. |
