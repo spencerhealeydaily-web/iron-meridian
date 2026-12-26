@@ -392,7 +392,7 @@ export class UI {
         const plan=selected?.plan;
         const forecast=plan?fieldForecast(G,selected).map(line=>'<div>'+esc(line)+'</div>').join(''):'';
         const summary=plan?orderSummary(G,dest,selected):null;
-        const offensive=['attack','blitz'].includes(selected?.id);
+        const offensive=['attack','blitz','encircle','siege'].includes(selected?.id);
         const reason=selected?.id==='attack'?'One entry point. The commander will secure the gate and advance automatically.':
           selected?.id==='reinforce'?'Friendly territory. Join the local garrison.':selected?.detail;
         const eta=summary?(summary.earliest===summary.latest?summary.latest:summary.earliest+'–'+summary.latest)+' h':'';
@@ -433,7 +433,7 @@ export class UI {
             (hit.army&&(!S.armies.includes(hit.army)||hit.army.loc!==dest||!seen(G,this.P,hit.army))))
             return this.toast('Situation changed. Select the destination again.');
           const fresh=choices().find(x=>x.id===selected.id);
-          const signature=x=>JSON.stringify([x.site,x.strike,x.plan?.wars,x.plan?.reachable.map(i=>[i.a.id,i.path])]);
+          const signature=x=>JSON.stringify([x.site,x.strike,x.plan?.wars,x.plan?.reachable.map(i=>[i.a.id,i.path]),x.corridor]);
           if(fresh.reason||signature(fresh)!==signature(selected))return this.toast('Route changed. Review the destination again.',true);
           if(offensive&&orderSummary(G,dest,fresh).observation!==summary.observation)
             return this.onMapClick({...hit,priorReport:summary.observation,intent:selected.id},{});
@@ -441,7 +441,7 @@ export class UI {
           const assault=offensive&&fresh.strike===owner&&owner!==this.P&&!allied(G,this.P,owner);
           if(assault){
             const units=fresh.plan.reachable.map(i=>i.a);
-            const expected={kind:fresh.id,routes:fresh.plan.reachable.map(({a,path})=>({id:a.id,from:a.loc,path}))};
+            const expected={kind:fresh.id,corridor:fresh.corridor,routes:fresh.plan.reachable.map(({a,path})=>({id:a.id,from:a.loc,path}))};
             const issue=()=>{
               const result=startAssault(G,units,dest,owner,expected);
               this.toast(result.msg,!result.ok);
@@ -2354,7 +2354,7 @@ export class UI {
     const last=S.assaults?.find(r=>r.ended!=null);
     return '<section class="sec"><h3>Field operations</h3>'+
       (this.fieldDraft?.S===S?'<button data-act="resume-assault">Resume plan · '+esc(pn(this.G,this.fieldDraft.dest))+'</button>':'')+
-      list.map(r=>'<article><b>#'+r.id+' · '+esc(pn(this.G,r.dest))+' · '+esc(r.phase)+'</b><p>'+esc(r.commander)+(r.slowed?' · Blitz ended · '+esc(r.slowed):r.kind==='blitz'?' · Blitz':'')+' · '+
+      list.map(r=>'<article><b>#'+r.id+' · '+esc(pn(this.G,r.dest))+' · '+esc(r.phase)+'</b><p>'+esc(r.commander)+(r.slowed?' · Blitz ended · '+esc(r.slowed):r.kind==='blitz'?' · Blitz':r.kind==='encircle'?' · Encirclement':r.kind==='siege'?' · Siege':'')+' · '+
         esc(r.progress||(r.eta>S.t?'Estimated arrival in '+(r.eta-S.t)+' h':'Past original ETA'))+'</p><div class="actions">'+
         '<button data-act="follow-assault" data-id="'+r.id+'">Follow</button>'+
         '<button data-act="withdraw-assault" data-id="'+r.id+'">Withdraw</button></div></article>').join('')+
@@ -2609,7 +2609,7 @@ export class UI {
       }
       case 'withdraw-assault': {
         const id=+b.dataset.id;
-        return this.modal('<h2 class="ttl">Withdraw from assault #'+id+'?</h2><p>Halt on friendly ground or return to a safe province.</p><button data-m="withdraw">Withdraw</button><button data-m="cancel">Cancel</button>',key=>{
+        return this.modal('<h2 class="ttl">Withdraw from operation #'+id+'?</h2><p>Halt on friendly ground or return to a safe province.</p><button data-m="withdraw">Withdraw</button><button data-m="cancel">Cancel</button>',key=>{
           this.closeModal();
           if(key==='withdraw'){const result=withdrawAssault(G,id);this.toast(result.msg,!result.ok);this.renderDrawer();}
         });

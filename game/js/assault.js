@@ -9,6 +9,7 @@ import {briefing,comparison,describe} from './recon.js';
 import {captureGoal,captureSummary,sites,holdHours} from './territory.js';
 import {findPath,canPass,moveArmy} from './sim.js';
 import {optionsFor} from './fieldOrders.js';
+import {isContainment,containmentObjective,updateContainment} from './containment.js';
 
 export function orderSummary(G,p,order){
   const {S}=G,items=order.plan.reachable;
@@ -33,14 +34,15 @@ export function orderSummary(G,p,order){
   return {earliest,latest,supply,risk,exposure,civilian,conflict,
     prior:conflict?describe(S,report.history[0]):'',
     observed:report?.at??null,
-    duration:'Plan for '+earliest+' h to first arrival and '+hold+' h of control, plus time to secure the city. '+
+    duration:(isContainment(order.id)?'Plan for '+earliest+' h to first arrival, then hold and review corridor status. ':'Plan for '+earliest+' h to first arrival and '+hold+' h of control, plus time to secure the city. ')+
       (current&&report.count?'Contact likely.':'Insufficient observations for a loss estimate.'),
     observation:briefing(G,p)||'No dated observation. Defender strength unknown.',
-    objective:['attack','blitz'].includes(order.id)?captureGoal(S,p):order.detail};
+    objective:['attack','blitz'].includes(order.id)?captureGoal(S,p):isContainment(order.id)?containmentObjective(order.id,order.corridor):order.detail,
+    ...(order.corridor?{corridor:order.corridor}:{})};
 }
 export const activeAssaults=S=>(S.assaults||[]).filter(r=>r.ended==null);
 const assigned=(S,r)=>S.armies.filter(a=>a.o===r.owner&&r.ids.includes(a.id));
-const label=(G,r)=>(r.kind==='blitz'?'Blitz #':'Assault #')+r.id+' · '+G.W.provinces[r.dest].n;
+const label=(G,r)=>(r.kind==='blitz'?'Blitz #':r.kind==='encircle'?'Encirclement #':r.kind==='siege'?'Siege #':'Assault #')+r.id+' · '+G.W.provinces[r.dest].n;
 const fail=msg=>({ok:false,msg});
 
 export function startAssault(G,units,p,owner,expected){
@@ -48,12 +50,13 @@ export function startAssault(G,units,p,owner,expected){
   if(!expected?.routes||!units.length||new Set(units).size!==units.length||S.prov.o[p]!==owner||!G.atWar(o,owner))return fail('Control or war status changed. Review the target.');
   if(units.some(a=>!S.armies.includes(a)||a.o!==o||a.loc===p||!a.u.length))return fail('Formation unavailable. Select again.');
   if(activeAssaults(S).some(r=>units.some(a=>r.ids.includes(a.id))))return fail('A formation already has an assault. Withdraw it or choose another.');
-  const kind=expected.kind==='blitz'?'blitz':'attack';
+  const kind=['blitz','encircle','siege'].includes(expected.kind)?expected.kind:'attack';
   const order=optionsFor(G,units,p,S.fronts[p]?.sites||sites(G,p)).find(x=>x.id===kind);
   if(!order?.plan||order.reason||order.plan.wars.length||order.plan.reachable.length!==units.length)
     return fail(order?.reason||'No approved route. Review access and crossings.');
   const routes=order.plan.reachable.map(({a,path})=>({id:a.id,from:a.loc,path}));
   if(JSON.stringify(routes)!==JSON.stringify(expected.routes))return fail('Route changed. Review the new plan.');
+  if(isContainment(kind)&&JSON.stringify(expected.corridor)!==JSON.stringify(order.corridor))return fail('Supply corridor changed. Review the new plan.');
   if(routes.some(r=>r.path.slice(0,-1).some(j=>j<W.P&&G.atWar(o,S.prov.o[j]))))
     return fail('An enemy province blocks the route. Secure its gate first.');
   const forecast=orderSummary(G,p,order);
@@ -71,6 +74,12 @@ export function startAssault(G,units,p,owner,expected){
     authorized:S.t,phase:'Approach',forecast,eta:S.t+forecast.latest,oil:0,
     events:[],initial:units.reduce((sum,a)=>sum+a.u.length,0)};
   if(kind==='blitz')for(const a of units)a.burst=record.id;
+  if(isContainment(kind)){
+    record.containment={isolated:0,pressure:0,strain:0,corridor:order.corridor};
+    // Assign the gate before arrival, so troops cannot automatically advance
+    // into the city even on the very first tick after crossing.
+    for(const a of units)a.priority={p,i:order.site,containment:record.id};
+  }
   (S.assaults??=[]).unshift(record);
   S.assaults=S.assaults.filter((r,i)=>r.ended==null||i<24);
   addLog(S,'ops',label(G,record)+' authorized · '+record.commander,{p});
@@ -80,7 +89,7 @@ export function startAssault(G,units,p,owner,expected){
 function finish(G,r,result){
   if(r.ended!=null)return;
   const {S}=G,group=assigned(S,r);
-  for(const a of group)if(a.burst===r.id)delete a.burst;
+  for(const a of group){if(a.burst===r.id)delete a.burst;if(a.priority?.containment===r.id)a.priority=null;}
   r.ended=S.t;r.result=result;
   const count=group.reduce((n,a)=>n+a.u.length,0);
   fileMission(S,{objective:label(G,r),result:result+' · '+(S.t-r.authorized)+' h · '+r.commander,
@@ -90,8 +99,9 @@ function finish(G,r,result){
 }
 
 function stop(G,r,reason){
-  for(const a of assigned(G.S,r))if(a.path.at(-1)===r.dest){
-    a.path=[];a.prog=0;
+  for(const a of assigned(G.S,r)){
+    if(a.path.at(-1)===r.dest){a.path=[];a.prog=0;}
+    if(a.priority?.containment===r.id)a.priority=null;
   }
   finish(G,r,reason);
 }
@@ -131,6 +141,17 @@ export function updateAssaults(G){
     if(!group.length){finish(G,r,'No formations remaining');continue;}
     for(const a of group)if(a.burst===r.id&&a.path.at(-1)!==r.dest)delete a.burst;
     const here=group.filter(a=>a.loc===r.dest&&!a.path.length);
+    if(isContainment(r.kind)){
+      const delegated=group.filter(a=>a.priority?.containment===r.id);
+      if(!delegated.length){finish(G,r,'Stopped · orders changed');continue;}
+      if(!delegated.some(a=>a.loc===r.dest||a.path.at(-1)===r.dest)){finish(G,r,'Stopped · route lost');continue;}
+      const {phase,progress}=updateContainment(G,r,delegated);
+      if(phase!==r.phase){
+        r.events.push({at:S.t,phase});r.events=r.events.slice(-24);r.phase=phase;
+        addLog(S,'ops',label(G,r)+' · '+phase,{p:r.dest});
+      }
+      r.progress=progress;continue;
+    }
     if(!here.length&&!group.some(a=>a.path.at(-1)===r.dest)){finish(G,r,'Stopped · route lost or orders changed');continue;}
     const f=S.fronts[r.dest];
     const phase=!here.length?'Approach':!f||!f.sites.some(s=>s.kind==='transport'&&s.owner===r.owner)?'City gate':

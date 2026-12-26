@@ -2,6 +2,12 @@
 
 **Current handoff** — [Attacking](ATTACKING.md#resume-here) contains the shared task list and work assignments. [The Finishing Touches](THE_FINISHING_TOUCHES.md#resume-here) records the previous release.
 
+## 2026-12-26: AT-08 review candidate (War only)
+
+- Encircle and Siege are implemented through field order selection and the saved assault system. External supply corridors, gate control, supply readiness, isolation time, relief and bounded province morale strain drive the abstract campaign mechanics.
+- `node tests/containment.test.mjs` passed for both orders. Preview purity, authorization, changed corridors, gate hold, reload, defender supply penalty, relief and withdrawal are covered. Added both order previews to the desktop test and registered the new Node test in `npm test`.
+- Desktop Chromium is missing in this cloud workspace; interactive verification remains pending. No live publication or main merge. AT-08 remains partial and the separate Citizens roadmap and branch are untouched. Reconcile with the concurrent `gameplay/attacking` work before merge. Next: verify the desktop order flow, then AT-09.
+
 ## 2026-12-03: Session 1, v0.1 first playable
 
 **Built:**

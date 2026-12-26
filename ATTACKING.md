@@ -12,9 +12,9 @@ Select an army, choose a province, review one recommendation and authorize. The 
 | --- | --- |
 | Baseline | `3a152ba` on main and gameplay/city-fronts. See [The Finishing Touches](THE_FINISHING_TOUCHES.md). |
 | First playable milestone | One assault from the map through city capture and an after-action report, including a mid-battle reload |
-| Next for Chat A | AT-08 · Encirclement and siege |
+| Next for Chat A | AT-08 · Encirclement and siege (browser verification pending) |
 | Next for Chat B | AT-14 · Control levels and handoff |
-| Claimed work | Codex · all 23 remaining IDs · gameplay/attacking · campaign, orders, UI, tests · e25c327 |
+| Claimed work | Codex · all 23 remaining IDs · gameplay/attacking · campaign, orders, UI, tests · e25c327; ChatGPT · AT-08 candidate on gameplay/roadmap-completion, claim released pending desktop verification (preserve concurrent Codex work) |
 | Verified implementation | 17 of 40 tasks |
 | Production | [Play current build](https://iron-meridian-2jw.pages.dev/) · verified game revision `1783b82` · [Regional view](docs/attacking/tactical.png) · [World view](docs/attacking/world.png) |
 
@@ -46,7 +46,7 @@ See [field order behavior and save contract](ATTACK_ORDERS.md).
 After AT-03, A can build order rules while B tests previews with the agreed fixtures. Treat the names as proposed player-facing choices. Reuse equivalent existing orders.
 
 - [x] **AT-07 · A** Distinguish Assault and Blitz through tempo, fuel use, fatigue and a visible reason to halt. Compare both on the same seed and on unsuitable terrain.
-- [ ] **AT-08 · A** Make Encircle depend on actual open supply routes. Make Siege depend on time, supplies, relief and civilian strain. Reopening a corridor must change the forecast and outcome.
+- [~] **AT-08 · A** Make Encircle depend on actual open supply routes. Make Siege depend on time, supplies, relief and civilian strain. Reopening a corridor must change the forecast and outcome. **Review branch:** simulation regression passes; desktop browser executable unavailable, player-path verification pending.
 - [ ] **AT-09 · A** Give Raid a limited objective and automatic return. Prevent annexation by raid. Offer Occupy only where control permits it and explain the required garrison.
 - [x] **AT-10 · B** Put all applicable choices under Modify. Show the trade-off, expected end state and unavailable reasons. Let the player revise or abandon a draft without committing.
 - [x] **AT-11 · A** Derive defender estimates from observed reports, age and confidence. Preserve conflicting sources. Test that changing an unobserved enemy stack cannot reveal its strength through recommendations, route colors or ETA.
@@ -154,3 +154,5 @@ npm test
 | 3a68e0c | Chat A · 02,07,12,27 | desktopOrders.py passed stack and cancellation at both sizes. assault.py verified the revised intel return. blitz.test.mjs compared speed, oil, fatigue and unsuitable ground. attacking.test.mjs added closed crossings for both sides. Existing street, strongpoint and city tests cover barriers and clearance. Risk bands are qualitative and timing separates arrival and hold from uncertain fighting. | AT-08 · Encirclement and siege |
 | 1783b82 | Chat A · 10,26 | Modify order lists the six current order types with unavailable reasons. desktopOrders.py verified revision and cancellation at both sizes. deployment.js and assault.py cover ownership and control roles at all 13 objectives, manual orders and Auto. tactical.py and cityfronts.py cover selection and camera return. | AT-08 · Encirclement and siege |
 | 1783b82 | Desktop release verification | Full npm test passed. All 14 changed game files matched production. Chromium passed tactical.py, desktopOrders.py and assault.py on the public site. The map and order checks ran at 1366 × 768 and 1920 × 1080. Added a regression check for selecting an occupied objective. See [order behavior and save format](ATTACK_ORDERS.md). | 23 open. A can start AT-08 and B can start AT-14. Add future orders under Modify. |
+
+| gameplay/roadmap-completion | ChatGPT · AT-08 partial | Encircle and Siege connected to supply graph, existing gate control and saved operations; focused containment tests pass. Extended desktop test could not launch because Chromium is missing. No merge or live publication. | Verify desktop and reconcile with gameplay/attacking; then AT-09. |
