@@ -14,7 +14,7 @@ Select an army, choose a province, review one recommendation and authorize. The 
 | First playable milestone | One assault from the map through city capture and an after-action report, including a mid-battle reload |
 | Next for Chat A | AT-08 · Encirclement and siege (browser verification pending) |
 | Next for Chat B | AT-14 · Control levels and handoff |
-| Claimed work | Codex · all 23 remaining IDs · gameplay/attacking · campaign, orders, UI, tests · e25c327; ChatGPT · AT-08 candidate on gameplay/roadmap-completion, claim released pending desktop verification (preserve concurrent Codex work) |
+| Claimed work | Codex · all 23 remaining IDs · gameplay/attacking · campaign, orders, UI, tests · e25c327; ChatGPT · AT-08 candidate on gameplay/roadmap-completion, claim released pending desktop verification; ChatGPT · AT-09 · gameplay/roadmap-completion · fieldOrders.js, assault.js, territory.js, UI and regression tests · c964896 (owner request; preserve concurrent Codex work) |
 | Verified implementation | 17 of 40 tasks |
 | Production | [Play current build](https://iron-meridian-2jw.pages.dev/) · verified game revision `1783b82` · [Regional view](docs/attacking/tactical.png) · [World view](docs/attacking/world.png) |
 
