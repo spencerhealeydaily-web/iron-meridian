@@ -10,6 +10,7 @@ import {captureGoal,captureSummary,sites,holdHours} from './territory.js';
 import {findPath,canPass,moveArmy} from './sim.js';
 import {optionsFor} from './fieldOrders.js';
 import {isContainment,containmentObjective,updateContainment} from './containment.js';
+import {RAID_HOURS} from './raid.js';
 
 export function orderSummary(G,p,order){
   const {S}=G,items=order.plan.reachable;
@@ -34,7 +35,7 @@ export function orderSummary(G,p,order){
   return {earliest,latest,supply,risk,exposure,civilian,conflict,
     prior:conflict?describe(S,report.history[0]):'',
     observed:report?.at??null,
-    duration:(isContainment(order.id)?'Plan for '+earliest+' h to first arrival, then hold and review corridor status. ':'Plan for '+earliest+' h to first arrival and '+hold+' h of control, plus time to secure the city. ')+
+    duration:(order.id==='raid'?'Plan for '+earliest+' h to first arrival, up to '+RAID_HOURS+' h of contact and a return march. ':isContainment(order.id)?'Plan for '+earliest+' h to first arrival, then hold and review corridor status. ':'Plan for '+earliest+' h to first arrival and '+hold+' h of control, plus time to secure the city. ')+
       (current&&report.count?'Contact likely.':'Insufficient observations for a loss estimate.'),
     observation:briefing(G,p)||'No dated observation. Defender strength unknown.',
     objective:['attack','blitz'].includes(order.id)?captureGoal(S,p):isContainment(order.id)?containmentObjective(order.id,order.corridor):order.detail,
@@ -42,7 +43,7 @@ export function orderSummary(G,p,order){
 }
 export const activeAssaults=S=>(S.assaults||[]).filter(r=>r.ended==null);
 const assigned=(S,r)=>S.armies.filter(a=>a.o===r.owner&&r.ids.includes(a.id));
-const label=(G,r)=>(r.kind==='blitz'?'Blitz #':r.kind==='encircle'?'Encirclement #':r.kind==='siege'?'Siege #':'Assault #')+r.id+' · '+G.W.provinces[r.dest].n;
+const label=(G,r)=>(r.kind==='blitz'?'Blitz #':r.kind==='encircle'?'Encirclement #':r.kind==='siege'?'Siege #':r.kind==='raid'?'Raid #':r.kind==='occupy'?'Occupation #':'Assault #')+r.id+' · '+G.W.provinces[r.dest].n;
 const fail=msg=>({ok:false,msg});
 
 export function startAssault(G,units,p,owner,expected){
@@ -50,7 +51,7 @@ export function startAssault(G,units,p,owner,expected){
   if(!expected?.routes||!units.length||new Set(units).size!==units.length||S.prov.o[p]!==owner||!G.atWar(o,owner))return fail('Control or war status changed. Review the target.');
   if(units.some(a=>!S.armies.includes(a)||a.o!==o||a.loc===p||!a.u.length))return fail('Formation unavailable. Select again.');
   if(activeAssaults(S).some(r=>units.some(a=>r.ids.includes(a.id))))return fail('A formation already has an assault. Withdraw it or choose another.');
-  const kind=['blitz','encircle','siege'].includes(expected.kind)?expected.kind:'attack';
+  const kind=['blitz','encircle','siege','raid','occupy'].includes(expected.kind)?expected.kind:'attack';
   const order=optionsFor(G,units,p,S.fronts[p]?.sites||sites(G,p)).find(x=>x.id===kind);
   if(!order?.plan||order.reason||order.plan.wars.length||order.plan.reachable.length!==units.length)
     return fail(order?.reason||'No approved route. Review access and crossings.');
@@ -80,6 +81,11 @@ export function startAssault(G,units,p,owner,expected){
     // into the city even on the very first tick after crossing.
     for(const a of units)a.priority={p,i:order.site,containment:record.id};
   }
+  if(kind==='raid'){
+    record.raid={contact:0,returning:false};
+    for(const a of units){a.raid=record.id;a.priority={p,i:order.site,raid:record.id};}
+  }
+  if(kind==='occupy')for(const a of units)a.priority={p,i:order.site,occupy:record.id};
   (S.assaults??=[]).unshift(record);
   S.assaults=S.assaults.filter((r,i)=>r.ended==null||i<24);
   addLog(S,'ops',label(G,record)+' authorized · '+record.commander,{p});
@@ -89,7 +95,7 @@ export function startAssault(G,units,p,owner,expected){
 function finish(G,r,result){
   if(r.ended!=null)return;
   const {S}=G,group=assigned(S,r);
-  for(const a of group){if(a.burst===r.id)delete a.burst;if(a.priority?.containment===r.id)a.priority=null;}
+  for(const a of group){if(a.burst===r.id)delete a.burst;if(a.raid===r.id)delete a.raid;if(a.priority?.containment===r.id||a.priority?.raid===r.id||a.priority?.occupy===r.id)a.priority=null;}
   r.ended=S.t;r.result=result;
   const count=group.reduce((n,a)=>n+a.u.length,0);
   fileMission(S,{objective:label(G,r),result:result+' · '+(S.t-r.authorized)+' h · '+r.commander,
@@ -106,12 +112,49 @@ function stop(G,r,reason){
   finish(G,r,reason);
 }
 
+// Return using the existing movement resolver; never teleport or declare a new
+// war. If a return road is lost, remain non-capturing and retry on later ticks.
+function raidReturn(G,r,reason){
+  const {S,W}=G;
+  r.raid.returning=true;r.raid.reason??=reason;r.phase='Returning';
+  const group=assigned(S,r), safe=p=>p<W.P&&(S.prov.o[p]===r.owner||G.allied(r.owner,S.prov.o[p]))&&!S.fronts[p];
+  let waiting=0,returning=0;
+  for(const a of group){
+    if(a.raid!==r.id)continue;
+    if(safe(a.loc)&&!a.path.length){delete a.raid;if(a.priority?.raid===r.id)a.priority=null;continue;}
+    if(safe(a.loc)&&a.path.at(-1)===r.dest){moveArmy(G,a,a.loc,{noSea:true});delete a.raid;continue;}
+    if(a.path.length&&a.path.every(safe)){returning++;continue;}
+    const home=r.routes.find(x=>x.id===a.id)?.from;
+    const candidates=[home,...W.edges[a.loc].map(e=>e.to)].filter(p=>p!=null&&safe(p));
+    const dest=candidates.find(p=>findPath(G,a,p,{noSea:true})?.every(safe));
+    if(dest!=null&&moveArmy(G,a,dest,{noSea:true}).ok){returning++;continue;}
+    a.path=[];a.prog=0;waiting++;
+    if(a.loc===r.dest)a.priority={p:r.dest,i:(S.fronts[r.dest]?.sites||sites(G,r.dest)).findIndex(s=>s.kind==='transport'),raid:r.id};
+  }
+  if(!group.some(a=>a.raid===r.id)){finish(G,r,r.raid.reason+' · surviving formations returned');return;}
+  r.progress=waiting?'Return route blocked · '+waiting+' formation(s) waiting · no capture permitted':returning+' formation(s) returning';
+}
+function updateRaid(G,r){
+  const {S}=G,group=assigned(S,r).filter(a=>a.raid===r.id);
+  if(!group.length){finish(G,r,'No raid formations remaining');return;}
+  if(r.raid.returning){raidReturn(G,r,r.raid.reason);return;}
+  if(S.prov.o[r.dest]!==r.opponent||!G.atWar(r.owner,r.opponent))return raidReturn(G,r,'Target control or diplomacy changed');
+  if(group.some(a=>a.priority?.raid!==r.id||a.loc!==r.dest&&a.path.at(-1)!==r.dest))return raidReturn(G,r,'Patrol interrupted');
+  const here=group.filter(a=>a.loc===r.dest&&!a.path.length);
+  if(!here.length){r.phase='Approach';return;}
+  if(r.raid.checked!==S.t){r.raid.checked=S.t;r.raid.contact++;}
+  r.phase='Limited contact';r.progress=r.raid.contact+' / '+RAID_HOURS+' h · no capture permitted';
+  if(here.some(a=>(a.sup??1)<.5))return raidReturn(G,r,'Supply shortfall');
+  if(r.raid.contact>=RAID_HOURS)return raidReturn(G,r,'Limited patrol complete');
+}
+
 // Revalidate at the start of the hour, before spending fuel or entering a
 // province. A new owner never inherits authorization to be attacked.
 export function checkAssaults(G){
   const {S,W}=G;
   if(!S.assaults)return;
   for(const r of activeAssaults(S)){
+    if(r.kind==='raid'){if(r.raid.returning||S.prov.o[r.dest]!==r.opponent||!G.atWar(r.owner,r.opponent))raidReturn(G,r,'Target control or diplomacy changed');continue;}
     if(S.prov.o[r.dest]!==r.opponent||!G.atWar(r.owner,r.opponent)){
       stop(G,r,S.prov.o[r.dest]===r.owner?'Province secured':'Stood down · diplomacy or control changed');
       continue;
@@ -135,12 +178,14 @@ export function updateAssaults(G){
   const {S}=G;
   if(!S.assaults)return;
   for(const r of activeAssaults(S)){
+    if(r.kind==='raid'){updateRaid(G,r);continue;}
     if(S.prov.o[r.dest]===r.owner){finish(G,r,'Province secured');continue;}
     if(S.prov.o[r.dest]!==r.opponent||!G.atWar(r.owner,r.opponent)){stop(G,r,'Stood down · diplomacy or control changed');continue;}
     const group=assigned(S,r);
     if(!group.length){finish(G,r,'No formations remaining');continue;}
     for(const a of group)if(a.burst===r.id&&a.path.at(-1)!==r.dest)delete a.burst;
     const here=group.filter(a=>a.loc===r.dest&&!a.path.length);
+    if(r.kind==='occupy'&&!group.some(a=>a.priority?.occupy===r.id)){finish(G,r,'Stopped · orders changed');continue;}
     if(isContainment(r.kind)){
       const delegated=group.filter(a=>a.priority?.containment===r.id);
       if(!delegated.length){finish(G,r,'Stopped · orders changed');continue;}
@@ -166,6 +211,7 @@ export function updateAssaults(G){
 export function withdrawAssault(G,id){
   const {S,W}=G,r=activeAssaults(S).find(x=>x.id===id);
   if(!r||r.owner!==S.player)return fail('Operation already closed.');
+  if(r.kind==='raid'){raidReturn(G,r,'Withdrawal ordered');return {ok:true,msg:r.progress||'Raid withdrawn'};}
   const moves=[];
   for(const a of assigned(S,r)){
     if(a.loc!==r.dest&&a.path.at(-1)!==r.dest)continue;

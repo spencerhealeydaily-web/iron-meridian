@@ -381,6 +381,7 @@ export function buyTech(G, nat, id) {
 }
 
 export function splitArmy(G, army, idxs) {
+  if(army.raid)return null; // A limited patrol must keep its assigned group until it returns.
   const attached=new Set(idxs.map(i=>army.u[i]?.formation).filter(Boolean));
   const chosen=new Set(idxs);
   idxs=army.u.flatMap((u,i)=>chosen.has(i)||attached.has(u.formation)?[i]:[]);
@@ -407,8 +408,8 @@ export function splitByType(G, army) {
   return out;
 }
 // can b be folded into a? same owner, same province, same domain, neither halfway along a road
-const busyArmy = (G, a) => !!G?.S.ops?.some(o => !o.done && o.army === a.id); // running a crossing operation
-export function canMerge(a, b, G) { return !a.mis && !b.mis && a !== b && a.o === b.o && a.loc === b.loc && !a.march && !b.march && (a.site??0)===(b.site??0) && armyDomain(a) === armyDomain(b) && !a.prog && !b.prog && a.u.length && b.u.length && !busyArmy(G, b); }
+const busyArmy = (G, a) => !!a.raid || !!G?.S.ops?.some(o => !o.done && o.army === a.id); // running a crossing operation
+export function canMerge(a, b, G) { return !a.raid && !b.raid && !a.mis && !b.mis && a !== b && a.o === b.o && a.loc === b.loc && !a.march && !b.march && (a.site??0)===(b.site??0) && armyDomain(a) === armyDomain(b) && !a.prog && !b.prog && a.u.length && b.u.length && !busyArmy(G, b); }
 export function mergeInto(G, a, b) {
   if (!canMerge(a, b, G)) return false;
   a.u.push(...b.u); b.u = []; G.S.armies = G.S.armies.filter(x => x.u.length); return true;

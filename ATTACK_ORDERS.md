@@ -33,6 +33,14 @@ Encircle maintains a gate hold and reports the isolation timer (12 in-game hours
 
 Run `node tests/containment.test.mjs` for the new simulation regression. `tests/ui/desktopOrders.py` now exercises both choices and cancellation at both desktop sizes. Browser launch in this cloud session is unavailable (Chromium executable missing), so the interactive path is still awaiting verification.
 
+## Raid and Occupy (AT-09 review candidate)
+
+Raid is a limited four-game-hour contact patrol from a secure neighboring land province with at least 50% supply. Use the normal war confirmation and movement. Raid parties can fight, but cannot claim sites or count toward occupation. After the patrol they return using ordinary land movement. A lost return corridor pauses the return and retries; no teleportation or new war is authorized. Withdrawal shortens the patrol and begins the same safe return. Split and merge are unavailable while the patrol is assigned, keeping the saved group intact. The operation closes with one report when surviving formations return.
+
+Occupy requires an existing war and a locally secured gate, Capitol and enough areas without contested sites. It sends a supplied formation to the Capitol. The ordinary city-control timer remains the only way to transfer a province; a garrison order cannot award ownership. Legacy fronts retain their existing control rules.
+
+`node tests/raid.test.mjs` verifies the refusal, return, blocked corridor, continued no-capture condition and saved report. `desktopOrders.py` includes both new choices and verifies unavailable Occupy at a neutral border. Browser verification still pending.
+
 ## Desktop checks
 
 - At 1366 × 768 and 1920 × 1080, open a stacked square, choose a formation, click the neighboring province, expand Modify order, cancel and reopen. The earlier screen made a static gate hold look like a complete attack. Assault now delegates the advance. An unavailable choice explains the restriction.

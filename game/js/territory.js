@@ -414,7 +414,7 @@ export function tickFronts(G,domain,transfer,fight) {
   for(const key of Object.keys(S.fronts)) {
     const p=+key,f=S.fronts[p]; if(!f) continue;
     const troops=(groups.get(p)||[]).filter(a=>a.u.length), owner=f.owner;
-    const attackers=troops.filter(a=>G.atWar(owner,a.o));
+    const attackers=troops.filter(a=>!a.raid&&G.atWar(owner,a.o));
     const previous=S.prov.occBy[p];
     const by=attackers.find(a=>a.o===previous)?.o ?? attackers[0]?.o
       ?? f.sites.find(s=>s.owner!==owner)?.owner ?? previous;
@@ -430,7 +430,7 @@ export function tickFronts(G,domain,transfer,fight) {
       if(s.contested) { wearBunker(S,p,s); blocked=true; continue; }
       if(attackers.length && s.owner!==owner && s.owner!==by && !G.atWar(by,s.owner) &&
         !attackers.some(a=>a.o===s.owner)) { s.owner=owner; s.hours=0; s.by=null; s.progress=0; }
-      const unit=here.find(a=>!(a.disruptedUntil>S.t) && G.atWar(a.o,s.owner) && (a.o===owner || G.atWar(a.o,owner)));
+      const unit=here.find(a=>!a.raid && !(a.disruptedUntil>S.t) && G.atWar(a.o,s.owner) && (a.o===owner || G.atWar(a.o,owner)));
       if(!unit) { s.progress=0; s.by=null; delete s.unit; continue; }
       const side=unit.o;
       if(side!==owner && (f.delayed?.includes(i) || unit.disruptedUntil>S.t))continue;
@@ -438,7 +438,7 @@ export function tickFronts(G,domain,transfer,fight) {
       s.unit=unit.id;
       if(s.by!==side) { s.progress=0; s.by=side; }
       const resistance=side===owner ? 1 : s.defense+(operates(S,p,'fort') ? .35*getB(S,p,'fort') : 0);
-      const strength=Math.max(...here.filter(a=>a.o===side && !(a.disruptedUntil>S.t)).map(readiness));
+      const strength=Math.max(...here.filter(a=>!a.raid && a.o===side && !(a.disruptedUntil>S.t)).map(readiness));
       s.progress+=PACE*strength/(rules.captureHours*resistance);
       if(s.progress>=1) {
         if(side===owner) reclaimed=true;

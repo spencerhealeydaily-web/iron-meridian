@@ -2,6 +2,11 @@
 
 **Current handoff** — [Attacking](ATTACKING.md#resume-here) contains the shared task list and work assignments. [The Finishing Touches](THE_FINISHING_TOUCHES.md#resume-here) records the previous release.
 
+## 2026-12-26: AT-09 review candidate (War only)
+
+- Added a limited game patrol (Raid), a safe-return state and a non-capturing formation marker, plus Occupy validation against existing secure local control and supplied garrison. No new sovereignty shortcut or Citizens changes.
+- Targeted `raid.test.mjs`, `fieldOrders.test.mjs`, `containment.test.mjs` and `attacking.test.mjs` passed. The first verifies return after save, blocked return, no capture and one report. Desktop checks extended but cannot launch without Chromium in this cloud workspace; AT-09 remains partial. No live publication or main merge. Next: desktop verification and AT-13.
+
 ## 2026-12-26: AT-08 review candidate (War only)
 
 - Encircle and Siege are implemented through field order selection and the saved assault system. External supply corridors, gate control, supply readiness, isolation time, relief and bounded province morale strain drive the abstract campaign mechanics.
