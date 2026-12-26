@@ -3,7 +3,7 @@ import {burstProblem,burstCost} from './blitz.js';
 // references cross the save boundary. The normal movement and combat ticks
 // own fuel, ammunition, fatigue, occupation and changes of sovereignty.
 import {addLog} from './state.js';
-import {genOf,genTitle} from './command.js';
+import {commanderCandidates,appointCommander,commandOutcome} from './command.js';
 import {fileMission} from './serviceRecords.js';
 import {briefing,comparison,describe} from './recon.js';
 import {captureGoal,captureSummary,sites,holdHours} from './territory.js';
@@ -12,7 +12,7 @@ import {optionsFor} from './fieldOrders.js';
 import {isContainment,containmentObjective,updateContainment} from './containment.js';
 import {RAID_HOURS} from './raid.js';
 
-export function orderSummary(G,p,order){
+export function orderSummary(G,p,order,commanderId){
   const {S}=G,items=order.plan.reachable;
   const hours=items.map(i=>Math.ceil(i.days*24));
   const supply=Math.round(100*Math.min(...items.map(i=>i.a.sup??1)));
@@ -32,7 +32,9 @@ export function orderSummary(G,p,order){
   const civilian=population>=1e6?'High':population>=150000?'Elevated':'Lower';
   const earliest=Math.min(...hours),latest=Math.max(...hours);
   const hold=holdHours(S.fronts[p]||{cityRules:1,capital:S.nations[S.prov.o[p]]?.cap===p});
-  return {earliest,latest,supply,risk,exposure,civilian,conflict,
+  const commanders=commanderCandidates(items.map(i=>i.a),order.id);
+  const commander=commanders.find(c=>c.army===commanderId)||commanders[0];
+  return {earliest,latest,supply,risk,exposure,civilian,conflict,commander,commanders,
     prior:conflict?describe(S,report.history[0]):'',
     observed:report?.at??null,
     duration:(order.id==='raid'?'Plan for '+earliest+' h to first arrival, up to '+RAID_HOURS+' h of contact and a return march. ':isContainment(order.id)?'Plan for '+earliest+' h to first arrival, then hold and review corridor status. ':'Plan for '+earliest+' h to first arrival and '+hold+' h of control, plus time to secure the city. ')+
@@ -60,7 +62,8 @@ export function startAssault(G,units,p,owner,expected){
   if(isContainment(kind)&&JSON.stringify(expected.corridor)!==JSON.stringify(order.corridor))return fail('Supply corridor changed. Review the new plan.');
   if(routes.some(r=>r.path.slice(0,-1).some(j=>j<W.P&&G.atWar(o,S.prov.o[j]))))
     return fail('An enemy province blocks the route. Secure its gate first.');
-  const forecast=orderSummary(G,p,order);
+  const forecast=orderSummary(G,p,order,expected.commanderId);
+  if(expected.commanderId!=null&&forecast.commander?.army!==expected.commanderId)return fail('Appointed commander unavailable. Review the operation.');
   // All formations must validate before any existing order is replaced.
   const prior=units.map(a=>({...a}));
   for(const a of units){
@@ -70,8 +73,9 @@ export function startAssault(G,units,p,owner,expected){
       return result;
     }
   }
+  const appointment=appointCommander(G,units,kind,expected.commanderId);
   const record={kind,id:S.nextAssault=(S.nextAssault||0)+1,owner:o,dest:p,opponent:owner,
-    ids:units.map(a=>a.id),routes,commander:genTitle(genOf(G,units[0])),
+    ids:units.map(a=>a.id),routes,commander:appointment.title,commanderId:appointment.army,appointment,
     authorized:S.t,phase:'Approach',forecast,eta:S.t+forecast.latest,oil:0,
     events:[],initial:units.reduce((sum,a)=>sum+a.u.length,0)};
   if(kind==='blitz')for(const a of units)a.burst=record.id;
@@ -97,6 +101,7 @@ function finish(G,r,result){
   const {S}=G,group=assigned(S,r);
   for(const a of group){if(a.burst===r.id)delete a.burst;if(a.raid===r.id)delete a.raid;if(a.priority?.containment===r.id||a.priority?.raid===r.id||a.priority?.occupy===r.id)a.priority=null;}
   r.ended=S.t;r.result=result;
+  if(r.commanderId!=null)commandOutcome(G,group.find(a=>a.id===r.commanderId),result);
   const count=group.reduce((n,a)=>n+a.u.length,0);
   fileMission(S,{objective:label(G,r),result:result+' · '+(S.t-r.authorized)+' h · '+r.commander,
     confidence:'Command report',losses:r.initial+' units assigned · '+count+' still in original formations',

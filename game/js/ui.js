@@ -387,11 +387,12 @@ export class UI {
       const orders=choices();
       const recommended=orders.find(x=>!x.reason&&x.id==='attack')||orders.find(x=>!x.reason&&x.id==='reinforce')||orders.find(x=>!x.reason);
       let selected=orders.find(x=>!x.reason&&x.id===hit.intent)||recommended;
+      let commanderId=hit.commanderId;
       const flight=ready.length===1&&available(G,ready[0])&&runway(G,this.P,dest)?flightQuote(G,ready[0],dest):null;
       const panel=()=>{
         const plan=selected?.plan;
         const forecast=plan?fieldForecast(G,selected).map(line=>'<div>'+esc(line)+'</div>').join(''):'';
-        const summary=plan?orderSummary(G,dest,selected):null;
+        const summary=plan?orderSummary(G,dest,selected,commanderId):null;
         const offensive=['attack','blitz','encircle','siege','raid','occupy'].includes(selected?.id);
         const reason=selected?.id==='attack'?'One entry point. The commander will secure the gate and advance automatically.':
           selected?.id==='reinforce'?'Friendly territory. Join the local garrison.':selected?.detail;
@@ -405,12 +406,15 @@ export class UI {
             '<p>'+esc(reason)+'</p><div class="orderStats"><div>Committed<b>'+esc(orderStrength(plan.reachable.map(it=>it.a)))+'</b></div>'+
             '<div>Travel estimate<b>'+esc(eta)+'</b></div><div>Readiness<b>'+esc(summary.risk)+' · '+summary.supply+'%</b></div></div>'+
             (offensive?'<p>'+esc(summary.objective)+'</p>':'')+
+            (offensive&&summary.commander?'<p class="note"><b>Commander · '+esc(summary.commander.title)+'</b> · '+esc(summary.commander.profile.traits.specialization)+' · '+summary.commander.score+' match</p>':'')+
             intel+
             '<div class="field-status">'+forecast+'</div>':'<p>No valid order. Check the reasons below.</p>')+
           '<details '+(!plan||selected!==recommended?'open':'')+'><summary>Modify order</summary><div class="fieldChoices">'+orders.map(x=>'<button data-m="intent-'+x.id+'" aria-pressed="'+(x===selected)+'" '+(x.reason?'disabled':'')+'><b>'+x.name+'</b><small>'+esc(x.reason||x.detail)+'</small></button>').join('')+'</div></details>'+
+          (summary&&offensive&&summary.commanders.length>1?'<details '+(commanderId!=null?'open':'')+'><summary>Appoint commander</summary><div class="fieldChoices">'+summary.commanders.map(c=>'<button data-m="commander-'+c.army+'" aria-pressed="'+(c.army===summary.commander.army)+'"><b>'+esc(c.title)+'</b><small>'+c.score+' match · '+esc(c.reason)+'</small></button>').join('')+'</div></details>':'')+
           '<div class="actions">'+(plan?'<button class="btn-blue" data-m="advance">'+(plan.wars.length?'Review war declaration':'Authorize '+selected.name.toLowerCase())+'</button>':'')+
           (flight&&!flight.reason?'<button data-m="fly">Airlift · '+flight.hours+'h</button>':'')+
           '<button data-m="gather">Gather intel</button><button data-m="survey">View city</button><button data-m="suspend">Save plan</button><button data-m="look">Inspect</button><button data-m="cancel">Cancel</button></div></div>',key=>{
+          if(key.startsWith('commander-')){const id=+key.slice(10);if(summary?.commanders.some(c=>c.army===id)){commanderId=id;panel();}return;}
           if(key.startsWith('intent-')){
             const option=orders.find(x=>x.id===key.slice(7));
             if(option&&!option.reason){selected=option;panel();}
@@ -418,7 +422,7 @@ export class UI {
           }
           this.closeModal();
           if(key==='suspend'||key==='survey'||key==='gather'){
-            const draft={S,dest,owner,ids:ready.map(a=>a.id),target:hit.army?.id,intent:selected?.id,priorReport:summary?.observation};
+            const draft={S,dest,owner,ids:ready.map(a=>a.id),target:hit.army?.id,intent:selected?.id,commanderId,priorReport:summary?.observation};
             this.fieldDraft=draft;
             if(key==='gather'){this.openTab('satdesk');return;}
             if(key==='survey')return this.openLocalCity(dest,()=>{
@@ -436,12 +440,12 @@ export class UI {
           const signature=x=>JSON.stringify([x.site,x.strike,x.plan?.wars,x.plan?.reachable.map(i=>[i.a.id,i.path]),x.corridor]);
           if(fresh.reason||signature(fresh)!==signature(selected))return this.toast('Route changed. Review the destination again.',true);
           if(offensive&&orderSummary(G,dest,fresh).observation!==summary.observation)
-            return this.onMapClick({...hit,priorReport:summary.observation,intent:selected.id},{});
+            return this.onMapClick({...hit,priorReport:summary.observation,intent:selected.id,commanderId},{});
           this.fieldDraft=null;
           const assault=offensive&&fresh.strike===owner&&owner!==this.P&&!allied(G,this.P,owner);
           if(assault){
             const units=fresh.plan.reachable.map(i=>i.a);
-            const expected={kind:fresh.id,corridor:fresh.corridor,routes:fresh.plan.reachable.map(({a,path})=>({id:a.id,from:a.loc,path}))};
+            const expected={kind:fresh.id,corridor:fresh.corridor,commanderId:summary.commander?.army,routes:fresh.plan.reachable.map(({a,path})=>({id:a.id,from:a.loc,path}))};
             const issue=()=>{
               const result=startAssault(G,units,dest,owner,expected);
               this.toast(result.msg,!result.ok);
@@ -489,7 +493,7 @@ export class UI {
       this.fieldDraft=null;this.toast('Plan expired. Select the formation and destination again.',true);return;
     }
     list.length===1?this.openArmy(list[0]):this.openGroup(list);
-    this.onMapClick({prov:d.dest,army:target,intent:d.intent,priorReport:d.priorReport},{});
+    this.onMapClick({prov:d.dest,army:target,intent:d.intent,commanderId:d.commanderId,priorReport:d.priorReport},{});
   }
   developmentPlan(key='steelmill',back=null) {
     const G=this.G;
@@ -1117,7 +1121,7 @@ export class UI {
       h+='<button class="mini" data-act="army-details">'+(this.view.expanded?'Less':'Army details')+'</button>';
       if(!this.view.expanded)return h;
     }
-    if (mine) { const g = CMD.genOf(this.G, a); const r = CMD.rankOf(g.xp); const nx = CMD.RANKS[r + 1]; h += `<p class="note">Commander: <b>${esc(CMD.genTitle(g))}</b> · ${g.xp} xp${nx ? ` (${nx[0]} at ${nx[1]})` : ''} · +${r * 5}% fire</p>`; }
+    if (mine) { const g = CMD.commanderProfile(a); const r = CMD.rankOf(g.xp); const nx = CMD.RANKS[r + 1]; h += `<p class="note">Commander: <b>${esc(CMD.genTitle(g))}</b> · ${g.xp} xp${nx ? ` (${nx[0]} at ${nx[1]})` : ''} · +${r * 5}% fire</p><p class="note">${esc(g.traits.specialization)} · Competence ${g.traits.competence} · Aggression ${g.traits.aggression} · Loyalty ${g.traits.loyalty} · Reputation ${g.reputation}</p>`; }
     if(mine&&dom==='land'&&S.prov.o[a.loc]===a.o&&!a.path.length&&!a.prog){
       const local=S.regional?.[a.loc];
       h+='<h3>Regional command · '+esc(pn(this.G,a.loc))+'</h3><p class="note">'+
@@ -2355,7 +2359,7 @@ export class UI {
     return '<section class="sec"><h3>Field operations</h3>'+
       (this.fieldDraft?.S===S?'<button data-act="resume-assault">Resume plan · '+esc(pn(this.G,this.fieldDraft.dest))+'</button>':'')+
       list.map(r=>'<article><b>#'+r.id+' · '+esc(pn(this.G,r.dest))+' · '+esc(r.phase)+'</b><p>'+esc(r.commander)+(r.slowed?' · Blitz ended · '+esc(r.slowed):r.kind==='blitz'?' · Blitz':r.kind==='encircle'?' · Encirclement':r.kind==='siege'?' · Siege':r.kind==='raid'?' · Raid':r.kind==='occupy'?' · Occupation':'')+' · '+
-        esc(r.progress||(r.eta>S.t?'Estimated arrival in '+(r.eta-S.t)+' h':'Past original ETA'))+'</p><div class="actions">'+
+        (r.appointment?esc(r.appointment.manual?'Player appointed · '+r.appointment.reason:'Recommended · '+r.appointment.reason)+'<br>':'')+esc(r.progress||(r.eta>S.t?'Estimated arrival in '+(r.eta-S.t)+' h':'Past original ETA'))+'</p><div class="actions">'+
         '<button data-act="follow-assault" data-id="'+r.id+'">Follow</button>'+
         '<button data-act="withdraw-assault" data-id="'+r.id+'">Withdraw</button></div></article>').join('')+
       (last?'<p>Last report · '+esc(pn(this.G,last.dest))+' · '+esc(last.result)+' · '+(last.ended-last.authorized)+' h</p>':'')+'</section>';

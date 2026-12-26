@@ -43,10 +43,24 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     page.click('[data-m=advance]')
     page.click('[data-m=no]')
     assert not js('__im.G.atWar(o,mex)||a.path.length||__im.G.S.assaults?.length')
+    # The commander appointment is a pure draft choice; revisit it before
+    # committing the operation, and ensure the selection survives a saved plan.
+    js("""async()=>{const {newArmy}=await import('./js/state.js');const {G,ui}=__im;
+      window.b=newArmy(G.S,o,p,['infantry']);ui.openGroup([a,b]);ui.onMapClick({prov:dest},{});}""")
+    page.get_by_text('Appoint commander',exact=True).click()
+    b_id=js('b.id')
+    page.click('[data-m="commander-'+str(b_id)+'"]')
+    assert page.locator('[data-m="commander-'+str(b_id)+'"]').get_attribute('aria-pressed')=='true'
+    page.click('[data-m=suspend]')
+    js('__im.ui.resumeFieldOrder()')
+    assert page.locator('[data-m="commander-'+str(b_id)+'"]').get_attribute('aria-pressed')=='true'
+    page.click('[data-m=cancel]')
+    assert not js('__im.G.atWar(o,mex)||a.path.length||b.path.length||__im.G.S.assaults?.length')
+    js('__im.G.S.armies=__im.G.S.armies.filter(x=>x!==b);__im.ui.openArmy(a)')
     js("__im.ui.onMapClick({prov:dest},{})")
     page.click('[data-m=advance]')
     page.click('[data-m=ok]')
-    assert js('__im.G.atWar(o,mex)&&a.path.includes(dest)&&__im.G.S.assaults.length===1')
+    assert js('__im.G.atWar(o,mex)&&a.path.includes(dest)&&__im.G.S.assaults.length===1&&__im.G.S.assaults[0].commanderId===a.id&&!!a.gen.traits')
     js("__im.ui.openTab('brief')")
     page.click('[data-act=follow-assault]')
     assert js('__im.ui.view.a===a')

@@ -31,7 +31,7 @@ Modify order includes Encircle and Siege. Both use the existing war approval, ro
 
 Encircle maintains a gate hold and reports the isolation timer (12 in-game hours for the maintained state). Siege adds a 48-hour pressure meter, a bounded province morale effect and a reversible defender supply penalty. An open corridor, loss of gate control or insufficient attacker supply resets isolation and lowers pressure. The Daily brief shows current status; withdrawing or changing orders ends the assignment. Optional containment fields preserve existing save records. The balance constants are initial gameplay tuning, not historical estimates.
 
-Run `node tests/containment.test.mjs` for the new simulation regression. `tests/ui/desktopOrders.py` now exercises both choices and cancellation at both desktop sizes. Browser launch in this cloud session is unavailable (Chromium executable missing), so the interactive path is still awaiting verification.
+Run `node tests/containment.test.mjs` for the new simulation regression. `tests/ui/desktopOrders.py` now exercises both choices and cancellation at both desktop sizes. Local Chromium was missing; the GitHub cloud desktop workflow subsequently verified the interactive path.
 
 ## Raid and Occupy (AT-09 review candidate)
 
@@ -39,7 +39,13 @@ Raid is a limited four-game-hour contact patrol from a secure neighboring land p
 
 Occupy requires an existing war and a locally secured gate, Capitol and enough areas without contested sites. It sends a supplied formation to the Capitol. The ordinary city-control timer remains the only way to transfer a province; a garrison order cannot award ownership. Legacy fronts retain their existing control rules.
 
-`node tests/raid.test.mjs` verifies the refusal, return, blocked corridor, continued no-capture condition and saved report. `desktopOrders.py` includes both new choices and verifies unavailable Occupy at a neutral border. Browser verification still pending.
+`node tests/raid.test.mjs` verifies the refusal, return, blocked corridor, continued no-capture condition and saved report. `desktopOrders.py` includes both new choices and verifies unavailable Occupy at a neutral border. GitHub cloud desktop verification subsequently passed.
+
+## Commanders (AT-13 review candidate)
+
+Each eligible formation's fictional commander has a deterministic, save-compatible profile. Experience remains the existing rank system. Competence, preferred tempo (aggression), specialty, loyalty and mission reputation contribute transparently to the appointment recommendation. These are abstract game scores; no real-world military advice or unseen information enters the estimate. The player may choose another committed formation's commander under Appoint commander, and the choice is retained in local drafts and through authorization and campaign saves. A completed or interrupted operation updates the selected surviving commander's record once. Older general names and experience are preserved; profiles are materialized on appointment, never during a preview.
+
+`node tests/commanders.test.mjs` exercises each scoring component, role fit, officer selection and one-time mission credit. The desktop assault test covers multi-selection, draft recall and authorized appointment. The cloud desktop verification workflow passed for AT-08/09 and now verifies AT-13.
 
 ## Desktop checks
 

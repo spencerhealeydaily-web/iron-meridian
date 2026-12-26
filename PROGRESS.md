@@ -2,6 +2,11 @@
 
 **Current handoff** — [Attacking](ATTACKING.md#resume-here) contains the shared task list and work assignments. [The Finishing Touches](THE_FINISHING_TOUCHES.md#resume-here) records the previous release.
 
+## 2026-12-26: AT-13 review candidate and AT-08/09 verification
+
+- GitHub Actions passed both the full simulation suite and desktop order/assault checks for `cf8fa2c`; AT-08 and AT-09 are verified on the review branch. The Haiti 30-day simulation has the same two existing morale/output assertions on unchanged main and review branch. No merge or live publication yet.
+- Implemented fictional commander profiles, transparent recommendation scores, selectable appointment from committed formations, draft persistence, saved appointment and one-time reputation/experience credit on operation completion. Legacy names and experience are preserved. Focused commander, attacking and raid regressions passed; extended desktop test queued for CI. Citizens remains untouched. Next: AT-15 delegated limits and AT-14 control handoff.
+
 ## 2026-12-26: AT-09 review candidate (War only)
 
 - Added a limited game patrol (Raid), a safe-return state and a non-capturing formation marker, plus Occupy validation against existing secure local control and supplied garrison. No new sovereignty shortcut or Citizens changes.
