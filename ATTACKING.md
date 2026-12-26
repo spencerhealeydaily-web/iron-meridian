@@ -12,10 +12,10 @@ Select an army, choose a province, review one recommendation and authorize. The 
 | --- | --- |
 | Baseline | `3a152ba` on main and gameplay/city-fronts. See [The Finishing Touches](THE_FINISHING_TOUCHES.md). |
 | First playable milestone | One assault from the map through city capture and an after-action report, including a mid-battle reload |
-| Next for Chat A | AT-08 / AT-09 · desktop verification pending; next AT-13 |
+| Next for Chat A | AT-13 · Commander profiles and appointments |
 | Next for Chat B | AT-14 · Control levels and handoff |
-| Claimed work | Codex · all 23 remaining IDs · gameplay/attacking · campaign, orders, UI, tests · e25c327; ChatGPT · AT-08 candidate on gameplay/roadmap-completion, claim released pending desktop verification; ChatGPT · AT-09 candidate on gameplay/roadmap-completion, claim released pending desktop verification (preserve concurrent Codex work) |
-| Verified implementation | 17 of 40 tasks |
+| Claimed work | Codex · all 23 remaining IDs · gameplay/attacking · campaign, orders, UI, tests · e25c327; ChatGPT · AT-13 · gameplay/roadmap-completion · command.js, assault.js, UI and focused tests · cf8fa2c (preserve concurrent Codex work) |
+| Verified implementation | 19 of 40 tasks (review branch) |
 | Production | [Play current build](https://iron-meridian-2jw.pages.dev/) · verified game revision `1783b82` · [Regional view](docs/attacking/tactical.png) · [World view](docs/attacking/world.png) |
 
 ### Working together
@@ -46,8 +46,8 @@ See [field order behavior and save contract](ATTACK_ORDERS.md).
 After AT-03, A can build order rules while B tests previews with the agreed fixtures. Treat the names as proposed player-facing choices. Reuse equivalent existing orders.
 
 - [x] **AT-07 · A** Distinguish Assault and Blitz through tempo, fuel use, fatigue and a visible reason to halt. Compare both on the same seed and on unsuitable terrain.
-- [~] **AT-08 · A** Make Encircle depend on actual open supply routes. Make Siege depend on time, supplies, relief and civilian strain. Reopening a corridor must change the forecast and outcome. **Review branch:** simulation regression passes; desktop browser executable unavailable, player-path verification pending.
-- [~] **AT-09 · A** Give Raid a limited objective and automatic return. Prevent annexation by raid. Offer Occupy only where control permits it and explain the required garrison. **Review branch:** Node regression passes; desktop interaction verification pending.
+- [x] **AT-08 · A** Make Encircle depend on actual open supply routes. Make Siege depend on time, supplies, relief and civilian strain. Reopening a corridor must change the forecast and outcome. **Review branch:** simulation and cloud desktop verification passed.
+- [x] **AT-09 · A** Give Raid a limited objective and automatic return. Prevent annexation by raid. Offer Occupy only where control permits it and explain the required garrison. **Review branch:** simulation and cloud desktop verification passed.
 - [x] **AT-10 · B** Put all applicable choices under Modify. Show the trade-off, expected end state and unavailable reasons. Let the player revise or abandon a draft without committing.
 - [x] **AT-11 · A** Derive defender estimates from observed reports, age and confidence. Preserve conflicting sources. Test that changing an unobserved enemy stack cannot reveal its strength through recommendations, route colors or ETA.
 - [x] **AT-12 · B** Present estimated losses, duration, civilian risk and source age. Explain when an estimate is unavailable. Return from reconnaissance to the same draft and highlight what changed before approval.
@@ -158,3 +158,5 @@ npm test
 | gameplay/roadmap-completion | ChatGPT · AT-08 partial | Encircle and Siege connected to supply graph, existing gate control and saved operations; focused containment tests pass. Extended desktop test could not launch because Chromium is missing. No merge or live publication. | Verify desktop and reconcile with gameplay/attacking; then AT-09. |
 
 | gameplay/roadmap-completion | ChatGPT · AT-09 partial | `raid.test.mjs` verifies limited patrol, return via regular movement, no annexation, blocked return and relief, saved operation, one mission report, Occupy control/supply restrictions. Added desktop choices; Chromium missing in cloud. | Verify desktop for AT-08/09 and reconcile; then AT-13. |
+
+| cf8fa2c | ChatGPT · AT-08/09 verified | [Verify game](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52002321026) and [Desktop order verification](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52002321280) both succeeded. USA suite passed; Haiti has two identical pre-existing failures on main and review branch (morale/output). No merge or publication yet. | AT-13 |
