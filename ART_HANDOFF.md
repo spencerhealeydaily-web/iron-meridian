@@ -26,7 +26,7 @@ Each side updates it when they finish something, so the other can pick up from h
 | crane_rig | ground | original sprite, mapped to `crane` |
 | ropeway_rig | infantry | original sprite, mapped to `ropeway` |
 
-All seven required assets now have transparent PNGs and 512-pixel-wide fitted sprite canvases. The three old placeholders are replaced; the four missing game-type mappings are added. Original generated sheets are preserved outside the runtime asset directory. The original soldier is portrait-shaped and accordingly resampled to 512px wide. Existing tactical square counters and ordinary vehicle artwork remain unchanged. `tests/rosterArt.test.mjs` verifies the file metadata and mapping. No live deployment yet.
+All seven required assets now have transparent PNGs and 512-pixel-wide fitted sprite canvases. The three old placeholders are replaced; the four missing game-type mappings are added. Original generated sheets are preserved outside the runtime asset directory. The original soldier is portrait-shaped and accordingly resampled to 512px wide. Existing tactical square counters and ordinary vehicle artwork remain unchanged. `tests/rosterArt.test.mjs` verifies the file metadata and mapping. The [cloud browser roster and desktop verification](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52020065387) passed. No live deployment yet.
 
 ## Nice to have
 - Every existing unit again as its own large image (512 px+), so cards and close zoom are sharp.
