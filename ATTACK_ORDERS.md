@@ -25,6 +25,14 @@ Run `node tests/attacking.test.mjs` and `python3 tests/ui/assault.py` from the r
 
 Choose Modify order → Blitz with a fully armored column and a clear land route. The initial advance has a 45% speed bonus, 75% higher hourly fuel use and three times normal march fatigue. It ends automatically when fatigue, supply, fuel or a damaged route prevents continuation. Normal gate and capture requirements remain in effect. Check the operation in the Daily brief for the reason. The estimate uses the available burst hours at planning time.
 
+## Encircle and Siege (AT-08 review candidate)
+
+Modify order includes Encircle and Siege. Both use the existing war approval, route revalidation and gate-control rules. The projected external supply corridor excludes the target itself as a source and uses the known supply network; the actual operation also responds to delivery interruptions. A changed forecast requires another review. These are abstract campaign rules, not automatic province capture.
+
+Encircle maintains a gate hold and reports the isolation timer (12 in-game hours for the maintained state). Siege adds a 48-hour pressure meter, a bounded province morale effect and a reversible defender supply penalty. An open corridor, loss of gate control or insufficient attacker supply resets isolation and lowers pressure. The Daily brief shows current status; withdrawing or changing orders ends the assignment. Optional containment fields preserve existing save records. The balance constants are initial gameplay tuning, not historical estimates.
+
+Run `node tests/containment.test.mjs` for the new simulation regression. `tests/ui/desktopOrders.py` now exercises both choices and cancellation at both desktop sizes. Browser launch in this cloud session is unavailable (Chromium executable missing), so the interactive path is still awaiting verification.
+
 ## Desktop checks
 
 - At 1366 × 768 and 1920 × 1080, open a stacked square, choose a formation, click the neighboring province, expand Modify order, cancel and reopen. The earlier screen made a static gate hold look like a complete attack. Assault now delegates the advance. An unavailable choice explains the restriction.

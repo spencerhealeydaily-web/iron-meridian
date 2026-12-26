@@ -13,6 +13,7 @@ import { addLog } from './state.js';
 import { moveMul } from './terrain.js';
 import { interdicted } from './airwar.js';
 import { cyberSupply } from './cyber.js';
+import { siegeSupplyFactor } from './containment.js';
 
 export const RANGE = 900;   // supply-km at which supply runs out (Logistics Networks: +25%)
 export const DEPOT = { steel: 6, money: 0.4, hours: 48 };
@@ -45,27 +46,27 @@ function networkIntact(S,p) {
   const junction=S.fronts?.[p]?.sites.find(s=>s.kind==='transport');
   return !junction || (junction.owner===S.prov.o[p] && !junction.contested);
 }
-export function supplyMap(G, nat) {
+export function supplyMap(G, nat, {excludeSource=-1,nominal=false}={}) {
   const { S, W } = G; const N = W.provinces.length; const n = S.nations[nat]; const range = RANGE * (n.techs.includes('logi1') ? 1.25 : 1);
   const fr = S.nations.map((_, o) => o === nat || !!G.allied?.(nat, o)); const friendly = o => o >= 0 && fr[o]; // once per map: alliance checks scan the treaty list
   const cost = new Float64Array(N).fill(Infinity), how = new Array(N).fill(null), from = new Int32Array(N).fill(-1); const h = new Heap();
   // sources: home ground only (your own or allies' original provinces, still in friendly hands). Conquered ground carries
   // supply forward but does not create it: that is what forward depots are for.
   const core = p => W.cidx[W.provinces[p].c];
-  for (let p = 0; p < N; p++) if (friendly(S.prov.o[p]) && networkIntact(S,p) && friendly(core(p)) && !(S.prov.occBy[p] >= 0 && S.prov.occBy[p] !== nat && S.prov.occ[p] > 0.5)) { cost[p] = 0; h.push(0, p); }
-  const D = D_(G); const cyb = cyberSupply(G, nat); // hacked logistics make every leg dearer
+  for (let p = 0; p < N; p++) if (p!==excludeSource && friendly(S.prov.o[p]) && networkIntact(S,p) && friendly(core(p)) && !(S.prov.occBy[p] >= 0 && S.prov.occBy[p] !== nat && S.prov.occ[p] > 0.5)) { cost[p] = 0; h.push(0, p); }
+  const D = S.depots || {}; const cyb = nominal ? 1 : cyberSupply(G, nat); // hacked logistics make every leg dearer
   // blockade: an enemy fleet sitting in a sea zone cuts the sea lanes through it
-  const blk = new Set(); for (const x of S.armies) if (x.loc >= W.P && x.u.some(u => UNITS[u.t].cls === 'naval') && G.atWar?.(nat, x.o)) blk.add(x.loc);
+  const blk = new Set(); if(!nominal) for (const x of S.armies) if (x.loc >= W.P && x.u.some(u => UNITS[u.t].cls === 'naval') && G.atWar?.(nat, x.o)) blk.add(x.loc);
   const run = () => {
     while (h.size) {
       const [c, u] = h.pop(); if (c > cost[u]) continue;
-      if (c > range * 1.2) continue;
+      if (c > range * 1.2 || u===excludeSource) continue;
       const sea = u >= W.P; if (sea && blk.has(u)) continue;
       const ou = S.prov.o[u]; if (!sea && !(friendly(ou) || ou === nat) && cost[u] > 0) continue; // supply passes only through ground you hold (or open sea)
       if(!sea && !networkIntact(S,u)) continue;
       for (const e of W.edges[u]) {
         if (e.sea && !sea && !(G.portOf?.(u, nat))) continue; // by sea only from your own ports
-        const r = edgeCost(G, e, n); if (!r) continue; const nc = c + r.c * cyb * (e.to < W.P && interdicted(G, nat, e.to) ? 2 : 1); // air interdiction doubles the cost
+        const r = edgeCost(G, e, n); if (!r) continue; const nc = c + r.c * cyb * (!nominal && e.to < W.P && interdicted(G, nat, e.to) ? 2 : 1); // air interdiction doubles the cost
         if (nc < cost[e.to]) { cost[e.to] = nc; how[e.to] = r.how === 'road' && how[u] && how[u] !== 'road' ? how[u] : r.how; from[e.to] = u; h.push(nc, e.to); }
       }
     }
@@ -73,7 +74,7 @@ export function supplyMap(G, nat) {
   run();
   // forward depots: a depot still connected to home becomes a fresh source (85%)
   let again = false;
-  for (const [k, d] of Object.entries(D)) { const p = +k; if (d.o !== nat || d.ready > S.t || S.prov.o[p] !== nat) continue; if (cost[p] <= range * 0.9 && cost[p] > range * 0.15) { cost[p] = range * 0.15; h.push(cost[p], p); again = true; } } // still connected: it stocks up and sends supply on
+  for (const [k, d] of Object.entries(D)) { const p = +k; if (p===excludeSource || d.o !== nat || d.ready > S.t || S.prov.o[p] !== nat) continue; if (cost[p] <= range * 0.9 && cost[p] > range * 0.15) { cost[p] = range * 0.15; h.push(cost[p], p); again = true; } } // still connected: it stocks up and sends supply on
   if (again) run();
   const lvl = new Float32Array(N); for (let p = 0; p < N; p++) lvl[p] = Number.isFinite(cost[p]) ? Math.max(0, Math.min(1, 1 - cost[p] / range)) : 0;
   return { lvl, cost, how, range };
@@ -106,6 +107,7 @@ export function dailySupply(G, allied, hasPort) {
       const c = costs[a.o] ||= { oil: 0, money: 0 }; c.oil += (0.04 * veh + 0.01 * a.u.length) * far; c.money += 0.003 * a.u.length * far;
       if (n.oil <= 0 && veh) a.sup = Math.min(a.sup, 0.3); // no fuel at home, none at the front
     }
+    if (owner===a.o) a.sup *= siegeSupplyFactor(S,a.loc,owner);
     if (a.sup < 0.5) { // hungry, short of ammunition and fuel
       for (const u of a.u) u.hp = Math.max(0.1 * maxOf(G, a.o, u.t), u.hp - (0.5 - a.sup) * 0.04 * maxOf(G, a.o, u.t)); // never below 10% from hunger alone
       if (prev >= 0.5 && a.o === S.player) { const msg = `An army in ${pn(G, a.loc)} is out of supply (${Math.round(a.sup * 100)}%): it will weaken every day until supply reaches it.`; addLog(S, 'supply', msg, { p: a.loc, a: a.o }); emitFn?.(G, { type: 'supply', o: a.o, army: a.id, msg }); }
