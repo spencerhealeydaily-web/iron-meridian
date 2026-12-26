@@ -209,3 +209,22 @@ body.radar-mode #atlasNav svg{width:23px;height:23px;color:#87e2c9}
 #wallKey span:nth-child(3):before{border-color:#f6c275;background:linear-gradient(135deg,transparent 43%,#f6c275 44% 56%,transparent 57%)}
 #wallKey span:nth-child(4):before{border:dashed 1.5px #a6c8ea}
 body:has(#unitbar:not(.hidden),#movehint:not(.hidden),#localcity:not(.hidden),#side:not(.hidden),#drawer:not(.hidden)) :is(#wallPosition,#wallKey){visibility:hidden}
+
+/* Phosphor wall: leave office globe and geographic interaction untouched. */
+body.radar-mode #map{filter:contrast(1.12) saturate(1.28)}
+body.radar-mode #gearth{filter:brightness(.88) contrast(1.1) saturate(1.2)}
+body.radar-mode #top,body.radar-mode :is(#wallKey,#wallPosition,#atlasNav){
+ background:linear-gradient(105deg,#031519fa,#071622fa);
+ border-color:#357e80;border-radius:2px;
+ box-shadow:inset 0 1px #87fff523,0 0 16px #00eaca16}
+body.radar-mode #top{border-bottom-color:#50e5d5}
+body.radar-mode #wallControls strong,body.radar-mode #rtclock,body.radar-mode #wallPosition{
+ color:#70ffda;text-shadow:0 0 8px #30ffbe55;font-family:monospace}
+body.radar-mode #date{color:#ffd18a}
+body.radar-mode :is(#wallControls,#atlasNav) button{
+ background:#081c25;color:#b8dce4;border-color:#315760;border-radius:2px}
+body.radar-mode :is(#wallControls,#atlasNav) button:is(:hover,[aria-pressed=true]){
+ background:linear-gradient(#103c40,#09272e);border-color:#53eaca;color:#dbfff7;
+ box-shadow:inset 0 0 10px #38ffcf16,0 0 7px #38ffcf20}
+body.radar-mode #wallControls button[aria-pressed=true]:before{background:#65ffd4;box-shadow:0 0 7px #43ffc9}
+body.radar-mode :is(#wallControls,#atlasNav) button:focus-visible{outline:2px solid #ffd18a;outline-offset:2px}
