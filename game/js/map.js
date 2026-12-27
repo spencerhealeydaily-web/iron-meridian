@@ -1,3 +1,4 @@
+import {drawAssaultOverlay} from './assaultOverlay.js';
 import {drawOperations} from './operationsMap.js';
 import {satellite} from './satellite.js';
 import {strategicAnchors,wallBase,tracks,strategicLabels} from './strategicmap.js';
@@ -141,7 +142,7 @@ export class MapView {
     new ResizeObserver(() => this.resize()).observe(canvas);
   }
   setG(G) { this.G = G; this.rgb = []; this.colors = G.W.codes.map(c => nationColor(c)); this.colors[G.S.player] = PLAYER_COLOR; this.rebuildBorders(); this.rebuildLabels(); this.invalidate(); }
-  invalidate() { this.cacheOk = false; this.dirty = true; this._links = null; this._worldDirty = true; this._detDirty = true; } // map data or look changed: redraw the base map
+  invalidate() { this.cacheOk = false; this.dirty = true; this._links = null; this._assaultOverlay=null; this._worldDirty = true; this._detDirty = true; } // map data or look changed: redraw the base map
   camMoved() { this.dirty = true; this.camT = performance.now(); } // camera only: reuse the cached base map
   ownersChanged() { this.rebuildBorders(); this.rebuildLabels(); this.invalidate(); }
 
@@ -210,6 +211,8 @@ export class MapView {
     if(pin && this.targetSites) return {prov:pin.p};
     for (const r of this.battleRects) if (Math.hypot(sx - r.x, sy - r.y) <= r.r) return { battle: r.p, prov: r.p };
     for (const r of this.armyRects) if (sx >= r.x && sx <= r.x + r.w && sy >= r.y && sy <= r.y + r.h) return { army: r.a, stack:r.stack };
+    const opPin=this.assaultPins?.find(r=>Math.abs(sx-r.x)<=r.w/2&&Math.abs(sy-r.y)<=r.h/2);
+    if(opPin)return {operation:opPin.id,prov:opPin.p};
     if(pin) return {prov:pin.p};
     for (const r of this.ghostRects || []) if (sx >= r.x && sx <= r.x + r.w && sy >= r.y && sy <= r.y + r.h) return { ghost: r.g, prov: r.g.loc };
     let [x, y] = this.toWorld(sx, sy); x = ((x % this.G.W.w) + this.G.W.w) % this.G.W.w; const ctx = this.ctx; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -848,6 +851,7 @@ export class MapView {
   // Big cities show first, smaller ones as you zoom in; towns under 100,000 people are left out.
   // your war fronts: a glowing line with dashes that march along it
   drawFront(ctx, now) {
+    drawAssaultOverlay(this,ctx);
     const A = this.frontArcs; if (!A?.length) return; ctx.save(); ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     const path = new Path2D(); for (const a of A) { const pts = this.arcs[a]; let on = false; for (let i = 0; i < pts.length; i += 2) { const [sx, sy] = this.toScreen(pts[i], pts[i + 1]); if (sx < -5e4) { on = false; continue; } on ? path.lineTo(sx, sy) : path.moveTo(sx, sy); on = true; } }
     const pulse = 0.5 + 0.5 * Math.sin(now / 500);

@@ -52,3 +52,26 @@ Each eligible formation's fictional commander has a deterministic, save-compatib
 - At 1366 × 768 and 1920 × 1080, open a stacked square, choose a formation, click the neighboring province, expand Modify order, cancel and reopen. The earlier screen made a static gate hold look like a complete attack. Assault now delegates the advance. An unavailable choice explains the restriction.
 - The primary button during war authorizes the selected order once. The neutral-border path has one additional confirmation. Gather intel is optional. A fresh observation appears on the resumed plan alongside any conflicting prior report.
 - Check [regional detail](docs/attacking/tactical.png) and the [world view](docs/attacking/world.png) against the map after visual changes. Both are browser captures from the development campaign.
+
+## Linked air and sea support (AT-19–23 review candidate)
+
+Each authorized operation may have optional saved `support` records. They
+reference real formation IDs, not copied armies. The quote is read-only.
+Scheduled air support reserves the wing, rechecks its runway, range, supply,
+turnaround and approved fuel, and uses the normal hourly air-mission resolver.
+A report distinguishes missed, intercepted, reported hit (not independently
+confirmed), and established friendly cover. A surviving wing enters turnaround.
+Airlifts reserve the national transport pool, use the existing flight and
+landing service, and can join the operation only via the existing march
+rules and reinforcement permissions after secure staging. Sea transport uses
+secure friendly departure and arrival ports, a real serviceable escort fleet,
+and the normal movement clock. Loading takes two hours; a convoy waits for
+its escort at the next sea leg. If an escort or port is lost, the convoy
+attempts safe diversion/landfall without relocating units magically. Costs
+record actual support expenditures and convoy/fleet movement rather than
+duplicating ordinary operation charges. These are game abstractions.
+
+The operation overlay is read-only and renders the player's authorized
+operations: selectable arrows/status, reinforcement routes, available friendly
+supply links and observed contested sites. Detailed links and labels are
+suppressed at world zoom. Unit symbols remain unmodified.

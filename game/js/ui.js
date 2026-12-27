@@ -1,3 +1,4 @@
+import {SUPPORT_NAMES,supportChoices,requestSupport,cancelSupport} from './operationSupport.js';
 import {LEVELS,controlOf} from './operationControl.js';
 import {activeAssaults,orderSummary,startAssault,withdrawAssault,setOperationLevel,setOperationLimit,decideOperation,reinforcementCandidates,reinforceAssault} from './assault.js';
 import {businessHTML,businessAction} from './stateBusiness.js';
@@ -369,6 +370,9 @@ export class UI {
   // ---------- map interaction ----------
   onMapClick(hit, e) {
     const S = this.G.S;
+    if(hit.operation!=null&&!this.moveMode&&!this.missionMode){
+      this.openTab('brief');const el=document.querySelector('[data-operation-id="'+hit.operation+'"]');el?.scrollIntoView({block:'nearest'});return;
+    }
     if (hit.battle != null && !this.moveMode) { const b = S.battles?.[hit.battle]; if (b) { this.battleReport(b.id); return; } }
     const dest = hit.army ? hit.army.loc : hit.prov;
     if (this.missionMode && this.view?.type === 'army' && dest != null && dest >= 0) { const r = setMission(this.G, this.view.a, this.missionMode, dest); sfx(r.ok ? 'order' : 'error'); this.toast(r.msg, !r.ok); if (r.ok) this.setMove(false); this.renderSide(); return; }
@@ -2353,6 +2357,15 @@ export class UI {
           (hours!=null?hours+' h to delivery':r.status==='Ordered'?'Interrupted':r.status)+'</b></div>';
       }).join('')+'</section>';
   }
+  supportDesk(r){
+    const t=this.G.S.t;
+    return '<h4>Joint support</h4><button data-act="operation-support" data-id="'+r.id+'">Request support</button>'+
+      (r.support||[]).slice().reverse().map(q=>'<div class="row"><span><b>'+esc(SUPPORT_NAMES[q.kind])+' · #'+q.army+'</b><br><small>'+
+        esc(q.status)+(q.closed?' · '+esc(q.detail):' · '+Math.max(0,q.due-t)+' h to estimated arrival')+
+        ' · '+q.oilSpent.toFixed(2)+' / '+q.oil+' oil'+(q.money?' · $'+q.money.toFixed(3)+'B':'')+
+        (q.kind==='sea'?' · Escort #'+q.escort:'')+'</small></span>'+
+        (!q.closed&&['Requested','Loading'].includes(q.status)?'<button class="mini" data-act="operation-support-cancel" data-id="'+r.id+'" data-q="'+q.id+'">Cancel</button>':'')+'</div>').join('');
+  }
   operationControls(r){
     const c=controlOf(r),l=c.limits,a=c.alert,id=r.id;
     const choice=(key,values)=>values.map(([v,label])=>'<button class="mini" data-act="operation-limit" data-id="'+id+'" data-k="'+key+'" data-v="'+v+'" aria-pressed="'+(l[key]===v)+'">'+label+'</button>').join('');
@@ -2372,8 +2385,8 @@ export class UI {
     const last=S.assaults?.find(r=>r.ended!=null);
     return '<section class="sec"><h3>Field operations</h3>'+
       (this.fieldDraft?.S===S?'<button data-act="resume-assault">Resume plan · '+esc(pn(this.G,this.fieldDraft.dest))+'</button>':'')+
-      list.map(r=>'<article><b>#'+r.id+' · '+esc(pn(this.G,r.dest))+' · '+esc(r.phase)+'</b><p>'+esc(r.commander)+(r.slowed?' · Blitz ended · '+esc(r.slowed):r.kind==='blitz'?' · Blitz':r.kind==='encircle'?' · Encirclement':r.kind==='siege'?' · Siege':r.kind==='raid'?' · Raid':r.kind==='occupy'?' · Occupation':'')+' · '+
-        (r.appointment?esc(r.appointment.manual?'Player appointed · '+r.appointment.reason:'Recommended · '+r.appointment.reason)+'<br>':'')+(r.phaseDetail?esc(r.phaseDetail)+'<br>':'')+esc(r.progress||(r.eta>S.t?'Estimated arrival in '+(r.eta-S.t)+' h':'Past original ETA'))+'</p>'+this.operationControls(r)+'<div class="actions">'+
+      list.map(r=>'<article data-operation-id="'+r.id+'"><b>#'+r.id+' · '+esc(pn(this.G,r.dest))+' · '+esc(r.phase)+'</b><p>'+esc(r.commander)+(r.slowed?' · Blitz ended · '+esc(r.slowed):r.kind==='blitz'?' · Blitz':r.kind==='encircle'?' · Encirclement':r.kind==='siege'?' · Siege':r.kind==='raid'?' · Raid':r.kind==='occupy'?' · Occupation':'')+' · '+
+        (r.appointment?esc(r.appointment.manual?'Player appointed · '+r.appointment.reason:'Recommended · '+r.appointment.reason)+'<br>':'')+(r.phaseDetail?esc(r.phaseDetail)+'<br>':'')+esc(r.progress||(r.eta>S.t?'Estimated arrival in '+(r.eta-S.t)+' h':'Past original ETA'))+'</p>'+this.operationControls(r)+this.supportDesk(r)+'<div class="actions">'+
         '<button data-act="follow-assault" data-id="'+r.id+'">Follow</button>'+
         '<button data-act="withdraw-assault" data-id="'+r.id+'">Withdraw</button></div></article>').join('')+
       (last?'<p>Last report · '+esc(pn(this.G,last.dest))+' · '+esc(last.result)+' · '+(last.ended-last.authorized)+' h</p>':'')+'</section>';
@@ -2619,6 +2632,22 @@ export class UI {
         if(act==='operation-decision'&&v==='withdraw')return this.modal('<h2 class="ttl">Confirm withdrawal?</h2><p>Return by a safe approved route.</p><button data-m="yes">Withdraw</button><button data-m="no">Cancel</button>',key=>{this.closeModal();if(key==='yes'){const q=decideOperation(G,id,v);this.toast(q.msg,!q.ok);this.renderDrawer();}});
         const q=act==='operation-level'?setOperationLevel(G,id,v):act==='operation-limit'?setOperationLimit(G,id,k,k==='loss'?+v:v):decideOperation(G,id,v);
         this.toast(q.msg,!q.ok);this.renderDrawer();return;
+      }
+      case 'operation-support': {
+        const r=activeAssaults(S).find(r=>r.id===+b.dataset.id&&r.owner===P);
+        if(!r)return;
+        const rows=supportChoices(G,r);
+        return this.modal('<h2 class="ttl">Joint support · #'+r.id+'</h2><p>Choose an available formation. Arrival uses campaign hours. Costs and readiness are rechecked before launch.</p>'+
+          rows.map((q,i)=>'<button class="opcard" data-m="support-'+i+'" '+(q.reason?'disabled':'')+'><b>'+esc(SUPPORT_NAMES[q.kind])+' · #'+q.army+'</b><br><small>'+
+            (q.stage!=null?' • '+esc(pn(G,q.stage)):'')+(q.escort?' · Escort #'+q.escort:'')+
+            (q.reason?' · '+esc(q.reason):' · '+q.hours+' h · '+q.oil+' oil'+(q.money?' · $'+q.money.toFixed(3)+'B':'')+
+              ' · Capacity '+q.capacity+(q.remaining!=null?' · '+q.remaining+' transports remaining':'')+(q.ready?' · Ready again in '+(q.ready-S.t)+' h':''))+'</small></button>').join('')+
+            (rows.length?'':'<p>No support formations available.</p>')+'<button data-m="cancel">Cancel</button>',key=>{
+          this.closeModal();if(key.startsWith('support-')){const q=rows[+key.slice(8)];if(q){const z=requestSupport(G,r.id,q.kind,q.army,q.stage,q.escort);this.toast(z.msg,!z.ok);this.renderDrawer();}}
+        });
+      }
+      case 'operation-support-cancel': {
+        const z=cancelSupport(G,+b.dataset.id,+b.dataset.q);this.toast(z.msg,!z.ok);this.renderDrawer();return;
       }
       case 'operation-reinforce': {
         const id=+b.dataset.id,r=activeAssaults(S).find(x=>x.id===id&&x.owner===P);

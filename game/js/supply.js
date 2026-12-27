@@ -77,7 +77,7 @@ export function supplyMap(G, nat, {excludeSource=-1,nominal=false}={}) {
   for (const [k, d] of Object.entries(D)) { const p = +k; if (p===excludeSource || d.o !== nat || d.ready > S.t || S.prov.o[p] !== nat) continue; if (cost[p] <= range * 0.9 && cost[p] > range * 0.15) { cost[p] = range * 0.15; h.push(cost[p], p); again = true; } } // still connected: it stocks up and sends supply on
   if (again) run();
   const lvl = new Float32Array(N); for (let p = 0; p < N; p++) lvl[p] = Number.isFinite(cost[p]) ? Math.max(0, Math.min(1, 1 - cost[p] / range)) : 0;
-  return { lvl, cost, how, range };
+  return { lvl, cost, how, from, range };
 }
 
 // once per game day per nation: the AI and the daily supply step share it

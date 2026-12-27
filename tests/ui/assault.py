@@ -62,6 +62,20 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     page.click('[data-m=ok]')
     assert js('__im.G.atWar(o,mex)&&a.path.includes(dest)&&__im.G.S.assaults.length===1&&__im.G.S.assaults[0].commanderId===a.id&&!!a.gen.traits')
     js("__im.ui.openTab('brief')")
+    # An actual authorized operation exposes its own selectable map marker.
+    js("__im.ui.openTab(null);__im.map.focus(dest,5)")
+    page.wait_for_function("!!__im.map.assaultPins?.some(pin=>__im.map.pick(pin.x,pin.y).operation===pin.id)")
+    js("(()=>{const m=__im.map,pin=m.assaultPins.find(pin=>m.pick(pin.x,pin.y).operation===pin.id);__im.ui.onMapClick(m.pick(pin.x,pin.y),{})})()")
+    page.wait_for_selector("[data-operation-id]")
+    # Open the support selection, reserve a real wing, and cancel without
+    # spending any fuel or changing the paused campaign clock.
+    js("""async()=>{const {G}=__im,{newArmy,setB}=await import('./js/state.js');setB(G.S,p,'airbase',3);window.supportWing=newArmy(G.S,o,p,['bomber']);window.supportTime=G.S.t;window.supportOil=G.S.nations[o].oil}""")
+    page.click('[data-act=operation-support]')
+    page.get_by_text('Air strike · #'+str(js('supportWing.id')),exact=True).click()
+    assert "Requested" in page.inner_text("[data-operation-id]")
+    assert js("__im.G.S.t===supportTime&&__im.G.S.nations[o].oil===supportOil")
+    page.click('[data-act=operation-support-cancel]')
+    assert "Cancelled" in page.inner_text("[data-operation-id]")
     # Authority and limits can be changed in place without moving the map or
     # replacing the active march. The same controls appear in Situation Room.
     page.wait_for_timeout(500)

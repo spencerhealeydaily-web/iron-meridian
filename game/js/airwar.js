@@ -110,6 +110,9 @@ export function airMissions(G) {
     }
   }
   for (const [u, d] of dmg) u.hp -= d;
+  // Individual linked sorties get their own outcome. Never copy hidden
+  // opposing formations or inferred enemy losses into the player's report.
+  for(const a of M)if(a.mis.supportId!=null)a.mis.supportDamage=0;
   // superiority: air-to-air power left over each province
   for (const [p, list] of over) {
     const pow = new Map(); for (const A of list) { if (A.mis.k === 'strike' || A.mis.k === 'interdict') continue; const v = airUnits(A).reduce((t, u) => t + UNITS[u.t].atk[2] * u.hp / UNITS[u.t].hp, 0); pow.set(A.o, (pow.get(A.o) || 0) + v); }
@@ -130,12 +133,12 @@ export function airMissions(G) {
     const eff = Math.max(0.2, 1 - 0.12 * ad) * deny;
     if (k === 'strike' && foes.length) {
       const units = foes.flatMap(x => x.u.map(u => [x, u])); const per = pow * 0.3 * eff / units.length;
-      for (const [x, u] of units) { const d = per * (UNITS[u.t].cls === 'air' ? 0.3 : UNITS[u.t].cls === 'naval' ? 0.6 : 1) * UNITS[u.t].def; u.hp -= d; hit(p, a.o, d); }
+      for (const [x, u] of units) { const d = per * (UNITS[u.t].cls === 'air' ? 0.3 : UNITS[u.t].cls === 'naval' ? 0.6 : 1) * UNITS[u.t].def; u.hp -= d; hit(p, a.o, d); if(a.mis.supportId!=null)a.mis.supportDamage+=d; }
     }
     if (k === 'interdict' && G.atWar(a.o, owner) || k === 'interdict' && foes.length) {
       let s = G.interdict.get(p); if (!s) G.interdict.set(p, s = new Set()); s.add(a.o);
       const moving = foes.filter(x => x.path.length); const units = moving.flatMap(x => x.u.map(u => [x, u]));
-      for (const [, u] of units) { const d = pow * 0.12 * eff / units.length; u.hp -= d; hit(p, a.o, d); }
+      for (const [, u] of units) { const d = pow * 0.12 * eff / units.length; u.hp -= d; hit(p, a.o, d); if(a.mis.supportId!=null)a.mis.supportDamage+=d; }
     }
     // loitering munitions: each one picks a single high-value target and is used up
     if (k === 'strike' && foes.length) for (const u of a.u) {
@@ -143,13 +146,21 @@ export function airMissions(G) {
       const pool = foes.filter(x=>a.mis.targetId==null || x.id===a.mis.targetId).flatMap(x => x.u).filter(v => v.hp > 0.5); if (!pool.length) break;
       const best = Math.max(...pool.map(v => PRIORITY[v.t] || 1)); const cand = pool.filter(v => (PRIORITY[v.t] || 1) === best); const v = cand[Math.floor(G.rnd() * cand.length)];
       u.hp = 0; if (G.rnd() < Math.min(0.6, 0.08 * ad)) continue; // shot down on the way in
-      const d = 45 * (UNITS.loiter.atk[UNITS[v.t].cls === 'hard' ? 1 : 0] / 11) * UNITS[v.t].def; v.hp -= d; hit(p, a.o, d);
+      const d = 45 * (UNITS.loiter.atk[UNITS[v.t].cls === 'hard' ? 1 : 0] / 11) * UNITS[v.t].def; v.hp -= d; hit(p, a.o, d); if(a.mis.supportId!=null)a.mis.supportDamage+=d;
     }
     // swarms spend themselves as they strike
     if (k === 'strike' || k === 'interdict') for (const u of a.u) if (u.t === 'swarm') u.hp -= UNITS.swarm.hp * 0.03;
     // losses to air defense on the ground
     if (ad) { const live = airUnits(a).filter(u => u.hp > 0.5); for (const u of live) u.hp -= Math.min(5, 0.3 * ad) / live.length * (u.t === 'swarm' ? 1.5 : 1); }
     if (a.o === S.player && a.mis.t === S.t - 1 && k === 'strike') addLog(S, 'war', `Your air wing is striking ${foes.length ? nm(G, foes[0].o) + ' forces' : 'targets'} in ${pn(G, p)}.`, { p });
+  }
+  for(const a of M)if(a.mis.supportId!=null){
+    const p=a.mis.p,k=a.mis.k,enemySky=sup[p]!=null&&G.atWar(a.o,sup[p]);
+    const intercepted=a.u.some(u=>dmg.has(u))||enemySky;
+    a.mis.supportOutcome=k==='superiority'&&sup[p]===a.o?{status:'Delivered',detail:'Air cover established for this campaign hour'}:
+      a.mis.supportDamage>0?{status:'Hit reported',detail:'Wing reports contact and hits; ground damage not independently confirmed'}:
+      intercepted?{status:'Intercepted',detail:'Wing reports hostile air contact; support not confirmed'}:
+      k==='strike'?{status:'Missed',detail:'Sortie completed without a reported hit'}:{status:'Unconfirmed',detail:'No confirmed air cover established'};
   }
   if (hits.size) emitFn?.(G, { type: 'hits', hits: [...hits].map(([k, d]) => { const [p, o] = k.split('|').map(Number); return { loc: p, o, d }; }) });
   for (const a of S.armies) a.u = a.u.filter(u => u.hp > 0.5);

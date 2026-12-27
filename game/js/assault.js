@@ -1,3 +1,4 @@
+import {supportReserved} from './operationSupport.js';
 import {LEVELS,ensureControl,controlEvent,strength} from './operationControl.js';
 import {burstProblem,burstCost} from './blitz.js';
 // Forecasts contain observations and friendly readiness only. No live entity
@@ -72,7 +73,7 @@ function assaultPhase(G,r,here,f){
 export function startAssault(G,units,p,owner,expected){
   const {S,W}=G,o=S.player;
   if(!expected?.routes||!units.length||new Set(units).size!==units.length||S.prov.o[p]!==owner||!G.atWar(o,owner))return fail('Control or war status changed. Review the target.');
-  if(units.some(a=>!S.armies.includes(a)||a.o!==o||a.loc===p||!a.u.length))return fail('Formation unavailable. Select again.');
+  if(units.some(a=>!S.armies.includes(a)||a.o!==o||a.loc===p||!a.u.length||supportReserved(S,a.id)))return fail('Formation unavailable. Select again.');
   if(activeAssaults(S).some(r=>units.some(a=>r.ids.includes(a.id))))return fail('A formation already has an assault. Withdraw it or choose another.');
   const kind=['blitz','encircle','siege','raid','occupy'].includes(expected.kind)?expected.kind:'attack';
   const order=optionsFor(G,units,p,S.fronts[p]?.sites||sites(G,p)).find(x=>x.id===kind);
@@ -113,7 +114,7 @@ export function startAssault(G,units,p,owner,expected){
   }
   if(kind==='occupy')for(const a of units)a.priority={p,i:order.site,occupy:record.id};
   (S.assaults??=[]).unshift(record);
-  S.assaults=S.assaults.filter((r,i)=>r.ended==null||i<24);
+  S.assaults=S.assaults.filter((r,i)=>r.ended==null||r.support?.some(q=>!q.closed)||i<24);
   addLog(S,'ops',label(G,record)+' authorized · '+record.commander,{p});
   return {ok:true,msg:label(G,record)+' · '+record.commander+' leading',record};
 }
@@ -311,24 +312,24 @@ export function decideOperation(G,id,decision){
   else return fail('No pending decision.');
   return {ok:true,msg:decision==='delay'?'Review delayed six hours':decision==='hold'?'New automatic assignments on hold':'Delegated operation resumed'};
 }
-export function reinforcementCandidates(G,r){
+export function reinforcementCandidates(G,r,except){
   const {S}=G;
-  return S.armies.filter(a=>a.o===r.owner&&a.loc!==r.dest&&!a.path.length&&!a.march&&a.u.length&&armyDomain(a)==='land'&&(a.sup??1)>=.5&&
+  return S.armies.filter(a=>a.o===r.owner&&a.loc!==r.dest&&!a.path.length&&!a.march&&a.u.length&&armyDomain(a)==='land'&&(a.sup??1)>=.5&&!supportReserved(S,a.id,except)&&
     S.prov.o[a.loc]===r.owner&&!S.fronts[a.loc]&&!activeAssaults(S).some(x=>x.ids.includes(a.id))&&
     optionsFor(G,[a],r.dest,S.fronts[r.dest]?.sites||sites(G,r.dest)).some(x=>x.id==='attack'&&!x.reason&&x.plan?.reachable.length===1&&!x.plan.wars.length&&
       !x.plan.reachable[0].path.slice(0,-1).some(p=>p<G.W.P&&G.atWar(r.owner,S.prov.o[p]))));
 }
-export function reinforceAssault(G,id,armyId,approved=false){
+export function reinforceAssault(G,id,armyId,approved=false,supportRequest=null){
   const {S}=G,r=operation(S,id);
   if(!r||!['attack','blitz','occupy'].includes(r.kind))return fail('Reinforcement unavailable for this operation.');
   if(S.prov.o[r.dest]!==r.opponent||!G.atWar(r.owner,r.opponent))return fail('Target changed.');
   const c=ensureControl(r,assigned(S,r));
   if(c.limits.reinforcement==='deny'||c.limits.reinforcement==='ask'&&!approved)return fail('Standing reinforcement permission not granted.');
-  const a=reinforcementCandidates(G,r).find(a=>a.id===armyId);
+  const a=reinforcementCandidates(G,r,supportRequest).find(a=>a.id===armyId);
   if(!a)return fail('Formation or approved route unavailable.');
   const from=a.loc,result=moveArmy(G,a,r.dest,{noSea:true,seaFallback:true});
   if(!result.ok)return result;
-  r.ids.push(a.id);r.routes.push({id:a.id,from,path:[...a.path]});r.initial+=a.u.length;
+  (r.reinforcements??=[]).push(a.id);r.ids.push(a.id);r.routes.push({id:a.id,from,path:[...a.path]});r.initial+=a.u.length;
   c.baseline+=strength([a]);
   if(r.kind==='occupy')a.priority={p:r.dest,i:(S.fronts[r.dest]?.sites||sites(G,r.dest)).findIndex(s=>s.kind==='transport'),occupy:r.id};
   addLog(S,'ops',label(G,r)+' · Reinforcement #'+a.id+' authorized',{p:r.dest});

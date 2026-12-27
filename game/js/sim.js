@@ -1,3 +1,4 @@
+import {supportBeforeTick,supportAfterTick,holdForSupport,accountSupportOil} from './operationSupport.js';
 import {burstPace,burstFuel,burstEffort} from './blitz.js';
 import {checkAssaults,updateAssaults} from './assault.js';
 import {orderFactor} from './stateBusiness.js';
@@ -615,6 +616,7 @@ export function tick(G) {
   if(S.boroughs) for(const town of Object.values(S.boroughs)) if(town.job)settle(town,Date.now());
   reviewBases(G);serviceFleets(G);
   landFlights(G,event=>emit(G,event));
+  supportBeforeTick(G);
   checkAssaults(G);
   for(const a of S.armies){
     if(armyDomain(a)!=='land')continue;
@@ -628,6 +630,7 @@ export function tick(G) {
   tickFronts(G,armyDomain,transfer,()=>{
     combat(G); commandTick(G, btl0, G.btl); airMissions(G); carrierStrikes(G);
   });
+  supportAfterTick(G);
   updateAssaults(G);
   if(S.t%SAT_EVERY(G)===0&&G.hasT(S.player,'sat1'))updateIntel(G);
   recoveryTick(G); resolveChecks(G); tickOps(G); tickWorks(G);
@@ -681,11 +684,12 @@ function moveArmies(G) {
     if (!a.path.length) continue;
     // hold to finish capturing an enemy province (land armies)
     const dom = armyDomain(a);
-    if (armyHolds(G, a)) continue; // capturing, or AI holding while fighting
+    if (armyHolds(G, a)||holdForSupport(G,a)) continue; // capturing, or AI holding while fighting
     { const n = S.nations[a.o]; let f = 0; for (const u of a.u) f += FUEL[UNITS[u.t].cls] || 0; if (dom === 'land' && a.loc >= W.P) f = 0; /* carried on transports: the fleet's fuel */ if (f) {
       const before=n.oil;
       n.oil = Math.max(0, n.oil - f * PACE * (a.burst?burstFuel:1));
       if(a.o===S.player){
+        accountSupportOil(G,a,before-n.oil);
         const record=S.assaults?.find(r=>r.ended==null&&r.dest===a.path.at(-1)&&r.ids.includes(a.id));
         if(record)record.oil+=before-n.oil;
       }

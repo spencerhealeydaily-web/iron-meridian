@@ -12,10 +12,10 @@ Select an army, choose a province, review one recommendation and authorize. The 
 | --- | --- |
 | Baseline | `3a152ba` on main and gameplay/city-fronts. See [The Finishing Touches](THE_FINISHING_TOUCHES.md). |
 | First playable milestone | One assault from the map through city capture and an after-action report, including a mid-battle reload |
-| Next for Chat A | AT-20 · Air support |
+| Next for Chat A | AT-25 · Facility effects |
 | Next for Chat B | AT-19 · Frontline and operations overlays |
-| Claimed work | Codex · all 23 remaining IDs · gameplay/attacking · campaign, orders, UI, tests · e25c327; ChatGPT · AT-19–23 · gameplay/roadmap-completion · operation overlays/support, UI, tests · c3fd8b1 (preserve concurrent Codex work) |
-| Verified implementation | 25 of 40 tasks (review branch) |
+| Claimed work | Codex · all 23 remaining IDs · gameplay/attacking · campaign, orders, UI, tests · e25c327; ChatGPT · AT-20/21 verified locally; AT-19/22/23 implemented with focused regressions, browser verification pending; claim released (preserve concurrent Codex work) |
+| Verified implementation | 27 of 40 tasks (review branch) |
 | Production | [Play current build](https://iron-meridian-2jw.pages.dev/) · verified game revision `1783b82` · [Regional view](docs/attacking/tactical.png) · [World view](docs/attacking/world.png) |
 
 ### Working together
@@ -68,8 +68,8 @@ Depends on AT-04 and AT-11. The detailed world map and flat Situation Room map m
 
 - [x] **AT-18 · A** Track Approach, Outskirts, Urban combat and Occupation with phase-specific entry, interruption, retreat and completion rules. Let defenders delay the approach without creating a second provincial capture point.
 - [ ] **AT-19 · B** Draw observed frontlines, contested areas, supply links, reinforcement movement and selectable operation arrows. Keep square military symbols in the Situation Room. At world zoom show only essential status.
-- [ ] **AT-20 · A** Connect air support, interception, transport and base readiness to actual available assets, schedules, range and turnaround. Explain missed or cancelled support.
-- [ ] **AT-21 · A** Connect sea transport, escorts, blockade, port access and landing delays to the same operation. Handle a lost port or diverted fleet without teleporting units.
+- [x] **AT-20 · A** Connect air support, interception, transport and base readiness to actual available assets, schedules, range and turnaround. Explain missed or cancelled support.
+- [x] **AT-21 · A** Connect sea transport, escorts, blockade, port access and landing delays to the same operation. Handle a lost port or diverted fleet without teleporting units.
 - [ ] **AT-22 · B** Show support requests, arrival windows, remaining capacity, cost and confirmed results. Clearly distinguish launched, intercepted, missed, hit and unconfirmed reports.
 - [ ] **AT-23 · A + B** Exercise a failed support request and a successful joint operation. Verify resource deductions and losses against saved mission reports and ensure changing views never advances combat.
 
@@ -170,3 +170,5 @@ npm test
 | gameplay/roadmap-completion | ChatGPT · AT-18 verified locally | Approach, Outskirts, Urban combat, Occupation and Withdrawal reflect one authoritative front and single hold timer. Defended entry delay, phase transition, interrupted occupation and non-teleporting retreat regression passed. Previous [full cloud simulation](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52033523312) passed. Desktop workflow failed at local commander assertion; updated test to select the assigned formation, retest pending. | AT-20, AT-14/16/17 desktop retest. |
 
 | cb3e91e | ChatGPT · AT-14–18 verified | [Desktop order verification](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52034133307) passed all three browser suites after correcting the restored-campaign test to use the new state and map context. [Verify game](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52033861295) passed the full simulation suite including phases and two-front handoff. No main merge or live publication. | AT-19, AT-20. |
+
+| gameplay/roadmap-completion | ChatGPT · AT-19–23 candidate | Authorized operation overlays and selectable markers; saved support requests use real wings, runway readiness, airlift capacity, escort fleets, loading/landing, actual fuel, safe diversion and mission reports. Focused operationSupport.test.mjs passes for quote purity, failed/missed/intercepted sorties, cost, cooldown, airlift delivery, sea escort and lost port. AT-20/21 locally verified; AT-19/22/23 pending cloud desktop test. No Citizens changes, main merge or live publication. | Verify desktop and then AT-25. |
