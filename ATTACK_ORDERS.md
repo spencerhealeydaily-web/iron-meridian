@@ -94,7 +94,7 @@ facility rules. Old pre-city-rule fronts retain their original fort behavior.
 | Renewable power and hospital | Renewable production follows the provincial owner; local care follows the uncontested hospital holder, with one powered-patient bonus if the grid has the same holder. | Secure the corresponding sites; reconnect power for the extra care. |
 | Garrison and built fort | The provincial fort, local garrison, prepared bunker and fortress contribute their strongest applicable damage protection, not a product of duplicate cover. Fort loss disables the provincial bonus; a separate garrison cannot impersonate a fort. | Recapture the fort or redeploy into held local cover. |
 
-### Battle observation (AT-28 candidate)
+### Battle observation (AT-28 verified on review branch)
 
 The existing movable survey camera follows the selected formation and stops
 tracking on manual pan, Fit, or loss of the formation. Daylight remains

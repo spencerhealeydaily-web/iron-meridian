@@ -2112,3 +2112,9 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - Added linked recruitment and support, foreign garrison orders, strategic facility capacity and national interceptor reserves. Version 4 reads prior saves. Existing armies and paid orders keep their composition.
 - Verified USA 60 days, Haiti 30 days, targeted Chromium paths, and local Pages/D1 sign-in and save reload with a mock provider. The AI probe test now uses a fixed decision draw after a probabilistic failure on Haiti.
 - See ROADMAP_COMMAND.md for playtest paths and limits. The website is the release target. Separate artifact publish pending.
+
+## 2026-12-26 · AT-25/28 district services and observation
+- Implemented district-based legal service suspension/reversal, command disruption, forward-depot eligibility and strongest-only fortification protection. Existing hospital, renewable power and secure-runway rules remain in use.
+- Battle observation now has coverage-gated schematic low-light and thermal views, saved damage/control event labels, camera-follow and reduced-motion handling. Observation cannot advance time or expose extra contacts.
+- Verified code commit `993fffd7c9342681dac1a24b953cd783868ddb6a`: [Node and syntax](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52052798987) and [desktop](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52052799100) passed. The first desktop run failed on the sensor fixture; rerun with explicit no-sensor/live-sensor setup passed. USA 60-day simulation passed locally; Haiti's two pre-existing morale/output failures are not yet resolved. Both new focused regressions passed.
+- Attacking: 32/40 verified. AT-29/30 next. 27 City Fronts boxes and three Frontier Next items are still open (some city boxes include overlapping or physical-device verification); Citizens untouched. Review PR #14 only; no main merge or publication.

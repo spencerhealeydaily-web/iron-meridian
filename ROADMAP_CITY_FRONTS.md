@@ -191,3 +191,6 @@ Select Texas on a clean campaign map. Austin, Dallas and Houston are labels. Tex
 - [x] Add runway requirements, range, fuel, reporting delays, partial coverage, refueling and report expiry to reconnaissance. Keep submarine locations out of aerial estimates.
 - [x] Show launch origin, distance, elapsed game time, impact, interception and recalls. Keep the defense conference before strategic release.
 - [x] Test fixed artwork across five levels, legacy cities, touch controls, gate combat, capital occupation, access withdrawal, sponsored refunds, carrier cover, sea launches and intelligence aging.
+
+### Review branch · district effects (2026-12-26)
+AT-25/28 passed Node and cloud desktop verification (`993fffd`); 3.7 now uses strongest applicable local/strategic fortification cover, while 4.3 uses district capture-in-progress to suspend connected services. Battle observation links saved damage and control events to the city scene. The remaining 3.7, 4.3 and higher-level City Fronts items remain open pending their full stated requirements. No production or physical-device verification.
