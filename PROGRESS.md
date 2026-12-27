@@ -2,6 +2,12 @@
 
 **Current handoff** — [Attacking](ATTACKING.md#resume-here) contains the shared task list and work assignments. [The Finishing Touches](THE_FINISHING_TOUCHES.md#resume-here) records the previous release.
 
+## 2026-12-26: Commander handoff and linked joint operations
+
+- AT-14–18: saved authority levels, standing limits, reinforcement consent, decision alerts, simultaneous fronts, local handoff and campaign phases. Full simulation and desktop verification passed.
+- AT-19–23: selectable operation map overlays, friendly supply and reinforcement routes, saved scheduled air sorties, actual airlift and escorted sea transport, port-loss diversion, resource and mission-result accounting. Focused and full local simulation tests passed. [Desktop verification](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52038986734) passed. AT-19–23 checked off on review branch.
+- The Citizens roadmap is excluded. No main merge or live publication until reconciliation and release verification. Next: AT-25 facility consequences and AT-28 battle observation; continue City Fronts and Frontier until required checklists are clear.
+
 ## 2026-12-26: Required artwork and City Fronts reconciliation
 
 - All seven required unit illustrations in ART_HANDOFF.md now have fitted transparent original PNG sprites. Mapped swarm, bridging, crane and ropeway to their new roster art and replaced the three placeholders. Verified asset dimensions, alpha channels, file existence and all roster mappings with `node tests/rosterArt.test.mjs`. Original style retained; no change to tactical square counters or Citizens. Optional high-resolution replacements for older assets remain separate.
