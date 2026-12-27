@@ -98,7 +98,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
       a.prog=W.edges[p].find(e=>e.to===dest).km-1;tick(G);
       if(!S.fronts[dest])throw Error("No front at gate");
       const restored=makeG(W,await unpackState(await packState(S)));
-      ui.setG(restored);ui.openTab("brief");
+      ui.map.setG(restored);ui.setG(restored);ui.openTab("brief");
     }""")
     page.click("[data-act=follow-assault]")
     page.wait_for_selector(".borough .survey")
@@ -109,14 +109,14 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         assert "Owner " in pin.get_attribute("aria-label")
         assert "control" in pin.get_attribute("aria-label")
     # The roster can include an unrelated friendly formation at the front.
-    assigned=js("__im.G.S.assaults.find(r=>r.ended==null).ids[0]")
+    assigned=js("__im.ui.G.S.assaults.find(r=>r.ended==null).ids[0]")
     page.select_option(".tactical .builder select",str(assigned))
     page.click('.tactical [data-plot="0"]')
     page.click("[data-action=post]")
     assert "required for control" in page.inner_text(".tactical .stock")
-    assert js("__im.G.S.assaults.find(r=>r.ended==null).control.level==='Tactical'")
+    assert js("__im.ui.G.S.assaults.find(r=>r.ended==null).control.level==='Tactical'")
     page.click("[data-action=auto]")
-    assert js("__im.G.S.assaults.find(r=>r.ended==null).control.level==='Operational'")
+    assert js("__im.ui.G.S.assaults.find(r=>r.ended==null).control.level==='Operational'")
     page.click(".borough [data-action=back]")
     assert not errors,errors
     print('Diplomatic approval, intel, follow, withdrawal and wartime authorization passed')
