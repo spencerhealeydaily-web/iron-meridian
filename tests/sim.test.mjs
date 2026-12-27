@@ -1711,34 +1711,35 @@ if (pn.warheads) {
 // Call of War empire features: province morale, score and ranking, the daily newspaper (empire.js)
 {
   const E = await import('../game/js/empire.js'); const sim = await import('../game/js/sim.js');
-  revive(P); const me = S.nations[P]; const cp = me.cap; const stab0 = me.stab; me.stab = 70; for (const p of W.coreProvs[P]) S.prov.mor[p] = Math.max(S.prov.mor[p], 60); // a calm home front, whatever earlier blocks did
-  check(Array.isArray(S.prov.mor) && S.prov.mor.length === W.P && S.prov.mor.every(m => m >= 0 && m <= 100), 'every province has a morale of 0..100');
-  // a far, foreign (non-core) province handed to the player
-  const C = W.provinces[cp]; const far = W.provinces.slice(0, W.P).filter(q => q.c !== W.codes[P] && S.nations[S.prov.o[q.id]]?.alive && !S.armies.some(a => a.loc === q.id)).sort((x, y) => Math.hypot(y.x - C.x, y.y - C.y) - Math.hypot(x.x - C.x, x.y - C.y))[0].id;
-  const o0 = S.prov.o[far]; S.prov.o[far] = P;
-  check(E.moraleTarget(W, S, far) < E.moraleTarget(W, S, cp) - 20, `morale target in occupied far ${W.provinces[far].n} (${E.moraleTarget(W, S, far).toFixed(0)}) is well below the capital's (${E.moraleTarget(W, S, cp).toFixed(0)})`);
-  advance(G, 24 * 5);
-  if (S.prov.o[far] === P) {
-    check(sim.moraleOf(G, far) < sim.moraleOf(G, cp), `morale drifts lower in the occupied far province (${sim.moraleOf(G, far)} vs ${sim.moraleOf(G, cp)} at the capital)`);
-    const m = S.prov.mor[far]; S.prov.mor[far] = 90; const hi = sim.provOutput(G, far).money; S.prov.mor[far] = 10; const lo = sim.provOutput(G, far).money; S.prov.mor[far] = m;
-    check(lo < hi * 0.7, `low morale cuts a province's output (${(lo * 1000).toFixed(3)}M vs ${(hi * 1000).toFixed(3)}M)`);
-    // Earlier nuclear scenarios may leave heavy fallout in the capital.
-    // Isolate occupation and morale in this comparison, then restore both sites.
-    const fallout = [S.prov.fall[cp], S.prov.fall[far]];
-    const damaged = sim.provOutput(G, cp).money;
-    S.prov.fall[cp] = S.prov.fall[far] = 0;
-    if (fallout[0] > 0) check(damaged < sim.provOutput(G, cp).money, 'fallout depresses capital output');
-    // Compare equal industrial development outside active fighting or riots.
-    // Both provinces keep their actual GDP, owner, core status and morale.
-    const {getB,setB}=await import('../game/js/state.js');
-    const comparison={...G,S:{...S,fronts:{},prot:{},prov:{...S.prov,b:S.prov.b.slice()}}};
-    setB(comparison.S,far,'industry',getB(S,cp,'industry'));
-    const per = p => sim.provOutput(comparison, p).money / Math.max(1e-9, S.prov.gdp[p]);
-    console.log('Capital and occupied province industry, disruption and protests', [cp,far].map(p=>[getB(S,p,'industry'),S.fronts[p]?.output??1,S.prot?.[p]?.until>S.t]));
-    check(per(far) < per(cp) * 0.4, 'occupied land far away produces much less per dollar of GDP than the capital');
-    [S.prov.fall[cp], S.prov.fall[far]] = fallout;
-  } else check(false, 'the handed-over province stayed ours');
-  S.prov.o[far] = o0; me.stab = stab0;
+  // The preceding stress scenarios may conquer Haiti or relocate its
+  // government to foreign land. That is a valid campaign outcome but not
+  // a valid home-vs-occupation fixture. Use an independent intact campaign
+  // for this experiment; the long-running campaign is still checked below.
+  revive(P);
+  const test=makeG(W,createGame(W,player,12345)), T=test.S, me=T.nations[P], cp=me.cap;
+  check(T.prov.o[cp]===P && W.provinces[cp].c===W.codes[P], 'morale fixture has an owned core capital');
+  me.stab=70;
+  check(Array.isArray(T.prov.mor) && T.prov.mor.length===W.P && T.prov.mor.every(m=>m>=0&&m<=100), 'every province has a morale of 0..100');
+  const C=W.provinces[cp], far=W.provinces.slice(0,W.P)
+    .filter(q=>q.c!==W.codes[P] && !T.armies.some(a=>a.loc===q.id))
+    .sort((x,y)=>Math.hypot(y.x-C.x,y.y-C.y)-Math.hypot(x.x-C.x,x.y-C.y))[0].id;
+  T.prov.o[far]=P;
+  T.prov.mor[cp]=T.prov.mor[far]=60;
+  const {getB,setB}=await import('../game/js/state.js');
+  setB(T,far,'industry',getB(T,cp,'industry'));
+  check(E.moraleTarget(W,T,far)<E.moraleTarget(W,T,cp)-20, 'distant occupied morale target falls at least 20 points below the capital');
+  for(let day=0;day<5;day++){T.t+=24;E.moraleDaily(test);}
+  check(sim.moraleOf(test,far)<sim.moraleOf(test,cp), `morale drifts lower in the occupied far province (${sim.moraleOf(test,far)} vs ${sim.moraleOf(test,cp)} at the capital)`);
+  const m=T.prov.mor[far]; T.prov.mor[far]=90;const hi=sim.provOutput(test,far).money;
+  T.prov.mor[far]=10;const lo=sim.provOutput(test,far).money;T.prov.mor[far]=m;
+  check(lo<hi*.7,'low morale cuts a province’s output');
+  const clean=sim.provOutput(test,cp).money;T.prov.fall[cp]=20;
+  check(sim.provOutput(test,cp).money<clean,'fallout depresses capital output');
+  T.prov.fall[cp]=0;
+  const comparison={...test,S:{...T,fronts:{},prot:{},prov:{...T.prov}}};
+  const per=p=>sim.provOutput(comparison,p).money/Math.max(1e-9,T.prov.gdp[p]);
+  check(per(far)<per(cp)*.4,'occupied land far away produces much less per dollar of GDP than the capital');
+  advance(G,24*5);
   // score and ranking
   const rk = E.scoreRanking(G);
   check(S.score.length === W.N && S.score[P] > 0 && rk.length === S.nations.filter(n => n.alive).length && rk.every((x, k) => !k || rk[k - 1].v >= x.v), `scores computed and ranked (you: #${E.rankOfNation(G, P)} with ${S.score[P]}; leader ${nm(G, rk[0].i)} ${rk[0].v})`);

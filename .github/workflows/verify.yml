@@ -16,3 +16,6 @@ jobs:
         run: find game/js -type f -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Run simulation tests
         run: npm test
+
+      - name: Verify Haiti 30-day simulation
+        run: node tests/sim.test.mjs 30 HTI
