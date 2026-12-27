@@ -48,6 +48,26 @@ export const activeAssaults=S=>(S.assaults||[]).filter(r=>r.ended==null);
 const assigned=(S,r)=>S.armies.filter(a=>a.o===r.owner&&r.ids.includes(a.id));
 const label=(G,r)=>(r.kind==='blitz'?'Blitz #':r.kind==='encircle'?'Encirclement #':r.kind==='siege'?'Siege #':r.kind==='raid'?'Raid #':r.kind==='occupy'?'Occupation #':'Assault #')+r.id+' · '+G.W.provinces[r.dest].n;
 const fail=msg=>({ok:false,msg});
+// Phase presentation reflects the existing authoritative movement and control
+// simulation; it must never create another capture timer or ownership event.
+function changePhase(G,r,phase,detail){
+  r.phaseDetail=detail;
+  if(r.phase===phase)return;
+  r.events.push({at:G.S.t,phase,detail});r.events=r.events.slice(-24);r.phase=phase;
+  addLog(G.S,'ops',label(G,r)+' · '+phase+' · '+detail,{p:r.dest});
+}
+function assaultPhase(G,r,here,f){
+  if(!here.length)return ['Approach','March to the single provincial gate'];
+  const gate=f?.sites.find(s=>s.kind==='transport');
+  const gi=f?.sites.indexOf(gate);
+  if(!gate||gate.owner!==r.owner||gate.contested){
+    const delayed=f?.delayed?.includes(gi)||here.some(a=>a.disruptedUntil>G.S.t);
+    return ['Outskirts',delayed?'Defensive works delay entry':gate?.contested?'Gate contested':'Secure the gate before advancing'];
+  }
+  if(f.timer>0&&f.controller===r.owner)return ['Occupation','Hold required areas · '+f.timer+'/'+holdHours(f)+' h'];
+  return ['Urban combat','Secure required areas and keep the gate open; contested control resets occupation'];
+}
+
 
 export function startAssault(G,units,p,owner,expected){
   const {S,W}=G,o=S.player;
@@ -209,15 +229,11 @@ export function updateAssaults(G){
       }
       r.progress=progress;continue;
     }
-    if(!here.length&&!group.some(a=>a.path.at(-1)===r.dest)&&r.control?.alert?.reason==='contact')continue;
+    if(!here.length&&!group.some(a=>a.path.at(-1)===r.dest)&&r.control?.alert?.reason==='contact'){changePhase(G,r,'Interrupted','Contact lost; review required');continue;}
     if(!here.length&&!group.some(a=>a.path.at(-1)===r.dest)){finish(G,r,'Stopped · route lost or orders changed');continue;}
     const f=S.fronts[r.dest];
-    const phase=!here.length?'Approach':!f||!f.sites.some(s=>s.kind==='transport'&&s.owner===r.owner)?'City gate':
-      f.timer?'Consolidating':'Urban combat';
-    if(phase!==r.phase){
-      r.events.push({at:S.t,phase});r.events=r.events.slice(-24);r.phase=phase;
-      addLog(S,'ops',label(G,r)+' · '+phase,{p:r.dest});
-    }
+    const [phase,detail]=assaultPhase(G,r,here,f);
+    changePhase(G,r,phase,detail);
     r.progress=here.length&&f?captureSummary(f):null;
   }
 }
@@ -237,6 +253,7 @@ export function withdrawAssault(G,id,reason='Withdrawal ordered'){
     moves.push([a,safe]);
   }
   for(const [a,p] of moves)moveArmy(G,a,p,{noSea:true});
+  changePhase(G,r,'Withdrawal','Safe return orders issued; movement continues on the campaign clock');
   finish(G,r,reason);
   return {ok:true,msg:'Withdrawal ordered'};
 }

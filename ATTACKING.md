@@ -12,10 +12,10 @@ Select an army, choose a province, review one recommendation and authorize. The 
 | --- | --- |
 | Baseline | `3a152ba` on main and gameplay/city-fronts. See [The Finishing Touches](THE_FINISHING_TOUCHES.md). |
 | First playable milestone | One assault from the map through city capture and an after-action report, including a mid-battle reload |
-| Next for Chat A | AT-18 · Campaign phases |
+| Next for Chat A | AT-20 · Air support |
 | Next for Chat B | AT-14 · Control levels and handoff |
-| Claimed work | Codex · all 23 remaining IDs · gameplay/attacking · campaign, orders, UI, tests · e25c327; ChatGPT · AT-15 verified locally; AT-14/16/17 implemented, cloud desktop verification pending; AT-18 claimed · assault, tests · 7c90bbe (preserve concurrent Codex work) |
-| Verified implementation | 21 of 40 tasks (review branch) |
+| Claimed work | Codex · all 23 remaining IDs · gameplay/attacking · campaign, orders, UI, tests · e25c327; ChatGPT · AT-15 verified locally; AT-14/16/17 implemented, desktop retest pending; AT-18 verified locally; claim released (preserve concurrent Codex work) |
+| Verified implementation | 22 of 40 tasks (review branch) |
 | Production | [Play current build](https://iron-meridian-2jw.pages.dev/) · verified game revision `1783b82` · [Regional view](docs/attacking/tactical.png) · [World view](docs/attacking/world.png) |
 
 ### Working together
@@ -66,7 +66,7 @@ Depends on AT-06. A player managing several wars should only be interrupted by c
 
 Depends on AT-04 and AT-11. The detailed world map and flat Situation Room map must agree on control and uncertainty.
 
-- [ ] **AT-18 · A** Track Approach, Outskirts, Urban combat and Occupation with phase-specific entry, interruption, retreat and completion rules. Let defenders delay the approach without creating a second provincial capture point.
+- [x] **AT-18 · A** Track Approach, Outskirts, Urban combat and Occupation with phase-specific entry, interruption, retreat and completion rules. Let defenders delay the approach without creating a second provincial capture point.
 - [ ] **AT-19 · B** Draw observed frontlines, contested areas, supply links, reinforcement movement and selectable operation arrows. Keep square military symbols in the Situation Room. At world zoom show only essential status.
 - [ ] **AT-20 · A** Connect air support, interception, transport and base readiness to actual available assets, schedules, range and turnaround. Explain missed or cancelled support.
 - [ ] **AT-21 · A** Connect sea transport, escorts, blockade, port access and landing delays to the same operation. Handle a lost port or diverted fleet without teleporting units.
@@ -166,3 +166,5 @@ npm test
 | 4cda868 | ChatGPT · AT-13 verified | Full local npm test and [cloud desktop order/assault verification](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52019111367) passed, including manual appointment and draft recall. No main merge/live publication. | AT-15; AT-14 remains open. |
 
 | gameplay/roadmap-completion | ChatGPT · AT-14–17 implementation | Saved control levels, limits, reinforcement permissions, significant-change decisions, deadlines, manual override and independent two-front handoff. Focused operationControl.test.mjs passes; local Chromium wrapper lacks its executable, desktop CI needed for AT-14/16/17. AT-15 locally verified. No main merge/live publication. | Verify desktop, then AT-18. |
+
+| gameplay/roadmap-completion | ChatGPT · AT-18 verified locally | Approach, Outskirts, Urban combat, Occupation and Withdrawal reflect one authoritative front and single hold timer. Defended entry delay, phase transition, interrupted occupation and non-teleporting retreat regression passed. Previous [full cloud simulation](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52033523312) passed. Desktop workflow failed at local commander assertion; updated test to select the assigned formation, retest pending. | AT-20, AT-14/16/17 desktop retest. |

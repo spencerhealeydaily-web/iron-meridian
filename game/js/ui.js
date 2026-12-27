@@ -2373,7 +2373,7 @@ export class UI {
     return '<section class="sec"><h3>Field operations</h3>'+
       (this.fieldDraft?.S===S?'<button data-act="resume-assault">Resume plan · '+esc(pn(this.G,this.fieldDraft.dest))+'</button>':'')+
       list.map(r=>'<article><b>#'+r.id+' · '+esc(pn(this.G,r.dest))+' · '+esc(r.phase)+'</b><p>'+esc(r.commander)+(r.slowed?' · Blitz ended · '+esc(r.slowed):r.kind==='blitz'?' · Blitz':r.kind==='encircle'?' · Encirclement':r.kind==='siege'?' · Siege':r.kind==='raid'?' · Raid':r.kind==='occupy'?' · Occupation':'')+' · '+
-        (r.appointment?esc(r.appointment.manual?'Player appointed · '+r.appointment.reason:'Recommended · '+r.appointment.reason)+'<br>':'')+esc(r.progress||(r.eta>S.t?'Estimated arrival in '+(r.eta-S.t)+' h':'Past original ETA'))+'</p>'+this.operationControls(r)+'<div class="actions">'+
+        (r.appointment?esc(r.appointment.manual?'Player appointed · '+r.appointment.reason:'Recommended · '+r.appointment.reason)+'<br>':'')+(r.phaseDetail?esc(r.phaseDetail)+'<br>':'')+esc(r.progress||(r.eta>S.t?'Estimated arrival in '+(r.eta-S.t)+' h':'Past original ETA'))+'</p>'+this.operationControls(r)+'<div class="actions">'+
         '<button data-act="follow-assault" data-id="'+r.id+'">Follow</button>'+
         '<button data-act="withdraw-assault" data-id="'+r.id+'">Withdraw</button></div></article>').join('')+
       (last?'<p>Last report · '+esc(pn(this.G,last.dest))+' · '+esc(last.result)+' · '+(last.ended-last.authorized)+' h</p>':'')+'</section>';
