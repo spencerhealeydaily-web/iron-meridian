@@ -105,3 +105,16 @@ Smoke and damage labels refer to saved combat-hit timestamps, and control
 changes are logged when player forces participate. The view uses only
 existing campaign fields, with no new save schema. Reduced motion disables
 route interpolation; aerial rendering does not require WebGL.
+
+### Battle replay and outcome reports (AT-29)
+
+Authorized operations retain the campaign-time chronology of player command
+changes and local manual orders. The result report explains the time spent
+under manual control, recorded player orders and automatic assignments paused
+during intervention, alongside the actual outcome and saved local damage,
+displacement, evacuation and care figures available to the operation. This
+uses existing campaign state and does not reveal hidden enemy contacts. The
+same-seed regression compares two genuinely simulated campaigns; the replay
+is a repeatable test scenario rather than a new rewind or rollback button.
+Occupation and reload preserve the existing recovery and facility-outage
+records. Prior saves without these optional report details remain readable.

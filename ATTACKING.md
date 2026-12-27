@@ -13,9 +13,9 @@ Select an army, choose a province, review one recommendation and authorize. The 
 | Baseline | `3a152ba` on main and gameplay/city-fronts. See [The Finishing Touches](THE_FINISHING_TOUCHES.md). |
 | First playable milestone | One assault from the map through city capture and an after-action report, including a mid-battle reload |
 | Next for Chat A | AT-30 · War aims |
-| Next for Chat B | AT-29 · Battle replay and outcome reports |
-| Claimed work | Codex · all 23 remaining IDs · gameplay/attacking · campaign, orders, UI, tests · e25c327; ChatGPT · AT-19–23 verified; claim released (preserve concurrent Codex work); ChatGPT · AT-25/28 verified; ChatGPT · AT-29 · assault report, deployment, replay regression · 7374a22 |
-| Verified implementation | 32 of 40 tasks (review branch) |
+| Next for Chat B | AT-33 · Situation Room |
+| Claimed work | Codex · all 23 remaining IDs · gameplay/attacking · campaign, orders, UI, tests · e25c327; ChatGPT · AT-19–23 verified; claim released (preserve concurrent Codex work); ChatGPT · AT-25/28/29 verified; claim released |
+| Verified implementation | 33 of 40 tasks (review branch) |
 | Production | [Play current build](https://iron-meridian-2jw.pages.dev/) · verified game revision `1783b82` · [Regional view](docs/attacking/tactical.png) · [World view](docs/attacking/world.png) |
 
 ### Working together
@@ -82,7 +82,7 @@ Depends on AT-18. Keep the photographic city backgrounds and existing upgrade be
 - [x] **AT-26 · B** Make each objective selectable with its owner, strategic effect, defenders if observed and control timer. Show exactly which condition prevents capture. Offer automatic assignments and manual redirection.
 - [x] **AT-27 · A** Verify both sides respect buildings, narrow streets, roadblocks, traps, fortresses, bunkers and destroyed bridges. Test an infantry shortcut, an armored detour and a completely blocked route.
 - [x] **AT-28 · B** Follow formations from a movable bird’s-eye camera. Link effects, smoke, damage and changes of control to recorded events. Offer night and thermal observation only with appropriate coverage and preserve reduced-motion and low-GPU modes.
-- [ ] **AT-29 · A + B** Watch a battle without input, then replay the same seed with manual intervention. Explain the outcome difference in the report. Verify damage, evacuation, wounded and service outages survive occupation and reload.
+- [x] **AT-29 · A + B** Watch a battle without input, then replay the same seed with manual intervention. Explain the outcome difference in the report. Verify damage, evacuation, wounded and service outages survive occupation and reload.
 
 ## 6. War goals, occupation and political consequences
 
@@ -176,3 +176,7 @@ npm test
 | f351b3b | ChatGPT · AT-19–23 verified | [Desktop order verification](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52038986734) passed all three suites, including selecting operation arrows, requesting and cancelling actual support on the paused clock, save/reload and city handoff. Full local npm test passed; focused support regression passed again after final validation changes. [Cloud simulation](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52038986735) queued separately. | AT-25, AT-28. |
 
 | 993fffd | ChatGPT · AT-25/28 verified | [Cloud simulation](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52052798987) and [desktop verification](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52052799100) passed after explicit sensor fixture correction. `services.test.mjs` checks facility control, single command penalty, power, airbase, interrupted gate, recapture and non-stacking fortress/fort protection. `battleObservation.test.mjs` checks sight, coverage, logged smoke and control events, reload and read-only observation. Desktop checks at 1366×768 and 1920×1080 verify mode gating, sensor loss fallback and camera follow/reset. USA 60 days passed; Haiti still exhibits the prior two morale/output fixture failures (separate correction under test). No main merge, Citizens work or production publication. | AT-29/30. |
+
+| 7374a22 | ChatGPT · explicit Haiti verification | Reproduced the baseline morale/output fixture failures before correcting the fixture (fresh intact country, same initial morale, real daily updates and separate fallout assertion; original campaign stress test remains unchanged). [Cloud simulation](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52053182873) and [desktop](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52053182874) passed with explicit 60-day USA and 30-day Haiti verification. No gameplay change in this fixture correction. | AT-29. |
+
+| f5bba14 | ChatGPT · AT-29 verified | `battleReplay.test.mjs` runs matching seeded automatic (66 hours) and manual-intervention (83 hours) campaigns to actual reported outcomes, with reload at first contact and saved action/control chronology, tactical time and civilian service/recovery observations. `recovery.test.mjs` verifies damaged services, evacuation and wounded persist after occupation and reload. Desktop `assault.py` checks saved manual-action/control records. [Cloud simulation](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52053472807) and [desktop](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52053472845) both passed. 33/40 verified on review branch; no merge or publication. | AT-30; AT-33 may be prepared in parallel after agreeing shared war records. |
