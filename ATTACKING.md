@@ -13,9 +13,9 @@ Select an army, choose a province, review one recommendation and authorize. The 
 | Baseline | `3a152ba` on main and gameplay/city-fronts. See [The Finishing Touches](THE_FINISHING_TOUCHES.md). |
 | First playable milestone | One assault from the map through city capture and an after-action report, including a mid-battle reload |
 | Next for Chat A | AT-20 · Air support |
-| Next for Chat B | AT-14 · Control levels and handoff |
-| Claimed work | Codex · all 23 remaining IDs · gameplay/attacking · campaign, orders, UI, tests · e25c327; ChatGPT · AT-15 verified locally; AT-14/16/17 implemented, desktop retest pending (test used pre-reload campaign object); AT-18 verified locally; claim released (preserve concurrent Codex work) |
-| Verified implementation | 22 of 40 tasks (review branch) |
+| Next for Chat B | AT-19 · Frontline and operations overlays |
+| Claimed work | Codex · all 23 remaining IDs · gameplay/attacking · campaign, orders, UI, tests · e25c327; ChatGPT · AT-14–18 verified; claim released (preserve concurrent Codex work) |
+| Verified implementation | 25 of 40 tasks (review branch) |
 | Production | [Play current build](https://iron-meridian-2jw.pages.dev/) · verified game revision `1783b82` · [Regional view](docs/attacking/tactical.png) · [World view](docs/attacking/world.png) |
 
 ### Working together
@@ -57,10 +57,10 @@ After AT-03, A can build order rules while B tests previews with the agreed fixt
 Depends on AT-06. A player managing several wars should only be interrupted by consequential decisions.
 
 - [x] **AT-13 · A** Audit existing commanders. Connect experience, competence, aggression, specialization, loyalty and reputation to observable decisions. Persist appointments and give reasons for recommendations. **Review branch:** commander profile, appointment regression, full local simulation and cloud desktop verification passed.
-- [ ] **AT-14 · B** Provide Presidential, Operational and Tactical control. Show the active commander, objective and limits at every level. Preserve camera, selection and queued orders on handoff.
+- [x] **AT-14 · B** Provide Presidential, Operational and Tactical control. Show the active commander, objective and limits at every level. Preserve camera, selection and queued orders on handoff.
 - [x] **AT-15 · A** Support delegated objectives with loss limits, reinforcement permissions and withdrawal conditions. Test a commander reaching a limit, losing contact and receiving a manual override.
-- [ ] **AT-16 · B** Route significant changes to the office or Situation Room. Offer questions about evidence, alternatives and delay. Show the default action and deadline. Deduplicate repeat calls.
-- [ ] **AT-17 · A + B** Run two simultaneous fronts. Take over one city, change an order and return it to the commander. Verify the other front continues independently and no stale order returns after reload.
+- [x] **AT-16 · B** Route significant changes to the office or Situation Room. Offer questions about evidence, alternatives and delay. Show the default action and deadline. Deduplicate repeat calls.
+- [x] **AT-17 · A + B** Run two simultaneous fronts. Take over one city, change an order and return it to the commander. Verify the other front continues independently and no stale order returns after reload.
 
 ## 4. Frontlines and combined operations
 
@@ -168,3 +168,5 @@ npm test
 | gameplay/roadmap-completion | ChatGPT · AT-14–17 implementation | Saved control levels, limits, reinforcement permissions, significant-change decisions, deadlines, manual override and independent two-front handoff. Focused operationControl.test.mjs passes; local Chromium wrapper lacks its executable, desktop CI needed for AT-14/16/17. AT-15 locally verified. No main merge/live publication. | Verify desktop, then AT-18. |
 
 | gameplay/roadmap-completion | ChatGPT · AT-18 verified locally | Approach, Outskirts, Urban combat, Occupation and Withdrawal reflect one authoritative front and single hold timer. Defended entry delay, phase transition, interrupted occupation and non-teleporting retreat regression passed. Previous [full cloud simulation](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52033523312) passed. Desktop workflow failed at local commander assertion; updated test to select the assigned formation, retest pending. | AT-20, AT-14/16/17 desktop retest. |
+
+| cb3e91e | ChatGPT · AT-14–18 verified | [Desktop order verification](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52034133307) passed all three browser suites after correcting the restored-campaign test to use the new state and map context. [Verify game](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52033861295) passed the full simulation suite including phases and two-front handoff. No main merge or live publication. | AT-19, AT-20. |
