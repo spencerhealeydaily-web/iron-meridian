@@ -1,4 +1,5 @@
-import {activeAssaults,orderSummary,startAssault,withdrawAssault} from './assault.js';
+import {LEVELS,controlOf} from './operationControl.js';
+import {activeAssaults,orderSummary,startAssault,withdrawAssault,setOperationLevel,setOperationLimit,decideOperation,reinforcementCandidates,reinforceAssault} from './assault.js';
 import {businessHTML,businessAction} from './stateBusiness.js';
 import {remaining as contractHours} from './serviceRecords.js';
 import {assignCommand,mandates} from './regions.js';
@@ -2352,14 +2353,27 @@ export class UI {
           (hours!=null?hours+' h to delivery':r.status==='Ordered'?'Interrupted':r.status)+'</b></div>';
       }).join('')+'</section>';
   }
+  operationControls(r){
+    const c=controlOf(r),l=c.limits,a=c.alert,id=r.id;
+    const choice=(key,values)=>values.map(([v,label])=>'<button class="mini" data-act="operation-limit" data-id="'+id+'" data-k="'+key+'" data-v="'+v+'" aria-pressed="'+(l[key]===v)+'">'+label+'</button>').join('');
+    return '<p><b>Objective:</b> '+esc(r.forecast?.objective||'Secure approved objective')+'</p>'+
+      '<div class="actions">'+LEVELS.map(level=>'<button class="mini" data-act="operation-level" data-id="'+id+'" data-v="'+level+'" aria-pressed="'+(c.level===level)+'">'+level+'</button>').join('')+'</div>'+
+      '<p class="note">'+(c.level==='Tactical'?'Direct orders · current marches retained':c.level==='Presidential'?'Strategic oversight · commanders execute approved objectives':'Delegated field command')+(c.held?' · New assignments on hold':'')+'</p>'+
+      '<p>Strength loss limit</p><div class="actions">'+choice('loss',[[0,'None'],[10,'10%'],[25,'25%'],[50,'50%']])+'</div>'+
+      '<p>Reinforcements</p><div class="actions">'+choice('reinforcement',[['ask','Ask'],['allow','Allow'],['deny','Deny']])+'</div>'+
+      '<p>Limit or loss of contact</p><div class="actions">'+choice('withdrawal',[['review','Review / hold'],['automatic','Withdraw if safe']])+'</div>'+
+      (['attack','blitz','occupy'].includes(r.kind)?'<button data-act="operation-reinforce" data-id="'+id+'" '+(l.reinforcement==='deny'?'disabled':'')+'>Add reinforcement</button>':'')+
+      (a?'<article class="opcard"><b>Decision required · '+esc(a.reason)+'</b><p>'+esc(a.evidence)+'</p><p>Alternatives: continue under observation, hold new assignments, or withdraw by a safe route. Default: '+esc(a.action)+(a.resolved?' · applied':' in '+Math.max(0,a.due-this.G.S.t)+' h')+'</p><div class="actions">'+
+      [['delay','Delay 6 h'],['hold','Hold'],['resume','Resume'],['withdraw','Withdraw']].map(([v,name])=>'<button data-act="operation-decision" data-id="'+id+'" data-v="'+v+'">'+name+'</button>').join('')+'</div></article>':c.held?'<button data-act="operation-decision" data-id="'+id+'" data-v="resume">Resume delegated orders</button>':'');
+  }
   assaultDesk(){
-    const {S}=this.G,list=activeAssaults(S);
+    const {S}=this.G,list=activeAssaults(S).filter(r=>r.owner===S.player);
     if(!list.length&&!S.assaults?.length&&!this.fieldDraft)return '';
     const last=S.assaults?.find(r=>r.ended!=null);
     return '<section class="sec"><h3>Field operations</h3>'+
       (this.fieldDraft?.S===S?'<button data-act="resume-assault">Resume plan · '+esc(pn(this.G,this.fieldDraft.dest))+'</button>':'')+
       list.map(r=>'<article><b>#'+r.id+' · '+esc(pn(this.G,r.dest))+' · '+esc(r.phase)+'</b><p>'+esc(r.commander)+(r.slowed?' · Blitz ended · '+esc(r.slowed):r.kind==='blitz'?' · Blitz':r.kind==='encircle'?' · Encirclement':r.kind==='siege'?' · Siege':r.kind==='raid'?' · Raid':r.kind==='occupy'?' · Occupation':'')+' · '+
-        (r.appointment?esc(r.appointment.manual?'Player appointed · '+r.appointment.reason:'Recommended · '+r.appointment.reason)+'<br>':'')+esc(r.progress||(r.eta>S.t?'Estimated arrival in '+(r.eta-S.t)+' h':'Past original ETA'))+'</p><div class="actions">'+
+        (r.appointment?esc(r.appointment.manual?'Player appointed · '+r.appointment.reason:'Recommended · '+r.appointment.reason)+'<br>':'')+esc(r.progress||(r.eta>S.t?'Estimated arrival in '+(r.eta-S.t)+' h':'Past original ETA'))+'</p>'+this.operationControls(r)+'<div class="actions">'+
         '<button data-act="follow-assault" data-id="'+r.id+'">Follow</button>'+
         '<button data-act="withdraw-assault" data-id="'+r.id+'">Withdraw</button></div></article>').join('')+
       (last?'<p>Last report · '+esc(pn(this.G,last.dest))+' · '+esc(last.result)+' · '+(last.ended-last.authorized)+' h</p>':'')+'</section>';
@@ -2600,6 +2614,20 @@ export class UI {
       case 'resume-assault':
         this.openTab(null);if(this.residence.active)this.residence.leave(false);
         return this.resumeFieldOrder();
+      case 'operation-level':case 'operation-limit':case 'operation-decision': {
+        const id=+b.dataset.id,v=b.dataset.v,k=b.dataset.k;
+        if(act==='operation-decision'&&v==='withdraw')return this.modal('<h2 class="ttl">Confirm withdrawal?</h2><p>Return by a safe approved route.</p><button data-m="yes">Withdraw</button><button data-m="no">Cancel</button>',key=>{this.closeModal();if(key==='yes'){const q=decideOperation(G,id,v);this.toast(q.msg,!q.ok);this.renderDrawer();}});
+        const q=act==='operation-level'?setOperationLevel(G,id,v):act==='operation-limit'?setOperationLimit(G,id,k,k==='loss'?+v:v):decideOperation(G,id,v);
+        this.toast(q.msg,!q.ok);this.renderDrawer();return;
+      }
+      case 'operation-reinforce': {
+        const id=+b.dataset.id,r=activeAssaults(S).find(x=>x.id===id&&x.owner===P);
+        if(!r)return;
+        const candidates=reinforcementCandidates(G,r);
+        return this.modal('<h2 class="ttl">Authorize reinforcement</h2><p>Select an unassigned formation with an approved route.</p>'+
+          candidates.map(a=>'<button data-m="unit-'+a.id+'">#'+a.id+' · '+esc(pn(G,a.loc))+' · '+esc(orderStrength([a]))+'</button>').join('')+
+          (candidates.length?'':'<p>No eligible formations.</p>')+'<button data-m="cancel">Cancel</button>',key=>{this.closeModal();if(key.startsWith('unit-')){const q=reinforceAssault(G,id,+key.slice(5),true);this.toast(q.msg,!q.ok);this.renderDrawer();}});
+      }
       case 'follow-assault': {
         const r=activeAssaults(S).find(x=>x.id===+b.dataset.id);
         if(!r)return this.toast('Operation already closed.');

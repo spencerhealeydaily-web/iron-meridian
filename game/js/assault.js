@@ -1,3 +1,4 @@
+import {LEVELS,ensureControl,controlEvent,strength} from './operationControl.js';
 import {burstProblem,burstCost} from './blitz.js';
 // Forecasts contain observations and friendly readiness only. No live entity
 // references cross the save boundary. The normal movement and combat ticks
@@ -7,7 +8,7 @@ import {commanderCandidates,appointCommander,commandOutcome} from './command.js'
 import {fileMission} from './serviceRecords.js';
 import {briefing,comparison,describe} from './recon.js';
 import {captureGoal,captureSummary,sites,holdHours} from './territory.js';
-import {findPath,canPass,moveArmy} from './sim.js';
+import {findPath,canPass,moveArmy,armyDomain} from './sim.js';
 import {optionsFor} from './fieldOrders.js';
 import {isContainment,containmentObjective,updateContainment} from './containment.js';
 import {RAID_HOURS} from './raid.js';
@@ -78,6 +79,7 @@ export function startAssault(G,units,p,owner,expected){
     ids:units.map(a=>a.id),routes,commander:appointment.title,commanderId:appointment.army,appointment,
     authorized:S.t,phase:'Approach',forecast,eta:S.t+forecast.latest,oil:0,
     events:[],initial:units.reduce((sum,a)=>sum+a.u.length,0)};
+  ensureControl(record,units);
   if(kind==='blitz')for(const a of units)a.burst=record.id;
   if(isContainment(kind)){
     record.containment={isolated:0,pressure:0,strain:0,corridor:order.corridor};
@@ -101,6 +103,7 @@ function finish(G,r,result){
   const {S}=G,group=assigned(S,r);
   for(const a of group){if(a.burst===r.id)delete a.burst;if(a.raid===r.id)delete a.raid;if(a.priority?.containment===r.id||a.priority?.raid===r.id||a.priority?.occupy===r.id)a.priority=null;}
   r.ended=S.t;r.result=result;
+  if(r.control)delete r.control.alert;
   if(r.commanderId!=null)commandOutcome(G,group.find(a=>a.id===r.commanderId),result);
   const count=group.reduce((n,a)=>n+a.u.length,0);
   fileMission(S,{objective:label(G,r),result:result+' · '+(S.t-r.authorized)+' h · '+r.commander,
@@ -159,12 +162,14 @@ export function checkAssaults(G){
   const {S,W}=G;
   if(!S.assaults)return;
   for(const r of activeAssaults(S)){
-    if(r.kind==='raid'){if(r.raid.returning||S.prov.o[r.dest]!==r.opponent||!G.atWar(r.owner,r.opponent))raidReturn(G,r,'Target control or diplomacy changed');continue;}
+    if(r.kind==='raid'){if(r.raid.returning||S.prov.o[r.dest]!==r.opponent||!G.atWar(r.owner,r.opponent))raidReturn(G,r,'Target control or diplomacy changed');else reviewControl(G,r,assigned(S,r));continue;}
     if(S.prov.o[r.dest]!==r.opponent||!G.atWar(r.owner,r.opponent)){
       stop(G,r,S.prov.o[r.dest]===r.owner?'Province secured':'Stood down · diplomacy or control changed');
       continue;
     }
     const group=assigned(S,r);
+    reviewControl(G,r,group);
+    if(r.ended!=null)continue;
     const rushing=group.filter(a=>a.burst===r.id&&a.path.at(-1)===r.dest);
     if(rushing.length){
       const reason=rushing.map(a=>burstProblem(G,a,a.path)).find(Boolean)||
@@ -188,6 +193,8 @@ export function updateAssaults(G){
     if(S.prov.o[r.dest]!==r.opponent||!G.atWar(r.owner,r.opponent)){stop(G,r,'Stood down · diplomacy or control changed');continue;}
     const group=assigned(S,r);
     if(!group.length){finish(G,r,'No formations remaining');continue;}
+    reviewControl(G,r,group);
+    if(r.ended!=null)continue;
     for(const a of group)if(a.burst===r.id&&a.path.at(-1)!==r.dest)delete a.burst;
     const here=group.filter(a=>a.loc===r.dest&&!a.path.length);
     if(r.kind==='occupy'&&!group.some(a=>a.priority?.occupy===r.id)){finish(G,r,'Stopped · orders changed');continue;}
@@ -202,6 +209,7 @@ export function updateAssaults(G){
       }
       r.progress=progress;continue;
     }
+    if(!here.length&&!group.some(a=>a.path.at(-1)===r.dest)&&r.control?.alert?.reason==='contact')continue;
     if(!here.length&&!group.some(a=>a.path.at(-1)===r.dest)){finish(G,r,'Stopped · route lost or orders changed');continue;}
     const f=S.fronts[r.dest];
     const phase=!here.length?'Approach':!f||!f.sites.some(s=>s.kind==='transport'&&s.owner===r.owner)?'City gate':
@@ -213,15 +221,15 @@ export function updateAssaults(G){
     r.progress=here.length&&f?captureSummary(f):null;
   }
 }
-export function withdrawAssault(G,id){
+export function withdrawAssault(G,id,reason='Withdrawal ordered'){
   const {S,W}=G,r=activeAssaults(S).find(x=>x.id===id);
   if(!r||r.owner!==S.player)return fail('Operation already closed.');
   if(r.kind==='raid'){raidReturn(G,r,'Withdrawal ordered');return {ok:true,msg:r.progress||'Raid withdrawn'};}
   const moves=[];
   for(const a of assigned(S,r)){
-    if(a.loc!==r.dest&&a.path.at(-1)!==r.dest)continue;
+    if(a.loc!==r.dest&&a.path.at(-1)!==r.dest&&S.prov.o[a.loc]===S.player&&!S.fronts[a.loc])continue;
     if(S.prov.o[a.loc]===S.player&&!S.fronts[a.loc]){moves.push([a,a.loc]);continue;}
-    const home=r.routes.find(x=>x.id===a.id).from;
+    const home=r.routes.find(x=>x.id===a.id)?.from;
     const options=[home,...W.edges[a.loc].map(e=>e.to)];
     const safe=options.find(p=>p<W.P&&S.prov.o[p]===S.player&&!S.fronts[p]&&
       findPath(G,a,p,{noSea:true})?.every(q=>S.prov.o[q]===S.player&&!S.fronts[q]));
@@ -229,6 +237,83 @@ export function withdrawAssault(G,id){
     moves.push([a,safe]);
   }
   for(const [a,p] of moves)moveArmy(G,a,p,{noSea:true});
-  finish(G,r,'Withdrawal ordered');
+  finish(G,r,reason);
   return {ok:true,msg:'Withdrawal ordered'};
+}
+
+// Explicit authority changes and standing limits never alter map selection.
+const operation=(S,id)=>activeAssaults(S).find(r=>r.id===id&&r.owner===S.player);
+export function setOperationLevel(G,id,level){
+  const {S}=G,r=operation(S,id);
+  if(!r||!LEVELS.includes(level))return fail('Invalid operation or authority.');
+  const group=assigned(S,r),c=ensureControl(r,group),prior=c.level;
+  if(prior===level)return {ok:true,msg:level+' control'};
+  c.level=level;
+  if(level==='Tactical'){
+    c.held=false;
+    if(c.alert){c.alert.action='hold';c.alert.due=S.t+6;}
+  }
+  if(prior==='Tactical'&&level!=='Tactical'){
+    // Current march is retained; never replay a previous manually held objective.
+    for(const a of group)if(['attack','blitz'].includes(r.kind)&&a.priority?.p===r.dest)a.priority=null;
+  }
+  addLog(S,'ops',label(G,r)+' · '+level+' control',{p:r.dest});
+  return {ok:true,msg:level+' control'};
+}
+export function setOperationLimit(G,id,key,value){
+  const {S}=G,r=operation(S,id);
+  const choices={loss:[0,10,25,50],reinforcement:['ask','allow','deny'],withdrawal:['review','automatic']};
+  if(!r||!choices[key]?.includes(value))return fail('Invalid standing limit.');
+  const c=ensureControl(r,assigned(S,r));
+  c.limits[key]=value;
+  if(key==='withdrawal'&&c.alert)c.alert.action=c.level!=='Tactical'&&value==='automatic'?'withdraw':'hold';
+  if(key==='loss')c.condition=null;
+  return {ok:true,msg:'Standing limits updated'};
+}
+function reviewControl(G,r,group){
+  if(!group.length||r.raid?.returning)return;
+  const {S}=G,c=ensureControl(r,group),notice=controlEvent(S,r,group);
+  if(notice)addLog(S,'ops',label(G,r)+' · Decision required: '+notice.evidence,{p:r.dest});
+  const a=c.alert;
+  if(!a||S.t<a.due||a.resolved)return;
+  if(a.action==='withdraw'&&c.level!=='Tactical'){
+    const result=withdrawAssault(G,r.id,'Standing withdrawal condition reached');
+    if(result.ok)return;
+    a.evidence+=' '+result.msg;
+  }
+  c.held=true;a.resolved=true;a.action='hold';
+  addLog(S,'ops',label(G,r)+' · New automatic assignments on hold; review required',{p:r.dest});
+}
+export function decideOperation(G,id,decision){
+  const {S}=G,r=operation(S,id),c=r&&ensureControl(r,assigned(S,r));
+  if(!c)return fail('Operation closed.');
+  if(decision==='withdraw')return withdrawAssault(G,id);
+  if(decision==='delay'&&c.alert){c.alert.due=S.t+6;c.alert.resolved=false;c.held=false;}
+  else if(decision==='hold'){c.held=true;if(c.alert)c.alert.resolved=true;}
+  else if(decision==='resume'){c.held=false;delete c.alert;}
+  else return fail('No pending decision.');
+  return {ok:true,msg:decision==='delay'?'Review delayed six hours':decision==='hold'?'New automatic assignments on hold':'Delegated operation resumed'};
+}
+export function reinforcementCandidates(G,r){
+  const {S}=G;
+  return S.armies.filter(a=>a.o===r.owner&&a.loc!==r.dest&&!a.path.length&&!a.march&&a.u.length&&armyDomain(a)==='land'&&(a.sup??1)>=.5&&
+    S.prov.o[a.loc]===r.owner&&!S.fronts[a.loc]&&!activeAssaults(S).some(x=>x.ids.includes(a.id))&&
+    optionsFor(G,[a],r.dest,S.fronts[r.dest]?.sites||sites(G,r.dest)).some(x=>x.id==='attack'&&!x.reason&&x.plan?.reachable.length===1&&!x.plan.wars.length&&
+      !x.plan.reachable[0].path.slice(0,-1).some(p=>p<G.W.P&&G.atWar(r.owner,S.prov.o[p]))));
+}
+export function reinforceAssault(G,id,armyId,approved=false){
+  const {S}=G,r=operation(S,id);
+  if(!r||!['attack','blitz','occupy'].includes(r.kind))return fail('Reinforcement unavailable for this operation.');
+  if(S.prov.o[r.dest]!==r.opponent||!G.atWar(r.owner,r.opponent))return fail('Target changed.');
+  const c=ensureControl(r,assigned(S,r));
+  if(c.limits.reinforcement==='deny'||c.limits.reinforcement==='ask'&&!approved)return fail('Standing reinforcement permission not granted.');
+  const a=reinforcementCandidates(G,r).find(a=>a.id===armyId);
+  if(!a)return fail('Formation or approved route unavailable.');
+  const from=a.loc,result=moveArmy(G,a,r.dest,{noSea:true,seaFallback:true});
+  if(!result.ok)return result;
+  r.ids.push(a.id);r.routes.push({id:a.id,from,path:[...a.path]});r.initial+=a.u.length;
+  c.baseline+=strength([a]);
+  if(r.kind==='occupy')a.priority={p:r.dest,i:(S.fronts[r.dest]?.sites||sites(G,r.dest)).findIndex(s=>s.kind==='transport'),occupy:r.id};
+  addLog(S,'ops',label(G,r)+' · Reinforcement #'+a.id+' authorized',{p:r.dest});
+  return {ok:true,msg:'Reinforcement ordered'};
 }

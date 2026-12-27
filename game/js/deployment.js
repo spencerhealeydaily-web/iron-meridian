@@ -1,3 +1,5 @@
+import {activeAssaults,setOperationLevel} from './assault.js';
+import {controlOf} from './operationControl.js';
 import {onFoot} from './streets.js';
 // The local roster and position buttons point at campaign armies and saved
 // site keys. No copies of an army are created for the tactical view.
@@ -40,6 +42,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
   tray.className='work-tray';tray.hidden=true;panel.append(tray);
   let pos=gate,armyId=ui.view?.type==='army'?ui.view.a.id:null,last='',rosterKey='',editing=false;
   const units=()=>S.armies.filter(a=>a.loc===p && a.u.length && !a.prog && armyDomain(a)==='land' && (a.o===me||seen(G,me,a)));
+  const mission=a=>a&&activeAssaults(S).find(r=>r.owner===me&&r.dest===p&&r.ids.includes(a.id));
   const index=(list,i)=>list.findIndex(s=>s.kind===sectors[i]);
   const slot=(list,i)=>sectors.indexOf(list[i??0]?.kind);
   function name(i) {
@@ -111,7 +114,8 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     const all=units(),own=all.filter(a=>a.o===me&&!a.path.length);
     const army=own.find(a=>a.id===armyId)||own[0];armyId=army?.id;
     const target=index(list,pos),site=list[target];
-    const key=JSON.stringify([S.t,armyId,pos,S.prov.o[p],city.works,city.plots,editing,!!f,mine,all.map(a=>[a.id,a.site,a.march,a.priority,a.path.length,a.u.length])]);
+    const r=mission(army),control=r&&controlOf(r);
+    const key=JSON.stringify([control,S.t,armyId,pos,S.prov.o[p],city.works,city.plots,editing,!!f,mine,all.map(a=>[a.id,a.site,a.march,a.priority,a.path.length,a.u.length])]);
     if(key===last)return;last=key;
     if(f||!mine)editing=false;
     get('[data-action=defend]').hidden=!!f||!mine;
@@ -178,6 +182,8 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     info.textContent=army? (army.disruptedUntil>S.t?'Disrupted · ':wait?'Securing gate · ':'')+
       (army.march?'Moving → '+label(army.march.to):order!=null?(current===order?'Holding ':'Ordered → ')+label(order):'Auto · '+label(current)):
       'Send land troops from the map.';
+    if(r)info.textContent+=' · '+r.commander+' · '+control.level+' · '+(control.limits.loss?control.limits.loss+'% strength limit':'No strength limit')+' · '+control.limits.reinforcement+' reinforcements · '+control.limits.withdrawal+' withdrawal';
+    if(r)bar.firstChild.textContent+=' · '+(r.forecast?.objective||'Approved objective');
     post.textContent=(site&&atWar(G,me,site.owner)?'Attack ':'Hold ')+name(pos)+(eta?' · '+eta+'h':'');
     works();
   }
@@ -199,8 +205,10 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     if(action==='post'||action==='auto') {
       const a=units().find(a=>a.o===me && a.id===armyId&&!a.path.length),i=index(list,pos);
       if(!a||i<0)return;
-      if(action==='auto'){a.priority=null;a.march=null;}
+      const r=mission(a);
+      if(action==='auto'){if(r)setOperationLevel(G,r.id,'Operational');else{a.priority=null;a.march=null;}}
       else {
+        if(r)setOperationLevel(G,r.id,'Tactical');
         a.priority={p,i};
         if(a.march?.to!==i)a.march=null;
       }

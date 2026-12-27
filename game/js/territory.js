@@ -1,3 +1,4 @@
+import {operationHolds} from './operationControl.js';
 // Sites are stable for the duration of a campaign in a province. Only active
 // fronts need serialized records. The province graph remains the travel graph.
 import {resolveWorks,wearBunker,sectors,titles} from './strongpoints.js';
@@ -353,6 +354,7 @@ function maneuver(G,p,troops,f) {
     const mandate=!manual&&a.o===S.player&&f?.owner===a.o&&S.regional?.[p]?.mandate;
     if(mandate==='hold'){a.march=null;continue;}
     if(mandate==='guard'&&to!=null&&!['city','transport'].includes(list[to]?.kind)){a.march=null;to=null;}
+    if(to==null && operationHolds(S,a,p))continue;
     if(to==null && f) {
       if(current.contested && current.owner===a.o)continue;
       if(f.controller===a.o && a.o!==f.owner && !f.sites.some(s=>s.contested || s.by===f.owner)) continue;
