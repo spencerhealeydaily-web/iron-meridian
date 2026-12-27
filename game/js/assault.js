@@ -119,6 +119,33 @@ export function startAssault(G,units,p,owner,expected){
   return {ok:true,msg:label(G,record)+' · '+record.commander+' leading',record};
 }
 
+// Record authority and actual local orders on the same bounded operation
+// chronology already serialized with the campaign. Watching is not an order.
+function controlHistory(S,r,phase,detail){
+  r.events??=[];
+  r.events.push({at:S.t,phase,detail});
+  r.events=r.events.slice(-24);
+}
+export function recordLocalOrder(G,id,armyId,site){
+  const r=operation(G.S,id);
+  if(!r||!r.ids.includes(armyId))return;
+  controlHistory(G.S,r,'Manual order','#'+armyId+' → '+site);
+}
+function outcomeContext(S,r){
+  let start=null,hours=0;
+  const history=r.events||[];
+  for(const e of history){
+    if(e.phase!=='Authority')continue;
+    if(e.detail==='Tactical'){start??=e.at;}
+    else if(start!=null){hours+=e.at-start;start=null;}
+  }
+  if(start!=null)hours+=S.t-start;
+  const manual=history.filter(e=>e.phase==='Manual order');
+  const intervention=hours||manual.length?' · Observed tactical control: '+hours+' h; '+manual.length+' recorded local order(s). Automatic new assignments paused during tactical control.' :
+    ' · No tactical intervention recorded.';
+  const d=S.damage?.[r.dest];
+  return intervention+(d?' Damage '+d.severity+'%; displaced '+d.displaced+'; evacuated '+d.away+'; patients '+d.patients+'. Recovery continues under the province holder.':' No recorded district damage at conclusion.');
+}
 function finish(G,r,result){
   if(r.ended!=null)return;
   const {S}=G,group=assigned(S,r);
@@ -127,7 +154,7 @@ function finish(G,r,result){
   if(r.control)delete r.control.alert;
   if(r.commanderId!=null)commandOutcome(G,group.find(a=>a.id===r.commanderId),result);
   const count=group.reduce((n,a)=>n+a.u.length,0);
-  fileMission(S,{objective:label(G,r),result:result+' · '+(S.t-r.authorized)+' h · '+r.commander,
+  fileMission(S,{objective:label(G,r),result:result+' · '+(S.t-r.authorized)+' h · '+r.commander+outcomeContext(S,r),
     confidence:'Command report',losses:r.initial+' units assigned · '+count+' still in original formations',
     cost:r.oil.toFixed(2)+' oil on approach',ready:group.length?'Check formation readiness before redeploying':'No formations available'});
   addLog(S,'ops',label(G,r)+' · '+result,{p:r.dest});
@@ -267,6 +294,7 @@ export function setOperationLevel(G,id,level){
   const group=assigned(S,r),c=ensureControl(r,group),prior=c.level;
   if(prior===level)return {ok:true,msg:level+' control'};
   c.level=level;
+  controlHistory(S,r,'Authority',level);
   if(level==='Tactical'){
     c.held=false;
     if(c.alert){c.alert.action='hold';c.alert.due=S.t+6;}

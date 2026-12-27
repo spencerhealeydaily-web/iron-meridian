@@ -1,4 +1,4 @@
-import {activeAssaults,setOperationLevel} from './assault.js';
+import {activeAssaults,setOperationLevel,recordLocalOrder} from './assault.js';
 import {controlOf} from './operationControl.js';
 import {onFoot} from './streets.js';
 // The local roster and position buttons point at campaign armies and saved
@@ -213,7 +213,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       const r=mission(a);
       if(action==='auto'){if(r)setOperationLevel(G,r.id,'Operational');else{a.priority=null;a.march=null;}}
       else {
-        if(r)setOperationLevel(G,r.id,'Tactical');
+        if(r){setOperationLevel(G,r.id,'Tactical');recordLocalOrder(G,r.id,a.id,list[i].name);}
         a.priority={p,i};
         if(a.march?.to!==i)a.march=null;
       }
