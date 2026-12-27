@@ -30,7 +30,7 @@ export function recoveryTick(G){
     if(!hot.length)continue;
     const d=(S.damage??={})[p]??={severity:0,hits:{},displaced:0,away:0,patients:0};
     const site=hot[S.t%hot.length],idx=sectors.indexOf(site.kind);
-    d.hits[idx<0?0:idx]=S.t;
+    d.hits[idx<0?'site:'+site.kind:idx]=S.t;
     d.severity=Math.min(100,d.severity+4);
     const residents=S.prov.pop[p];
     d.displaced=Math.min(residents,Math.ceil(residents*.15),d.displaced+Math.ceil(residents*.002));

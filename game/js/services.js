@@ -2,6 +2,8 @@
 // service, even if nobody is currently exchanging fire there.
 import {BUILDINGS} from './data.js';
 import {getB} from './state.js';
+import {operates} from './territory.js';
+import {bunker} from './strongpoints.js';
 
 export const serviceRules={care:4,admission:4,power:2,release:.9,exportShare:.5};
 export const available=s=>!!s && !s.contested && s.by==null;
@@ -42,9 +44,27 @@ export function occupiedProduction(front) {
   return result;
 }
 
+// A disrupted command centre or communications lab affects the legal
+// defender locally; an attacker using field command is not penalized. Count
+// the worst communications interruption once, including cyber disruption.
+export function localCommandFactor(S,p,o) {
+  if(!S.fronts?.[p]?.cityRules || S.prov.o[p]!==o)return 1;
+  return !operates(S,p,'government')||!operates(S,p,'communications')? .85 : 1;
+}
+// Provincial fortifications and tactical positions are alternative cover,
+// not multiplicative protection against the same incoming hit.
+export function localDefense(S,p,site,o,stationary,land,friendly) {
+  const fort=friendly&&operates(S,p,'fort') ? 1/(1+.15*getB(S,p,'fort')/1.1) : 1;
+  if(!stationary||!land)return fort;
+  const prepared=bunker(S,p,site,o)?(S.boroughs[p].works[site.kind].type==='fortress'?.45:.65):1;
+  const garrison=site?.kind==='military'&&site.owner===o?1-garrisonDefense(site):1;
+  return S.fronts?.[p]&&!S.fronts[p].cityRules ? fort*Math.min(prepared,garrison) : Math.min(fort,prepared,garrison);
+}
+
 export function benefit(s) {
   const level=s.tier||1;
-  if(s.settlement || s.kind==='city' || s.kind==='town') return 'Local control · '+Math.round(s.loss*100)+'% output at stake';
+  if(s.kind==='city') return 'Capitol · required for capture; command disruption and 12% output at stake';
+  if(s.settlement || s.kind==='town') return 'Local control · '+Math.round(s.loss*100)+'% output at stake';
   if(s.kind==='depot') return 'Supply depot · +25% local supply';
   if(s.kind==='military') return 'Garrison · '+Math.round(100*garrisonDefense(s))+'% less damage for the holder here';
   switch(s.art) {
@@ -55,10 +75,10 @@ export function benefit(s) {
     case 'mine': return 'Extraction · +'+level*.25+' base steel/day when connected';
     case 'steelmill': return 'Steel · +'+level*BUILDINGS.steelmill.steel+' base steel/day for the owner';
     case 'munitions': return 'Munitions · +'+level*BUILDINGS.munitions.capacity+' domestic capacity/day for the owner';
-    case 'lab': return 'Research · '+level*serviceRules.exportShare+' lab capacity when connected';
-    case 'renew': return 'Power · +2% HP/day for hospital patients';
+    case 'lab': return 'Communications and research · disrupt local defender coordination; '+level*serviceRules.exportShare+' lab capacity when connected';
+    case 'renew': return 'Power · renewable generation and +2% HP/day for hospital patients';
     case 'fort': return 'Defense · denies the owner its fort bonus';
-    case 'airbase': return 'Air operations · controls aircraft recruitment';
+    case 'airbase': return 'Air operations · aircraft recruitment and secure runway readiness';
     case 'farm': return 'Food · +'+Math.round(100*s.supply)+'% local supply';
     case 'silo': return 'Strategic facility · '+Math.round(100*s.loss)+'% output at stake';
     default: return 'Trade · +'+Math.round(100*s.supply)+'% local supply';
@@ -66,12 +86,21 @@ export function benefit(s) {
 }
 
 export function operation(G,p,s) {
-  if(!available(s)) return 'Service suspended while contested.';
+  if(!available(s)) return 'Service suspended while contested or being secured.';
+  const legal=G.S.prov.o[p]===s.owner;
+  if(s.kind==='city')return legal?'Government centre active. Required for provincial capture; national capital shock applies only after province transfer.':'Local defender coordination disrupted (15% less fire); national capital shock waits for ownership transfer.';
+  if(s.kind==='airbase')return legal?(G.S.fronts[p]?'Recruitment site held; airlift requires a secure province.':'Runway and aircraft recruitment available if otherwise eligible.'):'Runway and recruitment denied until recapture or provincial transfer.';
+  if(s.kind==='fort')return legal?'Provincial fort bonus active. Prepared local cover takes precedence when stronger.':'Provincial fort bonus denied until recapture.';
+  if(s.kind==='military')return 'Holder receives '+Math.round(garrisonDefense(s)*100)+'% local protection, or stronger prepared cover.';
+  if(s.kind==='renew')return legal?'Renewable generation active for the province owner; hospital power requires the same holder.':'Owner loses renewable generation; hospital power follows local control.';
+  if(s.kind==='depot')return 'Local supply for the holder; a built forward depot can relay supplies only when the legal owner holds this site and the gate.';
+
   const f=G.S.fronts[p];
   if(s.kind==='hospital') {
     const h=hospital(G,p,s.owner);
     return h?.care ? 'Open · +'+h.care+'% HP/day for the holder and allies. Patients here receive another '+h.admission+'%'+(h.powered?' with local power.':'. Hold local power for another 2%.')+' Requires 50% supply and no battle at the unit’s location.' : 'Care unavailable.';
   }
+  if(s.kind==='lab'&&!legal)return 'Local defender coordination disrupted (15% less fire). '+(f&&exportLink(f,s)?'Connected: partial research available to the holder.':'Disconnected: secure a gate or port for partial research.');
   if(exportsViaLink(s.art)) {
     const link=f && exportLink(f,s);
     if(link) return 'Shipping via '+link.name+'. '+Math.round(100*serviceRules.exportShare)+'% of base output available to the holder.';

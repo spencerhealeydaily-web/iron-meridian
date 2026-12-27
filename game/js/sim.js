@@ -13,7 +13,7 @@ import {reviewBases} from './facilities.js';
 import {resupplyShields} from './posture.js';
 import {SUPPORT} from './data.js';
 import { dailyIntegrity } from "./integrity.js";
-import { hospital, occupiedProduction, serviceRules, garrisonDefense } from './services.js';
+import { hospital, occupiedProduction, serviceRules, localCommandFactor, localDefense } from './services.js';
 import { entrySite, sites, refreshSites, operates, initFronts, clearFront, reconcile, tickFronts } from './territory.js';
 // Pure simulation: hourly ticks, daily economy, player/AI actions. No DOM.
 import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL, techFx, PACE, AMMO, FUEL } from './data.js';
@@ -298,7 +298,6 @@ function constructionBlock(S,nat,p,k) {
   if (site.owner!==nat) return 'Site occupied';
   return site.contested || site.by!=null ? 'Site contested' : null;
 }
-import {bunker} from './strongpoints.js';
 import {effectiveLevel as townLevel,settle,occupiedCity} from './borough.js';
 export function canBuild(G, nat, p, k) {
   const town=G.S.boroughs?.[p];
@@ -747,7 +746,7 @@ function combat(G) {
       const targets = foes.flatMap(B => B.u.map(u => [B, u]));
       const nA = S.nations[A.o]; const shells = (nA.ammo ?? 1) > 0 ? 1 : AMMO.out; // out of munitions: half fire
       { let use = 0; for (const u of A.u) use += AMMO.use[UNITS[u.t].cls] * (u.t === 'artillery' ? AMMO.arty : 1); if (nA.ammo != null) { const was = nA.ammo; nA.ammo = Math.max(0, nA.ammo - use / 24 * PACE); nA._ammoUsed = (nA._ammoUsed || 0) + Math.min(was, use / 24 * PACE); if (was > 0 && nA.ammo <= 0 && A.o === S.player) addLog(S, 'supply', 'OUT OF MUNITIONS: our forces are firing at half strength until the arms industry catches up. Keep steel and money flowing.'); } }
-      const r = cmdFire(G, A, loc) * shells * (0.85 + G.rnd() * 0.3) * (assaulting(G, A) ? 0.6 : 1) * supplyFire(A) * airFire(G, A.o, loc) * cyberFire(G, A.o); // and who holds the sky, and whether its comms work // caught on the river bank; short of ammunition
+      const r = cmdFire(G, A, loc) * shells * (0.85 + G.rnd() * 0.3) * (assaulting(G, A) ? 0.6 : 1) * supplyFire(A) * airFire(G, A.o, loc) * Math.min(cyberFire(G, A.o), atSea?1:localCommandFactor(S,loc,A.o)); // and who holds the sky, and whether its comms work // caught on the river bank; short of ammunition
       // fire per class
       const fire = [0, 0, 0, 0];
       const t0 = G.btlT.get(loc) ?? S.t; const ships = A.u.some(u => UNITS[u.t].cls === 'naval');
@@ -760,15 +759,13 @@ function combat(G) {
         if(atSea&&u.t==='carrier'&&escortCount(B))d*=.8;
         const owner = S.prov.o[loc];
         if (atSea) { if (armyDomain(B) === 'land') d *= 1.5; } // a troopship going down takes everyone with it
-        else if (B.o === owner || allied(G, B.o, owner)) d /= (1.1 + 0.15 * (operates(S,loc,'fort') ? getB(S, loc, 'fort') : 0)) * (W.provinces[loc].c === W.codes[B.o] ? 1.15 : 1); // defending your own homeland (balance pass)
+        else if (B.o === owner || allied(G, B.o, owner)) d /= 1.1 * (W.provinces[loc].c === W.codes[B.o] ? 1.15 : 1); // defending your own homeland (balance pass)
         if (UNITS[u.t].cls === 'air' && hasT(S.nations[B.o], 'jet2')) d *= 0.8;
         if (assaulting(G, B) && UNITS[u.t].cls !== 'air') d *= 1.5;
         const post=S.fronts[loc]?.sites[B.site??0];
         if(A.approach?.until>S.t && A.approach.site===A.site && post?.flank===A.o && !A.march && A.site===B.site && armyDomain(A)==='land') d*=1.2;
         if(A.disruptedUntil>S.t)d*=.5;
-        if(!B.march && armyDomain(B)==='land' && bunker(S,loc,post,B.o))
-          d*=S.boroughs[loc].works[post.kind].type==='fortress' ? .45 : .65;
-        else if(post?.kind==='military' && post.owner===B.o && !B.march && armyDomain(B)==='land') d*=1-garrisonDefense(post);
+        if(!atSea)d*=localDefense(S,loc,post,B.o,!B.march,armyDomain(B)==='land',B.o===owner||allied(G,B.o,owner));
         d /= cmdGuard(G, B, loc); // reserves committed, and the general's experience
         d *= PACE; // PACE: see data.js
         dmg.set(u, (dmg.get(u) || 0) + d); const key = loc + '|' + A.o; dealt.set(key, (dealt.get(key) || 0) + d);

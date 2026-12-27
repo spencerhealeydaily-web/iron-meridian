@@ -122,6 +122,25 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         pin=page.locator(f'.tactical [data-plot="{i}"]')
         assert "Owner " in pin.get_attribute("aria-label")
         assert "control" in pin.get_attribute("aria-label")
+    # The observation filter is gated by live coverage, not a camera toggle
+    # that can expose otherwise unobserved units.
+    mode=page.locator('.tactical [aria-label="Observation mode"]')
+    page.wait_for_selector('.tactical [aria-label="Observation mode"]')
+    assert mode.locator('option[value="thermal"]').is_disabled()
+    t0=js('__im.ui.G.S.t')
+    mode.select_option('night')
+    assert page.locator('.borough').get_attribute('data-observation')=='night'
+    page.set_viewport_size(dict(width=1920,height=1080))
+    page.wait_for_timeout(500)
+    mode.select_option('day')
+    assert page.locator('.borough').get_attribute('data-observation')=='day'
+    page.wait_for_selector('.cameraControls [data-camera="follow"]:not([hidden])')
+    page.click('.cameraControls [data-camera="follow"]')
+    assert page.locator('.cameraControls [data-camera="follow"]').get_attribute('aria-pressed')=='true'
+    page.click('.cameraControls [aria-label="Reset camera"]')
+    assert page.locator('.cameraControls [data-camera="follow"]').get_attribute('aria-pressed')=='false'
+    assert js('__im.ui.G.S.t')==t0
+    page.screenshot(path=out/'battleObservation.png')
     # The roster can include an unrelated friendly formation at the front.
     assigned=js("__im.ui.G.S.assaults.find(r=>r.ended==null).ids[0]")
     page.select_option(".tactical .builder select",str(assigned))

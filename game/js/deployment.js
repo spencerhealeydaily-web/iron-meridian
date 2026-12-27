@@ -9,6 +9,8 @@ import {armyDomain,atWar} from './sim.js';
 import {areaGoal,captureGoal,captureSummary,holdHours,marchStep} from './territory.js';
 import {badge} from './forces.js';
 import {seen} from './spy.js';
+import {recordedDistrict} from './battleObservation.js';
+import {benefit} from './services.js';
 
 // Tactical overlays are control marks, not pictures of units or buildings.
 function squad(enemy,group){
@@ -50,8 +52,9 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     return i===gate?titles[i]:catalog[city.plots[i].id][0];
   }
   let animation,tracker;
+  const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
   function drawRoutes(all,list) {
-    if(!animation && all.some(a=>a.march)){
+    if(!animation && !reduced() && !S.paused && all.some(a=>a.march)){
       // Interpolate only visible formations. Stop when the province closes.
       animation=setTimeout(()=>{
         animation=null;
@@ -71,7 +74,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       const lengths=path.slice(1).map(([x,y],i)=>Math.hypot(path[i][0]-x,path[i][1]-y));
       const front=S.fronts[p];
       const wait=a.disruptedUntil>S.t||(front?.delayed?.includes(a.march.to)&&atWar(G,a.o,front.owner));
-      const progress=Math.min(.999,a.march.progress+(wait||S.paused?0:map.frac||0)*(a.march.step||0));
+      const progress=Math.min(.999,a.march.progress+(wait||S.paused||reduced()?0:map.frac||0)*(a.march.step||0));
       let distance=progress*lengths.reduce((n,d)=>n+d,0),i=0;
       while(i<lengths.length-1 && distance>=lengths[i])distance-=lengths[i++];
       const [x,y]=path[i],[u,v]=path[i+1],t=distance/(lengths[i]||1);
@@ -130,7 +133,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       f?'Include gate and Capitol · Hold '+holdHours(f)+' h':mine?'Choose an army and tap a position to hold it.':captureGoal(S,p);
     buttons.forEach((b,i)=>{if(!city.plots[i])b.replaceChildren();});
     for(const [i,b] of markers.entries()){
-      b.querySelectorAll('span,.post,.forceCount,.smoke').forEach(el=>el.remove());
+      b.querySelectorAll('span,.post,.forceCount,.smoke,.damage-sign').forEach(el=>el.remove());
       const idx=index(list,i),s=list[idx];
       if(!s){b.hidden=true;continue;}b.hidden=false;
       const here=all.filter(a=>!a.march && (a.site??0)===idx);
@@ -140,15 +143,17 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       b.className='position'+(i===pos?' chosen':'')+(danger?' hostile':'')+(s.contested?' clash':'');
       b.dataset.control=s.contested?'clash':danger?'hostile':s.owner===me?'held':'neutral';
       const state=s.contested?(s.flank!=null?'FLANK':'FIGHT'):f?.delayed?.includes(idx)?'BLOCKED':s.by!=null?Math.floor(100*s.progress)+'%':W.codes[s.owner];
+      const record=recordedDistrict(G,p,s.kind,me);
       const strength=group=>badge(group.flatMap(a=>a.u));
       const caption=name(i);
       b.insertAdjacentHTML('beforeend',(friends.length?squad(false,friends):'')+(foes.length?squad(true,foes):'')+
-        (s.contested?'<div class="smoke"></div>':'')+
+        (record?.smoke?'<div class="smoke" aria-hidden="true"></div>':'')+
+        (record?.hit!=null&&S.damage?.[p]?.severity>0?'<div class="damage-sign" aria-hidden="true">✦</div>':'')+
         (visible?'<div class="post">'+defenses[w.type].name+'</div>':''));
       const effect=s.kind==='transport'?'Entry point · required for control':
         s.kind==='city'?'Capitol · required for control':s.kind==='military'?'Garrison · one control area':
         s.kind==='depot'?'Depot · one control area':'One control area';
-      const summary=[caption,'Owner '+W.codes[s.owner],state===W.codes[s.owner]?'':state,effect,friends.length?'Friendly '+strength(friends):'',
+      const summary=[caption,'Owner '+W.codes[s.owner],state===W.codes[s.owner]?'':state,effect,benefit(s),record?.hit!=null?'Recorded damage · '+Math.max(0,S.t-record.hit)+' h ago':'',record?.change!=null?'Control changed · '+Math.max(0,S.t-record.change)+' h ago':'',friends.length?'Friendly '+strength(friends):'',
         foes.length?'Enemy '+strength(foes):'',visible?defenses[w.type].name+' '+w.hp+'/'+endurance(w.type,w):''].filter(Boolean).join(' · ');
       b.title=summary;b.setAttribute('aria-label',summary);
       if(i===pos)bar.lastChild.textContent=summary+(f?' · '+bar.lastChild.textContent:'');

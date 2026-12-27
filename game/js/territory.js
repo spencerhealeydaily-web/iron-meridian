@@ -3,7 +3,7 @@ import {operationHolds} from './operationControl.js';
 // fronts need serialized records. The province graph remains the travel graph.
 import {resolveWorks,wearBunker,sectors,titles} from './strongpoints.js';
 import {cityPlan} from './cityplan.js';
-import { getB } from './state.js';
+import { getB, addLog } from './state.js';
 import { siteTier, districtName } from './architecture.js';
 import { PACE, BUILDINGS, UNITS } from './data.js';
 
@@ -26,11 +26,16 @@ export const rules = {
   weights: { city:40, transport:23, economy:17, town:10, fort:10, port:15, hospital:5, lab:6, airbase:9, silo:6, renew:5, resource:9, military:12, steelmill:8, munitions:9 },
   duration: { city:1.3, transport:1, economy:1, town:.8, fort:1.5, port:1.1 }
 };
-// Until a site falls, the legal owner continues to operate it.
-export function operates(S,p,kind) {
+// One authoritative district per facility. A separate garrison (also drawn
+// as a fort) must not impersonate a built provincial fort.
+export function facilitySite(S,p,kind) {
   const list=S.fronts?.[p]?.sites;
-  const site=list?.find(s=>s.kind===kind) || list?.find(s=>s.art===kind);
-  return !site || (site.owner===S.prov.o[p] && (kind==='fort' || (!site.contested && site.by==null)));
+  const key=({industry:'economy',infra:'transport',government:'city',communications:'lab',power:'renew',base:'military'})[kind]||kind;
+  return list?.find(s=>s.kind===key);
+}
+export function operates(S,p,kind) {
+  const site=facilitySite(S,p,kind);
+  return !site || (site.owner===S.prov.o[p] && ((kind==='fort' && !S.fronts[p].cityRules) || (!site.contested && site.by==null)));
 }
 // Geographic rows are [name, projected X, projected Y, thousands, capital, province].
 // Keep the largest centres, then choose outlying towns to cover rural districts.
@@ -444,7 +449,10 @@ export function tickFronts(G,domain,transfer,fight) {
       s.progress+=PACE*strength/(rules.captureHours*resistance);
       if(s.progress>=1) {
         if(side===owner) reclaimed=true;
+        const before=s.owner;
         s.owner=side; s.progress=0; s.by=null; s.hours=0; delete s.unit;
+        if(f.cityRules && (side===S.player||before===S.player||troops.some(a=>a.o===S.player)))
+          addLog(S,'district-control',s.name+' · control changed',{p,district:s.kind,a:side,b:before});
       }
     }
     const holding=attackers.filter(a=>a.o===by && !a.march);

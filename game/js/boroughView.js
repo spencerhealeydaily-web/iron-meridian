@@ -2,6 +2,7 @@ import {reliefPanel} from './reliefPanel.js';
 import {basePanel,requestBase} from './facilities.js';
 import {terrainType,surveyURL,distributeScenes} from './aerialPlans.js';
 import {deployment} from './deployment.js';
+import {observationModes} from './battleObservation.js';
 
 import {borough,catalog,materials,rates,developedPlots,output,civicBonus,quotePlot,orderPlot,changeJob} from './borough.js';
 
@@ -15,7 +16,7 @@ export function mountBorough(root,ui,p,exit) {
   const panel=document.createElement('section');
   panel.className='borough';
   panel.innerHTML=`<div class="townbar"><button data-action="back">‹ Back</button><strong></strong>
-    <button data-action="defend">Defend</button><button data-action="districts">Districts &amp; orders →</button></div>
+    <button data-action="defend">Defend</button><label class="observation-control" hidden>Observation <select aria-label="Observation mode"><option value="day">Daylight</option><option value="night">Low light</option><option value="thermal">Thermal contacts</option></select></label><button data-action="districts">Districts &amp; orders →</button></div>
     <div class="stock"></div><div class="ground"><div class="townscene"></div></div>
     <div class="builder"></div><div class="parcel" hidden></div>`;
   root.append(panel);
@@ -49,7 +50,17 @@ export function mountBorough(root,ui,p,exit) {
     }catch(err){console.warn('City terrain unavailable',err);}
     finally{loading=false;ground.classList.remove('surveyLoading');}
   }
-  let active=false,last='',selected=-1;
+  let active=false,last='',selected=-1,observation='day';
+  const observationControl=get('.observation-control'),observationSelect=observationControl.querySelector('select');
+  function observationRefresh(){
+    const modes=observationModes(ui.G,p,ui.P);
+    observationControl.hidden=!tactical||!S.fronts[p];
+    for(const option of observationSelect.options)option.disabled=!modes[option.value];
+    if(observationControl.hidden||!modes[observation])observation='day';
+    observationSelect.value=observation;
+    panel.dataset.observation=observation;
+  }
+  observationSelect.onchange=()=>{observation=observationSelect.value;observationRefresh();};
   function resize(){if(active)camera?.resize();}
   function mode(on){
     tactical=on;ops.reset();
@@ -106,6 +117,7 @@ export function mountBorough(root,ui,p,exit) {
       previousAccess=access;
       mode(access!=='owned');
     }
+    observationRefresh();
     camera?.update();
     relief();
     camera?.track(tactical?ops.track():null);

@@ -14,6 +14,7 @@ import { moveMul } from './terrain.js';
 import { interdicted } from './airwar.js';
 import { cyberSupply } from './cyber.js';
 import { siegeSupplyFactor } from './containment.js';
+import {operates} from './territory.js';
 
 export const RANGE = 900;   // supply-km at which supply runs out (Logistics Networks: +25%)
 export const DEPOT = { steel: 6, money: 0.4, hours: 48 };
@@ -43,8 +44,7 @@ export function edgeCost(G, e, n) {
 // province beyond. Forward depots in held ground restart the count.
 // Only uninterrupted transport links carry supplies through a province.
 function networkIntact(S,p) {
-  const junction=S.fronts?.[p]?.sites.find(s=>s.kind==='transport');
-  return !junction || (junction.owner===S.prov.o[p] && !junction.contested);
+  return operates(S,p,'infra');
 }
 export function supplyMap(G, nat, {excludeSource=-1,nominal=false}={}) {
   const { S, W } = G; const N = W.provinces.length; const n = S.nations[nat]; const range = RANGE * (n.techs.includes('logi1') ? 1.25 : 1);
@@ -74,7 +74,7 @@ export function supplyMap(G, nat, {excludeSource=-1,nominal=false}={}) {
   run();
   // forward depots: a depot still connected to home becomes a fresh source (85%)
   let again = false;
-  for (const [k, d] of Object.entries(D)) { const p = +k; if (p===excludeSource || d.o !== nat || d.ready > S.t || S.prov.o[p] !== nat) continue; if (cost[p] <= range * 0.9 && cost[p] > range * 0.15) { cost[p] = range * 0.15; h.push(cost[p], p); again = true; } } // still connected: it stocks up and sends supply on
+  for (const [k, d] of Object.entries(D)) { const p = +k; if (p===excludeSource || d.o !== nat || d.ready > S.t || S.prov.o[p] !== nat || !operates(S,p,'depot') || !networkIntact(S,p)) continue; if (cost[p] <= range * 0.9 && cost[p] > range * 0.15) { cost[p] = range * 0.15; h.push(cost[p], p); again = true; } } // still connected: it stocks up and sends supply on
   if (again) run();
   const lvl = new Float32Array(N); for (let p = 0; p < N; p++) lvl[p] = Number.isFinite(cost[p]) ? Math.max(0, Math.min(1, 1 - cost[p] / range)) : 0;
   return { lvl, cost, how, from, range };

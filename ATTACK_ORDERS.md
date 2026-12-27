@@ -75,3 +75,33 @@ The operation overlay is read-only and renders the player's authorized
 operations: selectable arrows/status, reinforcement routes, available friendly
 supply links and observed contested sites. Detailed links and labels are
 suppressed at world zoom. Unit symbols remain unmodified.
+
+### Local facility effects (AT-25)
+
+The gate and 13-area rule do not change. The current legal owner receives
+provincial facility services only while the corresponding district is held
+without a contested or in-progress capture. Recapture restores access, and
+provincial transfer clears the front so the new owner starts with normal
+facility rules. Old pre-city-rule fronts retain their original fort behavior.
+
+| District | Effect during a modern front | Reversal |
+| --- | --- | --- |
+| Capitol | Local legal defender fire falls 15% if the Capitol is disputed or lost; existing site output loss on capture. National-capital treasury/research shock happens only at provincial transfer. | Secure the Capitol. |
+| Research laboratory (communications) | Same local coordination loss, not another multiplier; cyber communications disruption and these two sites use the worst single factor. Labs also retain their existing connected research export. | Secure the lab. |
+| Airbase | Aircraft recruitment denied if the facility is disputed or lost; air transport still requires a secure province and permission. | Recapture, then clear the battle for runway use. |
+| City gate/junction | A capture attempt cuts the legal owner's through-supply and road bonus; connected occupation exports require an undisputed gate or port. | Secure the gate. |
+| Depot | Existing local holder supply bonus is bounded; a built strategic relay requires the legal owner, a secured depot and intact gate. | Restore both sites and a connected supply line. |
+| Renewable power and hospital | Renewable production follows the provincial owner; local care follows the uncontested hospital holder, with one powered-patient bonus if the grid has the same holder. | Secure the corresponding sites; reconnect power for the extra care. |
+| Garrison and built fort | The provincial fort, local garrison, prepared bunker and fortress contribute their strongest applicable damage protection, not a product of duplicate cover. Fort loss disables the provincial bonus; a separate garrison cannot impersonate a fort. | Recapture the fort or redeploy into held local cover. |
+
+### Battle observation (AT-28 candidate)
+
+The existing movable survey camera follows the selected formation and stops
+tracking on manual pan, Fit, or loss of the formation. Daylight remains
+available; low-light requires a friendly local formation or a drone mission;
+the schematic thermal-contact filter requires a friendly active drone/swarm
+mission covering the province. No mode supplies additional hidden contacts.
+Smoke and damage labels refer to saved combat-hit timestamps, and control
+changes are logged when player forces participate. The view uses only
+existing campaign fields, with no new save schema. Reduced motion disables
+route interpolation; aerial rendering does not require WebGL.

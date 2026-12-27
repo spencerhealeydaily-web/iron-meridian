@@ -2594,7 +2594,7 @@ export class UI {
   }
   logHTML() {
     const S = this.G.S; const P = this.P; const f = this.logFilter;
-    const ok = l => f === 'all' ? true : f === 'mine' ? (l.a === P || l.b === P || ['build', 'loss', 'capture', 'battle', 'msg'].includes(l.kind)) : f === 'war' ? ['war', 'nuke', 'battle', 'loss', 'capture', 'peace'].includes(l.kind) : ['diplo', 'peace', 'msg'].includes(l.kind);
+    const ok = l => f === 'all' ? true : f === 'mine' ? (l.a === P || l.b === P || ['build', 'loss', 'capture', 'battle', 'msg'].includes(l.kind)) : f === 'war' ? ['war', 'nuke', 'battle', 'loss', 'capture', 'peace', 'district-control'].includes(l.kind) : ['diplo', 'peace', 'msg'].includes(l.kind);
     let h = `<div class="kick">Event log</div><h2 class="ttl">World events</h2><div class="actions">${[['all', 'All'], ['mine', 'Yours'], ['war', 'War'], ['diplo', 'Diplomacy']].map(([k, l]) => `<button data-act="lf" data-f="${k}" class="${f === k ? 'btn-blue' : ''}">${l}</button>`).join('')}</div>`;
     for (const l of S.log.filter(ok).slice(-120).reverse()) h += `<div class="log ${l.kind}"><time>${esc(fmtDate(l.t))}</time><b>${esc(l.msg)}</b>${l.bid && this.findBattle(l.bid) ? ` <button class="mini" data-act="breport" data-id="${l.bid}">Report</button>` : ''}</div>`;
     return h;
