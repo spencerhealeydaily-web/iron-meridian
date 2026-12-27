@@ -126,7 +126,12 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     # that can expose otherwise unobserved units.
     mode=page.locator('.tactical [aria-label="Observation mode"]')
     page.wait_for_selector('.tactical [aria-label="Observation mode"]')
-    assert mode.locator('option[value="thermal"]').is_disabled()
+    # The initial campaign can already contain an allied sensor mission.
+    # Establish an explicit no-sensor fixture before testing the denied state.
+    js("""()=>{const G=__im.ui.G,S=G.S;for(const x of S.armies)
+      if((x.o===S.player||G.allied(S.player,x.o))&&x.mis?.p===dest&&x.u.some(u=>['drone','swarm'].includes(u.t)))x.mis=null;
+    }""")
+    page.wait_for_function("document.querySelector('.tactical option[value=thermal]').disabled")
     t0=js('__im.ui.G.S.t')
     mode.select_option('night')
     assert page.locator('.borough').get_attribute('data-observation')=='night'
@@ -134,6 +139,17 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     page.wait_for_timeout(500)
     mode.select_option('day')
     assert page.locator('.borough').get_attribute('data-observation')=='day'
+    js("""async()=>{const G=__im.ui.G,S=G.S,{newArmy}=await import('./js/state.js');
+      const {setMission}=await import('./js/airwar.js');
+      window.observationDrone=newArmy(S,S.player,p,['drone']);
+      const result=setMission(G,observationDrone,'interdict',dest);
+      if(!result.ok)throw Error(result.msg);
+    }""")
+    page.wait_for_function("!document.querySelector('.tactical option[value=thermal]').disabled")
+    mode.select_option('thermal')
+    assert page.locator('.borough').get_attribute('data-observation')=='thermal'
+    js('observationDrone.mis=null')
+    page.wait_for_function("document.querySelector('.borough').dataset.observation==='day'")
     page.wait_for_selector('.cameraControls [data-camera="follow"]:not([hidden])')
     page.click('.cameraControls [data-camera="follow"]')
     assert page.locator('.cameraControls [data-camera="follow"]').get_attribute('aria-pressed')=='true'
