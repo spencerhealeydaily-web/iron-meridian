@@ -123,17 +123,11 @@ export class MapView {
     this.forceFlat = (() => { try { return localStorage.getItem('im-mapview') === 'flat'; } catch { return false; } })(); // Menu: the flat map instead of the globe
     this.relief = null; this.showRelief = (() => { try { return localStorage.getItem('im-relief') !== '0'; } catch { return true; } })();
     const img = new Image(); img.onload = () => { this.relief = img; this.invalidate(); setTimeout(() => { this.reliefLayers(); this.invalidate(); }, 30); }; img.onerror = () => {}; img.src = 'data/relief.jpg';
-    // Clip Natural Earth II once on decode, outside the camera render loop.
+    // Match the streamed NASA Blue Marble tiles even offline and at world scale.
     const earth=new Image();
     earth.onload=()=>{
-      const layer=document.createElement('canvas');
-      layer.width=W.w; layer.height=W.h;
-      const c=layer.getContext('2d');
-      for(const {path} of this.paths) c.fill(path,'evenodd');
-      c.globalCompositeOperation='source-in';
-      c.filter='contrast(1.16) saturate(1.35) brightness(.83)';
-      c.drawImage(earth,0,0,W.w,W.h);
-      this.earth=layer;
+      this.earth=earth;
+      this._gtexT=-Infinity;
       this.invalidate();
     };
     earth.decoding='async';
@@ -543,7 +537,7 @@ export class MapView {
       }
       if(natural) {
         ctx.save();
-        ctx.globalAlpha=.95*natural;
+        ctx.imageSmoothingQuality='high';
         ctx.drawImage(this.earth,0,0,W.w,W.h);
         ctx.restore();
       }
@@ -564,10 +558,10 @@ export class MapView {
       if (!orbit && geo && k<10) { const tp = this.pattern(ctx, 'tree', k); if (tp) { ctx.save(); ctx.fillStyle = tp;
         for (const i of vis) { const f = fs[i]; if (f < 0.1) continue; ctx.globalAlpha = Math.min(.68, .18 + (f-.1)) * Math.min(1,Math.max(0,(k-.8)/3),(10-k)/3); ctx.fill(this.paths[i].path, 'evenodd'); }
         ctx.restore(); } }
-      if (rl) { // the hillshade: a soft shadow pass and a light pass, strongest at the zooms the 4000px relief suits
+      if (rl && !natural) { // the hillshade: a soft shadow pass and a light pass, strongest at the zooms the 4000px relief suits
         const a = k <= 3 ? 0.82 + 0.06 * Math.log2(Math.max(1, k)) : Math.max(0.38, 0.92 - 0.3 * Math.log2(k / 3));
-        ctx.save(); ctx.imageSmoothingQuality = 'high'; ctx.globalAlpha = a*(1-.72*natural)*Math.min(1,.32+k*.22); ctx.drawImage(rl.sh, 0, 0, W.w, W.h); ctx.globalAlpha = a * .7*(1-.72*natural); ctx.drawImage(rl.li, 0, 0, W.w, W.h); ctx.restore();
-      } else if (this.relief && this.showRelief) {
+        ctx.save(); ctx.imageSmoothingQuality = 'high'; ctx.globalAlpha = a*Math.min(1,.32+k*.22); ctx.drawImage(rl.sh, 0, 0, W.w, W.h); ctx.globalAlpha = a * .7; ctx.drawImage(rl.li, 0, 0, W.w, W.h); ctx.restore();
+      } else if (!natural && this.relief && this.showRelief) {
         ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.6; ctx.drawImage(this.relief, 0, 0, W.w, W.h); ctx.restore();
       }
       if (!orbit && geo) { const pp = this.pattern(ctx, 'paper', k); if (pp) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = pp; ctx.fillRect(0, 0, W.w, W.h); ctx.restore(); } } // a faint paper grain over it all
