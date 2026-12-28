@@ -1,5 +1,10 @@
 # Progress log
 
+## 2026-12-28: Frontier roadmap completion
+
+- PR #15 merged into the roadmap review branch (`0637d27`). All three Frontier tasks now checked: recorded fleet engagements appear on both strategic space maps (distant reports obey communications latency), recurring solar freight lanes carry paid cargo with escorts/interception, and the commissioned flagship has a walkable command deck with working consoles.
+- Full Node/USA and Haiti simulations and the Chromium Frontier player-flow test passed: https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52314533512 (`18b6f9f`). Citizens and production untouched; 34 non-Citizens boxes remain (City Fronts 27, Attacking 7). Interstellar commercial freight was not added. Continue City Fronts on an isolated review branch and preserve the separate attacking claims.
+
 **Current handoff** — [Attacking](ATTACKING.md#resume-here) contains the shared task list and work assignments. [The Finishing Touches](THE_FINISHING_TOUCHES.md#resume-here) records the previous release.
 
 ## 2026-12-26: Commander handoff and linked joint operations
