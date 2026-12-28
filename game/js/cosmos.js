@@ -12,6 +12,7 @@ import { BLD_ORDER } from './data.js';
 import { FEATURES } from './frontmap.js';
 import { initFront } from './frontwar.js';
 import { yieldMult, breach } from './endgame.js';
+import { battleSide, recordFleetBattle } from './fleetBattle.js';
 
 const nm = (G, i) => G.W.countries[G.W.codes[i]]?.name || '?';
 const DAY = 24;
@@ -138,9 +139,13 @@ export function dailyCosmos(G) {
   // space battles where enemies meet
   for (const b of Object.keys(BODIES)) {
     const here = K.fleets.filter(f => f.at === b && !f.dest && power(f) > 0); if (here.length < 2) continue;
+    const observed = here.filter(f => f.o === S.player || G.atWar(S.player, f.o));
+    const involved = observed.some(f => f.o === S.player) && observed.some(f => f.o !== S.player);
+    const before = involved ? observed.map(f => battleSide(f.o, f.ships)) : [];
     for (const f of here) { const foe = here.filter(x => G.atWar(f.o, x.o)); if (!foe.length) continue; const fp = foe.reduce((t, x) => t + power(x), 0); const p = fp / (fp + power(f)) * 0.35;
       for (const k of ['warship', 'torch', 'lander', 'transport']) { let lost = 0; for (let n = 0; n < f.ships[k]; n++) if (G.rnd() < p * (k === 'torch' ? 0.5 : 1)) lost++; f.ships[k] -= lost; }
       if (f.o === S.player && G.rnd() < 0.5) addLog(S, 'war', `Battle in ${BODIES[b].name} against ${nm(G, foe[0].o)}'s fleet.`); }
+    if (involved) recordFleetBattle(K, S.player, b, S.t, 0, before, observed.map(f => battleSide(f.o, f.ships)));
     for (const f of here) if (!count(f)) K.fleets.splice(K.fleets.indexOf(f), 1);
   }
   // colonies grow and yield
