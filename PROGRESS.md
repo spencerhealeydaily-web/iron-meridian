@@ -1,5 +1,11 @@
 # Progress log
 
+## 2026-12-28: Garrison and facility economy verification
+
+- PR #17 (`26ac43f`) implements shared bunker capacity, proportional overflow protection, exact full-capacity fort multiplier, garrison count and site-limited protection. Structurally closed export links and power are unavailable; unseen district service status is hidden. All Node, USA/Haiti and Chromium defense/assault/desktop checks passed ([CI 52318281576](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52318281576)).
+- PR #18 (`45e1b7c`) verifies fixed-survey upgrades and shared facility queues, stale dialogs, duplicate orders, cancellation, rush costs, saved mid-construction payments and funded repairs. Focused Node tests, Chromium facility economy and borough tests passed ([CI 52318657761](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52318657761)). The revised fixed-aerial design deliberately avoids changing roofs or adding vacant parcels.
+- Two further checklist items verified; 30 non-Citizens tasks remain (City Fronts 23, Attacking 7, Frontier 0). All changes are on the roadmap review branch only; Citizens and live production remain unchanged. Continue with the remaining City Fronts movement and ownership requirements, and reconcile the separate Attacking claims before altering them.
+
 ## 2026-12-28: City Fronts review completion
 
 - PR #16 merged into the roadmap review branch (`da915ee`), covering the complete facility catalog and the follow-up defense/consequence task: explicit mappings for all 11 facilities; automatic weekly AI defensive budgets; tiered bunker repairs; dynamic street closures; structural damage that persists through save, occupation and recovery.
