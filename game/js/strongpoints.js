@@ -12,9 +12,9 @@ export const defenses={
 export function endurance(type,old){
   return defenses[type].strength+(type==='bunker'?6*((old?.tier||1)-1):0);
 }
-export function prepare(S,p,kind,type) {
+export function prepare(S,p,kind,type,owner=S.player) {
   const city=S.boroughs?.[p];
-  if(!city || S.prov.o[p]!==S.player || S.fronts?.[p])return 'Prepare defenses before an attack.';
+  if(!city || S.prov.o[p]!==owner || S.fronts?.[p])return 'Prepare defenses before an attack.';
   if(!sectors.includes(kind))return 'Select a city position.';
   const works=city.works??={},old=works[kind];
   if(type==='remove') {delete works[kind];return;}

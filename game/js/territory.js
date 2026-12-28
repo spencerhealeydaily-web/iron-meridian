@@ -10,6 +10,7 @@ import { PACE, BUILDINGS, UNITS } from './data.js';
 // Old saves without the city rule tag finish under their original rules.
 const objectives={city:30,transport:20,depot:20,military:15,economy:15};
 import {localStreet,onFoot} from './streets.js';
+import {districtKey,structurallyClosed} from './structuralDamage.js';
 export const holdHours=f=>f.cityRules===1?(f.capital?10:6):rules.secureHours;
 export const areaGoal=f=>f.capital?9:7;
 export function captureGoal(S,p){
@@ -30,10 +31,11 @@ export const rules = {
 // as a fort) must not impersonate a built provincial fort.
 export function facilitySite(S,p,kind) {
   const list=S.fronts?.[p]?.sites;
-  const key=({industry:'economy',infra:'transport',government:'city',communications:'lab',power:'renew',base:'military'})[kind]||kind;
+  const key=districtKey(kind);
   return list?.find(s=>s.kind===key);
 }
 export function operates(S,p,kind) {
+  if(structurallyClosed(S,p,kind))return false;
   const site=facilitySite(S,p,kind);
   return !site || (site.owner===S.prov.o[p] && ((kind==='fort' && !S.fronts[p].cityRules) || (!site.contested && site.by==null)));
 }
@@ -317,6 +319,7 @@ export function marchStep(G,p,a,list,to) {
   const rail=list.find(s=>s.kind==='transport');
   const speed=rail?.owner===a.o && !rail.contested && rail.by==null?1+.2*getB(S,p,'infra'):1;
   const lane=localStreet(G,p,a,list,to);
+  if(lane?.blocked)return 0;
   if(lane)return Math.min(.5,speed*readiness(a)/(1.2+lane.length/(onFoot(a)?55:80)));
   return Math.min(.5,PACE*speed*readiness(a)/(rules.marchHours*scale));
 }

@@ -148,12 +148,12 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       const caption=name(i);
       b.insertAdjacentHTML('beforeend',(friends.length?squad(false,friends):'')+(foes.length?squad(true,foes):'')+
         (record?.smoke?'<div class="smoke" aria-hidden="true"></div>':'')+
-        (record?.hit!=null&&S.damage?.[p]?.severity>0?'<div class="damage-sign" aria-hidden="true">✦</div>':'')+
+        (record?.damage>0?'<div class="damage-sign" aria-hidden="true">✦</div>':'')+
         (visible?'<div class="post">'+defenses[w.type].name+'</div>':''));
       const effect=s.kind==='transport'?'Entry point · required for control':
         s.kind==='city'?'Capitol · required for control':s.kind==='military'?'Garrison · one control area':
         s.kind==='depot'?'Depot · one control area':'One control area';
-      const summary=[caption,'Owner '+W.codes[s.owner],state===W.codes[s.owner]?'':state,effect,benefit(s),record?.hit!=null?'Recorded damage · '+Math.max(0,S.t-record.hit)+' h ago':'',record?.change!=null?'Control changed · '+Math.max(0,S.t-record.change)+' h ago':'',friends.length?'Friendly '+strength(friends):'',
+      const summary=[caption,'Owner '+W.codes[s.owner],state===W.codes[s.owner]?'':state,effect,benefit(s),record?.damage>0?'Structural condition '+(100-record.damage)+'%':'',record?.hit!=null?'Recorded damage · '+Math.max(0,S.t-record.hit)+' h ago':'',record?.change!=null?'Control changed · '+Math.max(0,S.t-record.change)+' h ago':'',friends.length?'Friendly '+strength(friends):'',
         foes.length?'Enemy '+strength(foes):'',visible?defenses[w.type].name+' '+w.hp+'/'+endurance(w.type,w):''].filter(Boolean).join(' · ');
       b.title=summary;b.setAttribute('aria-label',summary);
       if(i===pos)bar.lastChild.textContent=summary+(f?' · '+bar.lastChild.textContent:'');
@@ -189,7 +189,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       'Send land troops from the map.';
     if(r)info.textContent+=' · '+r.commander+' · '+control.level+' · '+(control.limits.loss?control.limits.loss+'% strength limit':'No strength limit')+' · '+control.limits.reinforcement+' reinforcements · '+control.limits.withdrawal+' withdrawal';
     if(r)bar.firstChild.textContent+=' · '+(r.forecast?.objective||'Approved objective');
-    post.textContent=(site&&atWar(G,me,site.owner)?'Attack ':'Hold ')+name(pos)+(eta?' · '+eta+'h':'');
+    post.textContent=(site&&atWar(G,me,site.owner)?'Attack ':'Hold ')+name(pos)+(eta===Infinity?' · All approaches blocked':eta?' · '+eta+'h':'');
     works();
   }
   function act(action,plot,type){

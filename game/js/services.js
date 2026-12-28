@@ -4,6 +4,7 @@ import {BUILDINGS} from './data.js';
 import {getB} from './state.js';
 import {operates} from './territory.js';
 import {bunker} from './strongpoints.js';
+import {structurallyClosed,structuralDamage} from './structuralDamage.js';
 
 export const serviceRules={care:4,admission:4,power:2,release:.9,exportShare:.5};
 export const available=s=>!!s && !s.contested && s.by==null;
@@ -11,6 +12,7 @@ export const available=s=>!!s && !s.contested && s.by==null;
 export function hospital(G,p,o) {
   const {S}=G, level=getB(S,p,'hospital');
   if(!level) return null;
+  if(structurallyClosed(S,p,'hospital'))return {reason:'Hospital requires structural repairs'};
   const list=S.fronts[p]?.sites;
   const index=list?.findIndex(s=>s.kind==='hospital')??-1;
   const site=list?.[index], holder=site?.owner??S.prov.o[p];
@@ -86,6 +88,7 @@ export function benefit(s) {
 }
 
 export function operation(G,p,s) {
+  if(structurallyClosed(G.S,p,s.kind))return 'Service closed for structural repairs · '+structuralDamage(G.S,p,s.kind)+'% damage.';
   if(!available(s)) return 'Service suspended while contested or being secured.';
   const legal=G.S.prov.o[p]===s.owner;
   if(s.kind==='city')return legal?'Government centre active. Required for provincial capture; national capital shock applies only after province transfer.':'Local defender coordination disrupted (15% less fire); national capital shock waits for ownership transfer.';

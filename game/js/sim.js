@@ -34,6 +34,7 @@ import { weeklyStrategy } from './strategist.js';
 import { dailyCorrespondence } from './voice.js';
 import { initFrontier, weeklyFrontier, aiFrontier, aiIncomeMult, aiResearchMult } from './frontier.js';
 import { initCosmos, dailyCosmos, aiCosmos } from './cosmos.js';
+import { aiDefenseWeek } from './aiCityDefense.js';
 import { hourlyFront, dailyFront, aiFront } from './frontwar.js';
 import { hourlyStar, dailyStar, aiStar } from './starcmd.js';
 import { dailyEnd, weeklyEnd, aiEnd, pactBlocks } from './endgame.js';
@@ -975,7 +976,7 @@ function daily(G) {
   tickDepots(G); dailySupply(G, allied, (S2, p) => getB(S2, p, 'port') > 0 && operates(S2,p,'port'));
   servicePosts(G);
   updateBlockades(G);
-  if (S.t % (24 * 7) === 0) { weeklyDiplomacy(G); weeklyPolitics(G); weeklyHomeFront(G); weeklyAlarms(G, nukeCtx(G)); weeklyNonProlif(G, nukeCtx(G)); weeklyTechTrade(G); weeklyEvents(G, { emit: ev => emit(G, ev), neighbors: i => neighborsOf(G, i), revolution: i => revolution(G, i) }); recordStats(G); warAid(G); } // blocs, demands, cables, elections: world news
+  if (S.t % (24 * 7) === 0) { aiDefenseWeek(G); weeklyDiplomacy(G); weeklyPolitics(G); weeklyHomeFront(G); weeklyAlarms(G, nukeCtx(G)); weeklyNonProlif(G, nukeCtx(G)); weeklyTechTrade(G); weeklyEvents(G, { emit: ev => emit(G, ev), neighbors: i => neighborsOf(G, i), revolution: i => revolution(G, i) }); recordStats(G); warAid(G); } // blocs, demands, cables, elections: world news
   if (S.t % (24 * 7) === 0) { weeklyGov(G, govCtx(G)); weeklyCrime(G); weeklySociety(G, { ...govCtx(G), media: i => mediaDrift(G, i), protest: (i, riot) => startProtest(G, i, riot) }); weeklyMedia(G); weeklyIncidents(G); weeklyIntervene(G); weeklyTerror(G); weeklyLiving(G, { protest: (i, riot) => startProtest(G, i, riot) }); weeklyStrategy(G); weeklyFrontier(G); weeklyEnd(G); for (let i = 0; i < W.N; i++) if (i !== S.player && S.nations[i].alive) { aiFrontier(G, i); aiCosmos(G, i); aiFront(G, i); aiStar(G, i); aiEnd(G, i); aiStarWar(G, i); } } // power blocs, agencies and ministers; crime and the drug trade
   standingOrders(G, { weekly: S.t % (24 * 7) === 0, redeploy: () => { const mine = S.armies.filter(a => a.o === S.player && !a.path.length && armyDomain(a) === 'land' && !G.btl.has(a.loc)); redeploy(G, S.player, mine); return mine.filter(a => a.path.length).length; } });
   dailyIntegrity(G);

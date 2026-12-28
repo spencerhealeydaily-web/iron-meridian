@@ -1,4 +1,4 @@
-import {network,onFoot} from './streets.js';
+import {network,onFoot,closedStreetLinks} from './streets.js';
 import {mirrorScene} from './regionArt.js';
 
 import {aerialPlan,terrainType,surveyURL} from './aerialPlans.js';
@@ -45,7 +45,7 @@ export function cityCamera(panel,q,city,onProject,getTarget){
   const sky=world.background;
   const aerialAngle=Math.asin(2/3);
   const pixel=([u,v])=>[w/2+((u-768)/6-x)*scale,h/2+((v-512)/6-z*2/3)*scale];
-  const streetPath=(a,b,army)=>(lanes.route(a,b,onFoot(army))?.path||[]).map(([u,v])=>project([(u-768)/144,(v-512)/96]));
+  const streetPath=(a,b,army)=>(lanes.route(a,b,onFoot(army),closedStreetLinks(lanes,city.works))?.path||[]).map(([u,v])=>project([(u-768)/144,(v-512)/96]));
   const pins=Array.from(scene.querySelectorAll('[data-plot]'));
   // No ambient traffic or dynamic building layers. The optional 3D inspection
   // uses the same fixed building types at all levels.

@@ -1,6 +1,7 @@
 import {getB,addLog} from './state.js';
 import {sectors} from './strongpoints.js';
 import {operates} from './territory.js';
+import {hitStructure,repairStructures} from './structuralDamage.js';
 
 // Displaced people remain in the home census until they return. Shelter and
 // hospital counts describe subsets, never additional population or casualties.
@@ -32,6 +33,7 @@ export function recoveryTick(G){
     const site=hot[S.t%hot.length],idx=sectors.indexOf(site.kind);
     d.hits[idx<0?'site:'+site.kind:idx]=S.t;
     d.severity=Math.min(100,d.severity+4);
+    hitStructure(d,site.kind);
     const residents=S.prov.pop[p];
     d.displaced=Math.min(residents,Math.ceil(residents*.15),d.displaced+Math.ceil(residents*.002));
     d.patients=Math.min(d.displaced,d.patients+Math.ceil(residents*.00004));
@@ -49,9 +51,10 @@ export function recoveryTick(G){
     if(!S.fronts[p]){
       const rate=d.contract!=null?4:1;
       d.severity=Math.max(0,d.severity-rate);
+      const repaired=repairStructures(d,rate);
       const returns=Math.ceil(S.prov.pop[p]*.002*rate);
       d.displaced=Math.max(d.patients,d.displaced-returns);
-      if(!d.severity&&!d.displaced){
+      if(!d.severity&&!d.displaced&&repaired){
         if(owner===S.player)addLog(S,'war',W.provinces[p].n+' · Services restored and shelters cleared.',{p});
         delete S.damage[p];continue;
       }

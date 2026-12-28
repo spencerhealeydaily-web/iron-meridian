@@ -1,0 +1,38 @@
+name: City defense review
+on:
+  push:
+    branches: [gameplay/city-defense-review]
+  pull_request:
+    branches: [gameplay/roadmap-completion]
+    paths:
+      - 'game/js/aiCityDefense.js'
+      - 'game/js/structuralDamage.js'
+      - 'game/js/streets.js'
+      - 'game/js/territory.js'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: find game/js -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+      - run: npm test
+      - run: node tests/sim.test.mjs 30 HTI
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.62.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/ui/defenses.py
+      - run: python tests/ui/assault.py
+      - run: python tests/ui/desktopOrders.py
