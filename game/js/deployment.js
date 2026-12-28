@@ -53,6 +53,19 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
   }
   let animation,tracker;
   const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Read-only preview for every objective. A held hostile gate delays inner
+  // orders, while a blocked graph is distinct from a temporarily queued march.
+  function reach(a,list,to){
+    if(!a||!list[to]||!list[a.site??0])return {state:'unknown',label:''};
+    const from=a.site??0;
+    if(from===to)return {state:'here',label:'Army at position'};
+    if(list[from].kind==='transport'&&atWar(G,me,list[from].owner))return {state:'queued',label:'Reachable after the gate is secure'};
+    if(a.disruptedUntil>S.t)return {state:'queued',label:'Waiting for disruption to end'};
+    const step=marchStep(G,p,a,list,to);
+    if(!step)return {state:'blocked',label:'All approaches blocked'};
+    const hours=Math.ceil((1-(a.march?.to===to?a.march.progress:0))/step);
+    return {state:'reachable',label:'Reachable in '+hours+' h',hours};
+  }
   function drawRoutes(all,list) {
     if(!animation && !reduced() && !S.paused && all.some(a=>a.march)){
       // Interpolate only visible formations. Stop when the province closes.
@@ -63,6 +76,18 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     }
     tracker=null;
     c.clearRect(0,0,routes.width,routes.height);
+    const selected=all.find(a=>a.id===armyId&&a.o===me&&!a.path.length);
+    const target=index(list,pos),preview=reach(selected,list,target);
+    if(preview.state==='reachable'&&selected.march?.to!==target){
+      const from=slot(list,selected.site),to=slot(list,target);
+      const start=grid[from],end=grid[to];
+      const planned=streetPath?streetPath(from,to,selected):start&&end?route(start,end):[];
+      if(planned.length>1){
+        c.save();c.lineWidth=2;c.strokeStyle='#e4d5a1';c.setLineDash([4,5]);c.beginPath();
+        for(const pair of planned)c.lineTo(...pair);
+        c.stroke();c.restore();
+      }
+    }
     for(const a of all) {
       if(!a.march)continue;
       const friendly=a.o===me;
@@ -135,6 +160,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     for(const [i,b] of markers.entries()){
       b.querySelectorAll('span,.post,.forceCount,.smoke,.damage-sign').forEach(el=>el.remove());
       const idx=index(list,i),s=list[idx];
+      delete b.dataset.reachable;
       if(!s){b.hidden=true;continue;}b.hidden=false;
       const here=all.filter(a=>!a.march && (a.site??0)===idx);
       const friends=here.filter(a=>a.o===me),foes=here.filter(a=>atWar(G,me,a.o));
@@ -154,7 +180,9 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       const effect=s.kind==='transport'?'Entry point · required for control':
         s.kind==='city'?'Capitol · required for control':s.kind==='military'?'Garrison · one control area':
         s.kind==='depot'?'Depot · one control area':'One control area';
-      const summary=[caption,'Owner '+W.codes[s.owner],state===W.codes[s.owner]?'':state,effect,benefit(s),record?.damage>0?'Structural condition '+(100-record.damage)+'%':'',record?.hit!=null?'Recorded damage · '+Math.max(0,S.t-record.hit)+' h ago':'',record?.change!=null?'Control changed · '+Math.max(0,S.t-record.change)+' h ago':'',friends.length?'Friendly '+strength(friends):'',f?.cityRules&&friendCount>stackLimit?'Crowded · '+Math.round(100*stackFireFactor(friendCount))+'% firepower per unit':'',
+      const approach=reach(army,list,idx);
+      if(approach.state!=='unknown')b.dataset.reachable=approach.state;
+      const summary=[caption,approach.label,'Owner '+W.codes[s.owner],state===W.codes[s.owner]?'':state,effect,benefit(s),record?.damage>0?'Structural condition '+(100-record.damage)+'%':'',record?.hit!=null?'Recorded damage · '+Math.max(0,S.t-record.hit)+' h ago':'',record?.change!=null?'Control changed · '+Math.max(0,S.t-record.change)+' h ago':'',friends.length?'Friendly '+strength(friends):'',f?.cityRules&&friendCount>stackLimit?'Crowded · '+Math.round(100*stackFireFactor(friendCount))+'% firepower per unit':'',
         foes.length?'Enemy '+strength(foes):'',visible?defenses[w.type].name+' '+w.hp+'/'+endurance(w.type,w)+(bunkerCapacity(w)&&mine?' · Garrison '+here.filter(a=>a.o===me).reduce((n,a)=>n+a.u.length,0)+'/'+bunkerCapacity(w)+' units · protects this district only':''):''].filter(Boolean).join(' · ');
       b.title=summary;b.setAttribute('aria-label',summary);
       if(i===pos)bar.lastChild.textContent=summary+(f?' · '+bar.lastChild.textContent:'');
@@ -232,6 +260,6 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     if(panel.classList.contains('tactical'))drawRoutes(units(),map.siteList(p));
   },reset(){
     editing=false;tray.hidden=true;last='';rosterKey='';pos=gate;
-    buttons.forEach(b=>{b.hidden=false;b.removeAttribute('aria-label');b.removeAttribute('title');delete b.dataset.control;});
+    buttons.forEach(b=>{b.hidden=false;b.removeAttribute('aria-label');b.removeAttribute('title');delete b.dataset.control;delete b.dataset.reachable;});
   },escape(){if(!editing)return false;act('dismiss');return true;}};
 }
