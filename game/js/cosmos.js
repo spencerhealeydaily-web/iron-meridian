@@ -13,6 +13,7 @@ import { FEATURES } from './frontmap.js';
 import { initFront } from './frontwar.js';
 import { yieldMult, breach } from './endgame.js';
 import { battleSide, recordFleetBattle } from './fleetBattle.js';
+import { dailyTrade } from './spaceTrade.js';
 
 const nm = (G, i) => G.W.countries[G.W.codes[i]]?.name || '?';
 const DAY = 24;
@@ -160,6 +161,7 @@ export function dailyCosmos(G) {
     const co = s.co != null && S.nations[s.co]?.alive && G.allied(s.o, s.co) ? S.nations[s.co] : null; if (co) { co.money += 0.02 * mult; co.rp += 0.15 * mult; } // a joint colony: the partner shares in it
     n.money += ({ he3: 0.05, rare: 0.06, metal: 0.03, ice: 0.02 }[s.r] ?? 0.01) * mult; n.rp += ({ rare: 0.6, ice: 0.3, he3: 0.2, metal: 0.2 }[s.r] ?? 0.1) * mult; if (s.r === 'metal') n.steel = (n.steel || 0) + 8 * mult;
   }
+  dailyTrade(G);
 }
 export function cosmosSummary(G, i) { const K = C(G); if (!K) return { sites: 0, pop: 0, ships: 0 }; const mine = K.sites.filter(s => s.o === i); return { sites: mine.length, pop: Math.round(mine.reduce((t, s) => t + s.pop, 0)), ships: K.fleets.filter(f => f.o === i).reduce((t, f) => t + count(f), 0), bodies: [...new Set(mine.map(s => s.b))] }; }
 export function cosmosBrief(G) {
