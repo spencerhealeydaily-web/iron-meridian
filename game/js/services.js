@@ -5,6 +5,7 @@ import {getB} from './state.js';
 import {operates} from './territory.js';
 import {bunker} from './strongpoints.js';
 import {structurallyClosed,structuralDamage} from './structuralDamage.js';
+import {facilityRule} from './facilityCatalog.js';
 
 export const serviceRules={care:4,admission:4,power:2,release:.9,exportShare:.5};
 export const available=s=>!!s && !s.contested && s.by==null;
@@ -110,5 +111,6 @@ export function operation(G,p,s) {
     if(f && s.owner!==f.owner) return 'Disconnected · hold the junction or harbor to resume production.';
     return 'Local production active. Capturing this site cuts the owner’s output. Hold a junction or harbor too for partial production.';
   }
+  if(facilityRule(s.art)&&!legal)return facilityRule(s.art).occupation;
   return s.supply?'Holding this site adds up to '+Math.round(100*s.supply)+'% local supply for the occupying force.':'Active · contributes to provincial control.';
 }

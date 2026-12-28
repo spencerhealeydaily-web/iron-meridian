@@ -1,6 +1,7 @@
 // Condition is stored by stable district identity, independent of who owns
 // the province or whether its tactical view is currently open.
-export const districtKey=kind=>({industry:'economy',infra:'transport',government:'city',communications:'lab',power:'renew',base:'military'})[kind]||kind;
+import {facilitySiteKind} from './facilityCatalog.js';
+export const districtKey=kind=>facilitySiteKind(({government:'city',communications:'lab',power:'renew',base:'military'})[kind]||kind);
 export const structuralDamage=(S,p,kind)=>Math.max(0,Math.min(100,S.damage?.[p]?.structures?.[districtKey(kind)]||0));
 export const structurallyClosed=(S,p,kind)=>structuralDamage(S,p,kind)>=70;
 export function hitStructure(record,kind,amount=6){

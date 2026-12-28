@@ -35,6 +35,7 @@ import { dailyCorrespondence } from './voice.js';
 import { initFrontier, weeklyFrontier, aiFrontier, aiIncomeMult, aiResearchMult } from './frontier.js';
 import { initCosmos, dailyCosmos, aiCosmos } from './cosmos.js';
 import { aiDefenseWeek } from './aiCityDefense.js';
+import { facilityRule, facilitySiteKind } from './facilityCatalog.js';
 import { hourlyFront, dailyFront, aiFront } from './frontwar.js';
 import { hourlyStar, dailyStar, aiStar } from './starcmd.js';
 import { dailyEnd, weeklyEnd, aiEnd, pactBlocks } from './endgame.js';
@@ -293,7 +294,7 @@ export function missing(n, c) { return Object.entries(c).filter(([k, v]) => (n[k
 // prevent upgrading a separate rail junction in the same province.
 function constructionBlock(S,nat,p,k) {
   if (S.prov.o[p] !== nat) return 'Not your province';
-  const kind = k==='infra' ? 'transport' : k==='industry' ? 'economy' : k;
+  const kind = facilitySiteKind(k);
   const site=S.fronts?.[p]?.sites.find(s=>s.kind===kind);
   if (!site) return null;
   if (site.owner!==nat) return 'Site occupied';
@@ -304,6 +305,7 @@ export function canBuild(G, nat, p, k) {
   const town=G.S.boroughs?.[p];
   if(town?.job && settle(town,Date.now()).job)return 'Builder busy in the city';
   const { S, W } = G; const n = S.nations[nat]; const b = BUILDINGS[k];
+  if(!b || !facilityRule(k))return 'Unknown facility';
   const blocked=constructionBlock(S,nat,p,k);
   if (blocked) return blocked;
   if (getB(S, p, k) + S.prov.q[p].filter(q => q.k === 'b' && q.id === k).length >= 3) return 'Max level';
