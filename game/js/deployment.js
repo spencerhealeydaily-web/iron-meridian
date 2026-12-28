@@ -3,7 +3,7 @@ import {controlOf} from './operationControl.js';
 import {onFoot} from './streets.js';
 // The local roster and position buttons point at campaign armies and saved
 // site keys. No copies of an army are created for the tactical view.
-import {endurance,defenses,sectors,titles,prepare,workCost} from './strongpoints.js';
+import {endurance,defenses,sectors,titles,prepare,workCost,bunkerCapacity} from './strongpoints.js';
 import {catalog,materials} from './borough.js';
 import {armyDomain,atWar} from './sim.js';
 import {areaGoal,captureGoal,captureSummary,holdHours,marchStep} from './territory.js';
@@ -102,12 +102,12 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       if(old && old.type!==type)continue;
       const cost=workCost(type,old);
       tray.insertAdjacentHTML('beforeend','<button data-work="'+type+'" '+(old?.hp===endurance(type,old)||cost.some((v,i)=>v>city.stock[i])?'disabled':'')+'>'+
-        '<b>'+(old?'Repair ':'')+d.name+'</b><span>'+(type==='bunker'&&old?'35% less damage · '+old.hp+'/'+endurance(type,old)+' combat hours':d.detail)+'</span><small>'+ (costText(cost)||'Full condition')+'</small></button>');
+        '<b>'+(old?'Repair ':'')+d.name+'</b><span>'+(type==='bunker'&&old?'Up to 35% less damage · '+old.hp+'/'+endurance(type,old)+' combat hours · '+bunkerCapacity(old)+' units':d.detail)+'</span><small>'+ (costText(cost)||'Full condition')+'</small></button>');
     }
     if(old?.type==='bunker' && (old.tier||1)<3){
       const cost=workCost('reinforce',old),damaged=old.hp<endurance('bunker',old);
       tray.insertAdjacentHTML('beforeend','<button data-work="reinforce" '+(damaged||cost.some((v,i)=>v>city.stock[i])?'disabled':'')+'>'+
-        '<b>Reinforce · Level '+((old.tier||1)+1)+'</b><span>Six additional combat hours</span><small>'+
+        '<b>Reinforce · Level '+((old.tier||1)+1)+'</b><span>Six additional combat hours · two more units</span><small>'+
         (damaged?'Repair first':costText(cost))+'</small></button>');
     }
     if(old)tray.insertAdjacentHTML('beforeend','<button data-work="remove">Dismantle · No refund</button>');
@@ -154,7 +154,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
         s.kind==='city'?'Capitol · required for control':s.kind==='military'?'Garrison · one control area':
         s.kind==='depot'?'Depot · one control area':'One control area';
       const summary=[caption,'Owner '+W.codes[s.owner],state===W.codes[s.owner]?'':state,effect,benefit(s),record?.damage>0?'Structural condition '+(100-record.damage)+'%':'',record?.hit!=null?'Recorded damage · '+Math.max(0,S.t-record.hit)+' h ago':'',record?.change!=null?'Control changed · '+Math.max(0,S.t-record.change)+' h ago':'',friends.length?'Friendly '+strength(friends):'',
-        foes.length?'Enemy '+strength(foes):'',visible?defenses[w.type].name+' '+w.hp+'/'+endurance(w.type,w):''].filter(Boolean).join(' · ');
+        foes.length?'Enemy '+strength(foes):'',visible?defenses[w.type].name+' '+w.hp+'/'+endurance(w.type,w)+(bunkerCapacity(w)&&mine?' · Garrison '+here.filter(a=>a.o===me).reduce((n,a)=>n+a.u.length,0)+'/'+bunkerCapacity(w)+' units · protects this district only':''):''].filter(Boolean).join(' · ');
       b.title=summary;b.setAttribute('aria-label',summary);
       if(i===pos)bar.lastChild.textContent=summary+(f?' · '+bar.lastChild.textContent:'');
     }

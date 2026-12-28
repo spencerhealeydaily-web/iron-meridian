@@ -73,6 +73,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     js('for(let i=0;i<15;i++) step()')
     page.wait_for_timeout(700)
     assert js('garrison.site===1 && reserve.site===reserve.priority.i')
+    assert 'Garrison 2/6 units' in page.locator('.tactical [data-plot="12"]').get_attribute('aria-label')
     page.screenshot(path=out/'defense-plan.png')
     assert js('invade()')==[1,True]
     page.wait_for_timeout(700)

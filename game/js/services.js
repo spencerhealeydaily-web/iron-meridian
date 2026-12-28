@@ -3,7 +3,7 @@
 import {BUILDINGS} from './data.js';
 import {getB} from './state.js';
 import {operates} from './territory.js';
-import {bunker} from './strongpoints.js';
+import {bunker,bunkerCapacity} from './strongpoints.js';
 import {structurallyClosed,structuralDamage} from './structuralDamage.js';
 import {facilityRule} from './facilityCatalog.js';
 
@@ -20,7 +20,7 @@ export function hospital(G,p,o) {
   if(site && !available(site)) return {reason:'Hospital contested'};
   if(holder!==o && !G.allied(o,holder)) return {reason:'Hospital held by another faction'};
   const grid=list?.find(s=>s.kind==='renew');
-  const powered=grid ? available(grid) && grid.owner===holder : getB(S,p,'renew')>0 && holder===S.prov.o[p];
+  const powered=!structurallyClosed(S,p,'renew') && (grid ? available(grid) && grid.owner===holder : getB(S,p,'renew')>0 && holder===S.prov.o[p]);
   const care=level*serviceRules.care*(G.hasT(o,'med2')?1.5:1);
   return {index,care,admission:serviceRules.admission+(powered?serviceRules.power:0),powered};
 }
@@ -35,10 +35,11 @@ export function exportLink(front,site) {
 
 const exportsViaLink=art=>['industry','mine','lab','steelmill','munitions'].includes(art);
 export const garrisonDefense=s=>.10+.05*((s.tier||1)-1);
-export function occupiedProduction(front) {
+export function occupiedProduction(front,S,p) {
   const result=[];
   for(const site of front.sites) {
-    if(!exportsViaLink(site.art) || !exportLink(front,site)) continue;
+    const link=exportLink(front,site);
+    if(!exportsViaLink(site.art) || !link || (S && (structurallyClosed(S,p,site.kind)||structurallyClosed(S,p,link.kind)))) continue;
     const share=serviceRules.exportShare*(site.tier||1);
     const steel=site.art==='lab' || site.art==='munitions' ? 0 : share*(site.art==='steelmill'?BUILDINGS.steelmill.steel:.5);
     result.push({o:site.owner,labs:site.art==='lab'?share:0,steel,
@@ -56,10 +57,14 @@ export function localCommandFactor(S,p,o) {
 }
 // Provincial fortifications and tactical positions are alternative cover,
 // not multiplicative protection against the same incoming hit.
-export function localDefense(S,p,site,o,stationary,land,friendly) {
+export function localDefense(S,p,site,o,stationary,land,friendly,garrisonUnits=1) {
   const fort=friendly&&operates(S,p,'fort') ? 1/(1+.15*getB(S,p,'fort')/1.1) : 1;
   if(!stationary||!land)return fort;
-  const prepared=bunker(S,p,site,o)?(S.boroughs[p].works[site.kind].type==='fortress'?.45:.65):1;
+  const work=bunker(S,p,site,o)?S.boroughs[p].works[site.kind]:null;
+  // Overflow shares cover proportionally rather than multiplying the protection
+  // by splitting one oversized group into several armies.
+  const protectedShare=Math.min(1,bunkerCapacity(work)/Math.max(1,garrisonUnits));
+  const prepared=1-(work?.type==='fortress'?.55:.35)*protectedShare;
   const garrison=site?.kind==='military'&&site.owner===o?1-garrisonDefense(site):1;
   return S.fronts?.[p]&&!S.fronts[p].cityRules ? fort*Math.min(prepared,garrison) : Math.min(fort,prepared,garrison);
 }
