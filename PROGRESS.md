@@ -1,5 +1,10 @@
 # Progress log
 
+## 2026-12-28: Integrated city verification
+
+- PR #24 (`32559c5`) merged. Cross-camera, zoom, hitbox, route privacy, unchanged vehicle art and same-seed visible/offscreen automatic combat, dual-origin arrival/cancellation and single battle/ownership regression passed. All Node checks, USA 60-day, Haiti 30-day and Chromium defense/assault, facility and Frontier checks passed ([CI 52324554803](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52324554803)). `multiArrival` added to default test command. Touch was emulated; regional survey, physical hardware, production and release-specific verification are not complete. Later single gate standard supersedes earlier dual local entry wording.
+- 22 non-Citizens tasks remain (City Fronts 15, Attacking 7, Frontier 0). Citizens and production unchanged.
+
 ## 2026-12-28: Local movement preview and browser coverage
 
 - PR #23 (`28410e8`) adds read-only route previews and reachable/blocked/queued objective status, without issuing orders or moving units. Cityfronts, territory, street and Chromium defense/assault passed ([CI 52322599117](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52322599117)).
