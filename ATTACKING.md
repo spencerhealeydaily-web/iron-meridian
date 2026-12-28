@@ -12,11 +12,11 @@ Select an army, choose a province, review one recommendation and authorize. The 
 | --- | --- |
 | Baseline | `3a152ba` on main and gameplay/city-fronts. See [The Finishing Touches](THE_FINISHING_TOUCHES.md). |
 | First playable milestone | One assault from the map through city capture and an after-action report, including a mid-battle reload |
-| Next for Chat A | AT-35 · Integrated scenarios |
-| Next for Chat B | AT-35 · Desktop and accessibility |
-| Claimed work | Codex · all 23 remaining IDs · gameplay/attacking · campaign, orders, UI, tests · e25c327; ChatGPT · AT-19–23 verified; claim released (preserve concurrent Codex work); ChatGPT · AT-25/28/29 verified; claim released; ChatGPT · AT-30/31 · gameplay/war-aims · warAims.js, sim.js, peace.js, ai.js, ui.js, focused tests · d81a5b2 (separate Codex branch has no newer commits; preserve its claim and work) |
-| Verified implementation | 38 of 40 tasks (local verification on gameplay/occupation-briefings) |
-| Production | [Play current build](https://iron-meridian-2jw.pages.dev/) · verified game revision `1783b82` · [Regional view](docs/attacking/tactical.png) · [World view](docs/attacking/world.png) |
+| Next for Chat A | Complete |
+| Next for Chat B | Complete |
+| Claimed work | None. All Attacking tasks released. |
+| Verified implementation | 40 of 40 tasks · production verified |
+| Production | [Play current build](https://iron-meridian-2jw.pages.dev/) · verified game revision `ee359ee` · [Regional view](docs/attacking/tactical.png) · [World view](docs/attacking/world.png) |
 
 ### Working together
 
@@ -96,8 +96,8 @@ AT-30 can start after the shared record is agreed. Integrate with AT-24 before t
 
 ## 7. Release and handoff
 
-- [ ] **AT-35 · A + B** Run the scenarios below, the full Node suite and affected browser flows. Compare a new save with a pre-roadmap save. Record regressions and retest each fix.
-- [ ] **AT-36 · Release owner** Merge without overwriting concurrent work. Record the tested revision and rollback point. After publication, verify changed assets against production and repeat the basic assault, cancellation, reload and result checks on both desktop sizes.
+- [x] **AT-35 · A + B** Run the scenarios below, the full Node suite and affected browser flows. Compare a new save with a pre-roadmap save. Record regressions and retest each fix.
+- [x] **AT-36 · Release owner** Merge without overwriting concurrent work. Record the tested revision and rollback point. After publication, verify changed assets against production and repeat the basic assault, cancellation, reload and result checks on both desktop sizes.
 
 ## 8. Tactical map redesign · priority desktop work
 
@@ -183,4 +183,8 @@ npm test
 
 ### War and occupation verification · 321d7cf
 
-AT-30 through AT-34 passed local checks on gameplay/occupation-briefings. Diplomatic declarations offer eligible goals. Other declaration paths receive a default settlement or defense objective. Outcome is recorded at peace or elimination. The Situation Room reports observed battle losses and estimated deployed upkeep, with shared engagements included for each opponent. Full results and limits are in PROGRESS.md. The earlier war-aims claim needs reconciliation before integration.
+AT-30 through AT-34 passed local checks on gameplay/occupation-briefings. Diplomatic declarations offer eligible goals. Other declaration paths receive a default settlement or defense objective. Outcome is recorded at peace or elimination. The Situation Room reports observed battle losses and estimated deployed upkeep, with shared engagements included for each opponent. Full results and limits are in PROGRESS.md. The attacking branch was an ancestor of the integration revision. No separate war-aims branch was present at integration.
+
+### AT-35 and AT-36 · 2026-12-28
+
+GitHub simulation and desktop runs passed for a3a18e6. The public ee359ee build matched all 66 changed game files. Guest campaigns at both desktop resolutions passed the Texas cancellation, assault, reload and single report checks. See [release evidence](PROGRESS.md) and [1366](docs/attacking/release-ee359ee/war-brief-1366.png) and [1920](docs/attacking/release-ee359ee/war-brief-1920.png) captures.
