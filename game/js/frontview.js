@@ -11,6 +11,7 @@ import * as SC from './starcmd.js';
 import { BODIES } from './cosmos.js';
 import * as EG from './endgame.js';
 import * as SW from './starwar.js';
+import { visibleFleetBattles, drawFleetBattle } from './fleetBattle.js';
 import { globe as getGlobe, project as gProject, invert as gInvert, discR, FLAT } from './globe.js';
 
 const $ = s => document.querySelector(s);
@@ -398,6 +399,11 @@ export class FrontView {
       if (!me && v.k < 0.6) continue;
       ctx.save(); ctx.translate(x, y); ctx.rotate(ang); const s2 = me ? 7 : 4.5; if (me) { ctx.shadowColor = '#ffe08a'; ctx.shadowBlur = 10; } ctx.fillStyle = me ? '#ffe9a8' : this.color(+i); ctx.beginPath(); ctx.moveTo(s2, 0); ctx.lineTo(-s2 * 0.7, s2 * 0.6); ctx.lineTo(-s2 * 0.35, 0); ctx.lineTo(-s2 * 0.7, -s2 * 0.6); ctx.closePath(); ctx.fill(); if (fg.dest && me) { ctx.fillStyle = 'rgba(120,200,255,.8)'; ctx.fillRect(-s2 * 1.4 - Math.random() * 3, -1, s2 * 0.7, 2); } ctx.restore();
       if (me) { ctx.font = '700 11px "Barlow Condensed",sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#ffe9a8'; ctx.fillText(fg.name, x + 9, y - 6); } }
+    for (const battle of visibleFleetBattles(K, P, G.S.t)) {
+      if (!pts[battle.place]) continue;
+      const [x, y] = pts[battle.place];
+      drawFleetBattle(ctx, x, y, battle, P, now, window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    }
   }
   crumb() { const B = BODIES[this.body]; if (!B?.dyn) return ''; const u = B.uni != null ? EG.initEnd(this.G).unis.find(x => x.id === B.uni) : null; return `<span class="fflag"><button class="mini" data-f="body" data-b="deep">✧ Beyond</button> › ${esc(u ? u.name : EG.STARS[B.star]?.name || '')} › <b>${esc(B.name)}</b></span>`; }
   flagChip() { const f = SC.flagOf(this.G, this.P); if (!f) return ''; return `<span class="fflag" title="Your flagship: you command the Frontier from it">✦ ${esc(f.name)} · ${f.dest ? `→ ${esc(BODIES[f.dest].name)} ${Math.max(0, Math.ceil((f.eta - this.G.S.t) / 24))}d` : esc(BODIES[f.at].name)}</span>`; }
@@ -442,6 +448,11 @@ export class FrontView {
     // voyages: probes (small, slow) and colony ships (bright)
     const voyage = (o, st, t0, eta, big) => { const [ax, ay] = sp('sun'), [bx, by] = sp(st); const q = Math.max(0, Math.min(1, (t - t0) / Math.max(1, eta - t0))); const x = ax + (bx - ax) * q, y = ay + (by - ay) * q; ctx.strokeStyle = o === P ? 'rgba(255,230,150,.35)' : 'rgba(255,255,255,.08)'; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = o === P ? (big ? '#ffe9a8' : '#9fe0ff') : this.color(o); ctx.beginPath(); ctx.arc(x, y, big ? 3.5 : 2, 0, 7); ctx.fill(); };
     for (const p of E.probes) voyage(p.o, p.star, p.t0, p.eta, false); for (const sh of E.ships) voyage(sh.o, sh.star, sh.t0, sh.eta, true);
+    for (const battle of visibleFleetBattles(E, P, t)) {
+      if (!EG.STARS[battle.place]) continue;
+      const [x, y] = sp(battle.place);
+      drawFleetBattle(ctx, x, y, battle, P, now, window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    }
     // other universes: portals along the edge, swirling
     const mine = E.unis.filter(u => u.o === P); mine.forEach((u, k) => { const x = 40 + k * 70, y = H - 60; for (let r = 18; r > 2; r -= 3) { ctx.strokeStyle = `hsla(${(u.seed % 360 + r * 8 + now / 20) % 360},80%,65%,${0.25 + (18 - r) / 30})`; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.6, now / 1500 + r, 0, 7); ctx.stroke(); } ctx.fillStyle = 'rgba(230,220,255,.85)'; ctx.font = '600 10px "Barlow Condensed",sans-serif'; ctx.textAlign = 'center'; ctx.fillText(u.eta > t ? 'crossing…' : u.name.replace(' universe', ''), x, y + 28); });
   }
