@@ -465,7 +465,16 @@ export function declareWar(G, a, b, reason, selection) {
   for (const t of treatiesOf(G, b)) {
     if (t.type !== 'alliance') continue; const c = t.a === b ? t.b : t.a;
     if (c === a || atWar(G, c, a) || allied(G, c, a) || !S.nations[c].alive) continue;
-    if (c === S.player || op(G, c, b) > 15) { S.wars.push([c, a, S.t]); refreshWars(G); addLog(S, 'war', `${nm(G, c)} joins the war against ${nm(G, a)} to defend its ally ${nm(G, b)}.`, { a: c, b: a }); }
+    if (c === S.player || op(G, c, b) > 15) {
+      S.wars.push([c, a, S.t]); refreshWars(G);
+      if(c===S.player||a===S.player){
+        warChoice(G,c,a,'defending '+nm(G,b),false,true);
+        const allyRecord=warRecord(S,c,a);
+        allyRecord.aim=c===S.player?{kind:'defense',ally:b}:{kind:'home'};
+        allyRecord.objective=c===S.player?'Defend '+nm(G,b):'Defend national territory';
+        consequence(S,allyRecord.id,allyRecord.objective);
+      }
+      addLog(S, 'war', `${nm(G, c)} joins the war against ${nm(G, a)} to defend its ally ${nm(G, b)}.`, { a: c, b: a }); }
   }
   aiOnWarDeclared(G, a, b);
 }

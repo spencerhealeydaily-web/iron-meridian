@@ -51,3 +51,25 @@ assert.ok(S.business.review);
 n.gov.approval=5;for(const member of Object.values(n.gov.cabinet))if(member)member.loy=5;
 S.t=S.business.review;businessTick(G);assert.equal(S.business.successor,'Vice president');
 console.log('War objectives, negotiated handover, unrest, withdrawal, battle reports and removal passed');
+
+// Declaration choices are validated again if campaign conditions changed.
+{
+  const T=createGame(W,'USA',919),game=makeG(W,T),ally=W.cidx.CAN;
+  const {addTreaty}=await import('../game/js/sim.js');
+  const choose=kind=>availableAims(game,o,m).find(a=>a.kind===kind);
+  const start=kind=>{declareWar(game,o,m,undefined,choose(kind));return warRecord(T,o,m);};
+  const end=(record,expected)=>{makePeace(game,o,m);assert.equal(record.outcome,expected);};
+  end(start('peace'),'Achieved');
+  end(start('surrender'),'Failed');
+  const change=start('change');assert.equal(change.aim.kind,'change');
+  T.nations[m].gov.regime='replacement';end(change,'Achieved');
+  T.peace={puppets:{[o]:m},dmz:{},repar:[]};
+  const free=start('independence');assert.equal(T.peace.puppets[o],undefined);end(free,'Achieved');
+  transfer(game,p,m);const rescue=start('liberate');assert.equal(rescue.aim.kind,'liberate');
+  transfer(game,p,o);end(rescue,'Achieved');
+  declareWar(game,m,ally);addTreaty(game,o,ally,'alliance');
+  if(!game.atWar(o,m)){
+    const help=start('defense');assert.equal(help.aim.ally,ally);
+    makePeace(game,m,ally);end(help,'Achieved');
+  }
+}

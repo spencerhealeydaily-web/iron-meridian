@@ -14,7 +14,7 @@ import {districtKey,structurallyClosed} from './structuralDamage.js';
 export const holdHours=f=>f.cityRules===1?(f.capital?10:6):rules.secureHours;
 export const areaGoal=f=>f.capital?9:7;
 export function captureGoal(S,p){
-  const front=S.fronts[p]||{cityRules:1,capital:S.nations[S.prov.o[p]]?.cap===p};
+  const front=S.fronts[p]||{cityRules:S.scn?.classicCapture?0:1,capital:S.nations[S.prov.o[p]]?.cap===p};
   if(!front.cityRules)return 'Secure multiple sites and '+rules.threshold+'% control.';
   return 'Hold '+areaGoal(front)+' of 13 areas including the gate and Capitol for '+holdHours(front)+' uninterrupted hours.';
 }
@@ -135,7 +135,7 @@ export function sites(G, p) {
     add('military','Regional garrison','fort',.03,.04);
   for(const k of ['steelmill','munitions'])
     if(level(k)) add(k,BUILDINGS[k].name,k,0,.06);
-  const modern=!S.fronts?.[p] || S.fronts[p].cityRules===1;
+  const modern=S.fronts?.[p]?S.fronts[p].cityRules===1:!S.scn?.classicCapture;
   if(modern) {
     if(!result.some(s=>s.kind==='military')) add('military','Regional garrison','fort',.03,.04);
     add('depot','Supply depot','road',.25,.06);
@@ -216,7 +216,7 @@ export function refreshSites(G,p) {
 }
 export function newFront(G,p) {
   const owner = G.S.prov.o[p];
-  return {cityRules:1,capital:G.S.nations?.[owner]?.cap===p,delayed:[],owner,controller:owner,sites:sites(G,p),timer:0,status:'Contested',share:0,output:1};
+  return {cityRules:G.S.scn?.classicCapture?0:1,capital:G.S.nations?.[owner]?.cap===p,delayed:[],owner,controller:owner,sites:sites(G,p),timer:0,status:'Contested',share:0,output:1};
 }
 export function clearFront(S,p) {
   delete S.fronts[p]; S.prov.occ[p]=0; S.prov.occBy[p]=-1;
@@ -357,7 +357,13 @@ function maneuver(G,p,troops,f) {
       if(f.delayed?.includes(a.march?.to??a.site) || a.disruptedUntil>S.t)continue;
     }
     const manual=a.priority?.p===p;
-    let to=manual?a.priority.i:a.march?.to;
+    if(manual){
+      for(const key of ['current','via']){
+        const stop=a.priority[key];
+        if(stop!=null&&(stop===a.site||!list[stop]))delete a.priority[key];
+      }
+    }
+    let to=manual?(a.priority.current??a.priority.via??a.priority.i):a.march?.to;
     if(!manual && a.path.length && !G.atWar(a.o,S.prov.o[p])) { a.march=null; continue; }
     const mandate=!manual&&a.o===S.player&&f?.owner===a.o&&S.regional?.[p]?.mandate;
     if(mandate==='hold'){a.march=null;continue;}

@@ -11,7 +11,7 @@ export const TENSION = {
   brink: { name: 'Brink of war', desc: 'Rising tensions, and the bitterest rivalries have already turned into wars.' },
 };
 export const SCENARIO_DEFAULT = { year: BASE_YEAR, tension: 'normal', aggr: 1 };
-export const normScenario = s => ({ year: Math.max(BASE_YEAR, Math.min(MAX_YEAR, Math.round(+s?.year || BASE_YEAR))), tension: TENSION[s?.tension] ? s.tension : 'normal', aggr: Math.max(0, Math.min(2, +(s?.aggr ?? 1) || 0)), ...(s?.creative ? { creative: true } : {}), ...(s?.pace === 'session' ? { pace: 'session' } : {}), ...(s?.fair ? { fair: true } : {}), ...(s?.challenge ? { challenge: String(s.challenge) } : {}) });
+export const normScenario = s => ({ year: Math.max(BASE_YEAR, Math.min(MAX_YEAR, Math.round(+s?.year || BASE_YEAR))), tension: TENSION[s?.tension] ? s.tension : 'normal', aggr: Math.max(0, Math.min(2, +(s?.aggr ?? 1) || 0)), ...(s?.classicCapture===true ? {classicCapture:true} : {}), ...(s?.creative ? { creative: true } : {}), ...(s?.pace === 'session' ? { pace: 'session' } : {}), ...(s?.fair ? { fair: true } : {}), ...(s?.challenge ? { challenge: String(s.challenge) } : {}) });
 // Creative mode: the player's resources never run out (and, by default, building and training are instant), to try
 // everything out. Achievements are off in creative worlds.
 export const CREATIVE = { money: 1e5, manpower: 1e5, steel: 1e6, oil: 1e6, uranium: 1e5, rp: 1e6, ammo: 1e6 };

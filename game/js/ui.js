@@ -1,3 +1,4 @@
+import {localOrders} from './localOrders.js';
 import {availableAims,willingness} from './warAims.js';
 import {warBrief} from './warBrief.js';
 import {SUPPORT_NAMES,supportChoices,requestSupport,cancelSupport} from './operationSupport.js';
@@ -629,6 +630,9 @@ export class UI {
       <div class="dispatch-forecast" aria-live="polite"></div>
       ${candidates.length?`<button class="${friendly?'btn-blue':'btn-red'}" data-m="site">${action}</button>
       <button data-m="auto">${S.prov.o[p]===this.P?'Defend':'Capture'} province · Auto</button>`:''}
+      <div class="actions"><button data-m="reserve">Reserve</button><button data-m="flank">Flank</button>
+      <button data-m="fallback">Fall back to gate</button><button data-m="withdraw">Withdraw</button></div>
+      <small>Local orders finish the current street first. Reserves hold there. Flanking needs two formations. Withdrawal leaves immediately for a secure neighbor.</small>
       <p class="note">A site order holds this location. Auto advances between objectives. ${captureGoal(S,p)} Arrive via two streets within four hours for +20% firepower.</p>
       </section></div>
       <footer><button data-m="view">View province</button><button data-m="no">Close</button></footer></div>`,k=>{
@@ -658,6 +662,10 @@ export class UI {
       }
       const list=selected.length?selected:candidates.filter(a=>a.id===+$('#district-army')?.value);
       this.closeModal();
+      if(['reserve','flank','fallback','withdraw'].includes(k)){
+        const error=localOrders(G,p,map.siteList(p),list,k,i);
+        return this.toast(error||'Orders issued to '+list.length+' formations',!!error);
+      }
       if(k==='view') { this.localCity?.close(); return this.openProvince(p); }
       if(k!=='site' && k!=='auto') return;
       if(!list.length) return this.toast('Choose an available land army',true);
@@ -3345,6 +3353,7 @@ export function startScreen(W, opts, onPick, onContinue) {
         <div class="row"><label for="scb">Balance</label><select id="scb"><option value="">Realistic: the real world's strengths</option><option value="1" ${scn.fair ? 'selected' : ''}>Fair: every nation pulled toward a mid-sized power</option></select></div>
         <div class="row"><label for="scc">Challenge</label><select id="scc"><option value="">None: free play</option>${Object.entries(CHALLENGES).map(([k, c]) => `<option value="${k}" ${scn.challenge === k ? 'selected' : ''}>${esc(c.name)} (${esc(W.countries[c.country]?.name || c.country)}, ${c.days} days)</option>`).join('')}</select></div>
         ${scn.challenge ? `<p class="note">${esc(CHALLENGES[scn.challenge].desc)}</p>` : ''}
+        <div class="row"><label for="captureMode">Province capture</label><select id="captureMode"><option value="">City fronts · Secure key districts</option><option value="classic" ${scn.classicCapture?'selected':''}>Classic · Weighted control</option></select></div>
         <div class="row"><label for="scm">Mode</label><select id="scm"><option value="">Normal</option><option value="1" ${scn.creative ? 'selected' : ''}>Creative: unlimited resources</option></select></div>
         <div class="row"><label for="sca">AI aggression</label><select id="sca">${AGGR.map(([v, l]) => `<option value="${v}" ${scn.aggr === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="tens">${Object.entries(TENSION).map(([k, t]) => `<button data-ten="${k}" class="${scn.tension === k ? 'on' : ''}"><b>${esc(t.name)}</b><small>${esc(t.desc)}</small></button>`).join('')}</div>
@@ -3356,6 +3365,7 @@ export function startScreen(W, opts, onPick, onContinue) {
     card.querySelector('#scp').onchange = e => { if (e.target.value) scn.pace = 'session'; else delete scn.pace; redraw(); };
     card.querySelector('#scb').onchange = e => { if (e.target.value) scn.fair = true; else delete scn.fair; redraw(); };
     card.querySelector('#scc').onchange = e => { const k = e.target.value; if (k) { scn.challenge = k; pick = CHALLENGES[k].country; scn.pace = 'session'; } else delete scn.challenge; redraw(); };
+    card.querySelector('#captureMode').onchange=e=>{scn.classicCapture=e.target.value==='classic';};
     card.querySelector('#scm').onchange = e => { if (e.target.value) scn.creative = true; else delete scn.creative; redraw(); };
   };
   const redraw = () => { const sc = card.querySelector('.anylist')?.scrollTop; const st = card.scrollTop; draw(); const l = card.querySelector('.anylist'); if (l) l.scrollTop = sc; card.scrollTop = st; };

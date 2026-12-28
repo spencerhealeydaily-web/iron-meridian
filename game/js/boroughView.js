@@ -1,3 +1,4 @@
+import {getB} from './state.js';
 import {reliefPanel} from './reliefPanel.js';
 import {basePanel,requestBase} from './facilities.js';
 import {terrainType,surveyURL,distributeScenes} from './aerialPlans.js';
@@ -112,7 +113,7 @@ export function mountBorough(root,ui,p,exit) {
     // A foreign survey can see the built environment but cannot settle
     // its economy or inspect undisclosed defensive positions.
     const source=mine?borough(S,p,now,q):saved?{...survey,plots:developedPlots(saved,p,q),works:front?saved.works:null}:survey;
-    Object.assign(city,source,{capital,job:source.job,works:source.works});
+    Object.assign(city,source,{capital,hospitalTier:mine?getB(S,p,"hospital"):1,job:source.job,works:source.works});
     if(previousAccess!==access){
       previousAccess=access;
       mode(access!=='owned');

@@ -52,6 +52,8 @@ assert.equal(f.share,70); assert.equal(f.timer,3);
 const before=score();
 setB(S,p,'fort',3); refreshSites(G,p);
 assert.deepEqual(score(),before); assert.equal(f.timer,3);
+tick(G,2);
+assert.equal(f.timer,5);assert.equal(S.prov.o[p],B);
 const relief=newArmy(S,B,p,['infantry']);
 relief.site=0; relief.priority={p,i:0};
 tick(G);
@@ -65,6 +67,19 @@ tick(restored,2); assert.equal(restored.S.prov.o[p],B);
 tick(restored); assert.equal(restored.S.prov.o[p],A);
 assert.ok(!restored.S.fronts[p]);
 tick(restored,10); assert.equal(restored.S.prov.o[p],A);
+{
+  const R=restored.S;
+  R.armies=[];
+  const reclaim=newArmy(R,B,p,['infantry']);reclaim.priority={p,i:0};
+  tick(restored);
+  const front=R.fronts[p];
+  for(const site of front.sites)Object.assign(site,{owner:B,by:null,progress:0});
+  tick(restored,5);assert.equal(R.prov.o[p],A);
+  tick(restored);assert.equal(R.prov.o[p],B);
+  const gdp=R.prov.gdp[p],news=R.news.length;
+  tick(restored,10);assert.equal(R.prov.gdp[p],gdp);assert.equal(R.news.length,news);
+  assert.deepEqual(R.armies.map(a=>a.id),[reclaim.id]);
+}
 console.log('Texas junction requirement, area count, contested reset, reload and six-hour transfer OK');
 
 const {arrivalStreet,flankBonus}=await import('../game/js/territory.js');

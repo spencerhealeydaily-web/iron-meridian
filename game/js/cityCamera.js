@@ -108,10 +108,10 @@ export function cityCamera(panel,q,city,onProject,getTarget){
   }
   function update(){
     if(!renderer||aerial)return;
-    const key=JSON.stringify(city.works||{});
+    const key=JSON.stringify([city.works,city.plots,city.hospitalTier]);
     if(key!==last){
       last=key;dispose(model);
-      blocks(model,q,{capital:city.capital,plots:city.plots.map(x=>({id:x.id,level:1})),works:city.works},grid,materials(),false,plan);
+      blocks(model,q,{capital:city.capital,plots:city.plots.map(x=>x.id===8?{...x,level:Math.max(x.level,city.hospitalTier||1)}:x),works:city.works},grid,materials(),false,plan);
       renderer.shadowMap.needsUpdate=dirty=true;
     }
     if(dirty&&!frame)frame=requestAnimationFrame(draw);

@@ -1,4 +1,4 @@
-"""Desktop assault, neutral consent, intelligence and recall."""
+"""Verify war aim selection and peace navigation at both desktop sizes."""
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
