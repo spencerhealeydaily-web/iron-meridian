@@ -1,5 +1,10 @@
 # Progress log
 
+## 2026-12-28: Flanking and city stack limits
+
+- PR #20 merged (`70019d2`). Combined land firepower at one modern city site is capped at 12 unit-equivalents per nation, based on the existing formation cap; extra units can still enter and defend. A visible crowding status explains the reduction. Tests verify distinct-street flank bonus limits and engineer clearing of a real closed street. Full simulation, USA/Haiti and Chromium defense/assault checks passed ([CI 52320475037](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52320475037)).
+- 29 non-Citizens tasks remain (City Fronts 22, Attacking 7, Frontier 0). Production and Citizens unchanged. PR #19 ownership and PR #21 browser cover remain in review.
+
 ## 2026-12-28: Garrison and facility economy verification
 
 - PR #17 (`26ac43f`) implements shared bunker capacity, proportional overflow protection, exact full-capacity fort multiplier, garrison count and site-limited protection. Structurally closed export links and power are unavailable; unseen district service status is hidden. All Node, USA/Haiti and Chromium defense/assault/desktop checks passed ([CI 52318281576](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52318281576)).
