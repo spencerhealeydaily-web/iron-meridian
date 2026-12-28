@@ -26,12 +26,19 @@ function pin(map,c,b){
   const kinds=[b.shield&&(b.shield.active?'SHIELD '+b.shield.left:'OFFLINE'),b.field&&(b.field.strength!=null?'AIR DEF':b.field.naval?'VLS':'BATTERY')+(b.field.reason?' • HOLD':''),b.fixed&&'SILO',b.mobile?'MOBILE':b.depot?'DEPOT':null,b.air&&(b.own?'BASE':'HOST'),b.fort&&!b.air&&'FORT'].filter(Boolean);
   const full=map.cam.k>=2.3||map.sel===b.p||map.mode==='airdef';
   const title=kinds.join(' · '),w=full?Math.ceil(c.measureText(title).width)+26:21;
-  const cx=Math.max(w/2,Math.min(map.vw-w/2,x)),cy=y-(b.field?54:31);
+  const cx=Math.max(w/2,Math.min(map.vw-w/2,x));
+  let cy=y-(b.field?54:31);
+  if(map.wall&&map.cam.k>=3.5){
+    cy=[cy,y+37,y-76,y+63].find(v=>v>12&&v<map.vh-14&&
+      !map.armyRects.some(r=>r.x<cx+w/2&&r.x+r.w>cx-w/2&&r.y<v+11&&r.y+r.h>v-11)&&
+      !map.objectives.some(q=>Math.abs(q.x-cx)<w/2+(q.half||9)&&Math.abs(q.y-v)<20));
+    if(cy==null)return;
+  }
   if(map.basePins.some(r=>Math.abs(cx-r.x)<(w+r.w)/2+3&&Math.abs(cy-r.y)<20))return;
   map.basePins.push({p:b.p,army:b.field?.a,x:cx,y:cy,w});
   c.save();c.translate(cx,cy);
   c.strokeStyle=b.fixed||b.depot?'#ffd08b':b.own?'#80edff':'#99d8a6';c.lineWidth=1;
-  c.beginPath();c.moveTo(0,8);c.lineTo(x-cx,24);c.stroke();
+  c.beginPath();c.moveTo(0,cy>y?-8:8);c.lineTo(x-cx,map.wall?(y-cy)*.62:24);c.stroke();
   c.fillStyle='#081a24f2';c.beginPath();c.roundRect(-w/2,-9,w,18,4);c.fill();c.stroke();
   c.translate(-w/2+10,0);c.fillStyle=c.strokeStyle;
   const path=b.shield?'M0 -7L6 -5V0Q6 4 0 7Q-6 4 -6 0V-5Z':b.field?'M-7 2h13v4h-13zM-6 0l10-7h3l-1 3-8 5Z':b.fixed?'M-6 6v-7h3v-3l3-3 3 3v3h3v7h-3v-5h-6v5Z':

@@ -2,42 +2,97 @@
 import {armyDomain} from './sim.js';
 const overlaps=(placed,r)=>placed.some(a=>a[0]<r[2]&&a[2]>r[0]&&a[1]<r[3]&&a[3]>r[1]);
 
+import {drawRoads,drawWater} from './districts.js';
+import {stackType} from './symbols.js';
+import {UNITS} from './data.js';
+import {embPath} from './emblems.js';
+
 export function wallBase(map,c,x,y,k,w,h){
-  const {S,W}=map.G;
+  const {S,W}=map.G,terrain=map.wallLayers?.terrain!==false;
   c.save();
-  c.lineJoin='round';
   const line=(path,color,width)=>{
     c.strokeStyle=color;c.lineWidth=width/k;c.stroke(path);
   };
-  line(map.bCoast,'#183342',15);
-  line(map.bCoast,'#1d3e4b',6);
+  if(terrain&&!map.tableland){
+    const im=map.tableland=new Image();
+    im.onload=()=>map.invalidate();
+    im.src='assets/tableland.webp';
+  }
+  c.fillStyle='#145461';c.fillRect(0,0,W.w,W.h);
+  if(terrain&&map.earth){
+    c.globalAlpha=.55;c.drawImage(map.earth,0,0,W.w,W.h);c.globalAlpha=1;
+  }
+  line(map.bCoast,'#59bbad44',14);
+  line(map.bCoast,'#95d1b77a',5);
+  const visible=[],land=new Path2D();
   for(let p=0;p<map.paths.length;p++){
     const {bb:[l,t,r,b],path}=map.paths[p];
     if(r*k+x<0||l*k+x>w||b*k+y<0||t*k+y>h)continue;
+    visible.push(p);land.addPath(path);
     const owner=S.prov.o[p];
-    const fill=owner===S.player?'#285054':map.G.atWar(S.player,owner)?'#67433f':
-      map.G.allied(S.player,owner)?'#304e61':'#334453';
-    c.fillStyle=fill;c.fill(path,'evenodd');line(path,fill,.8);
+    c.fillStyle=owner===S.player?'#3c6952':map.G.atWar(S.player,owner)?'#915238':
+      map.G.allied(S.player,owner)?'#547677':'#676958';
+    c.fill(path,'evenodd');line(path,c.fillStyle,.8);
   }
-  // All textures are local, preprojected assets. Keep political boundaries
-  // and contact symbols crisp even if the relief image fails to decode.
-  if(map.wallLayers?.terrain!==false){
-    c.save();
-    if(map.earth){
-      c.globalCompositeOperation='luminosity';
-      c.globalAlpha=.21;c.drawImage(map.earth,0,0,W.w,W.h);
+  if(terrain){
+    c.save();c.clip(land,'evenodd');
+    if(map.earth){c.globalAlpha=.82;c.drawImage(map.earth,0,0,W.w,W.h);}
+    if(map.tableland.naturalWidth&&k>1.6){
+      // Anchor detail to geography. Fade between scales and retain the
+      // satellite base in deserts, mountains and high latitudes.
+      const zoom=Math.log2(k),level=Math.floor(zoom),blend=zoom-level;
+      for(const [power,weight] of [[level,1-blend],[level+1,blend]]){
+        if(weight<.01)continue;
+        const pat=c.createPattern(map.tableland,'repeat'),scale=2**-power;
+        pat.setTransform(new DOMMatrix().scale(scale,scale*.74));
+        c.fillStyle=pat;
+        for(const p of visible){
+          const q=W.provinces[p],t=q.t,lc=t?.lc;
+          const strength=Math.abs(q.lat)>59||lc?.[6]>55 ? .04 :
+            lc?.[4]>38||lc?.[7]>38||t?.sl>12 ? .24 : .79;
+          c.globalCompositeOperation=strength<.5?'luminosity':'source-over';
+          c.globalAlpha=Math.min(strength<.5 ? .58 : strength,(k-1.6)*.28)*weight;
+          c.fill(map.paths[p].path,'evenodd');
+        }
+      }
     }
     if(map.relief){
       c.globalCompositeOperation='overlay';
-      c.globalAlpha=.82;c.drawImage(map.relief,0,0,W.w,W.h);
+      c.globalAlpha=.65;c.drawImage(map.relief,0,0,W.w,W.h);
     }
     c.restore();
+    const water=drawWater(c,map,k,[-x/k,-y/k,(w-x)/k,(h-y)/k]);
+    if(k>5)for(const p of visible)drawRoads(c,map,p,k,water);
   }
-  line(map.grat,'#a6cadd25',.8);
-  if(k>=1.4)line(map.bProv,'#b8d2d947',.8);
-  line(map.bNat,'#b7cbd4a1',1.15);
-  line(map.bCoast,'#91b6c5ad',1);
+  if(k>=1.4)line(map.bProv,'#ffedb04a',.85);
+  line(map.bNat,'#ffe5a9aa',1.2);
+  line(map.bCoast,'#ffefbdcc',1.2);
   c.restore();
+}
+
+// A selection halo only. The campaign still resolves moves over real links.
+function halo(c,x,y){
+  c.save();c.translate(x,y);c.scale(1.34,.99);
+  const fade=c.createRadialGradient(0,0,30,0,0,160);
+  fade.addColorStop(0,'#fff1a7b8');fade.addColorStop(1,'#ffeb9d00');
+  c.strokeStyle=fade;c.lineWidth=1;c.beginPath();
+  for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
+    const u=39*i,v=Math.sqrt(3)*26*(j+(i%2)/2);
+    for(let n=0;n<4;n++){
+      const a=Math.PI*n/3;
+      c[n?'lineTo':'moveTo'](u+26*Math.cos(a),v+26*Math.sin(a));
+    }
+  }
+  c.stroke();c.restore();
+}
+function banner(c,x,y,text,ink,type){
+  c.save();c.textAlign='center';c.textBaseline='middle';c.font='bold 12px system-ui';
+  const half=Math.ceil(c.measureText(text).width/2)+(type?21:10);
+  c.beginPath();c.roundRect(x-half,y-11,half*2,22,3);
+  c.fillStyle='#061e12f5';c.fill();c.lineWidth=1.2;c.strokeStyle=ink;c.stroke();
+  c.fillStyle=ink;c.fillText(text,x+(type?10:0),y);
+  if(type){c.translate(x-half+5,y-9);c.scale(18/512,18/512);c.fill(embPath(type));}
+  c.restore();return half;
 }
 
 // Never consult the full army list here. The campaign renderer supplies
@@ -60,6 +115,44 @@ export function tracks(map,c,groups){
     const hostile=list.some(u=>map.G.atWar(S.player,u.o)),mixed=own&&hostile;
     const ink=mixed?'#f6c275':hostile?'#ff907b':own?'#87e2c9':'#a6c8ea';
     const r=compact?8:11,selected=list.some(u=>map.isSel(u));
+    if(map.cam.k>=3.5){
+      const type=stackType(a.u),img=map.figImg(type);
+      const color=mixed?'#ffc56e':hostile?'#ff9545':own?'#fff3cd':'#bcdbeb';
+      const size=selected?56:own||hostile?43:32;
+      if(selected)halo(c,x,y);
+      c.save();c.translate(x,y);
+      c.beginPath();c.ellipse(0,9,size*.5,6,0,0,Math.PI*2);
+      c.fillStyle='#12160aa8';c.fill();c.lineWidth=selected?2.6:1;c.strokeStyle=selected?'#ffc550':color;c.stroke();
+      if(img.naturalWidth){
+        const scale=Math.min(size/img.naturalWidth,size*.78/img.naturalHeight);
+        const iw=img.naturalWidth*scale,ih=img.naturalHeight*scale;
+        c.shadowColor='#110c04';c.shadowBlur=4;c.shadowOffsetY=3;
+        if(armyDomain(a)==='land'&&map.cam.k>=5){
+          for(const side of [-1,1]){
+            const extra=map.figImg(a.u[side<0?0:a.u.length-1].t);
+            if(!extra.naturalWidth)continue;
+            const q=.66*Math.min(size/extra.naturalWidth,size*.78/extra.naturalHeight);
+            c.drawImage(extra,side*size*.54-extra.naturalWidth*q/2,4-extra.naturalHeight*q,extra.naturalWidth*q,extra.naturalHeight*q);
+          }
+        }
+        c.drawImage(img,-iw/2,10-ih,iw,ih);
+      }else{c.fillStyle=color;c.fillRect(-7,-5,14,10);}
+      c.restore();
+      const r=size/2,rx=armyDomain(a)==='land'&&map.cam.k>=5?size*.86:r;
+      const rect=[x-rx,y-r-5,x+rx,y+16];
+      placed.push(rect);
+      for(const unit of list)map.armyRects.push({x:x-rx,y:y-r-5,w:rx*2,h:r+21,cx:x,cy:y,a:unit,stack:list});
+      if(selected||own||hostile||map.cam.k>=9){
+        const title=(mixed?'CONTESTED':hostile?'ENEMY FORCE':own?'#'+a.id+' '+UNITS[type].name.toUpperCase():map.G.W.codes[a.o])+(list.length>1?' ×'+list.length:'');
+        const by=y-r-17;
+        if(selected||!overlaps(placed,[x-61,by-10,x+61,by+10])){
+          const half=banner(c,x,by,title,selected?'#ffda82':color,type);
+          placed.push([x-half,by-11,x+half,by+11]);
+          map.armyRects.push({x:x-half,y:by-11,w:half*2,h:22,cx:x,cy:y,a,stack:list});
+        }
+      }
+      continue;
+    }
     c.save();c.translate(Math.round(x)+.5,Math.round(y)+.5);
     c.fillStyle='#0e1c26';c.fillRect(-r,-r,2*r,2*r);
     c.strokeStyle=ink;c.lineWidth=1.5;c.lineJoin='round';
@@ -131,7 +224,7 @@ export function strategicLabels(map,c,placed=[]) {
         // Retain one clickable objective at province zoom even when troops
         // occupy the anchor. A leader line keeps its geography unambiguous.
         if(k<4.5&&!active&&!selected)continue;
-        const offset=[[29,0],[-29,0],[0,27],[26,-22],[-26,-22]].find(([dx,dy])=>{
+        const offset=[[58,0],[-58,0],[38,0],[-38,0],[0,35],[29,0],[-29,0],[0,27],[26,-22],[-26,-22]].find(([dx,dy])=>{
           const u=x+dx,v=y+dy;
           return u>9&&u<map.vw-9&&v>9&&v<map.vh-9&&!overlaps(placed,[u-9,v-9,u+9,v+9]);
         });
@@ -161,6 +254,21 @@ export function strategicLabels(map,c,placed=[]) {
     const [x,y]=map.toScreen(wx,wy);
     if(y<0||y>map.vh||x<0||x>map.vw) continue;
     c.font=map.wall?(cap?'600 13px system-ui':'12px system-ui'):cap?'bold 13px Georgia':'12px Georgia';
+    if(map.wall&&k>=3.5){
+      const text=name.toUpperCase();
+      c.font='bold 12px system-ui';
+      const wide=c.measureText(text).width/2+11;
+      const size=Math.min(116,(cap?52:34)+k*3.5);
+      if(x<wide||x>map.vw-wide||y<size*.55+30||y>map.vh-40)continue;
+      const rect=[x-Math.max(wide,size/2),y-size*.55-26,x+Math.max(wide,size/2),y+size*.22];
+      if(overlaps(placed,rect))continue;
+      placed.push(rect);
+      const by=y-size*.55-12;
+      c.drawImage(map.wallCity(p??0),x-size/2,y-size*.56,size,size*.8);
+      banner(c,x,by,text,cap?'#ffdb92':'#fff0c3');
+      if(p!=null&&p>=0&&p<W.P)map.objectives.push({x,y:by,p,half:wide,dot:[x,y]});
+      continue;
+    }
     const label=name, half=c.measureText(label).width/2+5;
     const sx=Math.min(map.vw-half,Math.max(half,x));
     for(const dy of [14,-14,29,-29]) {

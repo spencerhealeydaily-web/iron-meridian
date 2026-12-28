@@ -1,3 +1,5 @@
+import {localOrders} from './localOrders.js';
+import {sectors} from './strongpoints.js';
 import { moraleOf } from './empire.js';
 import { badge, orderStrength } from './forces.js';
 // The bottom unit panel, in the manner of Call of War: when one of your armies is selected, a wide strip docked at the
@@ -18,6 +20,7 @@ const IC = {
   attack:'<path d="M4 4l16 16M20 4 4 20M4 15l5 5m6 0 5-5"/>',
   hold:'<path d="M4 5l8-3 8 3v7q0 5-8 10-8-5-8-10Z"/>',
   fly:'<path d="M12 2v20m-9-7 9-7 9 7M8 22l4-3 4 3"/>',
+  flank:'<path d="M3 20v-8l6-6M21 20v-8l-6-6M4 6h5v5M20 6h-5v5"/>',
   move: '<path d="M4 12h12M12 6l6 6-6 6"/>', split: '<path d="M6 4v6l6 4 6-4V4M12 14v6"/>', merge: '<path d="M6 20v-6l6-4 6 4v6M12 10V4"/>',
   prev: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
 };
@@ -44,9 +47,45 @@ export class UnitBar {
   onClick(e) {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const k = b.dataset.ub; if (k === 'prev' || k === 'next') { this.cycle(k === 'prev' ? -1 : 1); return; }
+    if(k==='flank')return this.flank();
     if (b.dataset.act) this.ui.onSide(e); // move, split in half, merge, close: the same orders as the dossier's
   }
   // firepower against each kind of target and toughness, as the dossier's Firepower section works them out
+  flank(){
+    const a=this.army(),ui=this.ui,G=this.G;
+    if(!a)return;
+    const p=a.loc,list=ui.map.siteList(p);
+    const wings=G.S.armies.filter(b=>b!==a&&b.loc===p&&b.o===a.o&&!b.path.length&&armyDomain(b)==='land');
+    if(a.path.length||!wings.length){
+      ui.toast('Flanking needs two ground formations in this province with no outbound orders.',true);return;
+    }
+    const goals=list.map((s,i)=>sectors.includes(s.kind)?'<option value="'+i+'">'+esc(s.name)+'</option>':'').join('');
+    ui.modal(`<h2 class="ttl">Flank · ${esc(pn(G,p))}</h2>
+      <p>Lead formation #${a.id} · Choose a second formation and a local objective.</p>
+      <label>Wing <select id="wallWing">${wings.map(b=>'<option value="'+b.id+'">#'+b.id+' · '+badge(b.u)+'</option>').join('')}</select></label>
+      <label>Objective <select id="wallGoal">${goals}</select></label>
+      <p id="wallPlan" aria-live="polite"></p><p>Arrive within four hours. The lead waits up to six hours.</p>
+      <div class="actions"><button data-m="send">Order flank</button><button data-m="no">Cancel</button></div>`,key=>{
+      if(key==='send'){
+        const error=plan(false);
+        if(error){out.textContent=error;return;}
+        ui.toast('Flank ordered');ui.map.invalidate();
+      }
+      ui.closeModal();
+    });
+    const wing=document.querySelector('#wallWing'),goal=document.querySelector('#wallGoal'),out=document.querySelector('#wallPlan');
+    function plan(preview){
+      const i=+goal.value,now=ui.map.siteList(p);
+      if(!now[i]||now[i].kind!==list[i].kind)return 'Objective changed. Reopen orders.';
+      return localOrders(G,p,now,[a,wings.find(b=>b.id===+wing.value)],'flank',i,preview);
+    }
+    wing.onchange=goal.onchange=()=>{out.textContent=plan(true);};
+    for(const option of goal.options){
+      goal.value=option.value;
+      if(plan(true)?.startsWith('#'))break;
+    }
+    goal.onchange();
+  }
   profile(a) {
     const n = this.G.S.nations[a.o]; const tot = [0, 0, 0, 0]; let tough = 0;
     for (const u of a.u) { const st = this.ui.unitStats(u.t, n); const f = 0.5 + 0.5 * u.hp / maxHP(n, u.t); for (let i = 0; i < 4; i++) tot[i] += st.atk[i] * f; tough += u.hp / UNITS[u.t].def; }
@@ -83,6 +122,15 @@ export class UnitBar {
     h += `<div class="ub-nav"><button data-ub="prev" title="Previous army" aria-label="Previous army" ${list.length > 1 ? '' : 'disabled'}>${svg('prev')}</button><span>${idx + 1} / ${list.length}</span><button data-ub="next" title="Next army" aria-label="Next army" ${list.length > 1 ? '' : 'disabled'}>${svg('next')}</button></div></div>`;
     h += `<div class="ub-main"><div class="ub-head"><div class="ub-ttl"><h2>${esc(ui.sizeLabel(a.u))} · ${esc(CMD.genTitle(g))}</h2><small><i style="background:${col}"></i>${esc(nm(G, a.o))} · ${dom === 'air' ? 'Air wing' : dom === 'naval' ? 'Fleet' : 'Army'} in ${esc(pn(G, a.loc))}</small></div>`;
     const onLand=dom==='land'&&a.loc<G.W.P;
+    if(onLand&&ui.map.wall&&!ui.view.expanded){
+      return `<div class="wallOrders">
+        <button data-act="army-details">${embSVG(main)} #${a.id} · ${esc(UNITS[main].name)} ▴</button>
+        <button data-act="move">${svg('move')} Move</button>
+        <button data-ub="flank">${svg('flank')} Flank</button>
+        <button data-act="stop">${svg('hold')} Hold</button>
+        <button data-act="close" aria-label="Close">${svg('close')}</button>
+      </div>`;
+    }
     if(onLand){
       h+='<div class="ub-tools">';
       if(ui.fieldDraft?.S===G.S&&ui.fieldDraft.ids.includes(a.id))h+='<button data-act="resume-field">Resume plan</button>';

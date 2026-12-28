@@ -173,6 +173,10 @@ export class MapView {
     this.cv.width = Math.round(r.width * this.dpr); this.cv.height = Math.round(r.height * this.dpr);
     this.M = Math.round(Math.max(r.width, r.height) * 0.22); // cache margin around the screen, CSS px
     this.cache.width = Math.round((r.width + 2 * this.M) * this.dpr); this.cache.height = Math.round((r.height + 2 * this.M) * this.dpr);
+    if(this.wall&&this.inited){
+      this.cam.x+=(r.width-this.vw)/2;
+      this.cam.y+=(r.height-this.vh)/2;
+    }
     this.vw = r.width; this.vh = r.height;
     if (!this.inited) { this.inited = true; this.fitWorld(); }
     this.clampCam(); this.invalidate();
@@ -757,11 +761,14 @@ export class MapView {
         const [sx, sy] = this.armyPos(a); ctx.beginPath(); ctx.moveTo(sx, sy);
         const route=a.path.map((p,i)=>this.routePoint(a,p,a.path[i-1]??a.loc));
         for (const pt of route) ctx.lineTo(...pt);
-        const atk = this.hostile(a.path[a.path.length - 1]); const col = atk ? '#ff8a72' : '#f4f1e0'; const sel = this.isSel(a);
+        const atk = this.hostile(a.path[a.path.length - 1]); const col = this.wall ? '#ffca52' : atk ? '#ff8a72' : '#f4f1e0'; const sel = this.isSel(a);
         ctx.strokeStyle = 'rgba(15,15,12,0.45)'; ctx.lineWidth = (sel ? 4.6 : 3.6) / k; ctx.stroke();
-        ctx.strokeStyle = col; ctx.globalAlpha = sel ? 1 : 0.8; ctx.lineWidth = (sel ? 2.4 : 1.8) / k; ctx.setLineDash([7 / k, 4 / k]); ctx.lineDashOffset = -now / 50 / k; ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+        ctx.strokeStyle = col; ctx.globalAlpha = sel ? 1 : 0.8; ctx.lineWidth = (sel ? 2.4 : 1.8) / k; if(this.wall){
+          ctx.shadowColor='#ffac19';ctx.shadowBlur=8;ctx.lineWidth=(sel?4:3)/k;
+        }else ctx.setLineDash([7/k,4/k]);
+        ctx.lineDashOffset=-now/50/k;ctx.stroke();ctx.shadowBlur=0;ctx.setLineDash([]);ctx.globalAlpha=1;
         // an arrowhead at the end, pointing the way it is going
-        const [x,y]=route.at(-1), last={x,y}, [px,py]=route.at(-2)||[sx,sy], prev={x:px,y:py}; const ang = Math.atan2(last.y - prev.y, last.x - prev.x); const L = (sel ? 9 : 7) / k;
+        const [x,y]=route.at(-1), last={x,y}, [px,py]=route.at(-2)||[sx,sy], prev={x:px,y:py}; const ang = Math.atan2(last.y - prev.y, last.x - prev.x); const L = (this.wall?16:sel?9:7)/k;
         ctx.beginPath(); ctx.moveTo(last.x + Math.cos(ang) * L * 0.4, last.y + Math.sin(ang) * L * 0.4); ctx.lineTo(last.x - Math.cos(ang - 0.5) * L, last.y - Math.sin(ang - 0.5) * L); ctx.lineTo(last.x - Math.cos(ang + 0.5) * L, last.y - Math.sin(ang + 0.5) * L); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = 'rgba(15,15,12,0.6)'; ctx.lineWidth = 1 / k; ctx.stroke();
       }
       if(!this.wall) this.drawAir(ctx, k, now);
@@ -1146,6 +1153,7 @@ export class MapView {
   }
   // Call of War style: a little group of soldiers, a tank, a plane or a ship standing on a disc in the side's
   // colour, with a cream badge: the strength, the owner's colour strip and a health bar
+  wallCity(p) {return citySprite(p);}
   figImg(t) { const c = (this._fig ||= {}); if (c[t]) return c[t]; const img = new Image(); img.src = unitImgSrc(t, 'fig') || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(unitArtSVG(t)); return (c[t] = img); }
   drawFigure(ctx, a, cx, cy, s, known, sel, aff) {
     const { S } = this.G; const P = S.player; const type = known ? stackType(a.u) : 'infantry'; const w = s * 4.6, h = w * 0.625;

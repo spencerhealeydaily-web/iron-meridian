@@ -38,3 +38,10 @@ Each arrival stays eligible for four game hours. If one column arrives at 10 and
 ## World map
 
 - [x] Bundle NASA Blue Marble imagery for the globe. Use the same source for regional views and keep Landsat at close zoom.
+
+## Situation room terrain table
+
+- [x] Use the campaign map, roads, rivers and intelligence contacts. At regional zoom, show city models, miniature units, formation banners and gold movement arrows. Keep compact counters at world scale.
+- [x] Open a land formation to see Move, Flank and Hold. Its name opens the detailed roster. Flank previews the paired approach to a local objective and requires a second available formation in the same province.
+- [x] Keep the hex overlay visual. It indicates the selected formation and does not represent movement range or replace the street network.
+- [ ] Evaluate a tilted camera and true elevation mesh against the current overhead view. Verify picking at borders, under air contacts and behind terrain before changing the projection.

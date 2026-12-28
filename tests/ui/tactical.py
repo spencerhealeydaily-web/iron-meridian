@@ -85,6 +85,34 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
             page.click('#modalCard [data-m="'+str(js('a.id'))+'"]')
         page.wait_for_function('__im.ui.view?.a===a')
         assert not js('a.path.length')
+        page.wait_for_selector('.wallOrders')
+        page.screenshot(path=out/f'formation-{width}.png')
+        if width==1366:
+            page.set_viewport_size(dict(width=390,height=844))
+            page.wait_for_timeout(500)
+            page.screenshot(path=out/'table-mobile.png')
+            for btn in page.locator('.wallOrders button, #wallControls button').all():
+                box=btn.bounding_box()
+                assert box and box['x']>=0 and box['x']+box['width']<=391,box
+            page.set_viewport_size(dict(width=width,height=height))
+        page.click('.wallOrders [data-act=move]')
+        assert js('__im.ui.moveMode')
+        page.click('.wallOrders [data-act=stop]')
+        assert js('!__im.ui.moveMode && a.priority.p===p')
+        js('''async()=>{const {newArmy}=await import('./js/state.js');
+            const {G,map}=__im;
+            const gate=map.siteList(p).findIndex(s=>s.kind==='transport');
+            window.wing=newArmy(G.S,o,p,['infantry']);
+            a.site=wing.site=gate;
+        }''')
+        page.click('.wallOrders [data-ub=flank]')
+        page.select_option('#wallWing',str(js('wing.id')))
+        for goal in page.locator('#wallGoal option').all():
+            page.select_option('#wallGoal',goal.get_attribute('value'))
+            if page.inner_text('#wallPlan').startswith('#'):break
+        assert 'lead' in page.inner_text('#wallPlan')
+        page.click('#modalCard [data-m=send]')
+        assert js('a.priority.order==="flank" && a.priority.team===wing.priority.team')
         page.keyboard.press('Escape')
         page.wait_for_function('!__im.ui.view')
         page.keyboard.press('Escape')

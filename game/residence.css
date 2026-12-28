@@ -229,3 +229,38 @@ body:has(#unitbar:not(.hidden),#movehint:not(.hidden),#localcity:not(.hidden),#s
  #officeWalk button{padding:7px;font-size:12px}
 }
 .walkGuide .here{color:white;border-bottom:2px solid #edc06d;padding-bottom:3px}
+
+/* Campaign table */
+body.radar-mode #top,#wallKey,#wallPosition,body.radar-mode #atlasNav{
+ background:#071e15f7;color:#f7e8c0;border-color:#b69c67}
+body.radar-mode #top{gap:12px;padding:0 16px}
+body.radar-mode #top :is(#natName,#date,#rtclock){color:#f8eac8}
+#wallControls strong{font:bold 16px Georgia,serif;color:#f3e4bc;border-color:#9e8e61;letter-spacing:3px}
+#wallControls b{flex:1;text-align:center;color:#fff0ca;letter-spacing:3px;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;max-width:26vw}
+#wallControls button,body.radar-mode #menuBtn,body.radar-mode #atlasNav button,.wallOrders button{
+ background:linear-gradient(#183523,#081d14);color:#f9edcd;border:1px solid #b6aa7c;border-radius:4px;font:600 13px system-ui;box-shadow:none;text-shadow:none}
+#wallControls button:before{display:none}
+#wallControls button[aria-pressed=true],body.radar-mode #atlasNav button[aria-pressed=true],.wallOrders button:first-child{
+ background:linear-gradient(#fff4d4,#d8c999);color:#0a2317;border-color:#fff0cd}
+#wallControls button:hover,.wallOrders button:hover{border-color:#ffc857;box-shadow:inset 0 0 8px #ffcf6544}
+body.radar-mode #atlasNav svg{color:inherit}
+body.radar-mode #unitbar:has(.wallOrders){bottom:0;width:100%;height:74px;background:#061d13;border:0;border-top:2px solid #b5a071;border-radius:0}
+.wallOrders{display:flex;align-items:center;width:100%;gap:1.4vw;padding:0 2vw}
+.wallOrders button{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;height:48px;text-transform:uppercase;letter-spacing:1px;font-size:16px}
+.wallOrders button:first-child{margin-right:4vw;flex:1.5}
+.wallOrders button:last-child{flex:0 0 44px}
+.wallOrders button svg{width:25px;height:25px;stroke:currentColor;fill:none;stroke-width:1.8}
+.wallOrders button:first-child svg{width:42px;height:32px}
+@media(min-width:761px){body.radar-mode:has(.wallOrders):has(#unitbar:not(.hidden)) #side.compact-army{visibility:hidden}}
+@media(max-width:1250px){#wallControls strong{display:none}#wallControls b{letter-spacing:1px;max-width:14vw}}
+@media(max-width:960px){#wallControls b{display:none}#wallControls button{font-size:11px;padding:5px}.wallOrders button{font-size:12px;gap:4px}}
+@media(max-width:760px){
+ #wallControls{position:fixed;right:6px;top:62px;z-index:16}
+ #wallKey,#wallPosition{display:none}
+ body.radar-mode #unitbar:not(.hidden):has(.wallOrders){display:flex!important;height:58px}
+ .wallOrders button{height:40px;gap:0;font-size:11px;padding:2px;min-width:0}
+ .wallOrders button:first-child{margin:0;letter-spacing:0}
+ .wallOrders button:not(:last-child) svg{display:none!important}
+ .wallOrders button:last-child{flex-basis:30px}
+ body.radar-mode:has(#unitbar:not(.hidden) .wallOrders) #side.compact-army{visibility:hidden}
+}
