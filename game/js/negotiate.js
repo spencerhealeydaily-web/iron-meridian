@@ -84,7 +84,7 @@ export function valueDeal(G, ai, d) {
   }
   for (const it of d.give) if (PEACE_KINDS.includes(it.k)) days += peaceDays(G, ai, it, false);
   for (const it of d.get) if (PEACE_KINDS.includes(it.k)) { days += peaceDays(G, ai, it, true); notes.push(`would have to accept ${peaceLabel(G, it)}`); }
-  if (d.terms.includes('peace') && atWar(G, ai, P)) { const des = desperation(G, ai, P, i => nationStrength(G, i)); if (des > 0) { days += des; notes.push(`is losing the war (worth about ${Math.round(des)} days of income to end it)`); } }
+  if (d.terms.includes('peace') && atWar(G, ai, P)) { const des = desperation(G, ai, P, i => nationStrength(G, i)); if (des > 0) { days += des; notes.push('shows interest in settlement'); } }
   days += op(G, ai, P) * 0.3; // goodwill or grudges
   { const e = negotiatorEdge(G, ai, P); if (e) { days -= e; notes.push(e > 0 ? 'their AI diplomats drive a hard bargain' : 'our AI diplomats out-negotiate theirs'); } }
   const ceded = d.get.filter(it => it.k === 'prov' && W.cidx[W.provinces[it.p].c] === ai).length; if (ceded) { days -= 60 * ceded; notes.push(`would have to give up its own homeland (${ceded} province${ceded > 1 ? 's' : ''})`); }
@@ -109,12 +109,12 @@ export function executeDeal(G, ai, d) {
   const { S, W } = G; const P = S.player;
   for (const [side, from, to] of [[d.give, P, ai], [d.get, ai, P]]) for (const it of side) {
     if (RES.includes(it.k)) { S.nations[from][it.k] -= it.v; S.nations[to][it.k] += it.v; }
-    if (it.k === 'prov') { S.prov.o[it.p] = to; S.prov.occ[it.p] = 0; S.prov.occBy[it.p] = -1; S.prov.q[it.p] = []; for (const a of S.armies) if (a.loc === it.p && a.o === from) a.path = []; }
+    if (it.k === 'prov') { if(S.occupations)delete S.occupations[it.p]; S.prov.o[it.p] = to; S.prov.occ[it.p] = 0; S.prov.occBy[it.p] = -1; S.prov.q[it.p] = []; for (const a of S.armies) if (a.loc === it.p && a.o === from) a.path = []; }
     if (it.k === 'tech') { const t = S.nations[to].techs; if (!t.includes(it.id)) t.push(it.id); }
     if (it.k === 'site') { const s = S.cos?.sites[it.sid]; if (s) { s.o = to; s.q = null; s.co = null; } }
   }
-  for (const t of d.terms) { if (t === 'peace') makePeace(G, ai, P); else if (ARMS[t]) signArms(G, P, ai, t); else addTreaty(G, ai, P, t); }
   for (const [side, from, to] of [[d.give, P, ai], [d.get, ai, P]]) for (const it of side) if (PEACE_KINDS.includes(it.k)) applyPeaceItem(G, from, to, it);
+  for (const t of d.terms) { if (t === 'peace') makePeace(G, ai, P); else if (ARMS[t]) signArms(G, P, ai, t); else addTreaty(G, ai, P, t); }
   addOp(G, ai, P, 4);
   addLog(S, 'diplo', `Deal with ${nm(G, ai)}: ${dealText(G, d, ai)}.`, { a: ai, b: P });
   (S.deals ||= []).push({ t: S.t, ai, d }); if (S.deals.length > 40) S.deals.shift();

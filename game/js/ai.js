@@ -14,6 +14,7 @@ import { asatProblem, asatStrike } from './space.js';
 import { upgradeArmy, upgradeProblem } from './upgrade.js';
 import { trait, leaderOf } from './personality.js';
 import { guarded } from './un.js';
+import {willingness} from './warAims.js';
 import { aiTerms, masterOf } from './peace.js';
 import { deterrence, doctrineOf, usedNukes, secondStrike, ruleResponse, plannedResponse, escLevel, rungOf } from './nuclear.js';
 import { UNITS, BUILDINGS, NUKES, TECHS } from './data.js';
@@ -433,7 +434,7 @@ export function ruleEvaluate(G, ai, type) {
     case 'trade': return o > 5 && !(S.sanctions || []).some(s => s[0] === P && s[1] === ai);
     case 'access': return o > 40;
     case 'alliance': return o > 55 && !enemiesOf(G, P).some(e => allied(G, ai, e));
-    case 'peace': { const w = S.wars.find(w => (w[0] === ai && w[1] === P) || (w[0] === P && w[1] === ai)); const days = w ? (S.t - w[2]) / 24 : 0; return ratio > 1.3 || (days > 15 && o > -70) || (days > 40); }
+    case 'peace': { const w = S.wars.find(w => (w[0] === ai && w[1] === P) || (w[0] === P && w[1] === ai)); const days = w ? (S.t - w[2]) / 24 : 0; return willingness(G,ai,P)>=45 || ratio > 1.3 || (days > 15 && o > -70) || (days > 40); }
     default: return o > 30;
   }
 }

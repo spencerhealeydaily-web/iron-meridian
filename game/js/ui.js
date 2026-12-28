@@ -1,3 +1,5 @@
+import {availableAims,willingness} from './warAims.js';
+import {warBrief} from './warBrief.js';
 import {SUPPORT_NAMES,supportChoices,requestSupport,cancelSupport} from './operationSupport.js';
 import {LEVELS,controlOf} from './operationControl.js';
 import {activeAssaults,orderSummary,startAssault,withdrawAssault,setOperationLevel,setOperationLimit,decideOperation,reinforcementCandidates,reinforceAssault} from './assault.js';
@@ -1503,7 +1505,7 @@ export class UI {
       ${station('gov','Cabinet',n.gov?.approval!=null?Math.round(n.gov.approval)+'% public approval':'Meet the ministers')}
       ${station('research','Science council',next.length?next.length+' affordable projects':fmtN(n.rp)+' RP available')}
       </div>`;
-    h+=this.assaultDesk()+inbox(this.G);
+    h+=this.assaultDesk()+this.conflictCards()+inbox(this.G);
     h+='<button data-act="desk" data-dest="business">State business · Cabinet, press and visits</button>';
     if(S.homeResponse)h+='<section class="sec"><h3>Home front · Peace pressure '+S.homeResponse.pressure+'/100</h3><p>'+esc(S.homeResponse.report)+'</p>'+(S.homeResponse.pressure>=30?'<b>Voters are calling for peace negotiations.</b>':'')+'</section>';
     if(S.decisions?.length)h+='<button data-act="decision-history">Decision history · '+S.decisions.length+'</button>';
@@ -2461,6 +2463,24 @@ export class UI {
         (x.p!=null?'<button data-act="bfocus" data-p="'+x.p+'">Show province</button>':x.a!=null?'<button data-act="desk" data-envoy="'+x.a+'">Country dossier</button>':'')+'</article>').join('')+
       '<button data-act="desk" data-dest="news">World news</button>';
   }
+  conflictCards(){
+    const G=this.G,{S,W}=G;
+    const list=items=>Object.entries(items).map(([t,n])=>n+' × '+(UNITS[t]?.name||t)).join(', ')||'None recorded';
+    return G.enemies(S.player).map(i=>{
+      const w=warBrief(G,i);
+      let h='<section class="sec"><h3>'+esc(nm(G,i))+' · Day '+(1+Math.floor((S.t-w.start)/24))+'</h3>'+
+        '<p>'+esc(w.objective)+' · Enemy homeland held '+w.gains+' · Home provinces lost '+w.losses+'</p>'+
+        '<p>In theatre · '+esc(list(w.equipment))+'<br>Equipment lost in shared battles · '+esc(list(w.lost))+
+        '<br>Estimated upkeep and security · $'+(w.cost*1000).toFixed(2)+'M/day</p>'+
+        '<p>National approval '+Math.round(S.nations[S.player].gov.approval)+'% · Sanctions against us '+w.sanctions+'</p>'+
+        '<p><b>Command</b> · '+esc(w.advice)+'</p>';
+      for(const [p,x] of w.occupied)h+='<button data-act="bfocus" data-p="'+p+'">'+esc(pn(G,+p))+
+        ' · Resistance '+x.resistance+'% · '+x.posts+' posted · '+(S.damage?.[p]?.displaced||0)+' displaced</button>';
+      for(const p of w.places)h+='<div class="actions"><button data-act="bfocus" data-p="'+p+'">'+esc(pn(G,p))+' · Map</button>'+
+        (p<W.P&&S.fronts[p]?'<button data-act="watch-battle" data-p="'+p+'">City</button>':'')+'</div>';
+      return h+'<button data-act="desk" data-envoy="'+i+'">Discuss peace and concessions · '+(willingness(G,i,S.player)>=45?'Overtures likely':'No clear signal')+'</button></section>';
+    }).join('');
+  }
   militaryHTML() {
     const { S, W } = this.G; const mine = S.armies.filter(a => a.o === this.P);
     const all = mine.concat((S.airlifts||[]).map(f=>f.army).filter(a=>a.o===this.P)).flatMap(a => a.u); const landU = all.filter(u => !['air', 'naval'].includes(UNITS[u.t].cls));
@@ -2842,7 +2862,17 @@ export class UI {
       case 'lf': this.logFilter = b.dataset.f; break;
       case 'cancelT': cancelTreaty(G, P, i, b.dataset.t); break;
       case 'sanction': sanction(G, P, i); break;
-      case 'war': this.confirm(`Declare war on ${nm(G, i)}?`, `Their allies may join them, and every nation will think a little less of you.${hasTreaty(G, P, i, 'nap') ? ' Breaking your non-aggression pact will be seen as betrayal.' : ''}`, 'Declare war', () => { declareWar(G, P, i); this.map.ownersChanged(); this.renderDrawer(); }); return;
+      case 'war': {
+        const aims=availableAims(G,P,i);
+        this.modal('<h2 class="ttl">Declare war on '+esc(nm(G,i))+'?</h2><p>Allies may intervene. International standing will fall.'+
+          (hasTreaty(G,P,i,'nap')?' Breaking the non-aggression pact will be seen as betrayal.':'')+
+          '</p><label>War aim <select id="warAim">'+aims.map((x,k)=>'<option value="'+k+'">'+esc(x.label)+'</option>').join('')+
+          '</select></label><p>Conditions are assessed when hostilities end.</p><div class="actions"><button class="btn-red" data-m="ok">Declare war</button><button data-m="no">Cancel</button></div>',k=>{
+          const aim=aims[+$('#warAim').value];
+          this.closeModal();
+          if(k==='ok'){declareWar(G,P,i,undefined,aim);this.map.ownersChanged();this.renderDrawer();}
+        });return;
+      }
       case 'aid': this.aidModal(i); return;
       case 'draftDispatch': {
         const box=$('#msgBox');
