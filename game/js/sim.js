@@ -852,6 +852,7 @@ export function transfer(G, p, to) {
   }
   clearFront(S,p); noteTransfer(S, p, from, to); S.prov.o[p] = to; S.prov.occ[p] = 0; S.prov.occBy[p] = -1; S.prov.q[p] = inherited;
   S.prov.gdp[p] *= 0.95;
+  if(cityCapture)addNews(S,{kind:'war',a:to,b:from,p,head:nm(G,to)+' took '+pn(G,p),text:'City control transferred after occupation.'});
   const fn = S.nations[from];
   if (from === S.player || to === S.player) addLog(S, from === S.player ? 'loss' : 'capture', `${nm(G, to)} captured ${pn(G, p)} from ${nm(G, from)}.`, { p, a: to, b: from });
   if (fn.cap === p) {

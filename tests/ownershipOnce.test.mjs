@@ -11,7 +11,7 @@ assert.equal(cityClaimant(A,1,[],0),1);
 assert.equal(cityClaimant([],1,[{owner:2}],0),2);
 const now=Date.now();
 const W={P:3,provinces:[{id:0,n:'Port',c:'AAA',coast:true,area:100,nb:[]},{id:1,n:'Home',c:'AAA'},{id:2,n:'Other',c:'BBB'}],cidx:{AAA:0,BBB:1},codes:['AAA','BBB'],countries:{AAA:{name:'A'},BBB:{name:'B'}},edges:[[],[],[]],terrain:{cover:['desert','farmland']}};
-const S={t:5,player:0,prov:{o:[0,0,1],pop:[1000,1000,1000],gdp:[100,100,100],b:Array(3*BLD_ORDER.length).fill(0),q:[[],[],[]],occ:[0,0,0],occBy:[-1,-1,-1]},nations:[{alive:true,cap:1,tier:1,techs:[],money:100,steel:100},{alive:true,cap:2,tier:1,techs:[],money:100,steel:100}],fronts:{},armies:[],log:[],wars:[],treaties:[]};
+const S={t:5,player:0,prov:{o:[0,0,1],pop:[1000,1000,1000],gdp:[100,100,100],b:Array(3*BLD_ORDER.length).fill(0),q:[[],[],[]],occ:[0,0,0],occBy:[-1,-1,-1]},nations:[{alive:true,cap:1,tier:1,techs:[],money:100,steel:100},{alive:true,cap:2,tier:1,techs:[],money:100,steel:100}],fronts:{},armies:[{id:1,o:0,loc:0},{id:2,o:1,loc:0}],log:[],wars:[],treaties:[]};
 const events=[],G={S,W,listeners:[e=>events.push(e)],allied:()=>false,atWar:()=>true,hasT:()=>false};
 {
   const city=borough(S,0,now,W.provinces[0]);
@@ -39,4 +39,5 @@ const money=loaded.nations[1].money,steel=loaded.nations[1].steel;
 assert.match(cancelItem(R,1,0,1).msg,/no refund/);assert.equal(loaded.nations[1].money,money);assert.equal(loaded.nations[1].steel,steel);
 assert(rush(R,1,0,0).ok);assert.equal(getB(loaded,0,'hospital'),2);assert.equal(loaded.prov.q[0].length,0);
 assert.equal(loaded.day.own.filter(e=>e[0]===0).length,3);
+assert.equal(loaded.news.length,2);assert.deepEqual(loaded.armies.map(a=>a.id),[1,2]);
 console.log('Stable allied claim, once-only transfer, captured paid construction and repair persistence OK');
