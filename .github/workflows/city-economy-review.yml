@@ -1,0 +1,41 @@
+name: City economy review
+on:
+  push:
+    branches: [gameplay/city-economy-review]
+  pull_request:
+    branches: [gameplay/roadmap-completion]
+    paths:
+      - 'tests/facilityEconomy.test.mjs'
+      - 'tests/ui/facilityEconomy.py'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/facilityEconomy.test.mjs
+      - run: node tests/development.test.mjs
+      - run: node tests/industry.test.mjs
+      - run: node tests/recovery.test.mjs
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.62.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/ui/facilityEconomy.py
+      - run: python tests/ui/borough.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: city-economy-screenshots
+          path: tests/ui/out/*.png
