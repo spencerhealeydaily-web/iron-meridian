@@ -447,7 +447,12 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const war = () => { if (!atWar(G, usa, rus)) declareWar(G, usa, rus, 'test'); }; war();
   for (const a of S.armies) if ((a.o === usa || a.o === rus) && a.u.every(u => UNITS[u.t].cls === 'naval')) a.u = []; S.armies = S.armies.filter(a => a.u.length); // only the hunter at sea
   const convoy = newArmy(S, usa, ny.id, ['infantry', 'infantry', 'infantry', 'infantry']); sim.moveArmy(G, convoy, bz.id); const cu = [...convoy.u];
-  const mid = convoy.path.filter(p => p >= W.P)[4]; const hunter = newArmy(S, rus, mid, ['navy', 'navy', 'navy']); hunter.path = [];
+  // The fifth-zone encounter above is isolated. In the campaign a
+  // third party can force landfall off the fourth zone before the hunter
+  // is reached. Station this patrol before that coastal diversion.
+  const mid = convoy.path.filter(p => p >= W.P)[2];
+  check(mid>=W.P,'campaign interception patrol has a sea zone on the convoy route');
+  const hunter = newArmy(S, rus, mid, ['navy', 'navy', 'navy']); hunter.path = [];
   const hu = [...hunter.u]; const hp0 = cu.reduce((t, u) => t + u.hp, 0), fhp0 = hu.reduce((t, u) => t + u.hp, 0); let met = false;
   for (let h = 0; h < 24 * 20 && convoy.u.length; h++) { war(); hunter.path = []; advance(G, 1); if (convoy.loc === mid) met = true; if (convoy.loc === bz.id) break; }
   const hp1 = cu.reduce((t, u) => t + Math.max(0, u.hp), 0), fhp1 = hu.reduce((t, u) => t + Math.max(0, u.hp), 0);

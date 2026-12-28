@@ -12,10 +12,10 @@ Select an army, choose a province, review one recommendation and authorize. The 
 | --- | --- |
 | Baseline | `3a152ba` on main and gameplay/city-fronts. See [The Finishing Touches](THE_FINISHING_TOUCHES.md). |
 | First playable milestone | One assault from the map through city capture and an after-action report, including a mid-battle reload |
-| Next for Chat A | AT-30 · War aims |
-| Next for Chat B | AT-33 · Situation Room |
+| Next for Chat A | AT-35 · Integrated scenarios |
+| Next for Chat B | AT-35 · Desktop and accessibility |
 | Claimed work | Codex · all 23 remaining IDs · gameplay/attacking · campaign, orders, UI, tests · e25c327; ChatGPT · AT-19–23 verified; claim released (preserve concurrent Codex work); ChatGPT · AT-25/28/29 verified; claim released; ChatGPT · AT-30/31 · gameplay/war-aims · warAims.js, sim.js, peace.js, ai.js, ui.js, focused tests · d81a5b2 (separate Codex branch has no newer commits; preserve its claim and work) |
-| Verified implementation | 33 of 40 tasks (review branch) |
+| Verified implementation | 38 of 40 tasks (local verification on gameplay/occupation-briefings) |
 | Production | [Play current build](https://iron-meridian-2jw.pages.dev/) · verified game revision `1783b82` · [Regional view](docs/attacking/tactical.png) · [World view](docs/attacking/world.png) |
 
 ### Working together
@@ -88,11 +88,11 @@ Depends on AT-18. Keep the photographic city backgrounds and existing upgrade be
 
 AT-30 can start after the shared record is agreed. Integrate with AT-24 before testing settlements.
 
-- [ ] **AT-30 · A** Record war aims before declaration. Support territorial concessions, surrender, allied defense, liberation, independence, negotiated settlement and government change where eligible. Define success, failure and settlement conditions for each.
-- [ ] **AT-31 · A** Calculate willingness to negotiate from losses, economic strain, territory, public support, government stability and remaining goals. Allow peace without total conquest and disclose only credible diplomatic signals.
-- [ ] **AT-32 · A** Carry resistance, garrison costs, rebuilding, disrupted services and displacement into occupation. Test a stable handover, renewed unrest and withdrawal.
-- [ ] **AT-33 · B** Add a per-war Situation Room briefing with objectives, gains, losses, equipment, daily costs, public support, international reaction, commander advice and peace options. Link every active battle to its map and city.
-- [ ] **AT-34 · A + B** Connect major outcomes to cabinet advice, press questions, promises, elections and leadership reviews. Demonstrate a military victory followed by domestic loss of office where the campaign rules allow it.
+- [x] **AT-30 · A** Record war aims before declaration. Support territorial concessions, surrender, allied defense, liberation, independence, negotiated settlement and government change where eligible. Define success, failure and settlement conditions for each.
+- [x] **AT-31 · A** Calculate willingness to negotiate from losses, economic strain, territory, public support, government stability and remaining goals. Allow peace without total conquest and disclose only credible diplomatic signals.
+- [x] **AT-32 · A** Carry resistance, garrison costs, rebuilding, disrupted services and displacement into occupation. Test a stable handover, renewed unrest and withdrawal.
+- [x] **AT-33 · B** Add a per-war Situation Room briefing with objectives, gains, losses, equipment, daily costs, public support, international reaction, commander advice and peace options. Link every active battle to its map and city.
+- [x] **AT-34 · A + B** Connect major outcomes to cabinet advice, press questions, promises, elections and leadership reviews. Demonstrate a military victory followed by domestic loss of office where the campaign rules allow it.
 
 ## 7. Release and handoff
 
@@ -180,3 +180,7 @@ npm test
 | 7374a22 | ChatGPT · explicit Haiti verification | Reproduced the baseline morale/output fixture failures before correcting the fixture (fresh intact country, same initial morale, real daily updates and separate fallout assertion; original campaign stress test remains unchanged). [Cloud simulation](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52053182873) and [desktop](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52053182874) passed with explicit 60-day USA and 30-day Haiti verification. No gameplay change in this fixture correction. | AT-29. |
 
 | f5bba14 | ChatGPT · AT-29 verified | `battleReplay.test.mjs` runs matching seeded automatic (66 hours) and manual-intervention (83 hours) campaigns to actual reported outcomes, with reload at first contact and saved action/control chronology, tactical time and civilian service/recovery observations. `recovery.test.mjs` verifies damaged services, evacuation and wounded persist after occupation and reload. Desktop `assault.py` checks saved manual-action/control records. [Cloud simulation](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52053472807) and [desktop](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52053472845) both passed. 33/40 verified on review branch; no merge or publication. | AT-30; AT-33 may be prepared in parallel after agreeing shared war records. |
+
+### War and occupation verification · 321d7cf
+
+AT-30 through AT-34 passed local checks on gameplay/occupation-briefings. Diplomatic declarations offer eligible goals. Other declaration paths receive a default settlement or defense objective. Outcome is recorded at peace or elimination. The Situation Room reports observed battle losses and estimated deployed upkeep, with shared engagements included for each opponent. Full results and limits are in PROGRESS.md. The earlier war-aims claim needs reconciliation before integration.
