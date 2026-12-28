@@ -74,7 +74,12 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
       own.path=[];enemy.path=[];own.site=enemy.site=1;
       S.fronts[p]=newFront(G,p);S.prov.occBy[p]=mex;
       const packed=await packState(S);
+      window.opened=makeG(W,await unpackState(packed));
       window.clone=makeG(W,await unpackState(packed));window.advance=tick;
+      // Both copies undergo the same load-time cache initialization. Only one
+      // gets the real local-city interface, isolating rendering from reload.
+      if(opened.S.seed!==clone.S.seed)throw Error('initial random state differs');
+      ui.G=opened;map.G=opened;__im.G=opened;map._siteTime=-1;
       window.result=game=>{const state=game.S;const front=state.fronts[p];return JSON.stringify({
         t:state.t,owner:state.prov.o[p],occ:state.prov.occ[p],
         timer:front?.timer,sites:front?.sites.map(s=>[s.kind,s.owner,s.by,s.progress,s.contested]),
