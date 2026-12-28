@@ -42,6 +42,21 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     page.keyboard.press('Enter')
     page.wait_for_function('!document.querySelector("dialog[open]")')
     assert page.evaluate("__im.ui.front.body")=='sys'
+    # Set up an owned origin, friendly destination and an available transport.
+    page.evaluate("""()=>{
+      const {G,ui}=__im,{S}=G,P=S.player;
+      const a=S.cos.sites.find(s=>s.b==='luna'&&s.r==='ice'),b=S.cos.sites.find(s=>s.b==='mars');
+      Object.assign(a,{o:P,lvl:2});Object.assign(b,{o:P,lvl:2});S.nations[P].money+=10;
+      S.cos.fleets.push({id:S.cos.next++,o:P,at:'luna',dest:null,ships:{transport:1,lander:0,warship:0,torch:0}});
+      window.fromSite=a.id;window.toSite=b.id;ui.front.refresh(true);
+    }""")
+    source=page.evaluate("fromSite");destination=page.evaluate("toSite")
+    page.click(f'[data-f=trade-origin][data-id="{source}"]')
+    page.click(f'[data-f=trade-start][data-id="{destination}"][data-escort=no]')
+    assert page.evaluate("__im.G.S.cos.tradeRoutes[0].status")=='outbound'
+    assert 'aboard' in page.inner_text('#fpanel')
+    page.click('[data-f=trade-stop]')
+    assert page.evaluate("__im.G.S.cos.tradeRoutes[0].stop")
     page.evaluate("battleLabels=[];__im.ui.front.setBody('deep')")
     page.wait_for_timeout(400)
     assert page.evaluate("battleLabels.length") == 0
