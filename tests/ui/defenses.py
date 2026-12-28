@@ -110,6 +110,15 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     page.screenshot(path=out/'assault.png')
     page.tap('[data-action=auto]')
     assert js('!column.priority')
+    js("""async()=>{const {G,ui,map}=__im;const {inSight}=await import('./js/spy.js');const {S,W}=G;
+      const remote=W.provinces.find(q=>S.prov.o[q.id]!==S.player&&!inSight(G,S.player,q.id)).id;
+      const sites=map.siteList(remote);S.damage??={};S.damage[remote]={structures:{[sites[0].kind]:88}};
+      ui.siteOrders(remote,0);window.remote=remote;
+    }""")
+    assert 'Current service status unavailable without observation' in page.inner_text('.service-card')
+    assert '88%' not in page.inner_text('.service-card')
+    page.click('[data-m=no]')
+    js('delete __im.G.S.damage[remote]')
     assert not errors,errors
     print('Deployment, three defenses, gate interception and battle re-entry OK')
     browser.close()

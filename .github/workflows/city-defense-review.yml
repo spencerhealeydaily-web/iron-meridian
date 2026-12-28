@@ -11,6 +11,7 @@ on:
       - 'game/js/territory.js'
       - 'game/js/strongpoints.js'
       - 'game/js/services.js'
+      - 'game/js/ui.js'
 permissions:
   contents: read
 jobs:
