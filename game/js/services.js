@@ -64,7 +64,7 @@ export function localDefense(S,p,site,o,stationary,land,friendly,garrisonUnits=1
   // Overflow shares cover proportionally rather than multiplying the protection
   // by splitting one oversized group into several armies.
   const protectedShare=Math.min(1,bunkerCapacity(work)/Math.max(1,garrisonUnits));
-  const prepared=1-(work?.type==='fortress'?.55:.35)*protectedShare;
+  const prepared=protectedShare===1?(work?.type==='fortress'?.45:.65):1-(work?.type==='fortress'?.55:.35)*protectedShare;
   const garrison=site?.kind==='military'&&site.owner===o?1-garrisonDefense(site):1;
   return S.fronts?.[p]&&!S.fronts[p].cityRules ? fort*Math.min(prepared,garrison) : Math.min(fort,prepared,garrison);
 }
