@@ -1,5 +1,10 @@
 # Progress log
 
+## 2026-12-28: Versioned city save migration
+
+- PR #22 merged (`a455550`). Save format 5 preserves actual district order for saved front indices; retains legacy untagged battle rules, paid construction, local march progress, formations, damage and original clock. Both core v1–4 fixtures and representative full-world v4 fixture passed; untouched original packed bytes retained in test and size increase below 10%. Full Node/USA/Haiti and Chromium facility/assault checks passed ([CI 52322108647](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52322108647)).
+- 27 non-Citizens tasks remain (City Fronts 20, Attacking 7, Frontier 0). No actual player saves converted and no production deployment. An older build will refuse new format-5 saves; retain original format-4 saves before rollback. Continue broader browser and movement verification.
+
 ## 2026-12-28: Once-only city occupation
 
 - PR #19 merged (`9409500`). Stable claimant tie breaks, no repeat GDP or ownership event, one immediate news report, inherited prepaid construction and no refund windfall on cancellation. Damage and surviving garrisons persist. Legacy/non-city transfer policy unaffected; recruitment contracts continue to terminate on loss. Full Node/USA/Haiti and Chromium defense/assault/desktop/facility economy passed ([CI 52320624912](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52320624912)).
