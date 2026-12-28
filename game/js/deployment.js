@@ -3,7 +3,7 @@ import {controlOf} from './operationControl.js';
 import {onFoot} from './streets.js';
 // The local roster and position buttons point at campaign armies and saved
 // site keys. No copies of an army are created for the tactical view.
-import {endurance,defenses,sectors,titles,prepare,workCost,bunkerCapacity} from './strongpoints.js';
+import {endurance,defenses,sectors,titles,prepare,workCost,bunkerCapacity,stackLimit,stackFireFactor} from './strongpoints.js';
 import {catalog,materials} from './borough.js';
 import {armyDomain,atWar} from './sim.js';
 import {areaGoal,captureGoal,captureSummary,holdHours,marchStep} from './territory.js';
@@ -145,6 +145,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       const state=s.contested?(s.flank!=null?'FLANK':'FIGHT'):f?.delayed?.includes(idx)?'BLOCKED':s.by!=null?Math.floor(100*s.progress)+'%':W.codes[s.owner];
       const record=recordedDistrict(G,p,s.kind,me);
       const strength=group=>badge(group.flatMap(a=>a.u));
+      const friendCount=friends.reduce((n,a)=>n+a.u.length,0);
       const caption=name(i);
       b.insertAdjacentHTML('beforeend',(friends.length?squad(false,friends):'')+(foes.length?squad(true,foes):'')+
         (record?.smoke?'<div class="smoke" aria-hidden="true"></div>':'')+
@@ -153,7 +154,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       const effect=s.kind==='transport'?'Entry point · required for control':
         s.kind==='city'?'Capitol · required for control':s.kind==='military'?'Garrison · one control area':
         s.kind==='depot'?'Depot · one control area':'One control area';
-      const summary=[caption,'Owner '+W.codes[s.owner],state===W.codes[s.owner]?'':state,effect,benefit(s),record?.damage>0?'Structural condition '+(100-record.damage)+'%':'',record?.hit!=null?'Recorded damage · '+Math.max(0,S.t-record.hit)+' h ago':'',record?.change!=null?'Control changed · '+Math.max(0,S.t-record.change)+' h ago':'',friends.length?'Friendly '+strength(friends):'',
+      const summary=[caption,'Owner '+W.codes[s.owner],state===W.codes[s.owner]?'':state,effect,benefit(s),record?.damage>0?'Structural condition '+(100-record.damage)+'%':'',record?.hit!=null?'Recorded damage · '+Math.max(0,S.t-record.hit)+' h ago':'',record?.change!=null?'Control changed · '+Math.max(0,S.t-record.change)+' h ago':'',friends.length?'Friendly '+strength(friends):'',f?.cityRules&&friendCount>stackLimit?'Crowded · '+Math.round(100*stackFireFactor(friendCount))+'% firepower per unit':'',
         foes.length?'Enemy '+strength(foes):'',visible?defenses[w.type].name+' '+w.hp+'/'+endurance(w.type,w)+(bunkerCapacity(w)&&mine?' · Garrison '+here.filter(a=>a.o===me).reduce((n,a)=>n+a.u.length,0)+'/'+bunkerCapacity(w)+' units · protects this district only':''):''].filter(Boolean).join(' · ');
       b.title=summary;b.setAttribute('aria-label',summary);
       if(i===pos)bar.lastChild.textContent=summary+(f?' · '+bar.lastChild.textContent:'');

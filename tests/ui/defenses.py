@@ -80,6 +80,12 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     assert page.locator('[data-plot="12"].clash').count()
     js("""async()=>{const {recoveryTick}=await import('./js/recovery.js');const {G,ui}=__im;G.S.t++;recoveryTick(G);ui.refresh();}""")
     page.wait_for_selector('[data-plot="12"] .damage-sign')
+    js("""async()=>{const {G,ui}=__im,{S}=G;const {newArmy}=await import('./js/state.js');
+      const extras=[newArmy(S,S.player,p,Array(8).fill('infantry')),newArmy(S,S.player,p,Array(8).fill('infantry'))];
+      for(const a of extras)a.site=1;window.extras=extras;ui.refresh();
+    }""")
+    page.wait_for_function("document.querySelector('.tactical [data-plot=\"12\"]').ariaLabel.includes('Crowded')")
+    js('const S=__im.G.S;S.armies=S.armies.filter(a=>!extras.includes(a));__im.ui.refresh()')
     assert not page.is_visible('[data-action=works]')
     page.screenshot(path=out/'gate-battle.png')
     page.set_viewport_size(dict(width=390,height=844))
