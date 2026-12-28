@@ -401,6 +401,12 @@ function maneuver(G,p,troops,f) {
   }
 }
 
+// Existing claimant retains priority; simultaneous arrivals resolve by stable campaign army ID.
+export function cityClaimant(attackers,previous,sites,owner) {
+  if(attackers.some(a=>a.o===previous))return previous;
+  const ordered=[...attackers].sort((a,b)=>(a.id??Infinity)-(b.id??Infinity)||a.o-b.o);
+  return ordered[0]?.o??sites.find(s=>s.owner!==owner)?.owner??previous;
+}
 export function tickFronts(G,domain,transfer,fight) {
   const {S,W}=G, groups=new Map();
   reconcile(G);
@@ -426,8 +432,8 @@ export function tickFronts(G,domain,transfer,fight) {
     const troops=(groups.get(p)||[]).filter(a=>a.u.length), owner=f.owner;
     const attackers=troops.filter(a=>!a.raid&&G.atWar(owner,a.o));
     const previous=S.prov.occBy[p];
-    const by=attackers.find(a=>a.o===previous)?.o ?? attackers[0]?.o
-      ?? f.sites.find(s=>s.owner!==owner)?.owner ?? previous;
+    const by=f.cityRules===1?cityClaimant(attackers,previous,f.sites,owner):
+      attackers.find(a=>a.o===previous)?.o ?? attackers[0]?.o ?? f.sites.find(s=>s.owner!==owner)?.owner ?? previous;
     if(by!==previous) { f.timer=0; f.presence=0; }
     // Friendly co-belligerents can share the burden without blocking each
     // other indefinitely. A withdrawn contingent no longer contributes.

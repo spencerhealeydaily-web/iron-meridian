@@ -1,7 +1,7 @@
 name: City defense review
 on:
   push:
-    branches: [gameplay/city-defense-review, gameplay/city-garrison-review]
+    branches: [gameplay/city-defense-review, gameplay/city-garrison-review, gameplay/city-ownership-review]
   pull_request:
     branches: [gameplay/roadmap-completion]
     paths:
@@ -39,3 +39,4 @@ jobs:
       - run: python tests/ui/defenses.py
       - run: python tests/ui/assault.py
       - run: python tests/ui/desktopOrders.py
+      - run: python tests/ui/facilityEconomy.py

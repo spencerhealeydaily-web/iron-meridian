@@ -561,7 +561,7 @@ export class UI {
       const waiting=q.find(x=>x.k==='b')!==job;
       controls=`<div class="row"><b>Level ${lvl+1} · ${waiting?'Waiting':this.realDur(job.left)+' left'}</b><progress max="${job.tot}" value="${job.tot-job.left}"></progress></div>
         <div class="actions"><button data-m="site-rush">Rush $${fmtB(rushCost(G,P,p,index))}</button>
-        <button data-m="site-cancel">Cancel · ${job.left<job.tot?'half':'full'} refund</button></div>`;
+        <button data-m="site-cancel">Cancel · ${job.inherited?'no':job.left<job.tot?'half':'full'} refund</button></div>`;
     } else if(lvl<3) {
       controls=`<div class="actions"><button data-m="site-build" class="btn-green" ${blocked?'disabled':''}>${lvl?'Upgrade to level '+(lvl+1):'Activate level 1'}</button>
         <span>$${fmtB(cost.money)} · ${cost.steel} steel · ${this.realDur(B.days*24)}</span></div>
@@ -3019,7 +3019,7 @@ export class UI {
     q.forEach((it, i) => {
       const head = q.find(x => (x.k === 'b') === (it.k === 'b')) === it; const pct = Math.round((1 - it.left / it.tot) * 100);
       const name = it.k === 'b' ? `${BUILDINGS[it.id].name} → level ${getB(S, p, it.id) + 1 + q.slice(0, i).filter(x => x.k === 'b' && x.id === it.id).length}` : (it.members||[it.id]).map(k=>UNITS[k].name).join(' + ');
-      h += `<div class="qcard${head ? ' on' : ''}"><div class="bart sm">${it.k === 'b' ? buildingArt(it.id, getB(S, p, it.id) + 1,this.G.W.provinces[p]) : unitArt(it.id)}</div><div class="qb"><div class="row"><span><b>${esc(name)}</b> <small class="note">${lineOf(it)}${head ? '' : ' · waiting'}</small></span><span>${head ? this.realDur(it.left) + ' left' : ''}</span></div><div class="bar"><i style="width:${pct}%"></i></div><div class="actions"><button class="mini" data-act="rushI" data-i="${i}">Rush $${fmtB(rushCost(this.G, this.P, p, i))}</button><button class="mini" data-act="cancelI" data-i="${i}" title="${pct > 0 ? 'Half refund: work has started' : 'Full refund'}">Cancel</button></div></div></div>`;
+      h += `<div class="qcard${head ? ' on' : ''}"><div class="bart sm">${it.k === 'b' ? buildingArt(it.id, getB(S, p, it.id) + 1,this.G.W.provinces[p]) : unitArt(it.id)}</div><div class="qb"><div class="row"><span><b>${esc(name)}</b> <small class="note">${lineOf(it)}${head ? '' : ' · waiting'}</small></span><span>${head ? this.realDur(it.left) + ' left' : ''}</span></div><div class="bar"><i style="width:${pct}%"></i></div><div class="actions"><button class="mini" data-act="rushI" data-i="${i}">Rush $${fmtB(rushCost(this.G, this.P, p, i))}</button><button class="mini" data-act="cancelI" data-i="${i}" title="${it.inherited?'No refund for inherited work':pct > 0 ? 'Half refund: work has started' : 'Full refund'}">Cancel</button></div></div></div>`;
     });
     return h + `</div>`;
   }

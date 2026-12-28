@@ -134,7 +134,7 @@ export function mountBorough(root,ui,p,exit) {
         b.className=busy?'built working':'built';
         b.setAttribute('aria-pressed',String(i===selected));
       });
-      get('.builder').innerHTML=j?'<span>'+catalog[j.id][0]+' · <time></time></span><button data-action="speed" '+(city.boosts?'':'disabled')+'>−1 min × '+city.boosts+'</button><button data-action="cancel">Cancel</button>':
+      get('.builder').innerHTML=j?'<span>'+catalog[j.id][0]+' · <time></time></span><button data-action="speed" '+(city.boosts?'':'disabled')+'>−1 min × '+city.boosts+'</button><button data-action="cancel">'+(j.inherited?'Cancel · no refund':'Cancel')+'</button>':
         (S.prov.q[p].some(x=>x.k==='b')?'<span>District upgrade in progress</span>':'');
       const strip=get('.builder'),idle=!tactical&&!strip.innerHTML;
       if(strip.hidden!==idle){strip.hidden=idle;camera?.resize();}
