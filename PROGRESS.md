@@ -1,5 +1,11 @@
 # Progress log
 
+## 2026-12-28: City Fronts review completion
+
+- PR #16 merged into the roadmap review branch (`da915ee`), covering the complete facility catalog and the follow-up defense/consequence task: explicit mappings for all 11 facilities; automatic weekly AI defensive budgets; tiered bunker repairs; dynamic street closures; structural damage that persists through save, occupation and recovery.
+- Focused tests, full Node and USA/Haiti simulations, and Chromium defense, assault and desktop-order tests passed ([CI 52316510007](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52316510007), `fe86352`). 32 non-Citizens boxes remain (City Fronts 25, Attacking 7, Frontier 0). No production or Citizens changes.
+- Continue with the broader defense capacity and garrison task on PR #17; do not mark it complete until all checks pass. The existing Attacking work claims are unchanged.
+
 ## 2026-12-28: Frontier roadmap completion
 
 - PR #15 merged into the roadmap review branch (`0637d27`). All three Frontier tasks now checked: recorded fleet engagements appear on both strategic space maps (distant reports obey communications latency), recurring solar freight lanes carry paid cargo with escorts/interception, and the commissioned flagship has a walkable command deck with working consoles.
