@@ -13,7 +13,7 @@ for(const [i,code] of W.codes.entries()){
   assert.ok(fs.existsSync('game/assets/'+(room==='office'?'':'offices/')+room+'.webp'));
   if(!a){rows.push('| '+code+' | No land | — | '+room+' | — | — |');continue;}
   assert.ok(fs.existsSync('game/'+surveyURL(a.scene)));
-  assert.equal(!!a.bespoke,code==='USA');
+  assert.equal(!!a.bespoke,['CAN','AUS','USA'].includes(code));
   const key=a.scene+'/'+a.mirror;
   if(!checked.has(key)){
     const plan=aerialPlan(a.scene,a.mirror),net=network(plan);
@@ -22,7 +22,8 @@ for(const [i,code] of W.codes.entries()){
       if(i>0&&i<12)assert.deepEqual(p,[plan.parcels[i].x,plan.parcels[i].y]);
       if(i<12)assert.ok(net.route(12,i)&&net.route(i,12,true));
     }
-    if(a.bespoke){
+    if(a.bespoke)assert.equal(room===a.scene||code==='USA',true);
+    if(code==='USA'){
       assert.deepEqual(plan.sites[1],[480,386]);assert.deepEqual(plan.sites[11],[348,572]);
     }
     checked.add(key);

@@ -1,3 +1,4 @@
+import {localOrders} from './localOrders.js';
 import {activeAssaults,setOperationLevel,recordLocalOrder} from './assault.js';
 import {controlOf} from './operationControl.js';
 import {onFoot} from './streets.js';
@@ -197,7 +198,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     const roster=JSON.stringify([own.map(a=>[a.id,badge(a.u)]),mine,!!f]);
     if(roster!==rosterKey){
       rosterKey=roster;
-      foot.innerHTML='<select aria-label="Local army"></select><div class="orders"></div><button data-action="post"></button><button data-action="auto">Auto</button>'+
+      foot.innerHTML='<select aria-label="Local army"></select><div class="orders"></div><button data-action="post"></button><button data-action="groupOrders">Group orders</button><button data-action="auto">Auto</button>'+
         (mine&&!f?'<button data-action="works">Fortify</button>':'');
       const select=foot.querySelector('select');
       if(!own.length)select.add(new Option('No troops here',''));
@@ -230,6 +231,32 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       if(plot!=null&&target>=0)ui.siteOrders(p,target);
       return;
     }
+    if(action==='groupOrders'){
+      const available=units().filter(a=>a.o===me&&!a.path.length);
+      const i=index(list,pos);
+      if(!available.length||i<0)return ui.toast('Select a formation and an objective.');
+      const friendly=list[i].owner===me||G.allied(me,list[i].owner);
+      ui.modal('<h2 class="ttl">Formation orders</h2><p id="groupGoal"></p>'+
+        '<div id="groupRoster">'+available.map(a=>'<label class="row"><input type="checkbox" value="'+a.id+'" '+(a.id===armyId?'checked':'')+'> Formation #'+a.id+' · '+a.u.length+' units</label>').join('')+
+        '</div><p>Attached units move together. A new objective follows the current street. Flank requires two formations and separate approaches.</p>'+
+        '<div class="actions"><button data-m="advance">'+(friendly?'Reinforce':'Advance')+'</button><button data-m="reserve">Hold in reserve</button>'+
+        '<button data-m="flank">Flank</button><button data-m="fallback">Fall back to gate</button><button data-m="withdraw">Withdraw to a friendly province</button>'+
+        '<button data-m="cancel">Cancel</button></div><p id="orderError" role="alert"></p>',order=>{
+          if(order==='cancel')return ui.closeModal();
+          const ids=new Set([...document.querySelectorAll('#groupRoster input:checked')].map(x=>+x.value));
+          const chosen=available.filter(a=>ids.has(a.id));
+          const now=map.siteList(p);
+          const error=now[i]?.kind!==list[i].kind?'Objective changed. Reopen orders.':localOrders(G,p,now,chosen,order,i);
+          if(error){document.querySelector('#orderError').textContent=error;return;}
+          for(const a of chosen){
+            const r=mission(a);
+            if(r){setOperationLevel(G,r.id,'Tactical');recordLocalOrder(G,r.id,a.id,order+' · '+now[i].name);}
+          }
+          armyId=chosen[0].id;ui.closeModal();last='';update();
+        });
+      document.querySelector('#groupGoal').textContent='Objective · '+list[i].name;
+      return;
+    }
     if(action==='works')editing=true;
     if(action==='dismiss')editing=false;
     if(type) {
@@ -240,11 +267,11 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       const a=units().find(a=>a.o===me && a.id===armyId&&!a.path.length),i=index(list,pos);
       if(!a||i<0)return;
       const r=mission(a);
-      if(action==='auto'){if(r)setOperationLevel(G,r.id,'Operational');else{a.priority=null;a.march=null;}}
+      if(action==='auto'){if(r)setOperationLevel(G,r.id,'Operational');else{a.priority=null;}}
       else {
         if(r){setOperationLevel(G,r.id,'Tactical');recordLocalOrder(G,r.id,a.id,list[i].name);}
         a.priority={p,i};
-        if(a.march?.to!==i)a.march=null;
+        if(a.march&&a.march.to!==i)a.priority.current=a.march.to;
       }
     }
     last='';update();

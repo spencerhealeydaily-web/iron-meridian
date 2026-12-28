@@ -1,3 +1,4 @@
+import {roofs} from './secondaryRoofs.js';
 import {frontages} from './frontages.js';
 // Street coordinates use the survey's 6 horizontal / 4 vertical pixels per
 // model metre. Paths terminate on the frontage, never at the building centre.
@@ -36,6 +37,7 @@ export function network(plan){
   });
   const junctions=plan.streets.flat();
   boxes.push(...frontages(plan));
+  for(const [x,y,w,h] of roofs[plan.name]||[])boxes.push([plan.mirror?1536-x:x,y,w,h]);
   const safe=p=>p[0]>5&&p[0]<1531&&p[1]>5&&p[1]<1019&&clearLane(boxes,p,p,3);
   const corners=boxes.flatMap(([x,y,w,h])=>[-1,1].flatMap(s=>[-1,1].map(t=>[x+s*(w+18),y+t*(h+12)]))).filter(safe);
   const doors=boxes.slice(0,plan.sites.length).map(([x,y,w,h],i)=>{
@@ -133,11 +135,32 @@ export function closedStreetLinks(net,works){
   }
   return closed;
 }
+// An unsecured junction forces through traffic around the main approach.
+// Keep access to the gate itself open so it can always be contested.
+export function columnRoute(net,i,j,a,works,front){
+  const closed=closedStreetLinks(net,works);
+  const gate=sectors.indexOf('transport'),walking=onFoot(a);
+  const direct=net.route(i,j,walking,closed);
+  if(!front?.cityRules||i===gate||j===gate||!direct?.path?.length)return direct;
+  const junction=front.sites.find(s=>s.kind==='transport');
+  if(!junction||junction.owner===a.o&&!junction.contested&&junction.by==null)return direct;
+  const trunk=net.route(gate,0,walking)?.path||[];
+  const trunkLinks=new Set(trunk.slice(1).map((v,k)=>streetLink(trunk[k],v)));
+  for(let k=1;k<direct.path.length;k++){
+    const link=streetLink(direct.path[k-1],direct.path[k]);
+    if(!trunkLinks.has(link))continue;
+    closed.add(link);
+    const detour=net.route(i,j,walking,closed);
+    if(detour&&!detour.blocked&&detour.length>direct.length)return detour;
+    closed.delete(link);
+  }
+  return direct;
+}
 export function localStreet(G,p,a,list,to){
   const i=sectors.indexOf(list[a.site??0]?.kind),j=sectors.indexOf(list[to]?.kind);
   if(i<0||j<0||i===j)return;
   const q=G.W.provinces[p];
   distributeScenes(G.W.provinces);
   const net=network(aerialPlan(terrainType(q),mirrorScene(q)));
-  return net.route(i,j,onFoot(a),closedStreetLinks(net,G.S.boroughs?.[p]?.works));
+  return columnRoute(net,i,j,a,G.S.boroughs?.[p]?.works,G.S.fronts?.[p]);
 }

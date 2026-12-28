@@ -156,6 +156,19 @@ export function blocks(world,q,city,plots,surfaces,aerial,plan){
         part(x,.09,z-6,15,.12,3.2,q.n==='Texas'?'#d6b579':'#5b873e');
         for(let j=-2;j<=2;j++)tree(x+j*3.2,z-6.8,4.6);
       }
+    }else if(id===2&&(brick||q.n==='Texas')){
+      // Freight sidings inside the depot parcel leave the gate approach clear.
+      house(x,z-4.3,13,5.3,1,brick?'#974b37':'#d5bd8d',slate,true);
+      for(const track of [0,3.8]){
+        for(let k=-7;k<=7;k++)part(x+k,.16,z+track,.23,.15,2.2,'#6a5543');
+        for(const side of [-1,1])part(x,.3,z+track+side*.73,15,.14,.14,'#494c4c');
+        for(const side of [-1,1]){
+          const u=x+3.38*side;
+          part(u,.78,z+track,6,.52,1.98,slate);
+          part(u,1.79,z+track,5.7,1.54,1.87,side===1?'#a35339':'#386c74');
+          for(let k=-5;k<=5;k++)part(u+k*.5,1.79,z+track,.09,1.55,1.94,'#7b7975');
+        }
+      }
     }else if(id===3){
       house(x-4,z-2,6,6,1,'#aa4e34',roof,true);
       part(x-5,2.6,z+4,3.2,5.2,3.2,'#b3b3a5',1);part(x-5,5.2,z+4,3.3,1.7,3.3,slate,2);
@@ -173,6 +186,13 @@ export function blocks(world,q,city,plots,surfaces,aerial,plan){
       const floors=id===8?1+Math.max(1,b.level||1):2;
       house(x,z-1,13,9,floors,id===1?'#9d7056':id===8?'#e6e0d0':'#c2bcb0',id===1?roof:slate,id===1);
       if(id===8){const y=floors*2.85+1;part(x,y,z,4,.2,1,'#cf312b');part(x,y,z,1,.2,4,'#cf312b');}
+      if(id===8&&q.n==='Massachusetts'){
+        // Harbor clinical research wing and glass skybridge.
+        part(x-4.6,2.32,z+5.21,4.72,4.65,3.36,glass);
+        for(let k=0;k<3;k++)part(x-4.6,.15+k*2.33,z+5.21,5,.19,3.6,stone);
+        part(x-4.6,5.15,z+5.21,2,.7,1.5,slate);
+        part(x-4.6,3,z+3.48,2.1,1.9,2.8,'#678082');
+      }
       if(id===1)for(let j=0;j<4;j++)part(x+j*2-3,.8,z+6,1.5,1.5,2.9,'#505e40');
     }
     for(let h of [-1,1]){tree(x+h*6.7,z+6.5);lamp(x+h*4,z+7);}

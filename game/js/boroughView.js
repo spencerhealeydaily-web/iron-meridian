@@ -46,7 +46,7 @@ export function mountBorough(root,ui,p,exit) {
     ground.style.setProperty('--terrain','url("'+surveyURL(terrainType(q))+'")');
     try{
       const {cityCamera}=await import('./cityCamera.js');
-      if(root.isConnected&&active)camera=cityCamera(panel,q,city,ops.project,ops.track);
+      if(root.isConnected&&active)camera=cityCamera(panel,q,city,ops.project,ops.track,()=>S.fronts[p]);
 
     }catch(err){console.warn('City terrain unavailable',err);}
     finally{loading=false;ground.classList.remove('surveyLoading');}

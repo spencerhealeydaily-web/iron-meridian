@@ -19,6 +19,8 @@ function choices(q){
   const [jungle=0,forest=0,farm=0,grass=0,sand=0,tundra=0,ice=0]=t.lc||[];
   const high=t.e>1000 || t.sl>8;
   if(c==='USA' && Object.hasOwn(states,n))return [states[n]];
+  if(c==='CAN'&&n==='Ontario')return ['ottawa'];
+  if(c==='AUS'&&n==='Australian Capital Territory')return ['canberra'];
   if(c==='CAN'){
     if(n==='British Columbia')return ['pine'];
     if(/Yukon|Nunavut|Northwest/.test(n))return ['taiga'];

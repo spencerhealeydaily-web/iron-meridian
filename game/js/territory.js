@@ -380,13 +380,16 @@ function maneuver(G,p,troops,f) {
       for(const [i,s] of list.entries()) {
         if(mandate==='guard'&&!['city','transport'].includes(s.kind))continue;
         const hostile=G.atWar(a.o,s.owner);
-        const danger=enemies.some(b=>(b.march?.to??b.site)===i);
-        if(!danger && (!hostile || (f.cityRules && !sectors.includes(s.kind)))) continue;
+        // Counter visible pressure, never read a hostile queued destination.
+        const danger=enemies.some(b=>b.site===i);
+        const flanked=s.flank!=null&&G.atWar(a.o,s.flank);
+        if(!manual&&f.cityRules&&i!==a.site&&localStreet(G,p,a,list,i)?.blocked)continue;
+        if(!danger && !flanked && (!hostile || (f.cityRules && !sectors.includes(s.kind)))) continue;
         const logistics=(a.sup??1)<.7 ? s.supply*75 : s.supply*12;
         const service=(s.kind==='hospital' && wounded?26:0)+
           (hasExport && (s.kind==='transport' || s.kind==='port')?12:0);
         const score=(f.cityRules && ['city','transport'].includes(s.kind)?65:0)+service+(reserved.has(a.o+'|'+i)?-500:0)+(s.by===a.o?200:0)
-          +(danger && a.o===f.owner?100:0)+(a.site===i && hostile?55:0)+s.weight+logistics+(s.kind==='fort'?8:0);
+          +(flanked?160:0)+(danger && a.o===f.owner?100:0)+(a.site===i && hostile?55:0)+s.weight+logistics+(s.kind==='fort'?8:0);
         candidates.push({i,score});
       }
       to=candidates.sort((x,y)=>y.score-x.score)[0]?.i;

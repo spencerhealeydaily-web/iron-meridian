@@ -32,3 +32,17 @@ assert.equal(localSupplyConnection(G,attacker).external,1,'arriving at gate is n
 attacker.site=idx('city');assert.equal(localSupplyConnection(G,attacker).external,.25);
 f.cityRules=0;assert.equal(localSupplyConnection(G,a,true),null,'legacy city rules unchanged');
 console.log('City gate and connected depot supply, damage, junction speed, gradual attrition, restoration and save round-trip OK');
+const {columnRoute,network}=await import('../game/js/streets.js');
+const {aerialPlan}=await import('../game/js/aerialPlans.js');
+const roads=network(aerialPlan('river'));
+f.cityRules=1;
+let savedDistance=0;
+for(let i=0;i<12;i++)for(let j=0;j<12;j++)if(i!==j){
+  gate.contested=true;
+  const slow=columnRoute(roads,i,j,a,{},f);
+  gate.contested=false;
+  const fast=columnRoute(roads,i,j,a,{},f);
+  assert.ok(slow.length>=fast.length);
+  savedDistance+=slow.length-fast.length;
+}
+assert.ok(savedDistance>0);
