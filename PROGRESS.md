@@ -1,5 +1,11 @@
 # Progress log
 
+## 2026-12-28: Local movement preview and browser coverage
+
+- PR #23 (`28410e8`) adds read-only route previews and reachable/blocked/queued objective status, without issuing orders or moving units. Cityfronts, territory, street and Chromium defense/assault passed ([CI 52322599117](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52322599117)).
+- PR #21 (`506e3f0`) runs all seven specified browser scenarios: watchfloor, residence, atlas, localcity, border_orders, marching and territory. Obsolete test setup and order selector expectations repaired without weakening consent or camera invariants. All passed; desktop and touch-emulated screenshots uploaded ([CI 52322231411](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52322231411)).
+- 25 non-Citizens tasks remain (City Fronts 18, Attacking 7, Frontier 0). Citizens and production unchanged. Fresh combined review-branch verification before continuing broader checks.
+
 ## 2026-12-28: Versioned city save migration
 
 - PR #22 merged (`a455550`). Save format 5 preserves actual district order for saved front indices; retains legacy untagged battle rules, paid construction, local march progress, formations, damage and original clock. Both core v1–4 fixtures and representative full-world v4 fixture passed; untouched original packed bytes retained in test and size increase below 10%. Full Node/USA/Haiti and Chromium facility/assault checks passed ([CI 52322108647](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52322108647)).
