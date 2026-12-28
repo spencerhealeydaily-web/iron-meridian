@@ -15,6 +15,7 @@ import {SUPPORT} from './data.js';
 import { dailyIntegrity } from "./integrity.js";
 import { hospital, occupiedProduction, serviceRules, localCommandFactor, localDefense } from './services.js';
 import { entrySite, sites, refreshSites, operates, initFronts, clearFront, reconcile, tickFronts } from './territory.js';
+import {stackFireFactor} from './strongpoints.js';
 // Pure simulation: hourly ticks, daily economy, player/AI actions. No DOM.
 import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL, techFx, PACE, AMMO, FUEL } from './data.js';
 import { rng, getB, setB, addLog, addNews, newArmy, fmtDate, migrateState, setStart } from './state.js';
@@ -754,7 +755,8 @@ function combat(G) {
       const targets = foes.flatMap(B => B.u.map(u => [B, u]));
       const nA = S.nations[A.o]; const shells = (nA.ammo ?? 1) > 0 ? 1 : AMMO.out; // out of munitions: half fire
       { let use = 0; for (const u of A.u) use += AMMO.use[UNITS[u.t].cls] * (u.t === 'artillery' ? AMMO.arty : 1); if (nA.ammo != null) { const was = nA.ammo; nA.ammo = Math.max(0, nA.ammo - use / 24 * PACE); nA._ammoUsed = (nA._ammoUsed || 0) + Math.min(was, use / 24 * PACE); if (was > 0 && nA.ammo <= 0 && A.o === S.player) addLog(S, 'supply', 'OUT OF MUNITIONS: our forces are firing at half strength until the arms industry catches up. Keep steel and money flowing.'); } }
-      const r = cmdFire(G, A, loc) * shells * (0.85 + G.rnd() * 0.3) * (assaulting(G, A) ? 0.6 : 1) * supplyFire(A) * airFire(G, A.o, loc) * Math.min(cyberFire(G, A.o), atSea?1:localCommandFactor(S,loc,A.o)); // and who holds the sky, and whether its comms work // caught on the river bank; short of ammunition
+      const crowd=S.fronts[loc]?.cityRules===1&&!atSea&&!A.march&&armyDomain(A)==='land'?stackFireFactor(localGarrison.get(A.o+'|'+(A.site??0))):1;
+      const r = crowd * cmdFire(G, A, loc) * shells * (0.85 + G.rnd() * 0.3) * (assaulting(G, A) ? 0.6 : 1) * supplyFire(A) * airFire(G, A.o, loc) * Math.min(cyberFire(G, A.o), atSea?1:localCommandFactor(S,loc,A.o)); // and who holds the sky, and whether its comms work // caught on the river bank; short of ammunition
       // fire per class
       const fire = [0, 0, 0, 0];
       const t0 = G.btlT.get(loc) ?? S.t; const ships = A.u.some(u => UNITS[u.t].cls === 'naval');

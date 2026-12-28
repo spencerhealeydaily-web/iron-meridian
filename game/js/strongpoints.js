@@ -42,6 +42,9 @@ export function workCost(type,old) {
   return d.cost.map(n=>Math.ceil(n*(old?(endurance(type,old)-old.hp)/d.strength:1)));
 }
 // Capacity uses whole campaign unit counters, shared across all formations at the position.
+// City formations can reinforce without unlimited combined firepower.
+export const stackLimit=12;
+export const stackFireFactor=(units=1)=>Math.min(1,stackLimit/Math.max(1,units));
 export function bunkerCapacity(work) {
   if(!work || work.hp<=0)return 0;
   return work.type==='fortress'?12:work.type==='bunker'?4+2*((work.tier||1)-1):0;
