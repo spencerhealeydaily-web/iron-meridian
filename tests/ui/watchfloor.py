@@ -1,13 +1,18 @@
 """Isolated, disposable test campaign. Never writes accounts or server saves."""
 import os
 import sys
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 
-url=sys.argv[1] if len(sys.argv)>1 else 'http://localhost:8788/'
+handler=partial(SimpleHTTPRequestHandler,directory=Path(__file__).resolve().parents[2]/'game')
 out=Path(__file__).parent/'out'
 out.mkdir(exist_ok=True)
-with sync_playwright() as pw:
+with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() as pw:
+    Thread(target=server.serve_forever,daemon=True).start()
+    url=sys.argv[1] if len(sys.argv)>1 else f'http://127.0.0.1:{server.server_port}/'
     browser=pw.chromium.launch(executable_path=os.getenv('CHROME'))
     page=browser.new_page(viewport=dict(width=1440,height=900),has_touch=True)
     errors=[]
