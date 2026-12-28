@@ -126,6 +126,20 @@ export function blocks(world,q,city,plots,surfaces,aerial,plan){
       }
       for(let j=0;j<5;j++)part(x,.12+j*.18,z+6.1-j*.34,8,.21,3.7-j*.48,stone);
       part(x,6.42,z+5,8.3,.63,3.9,stone);part(x,7.58,z+5,8.7,1.75,4.35,roof,4);
+      if(brick){
+        // Four clock faces above the existing stone portico.
+        part(x,11,z,4,10,4,stone);
+        for(let k=0;k<4;k++){
+          const a=k*Math.PI/2,u=Math.sin(a),v=Math.cos(a);
+          part(x+2.02*u,13,z+2.02*v,2.85,2.85,.12,slate,0,a);
+          part(x+2.12*u,13,z+2.12*v,2.53,2.53,.12,'#fff1cf',0,a);
+          part(x+2.22*u,13.46,z+2.22*v,.13,1,.11,glass,0,a);
+          part(x+2.22*u+.37*v,13,z+2.22*v-.37*u,.8,.13,.11,glass,0,a);
+        }
+        part(x,16,z,4.6,.48,4.6,slate);
+        part(x,19,z,4.45,6,4.45,copper,4);
+        part(x,22,z,.15,2,.15,'#e3b565',1);
+      }else{
       const h=9.68;
       part(x,(6+h)/2,z,5,h-6,5,stone,1);
       for(let j=0;j<12;j++)part(x,h-1.46,z,.68,1.84,5.03,glass,0,j*Math.PI/12);
@@ -137,6 +151,24 @@ export function blocks(world,q,city,plots,surfaces,aerial,plan){
       part(x,h+.28,z,5.72,.16,5.72,'#b2925c',1);
       part(x,h+.22,z,5.57,5.57,5.57,harbor?'#d1a54c':copper,2);
       part(x,h+3.5,z,.95,1.64,.95,stone,1);part(x,h+5,z,.14,2,.14,'#bc9150',1);
+      }
+      if(q.n==='Texas'||q.n==='Massachusetts'){
+        part(x,.09,z-6,15,.12,3.2,q.n==='Texas'?'#d6b579':'#5b873e');
+        for(let j=-2;j<=2;j++)tree(x+j*3.2,z-6.8,4.6);
+      }
+    }else if(id===2&&(brick||q.n==='Texas')){
+      // Freight sidings inside the depot parcel leave the gate approach clear.
+      house(x,z-4.3,13,5.3,1,brick?'#974b37':'#d5bd8d',slate,true);
+      for(const track of [0,3.8]){
+        for(let k=-7;k<=7;k++)part(x+k,.16,z+track,.23,.15,2.2,'#6a5543');
+        for(const side of [-1,1])part(x,.3,z+track+side*.73,15,.14,.14,'#494c4c');
+        for(const side of [-1,1]){
+          const u=x+3.38*side;
+          part(u,.78,z+track,6,.52,1.98,slate);
+          part(u,1.79,z+track,5.7,1.54,1.87,side===1?'#a35339':'#386c74');
+          for(let k=-5;k<=5;k++)part(u+k*.5,1.79,z+track,.09,1.55,1.94,'#7b7975');
+        }
+      }
     }else if(id===3){
       house(x-4,z-2,6,6,1,'#aa4e34',roof,true);
       part(x-5,2.6,z+4,3.2,5.2,3.2,'#b3b3a5',1);part(x-5,5.2,z+4,3.3,1.7,3.3,slate,2);
@@ -151,8 +183,16 @@ export function blocks(world,q,city,plots,surfaces,aerial,plan){
       for(let h of [-1,1])part(x+5,4,z+h*2,.5,8,.5,slate);
       part(x+5,8,z,1,.65,6,'#e9ac30');
     }else{
-      house(x,z-1,13,9,2,id===1?'#9d7056':id===8?'#e6e0d0':'#c2bcb0',id===1?roof:slate,id===1);
-      if(id===8){const y=(2)*2.85+1;part(x,y,z,4,.2,1,'#cf312b');part(x,y,z,1,.2,4,'#cf312b');}
+      const floors=id===8?1+Math.max(1,b.level||1):2;
+      house(x,z-1,13,9,floors,id===1?'#9d7056':id===8?'#e6e0d0':'#c2bcb0',id===1?roof:slate,id===1);
+      if(id===8){const y=floors*2.85+1;part(x,y,z,4,.2,1,'#cf312b');part(x,y,z,1,.2,4,'#cf312b');}
+      if(id===8&&q.n==='Massachusetts'){
+        // Harbor clinical research wing and glass skybridge.
+        part(x-4.6,2.32,z+5.21,4.72,4.65,3.36,glass);
+        for(let k=0;k<3;k++)part(x-4.6,.15+k*2.33,z+5.21,5,.19,3.6,stone);
+        part(x-4.6,5.15,z+5.21,2,.7,1.5,slate);
+        part(x-4.6,3,z+3.48,2.1,1.9,2.8,'#678082');
+      }
       if(id===1)for(let j=0;j<4;j++)part(x+j*2-3,.8,z+6,1.5,1.5,2.9,'#505e40');
     }
     for(let h of [-1,1]){tree(x+h*6.7,z+6.5);lamp(x+h*4,z+7);}
@@ -215,7 +255,15 @@ export function blocks(world,q,city,plots,surfaces,aerial,plan){
       occupied.push([x,z,r]);
       const start=groups.map(g=>g.length);
       const floors=1+Math.floor(random()*(Math.hypot(x,z)<66?5:3));
-      house(0,0,r*1.34,r*1.23,floors,brick?'#ad654b':adobe?stone:pick(masonry),
+      if(brick||q.n==='Massachusetts'){
+        const w=r*.63;
+        for(const side of [-1,1]){
+          const col=brick?(side<0?'#994634':'#b65d43'):(side<0?'#80503c':'#704333');
+          house(side*(w+.19)/2,0,w,r*1.13,brick?2:3,col,slate);
+          part(side*w*.54,brick?6.6:9.45,-r*.28,.51,1.67,.53,col);
+          for(let j=0;j<3;j++)part(side*w*.54,.12+.14*j,r*.57+.5-j*.17,1.3,.23,.38,stone);
+        }
+      }else house(0,0,r*1.34,r*1.23,floors,brick?'#ad654b':adobe?stone:pick(masonry),
         pick(residential),!adobe&&random()<(cool?.82:.5));
       const transform=new T.Matrix4().makeRotationY(angle).setPosition(x,0,z);
       groups.forEach((g,k)=>{for(let j=start[k];j<g.length;j++)g[j][0].premultiply(transform);});

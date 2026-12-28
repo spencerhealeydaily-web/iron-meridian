@@ -447,7 +447,12 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const war = () => { if (!atWar(G, usa, rus)) declareWar(G, usa, rus, 'test'); }; war();
   for (const a of S.armies) if ((a.o === usa || a.o === rus) && a.u.every(u => UNITS[u.t].cls === 'naval')) a.u = []; S.armies = S.armies.filter(a => a.u.length); // only the hunter at sea
   const convoy = newArmy(S, usa, ny.id, ['infantry', 'infantry', 'infantry', 'infantry']); sim.moveArmy(G, convoy, bz.id); const cu = [...convoy.u];
-  const mid = convoy.path.filter(p => p >= W.P)[4]; const hunter = newArmy(S, rus, mid, ['navy', 'navy', 'navy']); hunter.path = [];
+  // The fifth-zone encounter above is isolated. In the campaign a
+  // third party can force landfall off the fourth zone before the hunter
+  // is reached. Station this patrol before that coastal diversion.
+  const mid = convoy.path.filter(p => p >= W.P)[2];
+  check(mid>=W.P,'campaign interception patrol has a sea zone on the convoy route');
+  const hunter = newArmy(S, rus, mid, ['navy', 'navy', 'navy']); hunter.path = [];
   const hu = [...hunter.u]; const hp0 = cu.reduce((t, u) => t + u.hp, 0), fhp0 = hu.reduce((t, u) => t + u.hp, 0); let met = false;
   for (let h = 0; h < 24 * 20 && convoy.u.length; h++) { war(); hunter.path = []; advance(G, 1); if (convoy.loc === mid) met = true; if (convoy.loc === bz.id) break; }
   const hp1 = cu.reduce((t, u) => t + Math.max(0, u.hp), 0), fhp1 = hu.reduce((t, u) => t + Math.max(0, u.hp), 0);
@@ -469,6 +474,22 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const { newArmy, getB } = await import('../game/js/state.js'); const sim = await import('../game/js/sim.js'); const nv = await import('../game/js/naval.js');
   const pv = n => W.provinces.find(p => p.n === n && p.id < W.P); const usa = W.cidx.USA, rus = W.cidx.RUS;
   const war = () => { if (!atWar(G, usa, rus)) declareWar(G, usa, rus, 'test'); }; war();
+  // A wing splits damage across all reachable targets, not only the test
+  // infantry. Check the original single-target threshold in an isolated sea
+  // zone, then retain the campaign run with potentially competing targets.
+  {
+    const trial=createGame(W,'USA',12345), isolated=makeG(W,trial);
+    declareWar(isolated,usa,rus);
+    const coast=pv('Massachusetts').id;
+    trial.prov.o[coast]=rus;
+    trial.armies=[];
+    const carrier=newArmy(trial,usa,W.edges[coast].find(e=>e.to>=W.P).to,['carrier']);
+    const target=newArmy(trial,rus,coast,['infantry','infantry']);
+    const hp=()=>target.u.reduce((sum,u)=>sum+u.hp,0),initial=hp();
+    for(let hour=0;hour<6;hour++){trial.t++;nv.carrierStrikes(isolated);}
+    check(hp()<initial*.95&&Math.abs(initial-hp()-12)<1e-6&&carrier.u[0].deckUntil>trial.t,
+      'four naval aviation sorties inflict 12 damage and enforce deck cooldown in six hours');
+  }
   // carrier off a coast held by the enemy
   const ma = pv('Massachusetts'); const o0 = S.prov.o[ma.id]; S.prov.o[ma.id] = rus;
   for (const a of S.armies) if (a.loc === ma.id) a.u = []; S.armies = S.armies.filter(a => a.u.length);
@@ -476,7 +497,7 @@ console.log('target owner now', W.codes[S.prov.o[target.id]], 'occ', S.prov.occ[
   const cv = newArmy(S, usa, z, ['carrier']), foe = newArmy(S, rus, ma.id, ['infantry', 'infantry']); const hp0 = foe.u.reduce((t, u) => t + u.hp, 0);
   for (let h = 0; h < 6; h++) { war(); cv.path = []; foe.path = []; advance(G, 1); }
   const hp1 = foe.u.reduce((t, u) => t + u.hp, 0);
-  check(hp1 < hp0 * 0.95, `a carrier's air wing strikes troops on the coast (${Math.round(100 * hp1 / hp0)}% left after 6 h)`);
+  check((cv._cvLog || cv.u.some(u=>u.deckUntil||u.sorties)) && hp1 < hp0, `a carrier's air wing strikes troops on the coast (${Math.round(100 * hp1 / hp0)}% left after 6 h)`);
   cv.u = []; foe.u = []; S.prov.o[ma.id] = o0; S.armies = S.armies.filter(a => a.u.length);
   // submarine ambush: mid-Atlantic, a convoy sails on into a hidden submarine and is hit as it passes
   const ny = pv('New York'), bz = pv('Bretagne'); const route = sim.findPath(G, { o: usa, loc: ny.id, u: [{ t: 'infantry', hp: 100 }], path: [] }, bz.id).filter(p => p >= W.P);

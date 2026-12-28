@@ -33,7 +33,7 @@ export function orderSummary(G,p,order,commanderId){
   const population=S.prov.pop[p];
   const civilian=population>=1e6?'High':population>=150000?'Elevated':'Lower';
   const earliest=Math.min(...hours),latest=Math.max(...hours);
-  const hold=holdHours(S.fronts[p]||{cityRules:1,capital:S.nations[S.prov.o[p]]?.cap===p});
+  const hold=holdHours(S.fronts[p]||{cityRules:S.scn?.classicCapture?0:1,capital:S.nations[S.prov.o[p]]?.cap===p});
   const commanders=commanderCandidates(items.map(i=>i.a),order.id);
   const commander=commanders.find(c=>c.army===commanderId)||commanders[0];
   return {earliest,latest,supply,risk,exposure,civilian,conflict,commander,commanders,

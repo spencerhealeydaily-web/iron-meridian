@@ -2,6 +2,8 @@
 // gives the centre and half extents of a roof cluster flanking an approach.
 // Do not add these to the thirteen selectable destinations.
 const traces={
+ ottawa:[9,59,11,7, 15,80,9,6, 247,44,8,7, 206,162,11,6, 42,165,9,4, 80,89,7,5],
+ canberra:[4,53,6,5, 15,110,7,6, 11,79,9,5, 238,114,8,6, 85,62,8,5, 175,61,7,5],
  adobe:[107,111,9,7, 198,111,14,9, 75,138,9,6, 176,133,10,5],
  africa:[44,52,9,6, 58,104,12,7, 161,143,9,6, 212,153,11,6],
  alpine:[71,139,11,6, 199,142,11,8, 211,43,9,7, 44,66,10,8],

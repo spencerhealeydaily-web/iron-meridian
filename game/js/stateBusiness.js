@@ -55,6 +55,12 @@ export function orderFactor(G,t){
   const factor=b.doctrine?(focused?.84:1.08)*(1+council(G).shock):1;
   return factor*(b.authority>S.t&&war(S)?.8:1);
 }
+function dispatch(G){
+  const {S,W}=G,b=S.business,h=S.warHeadline;
+  if(!h||b?.reportedBattle===h.bid||S.t-h.t>168)return '';
+  const pledge=b?.promise?.kind==='peace'&&!b.promise.done?' How will you keep your peace pledge?':' Will you publish the casualty report?';
+  return (h.result==='won'?'Victory':'Defeat')+' at '+W.provinces[h.p].n+' · '+h.lost+' units lost.'+pledge;
+}
 function findings(S){
   return S.integrity?.actors?.find(a=>a.status==='documented'&&a.evidence>=70&&!a.publicAt);
 }
@@ -180,19 +186,21 @@ export function businessAction(G,key,to){
   if(key==='resign'&&b.review){b.review=0;transfer(G,'Incumbent resigns');return b.latest;}
   if(['publish','decline'].includes(key)&&!(b.press>S.t)){
     const a=findings(S),r=leak(S);
-    if(!a&&!r&&!(b.promise||b.pact||b.nextVote))return blocked;
+    if(!a&&!r&&!(dispatch(G)||b.promise||b.pact||b.nextVote))return blocked;
     b.press=S.t+48;
+    const battleQuestion=!a&&!r&&dispatch(G);
     let text;
     if(a){
       a.publicAt=S.t+1;
       text='Independent investigation · '+a.conduct+' ('+a.evidence+' evidence).';
       g.blocs.media=clamp(g.blocs.media-5);
     }else if(r){b.reported=r.at;text='Leaked review corroborated · '+r.title+' · '+r.summary;}
+    else if(dispatch(G)){text=dispatch(G);b.reportedBattle=S.warHeadline.bid;}
     else text=b.pact?'Bilateral commitment '+(b.pact.paid?'funded.':'awaiting funds.'):
       b.promise?'Public pledge · '+b.promise.label+(b.promise.done?' · reviewed':' · pending'):'Last budget vote · '+b.vote;
     const open=key==='publish',delta=open?(a||r?-2:0):-5;
     trust(g,delta);g.blocs.media=clamp(g.blocs.media+(open?2:-4));
-    if(!open&&a&&!b.successor)b.review=S.t+72;
+    if(!open&&(a||battleQuestion)&&!b.successor&&!b.review)b.review=S.t+72;
     choice(S,'Press conference',open?'Release records':'Decline comment',text);
     announce(S,open?'Breaking · Records released':'Breaking · Executive declines comment',text+' Approval '+delta+'.');
     return b.latest;
@@ -241,8 +249,9 @@ export function businessHTML(G,esc){
   if(c.elect&&!b.successor)h+=section('Televised debate',b.promise?.election===n.lead.elect?b.promise.label+' · '+(b.promise.done?'Reviewed':left(b.promise.due)):'Opposition leader · “You have '+(S.totalCombatLosses||0)+' recorded losses. Will you deliver peace or build reserves?” Fulfill in 30 days or by election day for +6 approval. Failure costs 10.',
     b.promise?.election===n.lead.elect?'':button('peace','End all wars')+button('reserve','Grow reserves by $0.2B'));
   const a=findings(S),r=leak(S);
-  h+=section('Press conference',a?'Reporters have a documented ethics case. Refusal triggers review.':r?'An internal review leaked. Will you release the findings?':'Will you put your latest commitment or vote on record? Refusal costs 5 approval.',
-    (a||r||b.promise||b.pact||b.nextVote?button('publish',b.press>S.t?'Next briefing · '+left(b.press):'Release records',b.press>S.t)+button('decline','Decline comment',b.press>S.t):'')+'<button data-act="lawmaking">Investigations</button>');
+  if(dispatch(G))h+=section('Defense cabinet',S.warHeadline.result==='won'?'Use the victory to pursue terms. A battle win alone will not fulfill a peace pledge.':'Review losses and reinforce exposed positions before the next assault.','<button data-act="desk" data-dest="brief">Review wars</button>');
+  h+=section('Press conference',a?'Reporters have a documented ethics case. Refusal triggers review.':r?'An internal review leaked. Will you release the findings?':dispatch(G)||'Will you put your latest commitment or vote on record? Refusal costs 5 approval.',
+    (a||r||dispatch(G)||b.promise||b.pact||b.nextVote?button('publish',b.press>S.t?'Next briefing · '+left(b.press):'Release records',b.press>S.t)+button('decline','Decline comment',b.press>S.t):'')+'<button data-act="lawmaking">Investigations</button>');
   const t=b.trip,p=b.pact;
   if(t)h+=section(t.stage+' · '+name(G,t.to),W.provinces[t.dest].n+' · '+t.key+' · '+left(t.due)+' · '+t.hours+'h flight · Host opinion '+Math.round(G.op(t.to,o)),t.stage==='Summit'?button('meet','Hold bilateral meeting'):'');
   if(p)h+=section(name(G,p.to)+' · '+p.key,'Review in '+left(p.due)+'. Delivery earns 8 relations and 5 '+p.bloc+' support. Default loses 7 relations.',button('fund',p.paid?'Funded':'Fund · $0.2B',p.paid||n.money<.2));

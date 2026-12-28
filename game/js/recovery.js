@@ -15,7 +15,7 @@ export function corridor(G,p){
 export function beds(S,p){
   return operates(S,p,'hospital')?100+250*getB(S,p,'hospital'):0;
 }
-export const serviceFactor=(S,p)=>1-(S.damage?.[p]?.severity||0)/200;
+export const serviceFactor=(S,p)=>(1-(S.damage?.[p]?.severity||0)/200)*(1-(S.occupations?.[p]?.resistance||0)/400);
 export function fundRepairs(S,p){
   const d=S.damage?.[p],n=S.nations[S.player];
   if(!d||S.prov.o[p]!==S.player||S.fronts[p]||d.contract!=null)return false;

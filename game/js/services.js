@@ -73,6 +73,7 @@ export function benefit(s) {
   const level=s.tier||1;
   if(s.kind==='city') return 'Capitol · required for capture; command disruption and 12% output at stake';
   if(s.settlement || s.kind==='town') return 'Local control · '+Math.round(s.loss*100)+'% output at stake';
+  if(s.kind==='transport')return 'Secure junction · Opens the main approach for through traffic and connects supply';
   if(s.kind==='depot') return 'Supply depot · +25% local supply';
   if(s.kind==='military') return 'Garrison · '+Math.round(100*garrisonDefense(s))+'% less damage for the holder here';
   switch(s.art) {

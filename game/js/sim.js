@@ -1,3 +1,5 @@
+import {availableAims,settleAim} from './warAims.js';
+import {handover,occupationDay} from './occupation.js';
 import {supportBeforeTick,supportAfterTick,holdForSupport,accountSupportOil} from './operationSupport.js';
 import {burstPace,burstFuel,burstEffort} from './blitz.js';
 import {checkAssaults,updateAssaults} from './assault.js';
@@ -437,8 +439,12 @@ export function warAid(G) {
 }
 
 // ---------- diplomacy actions ----------
-export function declareWar(G, a, b, reason) {
+export function declareWar(G, a, b, reason, selection) {
   const { S, W } = G; if (a === b || atWar(G, a, b) || !S.nations[b].alive || !S.nations[a].alive) return; // bug bash: a fallen nation cannot declare war
+  const aim=a===S.player?availableAims(G,a,b).find(x=>x.kind===(selection?.kind||'peace')&&x.ally===selection?.ally):
+    {kind:'home',label:'Defend national territory'};
+  if(!aim)return;
+  if(aim.kind==='independence')delete S.peace.puppets[a];
   const brokeNap = hasTreaty(G, a, b, 'nap');
   S.treaties = S.treaties.filter(t => !((t.a === a && t.b === b) || (t.a === b && t.b === a)));
   S.wars.push([a, b, S.t]); refreshWars(G);
@@ -449,6 +455,8 @@ export function declareWar(G, a, b, reason) {
   addNews(S, { kind: 'war', a, b, head: `${nm(G, a)} declares war on ${nm(G, b)}`, text: reason ? `${nm(G, a)} went to war ${reason}.` : '' });
   { const nb = S.nations[b]; if (!(nb.mobT > S.t - 24 * 365)) { const pop = W.coreProvs[b].reduce((t, p) => t + (S.prov.o[p] === b ? S.prov.pop[p] : 0), 0); nb.manpower += pop * 0.004 / 1000; nb.mobT = S.t; addLog(S, b === S.player ? 'war' : 'diplo', `${nm(G, b)} orders a general mobilization: ${Math.round(pop * 0.004 / 1000)}k reservists called up.`, { a: b }); } } // balance pass: invaded nations call up their reserves
   warChoice(G,a,b,reason,brokeNap,just);
+  const record=warRecord(S,a,b);
+  if(record){record.aim=aim;record.objective=aim.label;consequence(S,record.id,aim.label);}
   if(brokeNap&&(a===S.player||b===S.player))emergencySession(G,a,b,'the broken nonaggression pact with '+nm(G,b),warRecord(S,a,b)?.id);
   emit(G, { type: 'war', a, b }); onAttacked(G, b, a); onWar(G, a, b); onDecision(G, a, 'war');
   for (const q of puppetsOf(G, a)) if (q !== b && !atWar(G, q, b)) declareWar(G, q, b, `following ${nm(G, a)} into war`); // puppets follow their master
@@ -457,12 +465,22 @@ export function declareWar(G, a, b, reason) {
   for (const t of treatiesOf(G, b)) {
     if (t.type !== 'alliance') continue; const c = t.a === b ? t.b : t.a;
     if (c === a || atWar(G, c, a) || allied(G, c, a) || !S.nations[c].alive) continue;
-    if (c === S.player || op(G, c, b) > 15) { S.wars.push([c, a, S.t]); refreshWars(G); addLog(S, 'war', `${nm(G, c)} joins the war against ${nm(G, a)} to defend its ally ${nm(G, b)}.`, { a: c, b: a }); }
+    if (c === S.player || op(G, c, b) > 15) {
+      S.wars.push([c, a, S.t]); refreshWars(G);
+      if(c===S.player||a===S.player){
+        warChoice(G,c,a,'defending '+nm(G,b),false,true);
+        const allyRecord=warRecord(S,c,a);
+        allyRecord.aim=c===S.player?{kind:'defense',ally:b}:{kind:'home'};
+        allyRecord.objective=c===S.player?'Defend '+nm(G,b):'Defend national territory';
+        consequence(S,allyRecord.id,allyRecord.objective);
+      }
+      addLog(S, 'war', `${nm(G, c)} joins the war against ${nm(G, a)} to defend its ally ${nm(G, b)}.`, { a: c, b: a }); }
   }
   aiOnWarDeclared(G, a, b);
 }
 export function makePeace(G, a, b) {
   const { S } = G; const before = S.wars.length;
+  if(atWar(G,a,b))settleAim(G,a,b,true);
   S.wars = S.wars.filter(w => !((w[0] === a && w[1] === b) || (w[0] === b && w[1] === a))); refreshWars(G);
   if (S.wars.length !== before && (a === S.player || b === S.player)) { S.tally ||= {}; S.tally.peace = (S.tally.peace || 0) + 1; }
   if (S.wars.length !== before) { peaceRecord(S,a,b); onDecision(G, a, 'peace'); onDecision(G, b, 'peace'); }
@@ -829,6 +847,17 @@ function trackBattles(G, byLoc, newBtl, dealt, dmg) {
     b.res = mine && !foe ? 'won' : foe && !mine ? 'lost' : 'ended';
     const sum = o => Object.values(o || {}).reduce((t, v) => t + v, 0); const me = b.sides[P] || {};
     const theirs = Object.entries(b.sides).filter(([o]) => atWar(G, +o, P)).reduce((t, [, sd]) => t + sum(sd.lost), 0);
+    for(const key of Object.keys(b.sides)){
+      const record=warRecord(S,P,+key);
+      if(!record)continue;
+      const enemyLoss=record.opposingLosses??={};
+      for(const [t,count] of Object.entries(b.sides[key].lost))enemyLoss[t]=(enemyLoss[t]||0)+count;
+      const lost=record.equipmentLost??={};
+      for(const [t,count] of Object.entries(me.lost||{}))lost[t]=(lost[t]||0)+count;
+    }
+    if(b.res!=='ended'&&b.sides[P]){
+      S.warHeadline={t:S.t,p:loc,result:b.res,lost:sum(me.lost),bid:b.id};
+    }
     const msg = `${b.res === 'won' ? 'Victory' : b.res === 'lost' ? 'Defeat' : 'Battle over'} in ${pn(G, loc)}: you lost ${sum(me.lost)} unit${sum(me.lost) === 1 ? '' : 's'}, the enemy lost ${theirs}.`;
     if (b.res === 'won' && b.sides[P]) { S.tally ||= {}; S.tally.won = (S.tally.won || 0) + 1; }
     addLog(S, 'battle', msg, { p: loc, bid: b.id }); S.battleLog.push(b); if (S.battleLog.length > 30) S.battleLog.shift();
@@ -845,6 +874,7 @@ export function transfer(G, p, to) {
   consequence(S,warRecord(S,from,to)?.id,nm(G,to)+' took '+pn(G,p)+'.');
   const cityCapture=S.fronts[p]?.cityRules===1;
   occupiedCity(S.boroughs?.[p],Date.now(),cityCapture);
+  handover(G,p,from,to,core,cityCapture);
   const inherited=[];
   for(const q of S.prov.q[p]){
     if(cityCapture&&q.k==='b') {
@@ -873,6 +903,7 @@ export function transfer(G, p, to) {
 }
 function eliminate(G, i, by) {
   const { S } = G; const n = S.nations[i]; n.alive = false;
+  for(const enemy of enemiesOf(G,i))settleAim(G,i,enemy,false);
   S.armies = S.armies.filter(a => a.o !== i); S.wars = S.wars.filter(w => w[0] !== i && w[1] !== i); refreshWars(G);
   S.treaties = S.treaties.filter(t => t.a !== i && t.b !== i);
   addLog(S, 'war', `${nm(G, i)} has been conquered by ${nm(G, by)}.`, { a: by, b: i });
@@ -991,6 +1022,7 @@ function daily(G) {
     replenish(n,i===S.player?0:dailyIncome(G,i)*2);
   }
   resupplyShields(G);
+  occupationDay(G);
   tickDepots(G); dailySupply(G, allied, (S2, p) => getB(S2, p, 'port') > 0 && operates(S2,p,'port'));
   servicePosts(G);
   updateBlockades(G);

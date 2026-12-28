@@ -1,4 +1,4 @@
-import {network,onFoot,closedStreetLinks} from './streets.js';
+import {network,columnRoute} from './streets.js';
 import {mirrorScene} from './regionArt.js';
 
 import {aerialPlan,terrainType,surveyURL} from './aerialPlans.js';
@@ -7,7 +7,7 @@ import {citySurfaces} from './citySurfaces.js';
 import * as T from '../vendor/three.js';
 import {blocks} from './cityBlocks.js';
 
-export function cityCamera(panel,q,city,onProject,getTarget){
+export function cityCamera(panel,q,city,onProject,getTarget,getFront){
   const ground=panel.querySelector('.ground'),scene=ground.querySelector('.townscene');
   const canvas=document.createElement('canvas');
   const context=canvas.getContext('webgl2',{antialias:true,alpha:true});
@@ -45,7 +45,7 @@ export function cityCamera(panel,q,city,onProject,getTarget){
   const sky=world.background;
   const aerialAngle=Math.asin(2/3);
   const pixel=([u,v])=>[w/2+((u-768)/6-x)*scale,h/2+((v-512)/6-z*2/3)*scale];
-  const streetPath=(a,b,army)=>(lanes.route(a,b,onFoot(army),closedStreetLinks(lanes,city.works))?.path||[]).map(([u,v])=>project([(u-768)/144,(v-512)/96]));
+  const streetPath=(a,b,army)=>(columnRoute(lanes,a,b,army,city.works,getFront?.())?.path||[]).map(([u,v])=>project([(u-768)/144,(v-512)/96]));
   const pins=Array.from(scene.querySelectorAll('[data-plot]'));
   // No ambient traffic or dynamic building layers. The optional 3D inspection
   // uses the same fixed building types at all levels.
@@ -108,10 +108,10 @@ export function cityCamera(panel,q,city,onProject,getTarget){
   }
   function update(){
     if(!renderer||aerial)return;
-    const key=JSON.stringify(city.works||{});
+    const key=JSON.stringify([city.works,city.plots,city.hospitalTier]);
     if(key!==last){
       last=key;dispose(model);
-      blocks(model,q,{capital:city.capital,plots:city.plots.map(x=>({id:x.id,level:1})),works:city.works},grid,materials(),false,plan);
+      blocks(model,q,{capital:city.capital,plots:city.plots.map(x=>x.id===8?{...x,level:Math.max(x.level,city.hospitalTier||1)}:x),works:city.works},grid,materials(),false,plan);
       renderer.shadowMap.needsUpdate=dirty=true;
     }
     if(dirty&&!frame)frame=requestAnimationFrame(draw);

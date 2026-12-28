@@ -11,7 +11,7 @@ Generated with `node tests/seats.test.mjs --write`. Office names identify the in
 | ARG | Ciudad de Buenos Aires | Casa Rosada | world2 | tropics/true | Regional |
 | ARM | Kotayk | Seat of government | eur3 | valley/false | Regional |
 | ATG | Barbuda | Seat of government | world2 | adobe/false | Regional |
-| AUS | Australian Capital Territory | Parliament House | asia2 | plains/false | Regional |
+| AUS | Australian Capital Territory | Parliament House | canberra | canberra/false | Dedicated |
 | AUT | Wien | Seat of government | eur3 | baltic/true | Regional |
 | AZE | Absheron Economic Region | Seat of government | asia2 | steppe/false | Regional |
 | BDI | Bujumbura Rural | Seat of government | world3 | savanna/false | Regional |
@@ -30,7 +30,7 @@ Generated with `node tests/seats.test.mjs --write`. Office names identify the in
 | BTN | Thimphu | Seat of government | world0 | himalaya/false | Regional |
 | BWA | South-East | Seat of government | world3 | savanna/false | Regional |
 | CAF | Bangui | Seat of government | world3 | savannaEast/true | Regional |
-| CAN | Ontario | Office of the Prime Minister | asia2 | harbor/true | Regional |
+| CAN | Ontario | Office of the Prime Minister | ottawa | ottawa/false | Dedicated |
 | CHE | Bern | Seat of government | eur3 | alpine/false | Regional |
 | CHL | Región Metropolitana de Santiago | Seat of government | world2 | andes/true | Regional |
 | CHN | Beijing | Zhongnanhai | beijing | east/true | Regional |

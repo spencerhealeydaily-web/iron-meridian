@@ -6,6 +6,7 @@
 //   { k: 'dmz', p }      the giver keeps no armies in its province p for two years
 // Provinces conquered in the war stay with whoever holds them unless the deal gives them back.
 // Computer winners impose terms on computer losers when wars end (reparations, a puppet after a rout).
+import {willingness} from './warAims.js';
 import { addLog, addNews } from './state.js';
 
 const nm = (G, i) => G.W.countries[G.W.codes[i]]?.name || '?';
@@ -44,7 +45,7 @@ export function peaceDays(G, ai, it, aiGives) {
 export function desperation(G, ai, b, strength) {
   const { S, W } = G; const occ = i => { const c = W.coreProvs[i]; return c.length ? c.filter(p => S.prov.o[p] !== i).length / c.length : 0; };
   const ratio = strength(ai) / (strength(b) + 1);
-  return Math.max(0, occ(ai) * 800 - occ(b) * 300 + (ratio < 1 ? (1 - ratio) * 120 : 0));
+  return Math.max(0, Math.max(0,willingness(G,ai,b)-35) + occ(ai) * 800 - occ(b) * 300 + (ratio < 1 ? (1 - ratio) * 120 : 0));
 }
 
 export function applyPeaceItem(G, from, to, it) {
