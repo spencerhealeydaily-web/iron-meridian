@@ -34,7 +34,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         window.ordersBefore=JSON.stringify(G.S.armies);
     }""")
     page.click('#atlasNav [data-level="1"]')
-    page.wait_for_function('__im.map._atlas?.length===4 && __im.map.cam.k>=4 && document.querySelector("#atlasNav [data-level=1]").getAttribute("aria-pressed")==="true"')
+    page.wait_for_function('__im.map._atlas?.length===4 && __im.map.cam.k>=4 && document.querySelector("#atlasNav").dataset.current==="1"')
     page.wait_for_timeout(1350)
     page.screenshot(path=out/'atlas-region.png')
     page.click('#atlasNav [data-level="2"]')
