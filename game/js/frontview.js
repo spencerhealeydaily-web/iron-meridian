@@ -13,6 +13,7 @@ import * as EG from './endgame.js';
 import * as SW from './starwar.js';
 import { visibleFleetBattles, drawFleetBattle } from './fleetBattle.js';
 import { FlagshipRoom } from './flagshipRoom.js';
+import { tradeRoutes, tradeQuote, tradeProblem, startTradeRoute, stopTradeRoute } from './spaceTrade.js';
 import { globe as getGlobe, project as gProject, invert as gInvert, discR, FLAT } from './globe.js';
 
 const $ = s => document.querySelector(s);
@@ -136,6 +137,9 @@ export class FrontView {
       case 'earth': this.toggle(false); return;
       case 'commission': r = SC.commission(G, P); break;
       case 'bridge': if (SC.flagOf(G, P)) (this.room ||= new FlagshipRoom(this)).show(); return;
+      case 'trade-origin': this.tradeFrom=+d.id; this.refresh(true); return;
+      case 'trade-start': r=startTradeRoute(G,P,this.tradeFrom,+d.id,d.escort==='yes'); break;
+      case 'trade-stop': r=stopTradeRoute(G,P,+d.id); break;
       case 'flaggo': this.flagTo(d.b); return;
       case 'station': r = SC.buildStation(G, P, d.k, d.o); break;
       case 'surface': this.setBody(d.b); return;
@@ -394,6 +398,14 @@ export class FrontView {
     for (const st of K.stations || []) { const [x0, y0] = sp(st.at === 'leo' ? 'earth' : st.at); const a = st.ang + t / 24 * 0.3; const x = x0 + Math.cos(a) * (st.at === 'l5' ? 0 : 14), y = y0 + Math.sin(a) * (st.at === 'l5' ? 0 : 9);
       ctx.save(); ctx.translate(x, y); ctx.rotate(a * 2); ctx.globalAlpha = st.open ? 1 : 0.5; ctx.strokeStyle = this.color(st.o); ctx.lineWidth = 1.6;
       if (st.k === 'ring') { ctx.beginPath(); ctx.ellipse(0, 0, 5, 2.2, 0, 0, 7); ctx.stroke(); } else { ctx.fillStyle = '#cfd8e0'; ctx.fillRect(-7, -2.2, 14, 4.4); ctx.strokeRect(-7, -2.2, 14, 4.4); ctx.fillStyle = 'rgba(120,200,120,.8)'; ctx.fillRect(-5, -0.8, 10, 1.6); } ctx.restore(); }
+    // Commercial lanes and the actual loaded or returning freighter.
+    for (const route of tradeRoutes(G,P)) {
+      const a=sp(route.a), b=sp(route.b); ctx.save();ctx.setLineDash([3,5]);ctx.strokeStyle='#66d5b2';ctx.globalAlpha=.65;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();ctx.setLineDash([]);
+      const outbound=route.status==='outbound', moving=outbound||route.status==='returning';
+      const q=moving?Math.max(0,Math.min(1,(t-route.t0)/Math.max(1,route.eta-route.t0))):0;
+      const p=outbound?q: moving?1-q:0;
+      ctx.fillStyle='#9bf6d0';ctx.fillRect(a[0]+(b[0]-a[0])*p-3,a[1]+(b[1]-a[1])*p-3,6,6);ctx.restore();
+    }
     // fleets under way, and the flagships
     for (const fl of K.fleets || []) { if (!fl.dest) continue; const [ax, ay] = sp(fl.at === 'leo' ? 'earth' : fl.at), [bx, by] = sp(fl.dest === 'leo' ? 'earth' : fl.dest); const q = Math.max(0, Math.min(1, (t - fl.t0) / Math.max(1, fl.eta - fl.t0))); ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.fillStyle = this.color(fl.o); ctx.beginPath(); ctx.arc(ax + (bx - ax) * q, ay + (by - ay) * q, 2.5, 0, 7); ctx.fill(); }
     for (const [i, fg] of Object.entries(K.flag || {})) { const me = +i === P; let x, y, ang = 0; const at = o => sp(o === 'leo' ? 'earth' : o);
@@ -410,6 +422,30 @@ export class FrontView {
   }
   crumb() { const B = BODIES[this.body]; if (!B?.dyn) return ''; const u = B.uni != null ? EG.initEnd(this.G).unis.find(x => x.id === B.uni) : null; return `<span class="fflag"><button class="mini" data-f="body" data-b="deep">✧ Beyond</button> › ${esc(u ? u.name : EG.STARS[B.star]?.name || '')} › <b>${esc(B.name)}</b></span>`; }
   flagChip() { const f = SC.flagOf(this.G, this.P); if (!f) return ''; return `<span class="fflag" title="Your flagship: you command the Frontier from it">✦ ${esc(f.name)} · ${f.dest ? `→ ${esc(BODIES[f.dest].name)} ${Math.max(0, Math.ceil((f.eta - this.G.S.t) / 24))}d` : esc(BODIES[f.at].name)}</span>`; }
+  tradeHTML(){
+    const G=this.G,P=this.P,K=this.K();
+    const origins=K.sites.filter(s=>s.o===P&&s.lvl>0&&s.r&&!BODIES[s.b]?.dyn&&K.fleets.some(f=>f.o===P&&f.at===s.b&&!f.dest&&f.ships.transport));
+    const candidates=K.sites.filter(s=>s.lvl>0&&s.o>=0&&(s.o===P||G.allied(P,s.o))&&!BODIES[s.b]?.dyn);
+    const source=origins.find(s=>s.id===this.tradeFrom);
+    let h='<div class="sec"><b>Commercial shipping lanes</b>';
+    const routes=tradeRoutes(G,P);
+    for(const r of routes){
+      const due=Math.max(0,Math.ceil((r.eta-G.S.t)/24));
+      h+=`<div class="site"><b>${esc(BODIES[r.a].name)} → ${esc(BODIES[r.b].name)}</b><p class="fnote">${esc(r.status)}${r.status==='paused'?' · '+esc(r.reason||''):' · '+due+'d'} · ${r.delivered} delivered, ${r.lost} lost · net ${(r.earned-r.spent).toFixed(2)}B</p><p class="fnote">${r.cargo?r.cargo.units+' '+esc(RES_NAME[r.cargo.goods])+' aboard · ':''}${esc(r.last||'')}${r.escort?' · escorted':''}</p><button data-f="trade-stop" data-id="${r.id}" ${r.stop?'disabled':''}>${r.stop?'Ending after return':'End contract'}</button></div>`;
+    }
+    if(!origins.length)return h+'<p class="fnote">Park a transport above an owned producing settlement to establish a commercial route.</p></div>';
+    h+='<p class="fnote">Choose the departure settlement.</p><div class="fgrid">'+origins.map(s=>`<button data-f="trade-origin" data-id="${s.id}" ${s===source?'class="on"':''}>${esc(s.name)}<span class="c">${esc(BODIES[s.b].name)} · ${esc(RES_NAME[s.r])}</span></button>`).join('')+'</div>';
+    if(source){
+      const other=candidates.filter(s=>s.b!==source.b);
+      h+='<p class="fnote">Destination: choose a cargo contract or attach an available warship. The convoy repeats until you end the contract.</p>';
+      for(const s of other){
+        const q=tradeQuote(G,P,source.id,s.id);if(!q)continue;
+        h+=`<div class="site"><b>${esc(s.name)} · ${esc(BODIES[s.b].name)}</b><p class="fnote">${q.units} units · ${q.days}d each way · load ${q.cost.toFixed(2)}B · sale ${q.gross.toFixed(2)}B if delivered</p>`;
+        for(const escort of [false,true]){const why=tradeProblem(G,P,source.id,s.id,escort);h+=`<button data-f="trade-start" data-id="${s.id}" data-escort="${escort?'yes':'no'}" ${why?'disabled title="'+esc(why)+'"':''}>${escort?'Escorted':'Unescorted'} route</button>`;}h+='</div>';
+      }
+    }
+    return h+'</div>';
+  }
   sysHTML() {
     const G = this.G, P = this.P, K = this.K(); const f = SC.flagOf(G, P); const cls = SC.flagClass(G, P); const o = this.sel?.orb; let h = '';
     if (o) { const b = o === 'leo' || o === 'l5' ? null : o; const name = o === 'leo' ? 'Earth orbit' : o === 'l5' ? 'Earth–Moon L5' : BODIES[o].name; h += `<h3>${esc(name)}</h3>`;
@@ -424,6 +460,7 @@ export class FrontView {
       const next = SC.FLAGS.slice(0, SC.FLAGS.indexOf(cls)).at(-1); if (next) h += `<div class="fnote">Next refit: ${esc(next.name)} with research (${esc(next.desc)})</div>`; }
     const st = (K.stations || []).filter(x => x.o === P); if (st.length) h += `<div class="sec"><b>Your stations</b>${st.map(x => `<div class="row"><span>${esc(SC.STATIONS[x.k].name)} · ${esc(SC.ORBITS[x.at])}</span><span>${x.open ? Math.round(x.pop) + 'k' : 'building'}</span></div>`).join('')}</div>`;
     const fl = (K.fleets || []).filter(x => x.o === P && x.dest); if (fl.length) h += `<div class="sec"><b>Fleets under way</b>${fl.map(x => `<div class="row"><span>→ ${esc(BODIES[x.dest].name)}</span><span>${Math.max(0, Math.ceil((x.eta - G.S.t) / 24))}d</span></div>`).join('')}</div>`;
+    h += this.tradeHTML();
     h += `<p class="fhint">Click a world or the L5 point for its stations and surface. Right-click a world to send the flagship. Build fleets and settle new worlds from the Space tab.</p><button data-f="space">Open the Space tab</button>`;
     return h;
   }
