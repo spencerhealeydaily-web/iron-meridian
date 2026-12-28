@@ -1,7 +1,9 @@
+import {getB} from './state.js';
 import {reliefPanel} from './reliefPanel.js';
 import {basePanel,requestBase} from './facilities.js';
 import {terrainType,surveyURL,distributeScenes} from './aerialPlans.js';
 import {deployment} from './deployment.js';
+import {observationModes} from './battleObservation.js';
 
 import {borough,catalog,materials,rates,developedPlots,output,civicBonus,quotePlot,orderPlot,changeJob} from './borough.js';
 
@@ -15,7 +17,7 @@ export function mountBorough(root,ui,p,exit) {
   const panel=document.createElement('section');
   panel.className='borough';
   panel.innerHTML=`<div class="townbar"><button data-action="back">‹ Back</button><strong></strong>
-    <button data-action="defend">Defend</button><button data-action="districts">Districts &amp; orders →</button></div>
+    <button data-action="defend">Defend</button><label class="observation-control" hidden>Observation <select aria-label="Observation mode"><option value="day">Daylight</option><option value="night">Low light</option><option value="thermal">Thermal contacts</option></select></label><button data-action="districts">Districts &amp; orders →</button></div>
     <div class="stock"></div><div class="ground"><div class="townscene"></div></div>
     <div class="builder"></div><div class="parcel" hidden></div>`;
   root.append(panel);
@@ -44,12 +46,22 @@ export function mountBorough(root,ui,p,exit) {
     ground.style.setProperty('--terrain','url("'+surveyURL(terrainType(q))+'")');
     try{
       const {cityCamera}=await import('./cityCamera.js');
-      if(root.isConnected&&active)camera=cityCamera(panel,q,city,ops.project,ops.track);
+      if(root.isConnected&&active)camera=cityCamera(panel,q,city,ops.project,ops.track,()=>S.fronts[p]);
 
     }catch(err){console.warn('City terrain unavailable',err);}
     finally{loading=false;ground.classList.remove('surveyLoading');}
   }
-  let active=false,last='',selected=-1;
+  let active=false,last='',selected=-1,observation='day';
+  const observationControl=get('.observation-control'),observationSelect=observationControl.querySelector('select');
+  function observationRefresh(){
+    const modes=observationModes(ui.G,p,ui.P);
+    observationControl.hidden=!tactical||!S.fronts[p];
+    for(const option of observationSelect.options)option.disabled=!modes[option.value];
+    if(observationControl.hidden||!modes[observation])observation='day';
+    observationSelect.value=observation;
+    panel.dataset.observation=observation;
+  }
+  observationSelect.onchange=()=>{observation=observationSelect.value;observationRefresh();};
   function resize(){if(active)camera?.resize();}
   function mode(on){
     tactical=on;ops.reset();
@@ -101,11 +113,12 @@ export function mountBorough(root,ui,p,exit) {
     // A foreign survey can see the built environment but cannot settle
     // its economy or inspect undisclosed defensive positions.
     const source=mine?borough(S,p,now,q):saved?{...survey,plots:developedPlots(saved,p,q),works:front?saved.works:null}:survey;
-    Object.assign(city,source,{capital,job:source.job,works:source.works});
+    Object.assign(city,source,{capital,hospitalTier:mine?getB(S,p,"hospital"):1,job:source.job,works:source.works});
     if(previousAccess!==access){
       previousAccess=access;
       mode(access!=='owned');
     }
+    observationRefresh();
     camera?.update();
     relief();
     camera?.track(tactical?ops.track():null);
@@ -122,7 +135,7 @@ export function mountBorough(root,ui,p,exit) {
         b.className=busy?'built working':'built';
         b.setAttribute('aria-pressed',String(i===selected));
       });
-      get('.builder').innerHTML=j?'<span>'+catalog[j.id][0]+' · <time></time></span><button data-action="speed" '+(city.boosts?'':'disabled')+'>−1 min × '+city.boosts+'</button><button data-action="cancel">Cancel</button>':
+      get('.builder').innerHTML=j?'<span>'+catalog[j.id][0]+' · <time></time></span><button data-action="speed" '+(city.boosts?'':'disabled')+'>−1 min × '+city.boosts+'</button><button data-action="cancel">'+(j.inherited?'Cancel · no refund':'Cancel')+'</button>':
         (S.prov.q[p].some(x=>x.k==='b')?'<span>District upgrade in progress</span>':'');
       const strip=get('.builder'),idle=!tactical&&!strip.innerHTML;
       if(strip.hidden!==idle){strip.hidden=idle;camera?.resize();}

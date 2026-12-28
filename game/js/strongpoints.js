@@ -12,9 +12,9 @@ export const defenses={
 export function endurance(type,old){
   return defenses[type].strength+(type==='bunker'?6*((old?.tier||1)-1):0);
 }
-export function prepare(S,p,kind,type) {
+export function prepare(S,p,kind,type,owner=S.player) {
   const city=S.boroughs?.[p];
-  if(!city || S.prov.o[p]!==S.player || S.fronts?.[p])return 'Prepare defenses before an attack.';
+  if(!city || S.prov.o[p]!==owner || S.fronts?.[p])return 'Prepare defenses before an attack.';
   if(!sectors.includes(kind))return 'Select a city position.';
   const works=city.works??={},old=works[kind];
   if(type==='remove') {delete works[kind];return;}
@@ -40,6 +40,14 @@ export function workCost(type,old) {
   if(type==='reinforce')return (old.tier||1)===1?[0,10,55,35,15]:[0,20,80,55,25];
   const d=defenses[type];
   return d.cost.map(n=>Math.ceil(n*(old?(endurance(type,old)-old.hp)/d.strength:1)));
+}
+// Capacity uses whole campaign unit counters, shared across all formations at the position.
+// City formations can reinforce without unlimited combined firepower.
+export const stackLimit=12;
+export const stackFireFactor=(units=1)=>Math.min(1,stackLimit/Math.max(1,units));
+export function bunkerCapacity(work) {
+  if(!work || work.hp<=0)return 0;
+  return work.type==='fortress'?12:work.type==='bunker'?4+2*((work.tier||1)-1):0;
 }
 export function bunker(S,p,site,side) {
   return site && site.owner===side && S.prov.o[p]===side &&

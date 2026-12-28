@@ -194,3 +194,14 @@
 @media(prefers-reduced-motion:reduce){#localcity .townscene button[data-burning]::before{animation:none}}
 #localcity .ground.missingSurvey:before{background:repeating-linear-gradient(90deg,#173537,#173537 39px,#224c4c 40px);filter:none}
 #localcity .missingSurvey .townscene button:after{content:attr(aria-label);display:block;white-space:normal;background:#122a30;color:#ffeac2;font:12px sans-serif;border:1px solid #c6ad78;padding:4px}
+
+/* Observation filters are schematic: the survey is still the photographed
+   terrain, and only already observed contacts are represented. */
+.observation-control{display:flex;align-items:center;gap:6px;font:12px Arial}
+.observation-control[hidden]{display:none}
+.observation-control select{max-width:145px}
+.borough[data-observation=night] .ground .survey{filter:brightness(.42) saturate(.48) hue-rotate(21deg)!important}
+.borough[data-observation=thermal] .ground .survey{filter:grayscale(1) brightness(.48) contrast(1.45)!important}
+.borough[data-observation=thermal] .forceCount{background:#181c23;color:#fff4a5;border-color:#ffad50}
+.borough[data-observation=thermal] .forceCount.foe{color:#ffbb80;border-color:#ff744c}
+.position .damage-sign{position:absolute;right:1px;bottom:0;color:#ffba82;background:#3b2828;border-radius:50%;padding:1px 4px;pointer-events:none}

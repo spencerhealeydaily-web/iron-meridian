@@ -56,14 +56,20 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
             if(hit.prov===dest&&!hit.army)return [x,y+top];
           }
         }""")
-        for attempt in range(2):
+        for intent,title in [("encircle","Encircle"),("siege","Siege"),("raid","Raid"),("blitz","Blitz")]:
             page.mouse.click(x,y)
             page.wait_for_selector('.orderBrief')
             assert page.locator('#modalCard [data-m=advance]').count()==1
             assert page.locator('#modalCard [data-m=advance]').bounding_box()['y']<height-30
             page.click('.orderBrief summary')
-            page.click('[data-m=intent-blitz]')
-            assert 'Blitz' in page.inner_text('.orderBrief header')
+            page.click('[data-m=intent-'+intent+']')
+            assert title in page.inner_text('.orderBrief header')
+            assert page.is_disabled('[data-m=intent-occupy]')
+            if intent=='raid':
+                assert 'automatic return' in page.inner_text('.orderBrief').lower()
+            elif intent!='blitz':
+                assert 'corridor' in page.inner_text('.orderBrief').lower()
+                assert 'no automatic capture' in page.inner_text('.orderBrief').lower() if intent=='siege' else 'no ownership transfer' in page.inner_text('.orderBrief').lower()
             page.click('[data-m=cancel]')
             assert js('__im.ui.view?.a===armor&&!armor.path.length&&!__im.G.atWar(o,mex)')
     page.mouse.click(x,y)
@@ -73,4 +79,4 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     page.click('[data-m=ok]')
     assert js('armor.burst&&__im.G.S.assaults[0].kind==="blitz"')
     assert not errors,errors
-    print('Mouse stack, destination, cancellation, reopen and Blitz passed at both sizes')
+    print('Mouse stack, destination, containment previews, cancellation, reopen and Blitz passed at both sizes')

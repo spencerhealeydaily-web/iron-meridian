@@ -9,6 +9,7 @@
 //   allies invite you into joint colonies and losing enemies offer settlements for peace.
 import { addLog, addNews } from './state.js';
 import { BODIES } from './cosmos.js';
+import { battleSide, recordFleetBattle } from './fleetBattle.js';
 import { registerBody, surface } from './frontmap.js';
 import { nationStrength } from './sim.js';
 import { initEnd, STARS, voyageDays, lightDelay, physicsOf, surveyed, colonyProblem, sendColony, gateProblem, buildGate, launchProbe, probeProblem, proposeLaw, lawProblem, joinPact, inPact, pactProblem } from './endgame.js';
@@ -80,9 +81,18 @@ export function dailyStarWar(G) {
     const here = E.sf.filter(f => f.here && f.star === st); const branches = E.worlds.filter(x => x.star === st && x.o === -1 && (x.bships || 0) > 0);
     // battles: fleets of countries at war; branch fleets fight their old masters
     const sides = [...here.map(f => ({ o: f.o, f })), ...branches.map(x => ({ o: -2, x }))]; const foe = (a, b) => a.o >= 0 && b.o >= 0 ? G.atWar(a.o, b.o) : a.o === -2 ? b.f && b.o === a.x.was : b.o === -2 ? a.f && a.o === b.x.was : false;
+    const own = sides.filter(a => a.o === S.player);
+    const observed = sides.filter(a => a.o === S.player || own.some(b => foe(b, a)));
+    const involved = own.length > 0 && observed.length > own.length;
+    const snapshot = a => battleSide(a.o, a.f ? a.f.ships : { warship: a.x.bships }, !!a.x);
+    const before = involved ? observed.map(snapshot) : [];
     let fought = false;
     for (const a of sides) { const enemies = sides.filter(b => b !== a && foe(a, b)); if (!enemies.length) continue; const fp = enemies.reduce((t, b) => t + (b.f ? pow(b.f.ships) : b.x.bships * 10), 0); const mine = a.f ? pow(a.f.ships) : a.x.bships * 10; const p = fp / (fp + mine + 1) * 0.35; fought = true;
       if (a.f) for (const k of ['warship', 'torch', 'lander']) { let lost = 0; for (let n = 0; n < a.f.ships[k]; n++) if (G.rnd() < p * (k === 'torch' ? 0.5 : 1)) lost++; a.f.ships[k] -= lost; } else { let lost = 0; for (let n = 0; n < a.x.bships; n++) if (G.rnd() < p) lost++; a.x.bships -= lost; } }
+    if (involved) {
+      const immediate = E.gates.some(g => g.o === S.player && g.star === st && g.done <= S.t);
+      recordFleetBattle(E, S.player, st, S.t, immediate ? 0 : lightDelay(st) * DAY, before, observed.map(snapshot));
+    }
     if (fought) report(G, st, sides.filter(s => s.o >= 0).map(s => s.o), `Battle in the ${STARS[st].name} system.`);
     E.sf = E.sf.filter(f => f.ships.warship + f.ships.torch + f.ships.lander > 0);
     // landings: attack orders put troops down on enemy (or breakaway) colonies once no enemy warships remain

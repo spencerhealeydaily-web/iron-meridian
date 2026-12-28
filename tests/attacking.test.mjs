@@ -102,7 +102,8 @@ import {makePeace} from '../game/js/sim.js';
   assert.equal(save.prov.o[dest],o);
   assert.equal(save.missionReports.filter(x=>x.objective.startsWith('Assault #')).length,1);
   assert.equal(save.assaults[0].result,'Province secured');
-  assert.ok(save.assaults[0].events.some(e=>e.phase==='Consolidating'));
+  assert.ok(save.assaults[0].events.some(e=>e.phase==='Occupation'));
+  for(const phase of ['Outskirts','Urban combat','Occupation'])assert.ok(save.assaults[0].events.some(e=>e.phase===phase),phase);
 }
 console.log('Authorized assault, duplicate rejection, cancellation, peace and single saved outcome passed');
 
@@ -147,3 +148,31 @@ import {findPath} from '../game/js/sim.js';
   }
 }
 console.log('Closed terrain in both directions blocks vehicles and permits infantry');
+
+import {borough} from '../game/js/borough.js';
+import {prepare} from '../game/js/strongpoints.js';
+{
+  const {S,G,W,o,mex,p,dest,a}=borderFixture();
+  declareWar(G,o,mex,'Phase interruptions');
+  S.player=mex;borough(S,dest,1000);assert.equal(prepare(S,dest,'transport','block'),undefined);S.player=o;
+  const result=startAssault(G,[a],dest,mex,{routes:[{id:a.id,from:p,path:[dest]}]});
+  assert.ok(result.ok,result.msg);
+  const r=result.record;assert.equal(r.phase,'Approach');
+  a.prog=W.edges[p].find(e=>e.to===dest).km-1;tick(G);
+  assert.equal(r.phase,'Outskirts');assert.match(r.phaseDetail,/delay/);
+  assert.equal(S.prov.o[dest],mex);assert.equal(S.fronts[dest].timer,0);
+  const f=S.fronts[dest],gate=f.sites.find(x=>x.kind==='transport');
+  // Exercise the existing local resolver until its hold clock starts.
+  for(let i=0;i<240&&r.phase!=='Occupation';i++){
+    S.t++;tickFronts(G,armyDomain,transfer);updateAssaults(G);
+  }
+  assert.equal(r.phase,'Occupation');assert.ok(f.timer>0);assert.equal(S.prov.o[dest],mex);
+  // An interrupted hold resets the existing timer; it cannot trigger a second
+  // capture point or an early transfer. A recaptured gate returns to Outskirts.
+  gate.owner=mex;f.timer=0;updateAssaults(G);assert.equal(r.phase,'Outskirts');
+  assert.equal(S.prov.o[dest],mex);
+  assert.ok(withdrawAssault(G,r.id).ok);assert.equal(r.phase,'Withdrawal');
+  assert.equal(a.loc,dest);assert.equal(a.path.at(-1),p);
+  assert.equal(S.missionReports.filter(x=>x.objective.startsWith('Assault #')).length,1);
+}
+console.log('Campaign phase transitions, defended entry, interrupted occupation and non-teleporting retreat passed');

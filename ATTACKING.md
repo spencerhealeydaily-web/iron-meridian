@@ -12,10 +12,10 @@ Select an army, choose a province, review one recommendation and authorize. The 
 | --- | --- |
 | Baseline | `3a152ba` on main and gameplay/city-fronts. See [The Finishing Touches](THE_FINISHING_TOUCHES.md). |
 | First playable milestone | One assault from the map through city capture and an after-action report, including a mid-battle reload |
-| Next for Chat A | AT-08 · Encirclement and siege |
-| Next for Chat B | AT-14 · Control levels and handoff |
-| Claimed work | Codex · all 23 remaining IDs · gameplay/attacking · campaign, orders, UI, tests · e25c327 |
-| Verified implementation | 17 of 40 tasks |
+| Next for Chat A | AT-35 · Integrated scenarios |
+| Next for Chat B | AT-35 · Desktop and accessibility |
+| Claimed work | Codex · all 23 remaining IDs · gameplay/attacking · campaign, orders, UI, tests · e25c327; ChatGPT · AT-19–23 verified; claim released (preserve concurrent Codex work); ChatGPT · AT-25/28/29 verified; claim released; ChatGPT · AT-30/31 · gameplay/war-aims · warAims.js, sim.js, peace.js, ai.js, ui.js, focused tests · d81a5b2 (separate Codex branch has no newer commits; preserve its claim and work) |
+| Verified implementation | 38 of 40 tasks (local verification on gameplay/occupation-briefings) |
 | Production | [Play current build](https://iron-meridian-2jw.pages.dev/) · verified game revision `1783b82` · [Regional view](docs/attacking/tactical.png) · [World view](docs/attacking/world.png) |
 
 ### Working together
@@ -46,8 +46,8 @@ See [field order behavior and save contract](ATTACK_ORDERS.md).
 After AT-03, A can build order rules while B tests previews with the agreed fixtures. Treat the names as proposed player-facing choices. Reuse equivalent existing orders.
 
 - [x] **AT-07 · A** Distinguish Assault and Blitz through tempo, fuel use, fatigue and a visible reason to halt. Compare both on the same seed and on unsuitable terrain.
-- [ ] **AT-08 · A** Make Encircle depend on actual open supply routes. Make Siege depend on time, supplies, relief and civilian strain. Reopening a corridor must change the forecast and outcome.
-- [ ] **AT-09 · A** Give Raid a limited objective and automatic return. Prevent annexation by raid. Offer Occupy only where control permits it and explain the required garrison.
+- [x] **AT-08 · A** Make Encircle depend on actual open supply routes. Make Siege depend on time, supplies, relief and civilian strain. Reopening a corridor must change the forecast and outcome. **Review branch:** simulation and cloud desktop verification passed.
+- [x] **AT-09 · A** Give Raid a limited objective and automatic return. Prevent annexation by raid. Offer Occupy only where control permits it and explain the required garrison. **Review branch:** simulation and cloud desktop verification passed.
 - [x] **AT-10 · B** Put all applicable choices under Modify. Show the trade-off, expected end state and unavailable reasons. Let the player revise or abandon a draft without committing.
 - [x] **AT-11 · A** Derive defender estimates from observed reports, age and confidence. Preserve conflicting sources. Test that changing an unobserved enemy stack cannot reveal its strength through recommendations, route colors or ETA.
 - [x] **AT-12 · B** Present estimated losses, duration, civilian risk and source age. Explain when an estimate is unavailable. Return from reconnaissance to the same draft and highlight what changed before approval.
@@ -56,43 +56,43 @@ After AT-03, A can build order rules while B tests previews with the agreed fixt
 
 Depends on AT-06. A player managing several wars should only be interrupted by consequential decisions.
 
-- [ ] **AT-13 · A** Audit existing commanders. Connect experience, competence, aggression, specialization, loyalty and reputation to observable decisions. Persist appointments and give reasons for recommendations.
-- [ ] **AT-14 · B** Provide Presidential, Operational and Tactical control. Show the active commander, objective and limits at every level. Preserve camera, selection and queued orders on handoff.
-- [ ] **AT-15 · A** Support delegated objectives with loss limits, reinforcement permissions and withdrawal conditions. Test a commander reaching a limit, losing contact and receiving a manual override.
-- [ ] **AT-16 · B** Route significant changes to the office or Situation Room. Offer questions about evidence, alternatives and delay. Show the default action and deadline. Deduplicate repeat calls.
-- [ ] **AT-17 · A + B** Run two simultaneous fronts. Take over one city, change an order and return it to the commander. Verify the other front continues independently and no stale order returns after reload.
+- [x] **AT-13 · A** Audit existing commanders. Connect experience, competence, aggression, specialization, loyalty and reputation to observable decisions. Persist appointments and give reasons for recommendations. **Review branch:** commander profile, appointment regression, full local simulation and cloud desktop verification passed.
+- [x] **AT-14 · B** Provide Presidential, Operational and Tactical control. Show the active commander, objective and limits at every level. Preserve camera, selection and queued orders on handoff.
+- [x] **AT-15 · A** Support delegated objectives with loss limits, reinforcement permissions and withdrawal conditions. Test a commander reaching a limit, losing contact and receiving a manual override.
+- [x] **AT-16 · B** Route significant changes to the office or Situation Room. Offer questions about evidence, alternatives and delay. Show the default action and deadline. Deduplicate repeat calls.
+- [x] **AT-17 · A + B** Run two simultaneous fronts. Take over one city, change an order and return it to the commander. Verify the other front continues independently and no stale order returns after reload.
 
 ## 4. Frontlines and combined operations
 
 Depends on AT-04 and AT-11. The detailed world map and flat Situation Room map must agree on control and uncertainty.
 
-- [ ] **AT-18 · A** Track Approach, Outskirts, Urban combat and Occupation with phase-specific entry, interruption, retreat and completion rules. Let defenders delay the approach without creating a second provincial capture point.
-- [ ] **AT-19 · B** Draw observed frontlines, contested areas, supply links, reinforcement movement and selectable operation arrows. Keep square military symbols in the Situation Room. At world zoom show only essential status.
-- [ ] **AT-20 · A** Connect air support, interception, transport and base readiness to actual available assets, schedules, range and turnaround. Explain missed or cancelled support.
-- [ ] **AT-21 · A** Connect sea transport, escorts, blockade, port access and landing delays to the same operation. Handle a lost port or diverted fleet without teleporting units.
-- [ ] **AT-22 · B** Show support requests, arrival windows, remaining capacity, cost and confirmed results. Clearly distinguish launched, intercepted, missed, hit and unconfirmed reports.
-- [ ] **AT-23 · A + B** Exercise a failed support request and a successful joint operation. Verify resource deductions and losses against saved mission reports and ensure changing views never advances combat.
+- [x] **AT-18 · A** Track Approach, Outskirts, Urban combat and Occupation with phase-specific entry, interruption, retreat and completion rules. Let defenders delay the approach without creating a second provincial capture point.
+- [x] **AT-19 · B** Draw observed frontlines, contested areas, supply links, reinforcement movement and selectable operation arrows. Keep square military symbols in the Situation Room. At world zoom show only essential status.
+- [x] **AT-20 · A** Connect air support, interception, transport and base readiness to actual available assets, schedules, range and turnaround. Explain missed or cancelled support.
+- [x] **AT-21 · A** Connect sea transport, escorts, blockade, port access and landing delays to the same operation. Handle a lost port or diverted fleet without teleporting units.
+- [x] **AT-22 · B** Show support requests, arrival windows, remaining capacity, cost and confirmed results. Clearly distinguish launched, intercepted, missed, hit and unconfirmed reports.
+- [x] **AT-23 · A + B** Exercise a failed support request and a successful joint operation. Verify resource deductions and losses against saved mission reports and ensure changing views never advances combat.
 
 ## 5. City battles and observation
 
 Depends on AT-18. Keep the photographic city backgrounds and existing upgrade behavior. No decorative traffic or replacement building sprites.
 
 - [x] **AT-24 · A** Preserve the gate and Capitol requirement within 7 of 13 areas held for six hours, or 9 for ten hours in a national capital. Test interruption, defender recapture, reinforcements and an uncontested entry.
-- [ ] **AT-25 · A** Map government, airfield, base, communications, power, hospital, depot and fortress effects onto existing districts where applicable. Document each effect and its reversal. Prevent double counting.
+- [x] **AT-25 · A** Map government, airfield, base, communications, power, hospital, depot and fortress effects onto existing districts where applicable. Document each effect and its reversal. Prevent double counting.
 - [x] **AT-26 · B** Make each objective selectable with its owner, strategic effect, defenders if observed and control timer. Show exactly which condition prevents capture. Offer automatic assignments and manual redirection.
 - [x] **AT-27 · A** Verify both sides respect buildings, narrow streets, roadblocks, traps, fortresses, bunkers and destroyed bridges. Test an infantry shortcut, an armored detour and a completely blocked route.
-- [ ] **AT-28 · B** Follow formations from a movable bird’s-eye camera. Link effects, smoke, damage and changes of control to recorded events. Offer night and thermal observation only with appropriate coverage and preserve reduced-motion and low-GPU modes.
-- [ ] **AT-29 · A + B** Watch a battle without input, then replay the same seed with manual intervention. Explain the outcome difference in the report. Verify damage, evacuation, wounded and service outages survive occupation and reload.
+- [x] **AT-28 · B** Follow formations from a movable bird’s-eye camera. Link effects, smoke, damage and changes of control to recorded events. Offer night and thermal observation only with appropriate coverage and preserve reduced-motion and low-GPU modes.
+- [x] **AT-29 · A + B** Watch a battle without input, then replay the same seed with manual intervention. Explain the outcome difference in the report. Verify damage, evacuation, wounded and service outages survive occupation and reload.
 
 ## 6. War goals, occupation and political consequences
 
 AT-30 can start after the shared record is agreed. Integrate with AT-24 before testing settlements.
 
-- [ ] **AT-30 · A** Record war aims before declaration. Support territorial concessions, surrender, allied defense, liberation, independence, negotiated settlement and government change where eligible. Define success, failure and settlement conditions for each.
-- [ ] **AT-31 · A** Calculate willingness to negotiate from losses, economic strain, territory, public support, government stability and remaining goals. Allow peace without total conquest and disclose only credible diplomatic signals.
-- [ ] **AT-32 · A** Carry resistance, garrison costs, rebuilding, disrupted services and displacement into occupation. Test a stable handover, renewed unrest and withdrawal.
-- [ ] **AT-33 · B** Add a per-war Situation Room briefing with objectives, gains, losses, equipment, daily costs, public support, international reaction, commander advice and peace options. Link every active battle to its map and city.
-- [ ] **AT-34 · A + B** Connect major outcomes to cabinet advice, press questions, promises, elections and leadership reviews. Demonstrate a military victory followed by domestic loss of office where the campaign rules allow it.
+- [x] **AT-30 · A** Record war aims before declaration. Support territorial concessions, surrender, allied defense, liberation, independence, negotiated settlement and government change where eligible. Define success, failure and settlement conditions for each.
+- [x] **AT-31 · A** Calculate willingness to negotiate from losses, economic strain, territory, public support, government stability and remaining goals. Allow peace without total conquest and disclose only credible diplomatic signals.
+- [x] **AT-32 · A** Carry resistance, garrison costs, rebuilding, disrupted services and displacement into occupation. Test a stable handover, renewed unrest and withdrawal.
+- [x] **AT-33 · B** Add a per-war Situation Room briefing with objectives, gains, losses, equipment, daily costs, public support, international reaction, commander advice and peace options. Link every active battle to its map and city.
+- [x] **AT-34 · A + B** Connect major outcomes to cabinet advice, press questions, promises, elections and leadership reviews. Demonstrate a military victory followed by domestic loss of office where the campaign rules allow it.
 
 ## 7. Release and handoff
 
@@ -154,3 +154,33 @@ npm test
 | 3a68e0c | Chat A · 02,07,12,27 | desktopOrders.py passed stack and cancellation at both sizes. assault.py verified the revised intel return. blitz.test.mjs compared speed, oil, fatigue and unsuitable ground. attacking.test.mjs added closed crossings for both sides. Existing street, strongpoint and city tests cover barriers and clearance. Risk bands are qualitative and timing separates arrival and hold from uncertain fighting. | AT-08 · Encirclement and siege |
 | 1783b82 | Chat A · 10,26 | Modify order lists the six current order types with unavailable reasons. desktopOrders.py verified revision and cancellation at both sizes. deployment.js and assault.py cover ownership and control roles at all 13 objectives, manual orders and Auto. tactical.py and cityfronts.py cover selection and camera return. | AT-08 · Encirclement and siege |
 | 1783b82 | Desktop release verification | Full npm test passed. All 14 changed game files matched production. Chromium passed tactical.py, desktopOrders.py and assault.py on the public site. The map and order checks ran at 1366 × 768 and 1920 × 1080. Added a regression check for selecting an occupied objective. See [order behavior and save format](ATTACK_ORDERS.md). | 23 open. A can start AT-08 and B can start AT-14. Add future orders under Modify. |
+
+| gameplay/roadmap-completion | ChatGPT · AT-08 partial | Encircle and Siege connected to supply graph, existing gate control and saved operations; focused containment tests pass. Extended desktop test could not launch because Chromium is missing. No merge or live publication. | Verify desktop and reconcile with gameplay/attacking; then AT-09. |
+
+| gameplay/roadmap-completion | ChatGPT · AT-09 partial | `raid.test.mjs` verifies limited patrol, return via regular movement, no annexation, blocked return and relief, saved operation, one mission report, Occupy control/supply restrictions. Added desktop choices; Chromium missing in cloud. | Verify desktop for AT-08/09 and reconcile; then AT-13. |
+
+| cf8fa2c | ChatGPT · AT-08/09 verified | [Verify game](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52002321026) and [Desktop order verification](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52002321280) both succeeded. USA suite passed; Haiti has two identical pre-existing failures on main and review branch (morale/output). No merge or publication yet. | AT-13 |
+
+| gameplay/roadmap-completion | ChatGPT · AT-13 partial | `commanders.test.mjs` passes pure profile, trait-based ranking, legacy general, manual appointment, saved appointment, mission reputation and single credit. Desktop drill adds multi-formation appointment and draft recall. | Verify cloud CI, then delegated limits (AT-15) and control handoff (AT-14). |
+
+| 4cda868 | ChatGPT · AT-13 verified | Full local npm test and [cloud desktop order/assault verification](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52019111367) passed, including manual appointment and draft recall. No main merge/live publication. | AT-15; AT-14 remains open. |
+
+| gameplay/roadmap-completion | ChatGPT · AT-14–17 implementation | Saved control levels, limits, reinforcement permissions, significant-change decisions, deadlines, manual override and independent two-front handoff. Focused operationControl.test.mjs passes; local Chromium wrapper lacks its executable, desktop CI needed for AT-14/16/17. AT-15 locally verified. No main merge/live publication. | Verify desktop, then AT-18. |
+
+| gameplay/roadmap-completion | ChatGPT · AT-18 verified locally | Approach, Outskirts, Urban combat, Occupation and Withdrawal reflect one authoritative front and single hold timer. Defended entry delay, phase transition, interrupted occupation and non-teleporting retreat regression passed. Previous [full cloud simulation](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52033523312) passed. Desktop workflow failed at local commander assertion; updated test to select the assigned formation, retest pending. | AT-20, AT-14/16/17 desktop retest. |
+
+| cb3e91e | ChatGPT · AT-14–18 verified | [Desktop order verification](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52034133307) passed all three browser suites after correcting the restored-campaign test to use the new state and map context. [Verify game](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52033861295) passed the full simulation suite including phases and two-front handoff. No main merge or live publication. | AT-19, AT-20. |
+
+| gameplay/roadmap-completion | ChatGPT · AT-19–23 candidate | Authorized operation overlays and selectable markers; saved support requests use real wings, runway readiness, airlift capacity, escort fleets, loading/landing, actual fuel, safe diversion and mission reports. Focused operationSupport.test.mjs passes for quote purity, failed/missed/intercepted sorties, cost, cooldown, airlift delivery, sea escort and lost port. AT-20/21 locally verified; AT-19/22/23 pending cloud desktop test. No Citizens changes, main merge or live publication. | Verify desktop and then AT-25. |
+
+| f351b3b | ChatGPT · AT-19–23 verified | [Desktop order verification](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52038986734) passed all three suites, including selecting operation arrows, requesting and cancelling actual support on the paused clock, save/reload and city handoff. Full local npm test passed; focused support regression passed again after final validation changes. [Cloud simulation](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52038986735) queued separately. | AT-25, AT-28. |
+
+| 993fffd | ChatGPT · AT-25/28 verified | [Cloud simulation](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52052798987) and [desktop verification](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52052799100) passed after explicit sensor fixture correction. `services.test.mjs` checks facility control, single command penalty, power, airbase, interrupted gate, recapture and non-stacking fortress/fort protection. `battleObservation.test.mjs` checks sight, coverage, logged smoke and control events, reload and read-only observation. Desktop checks at 1366×768 and 1920×1080 verify mode gating, sensor loss fallback and camera follow/reset. USA 60 days passed; Haiti still exhibits the prior two morale/output fixture failures (separate correction under test). No main merge, Citizens work or production publication. | AT-29/30. |
+
+| 7374a22 | ChatGPT · explicit Haiti verification | Reproduced the baseline morale/output fixture failures before correcting the fixture (fresh intact country, same initial morale, real daily updates and separate fallout assertion; original campaign stress test remains unchanged). [Cloud simulation](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52053182873) and [desktop](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52053182874) passed with explicit 60-day USA and 30-day Haiti verification. No gameplay change in this fixture correction. | AT-29. |
+
+| f5bba14 | ChatGPT · AT-29 verified | `battleReplay.test.mjs` runs matching seeded automatic (66 hours) and manual-intervention (83 hours) campaigns to actual reported outcomes, with reload at first contact and saved action/control chronology, tactical time and civilian service/recovery observations. `recovery.test.mjs` verifies damaged services, evacuation and wounded persist after occupation and reload. Desktop `assault.py` checks saved manual-action/control records. [Cloud simulation](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52053472807) and [desktop](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52053472845) both passed. 33/40 verified on review branch; no merge or publication. | AT-30; AT-33 may be prepared in parallel after agreeing shared war records. |
+
+### War and occupation verification · 321d7cf
+
+AT-30 through AT-34 passed local checks on gameplay/occupation-briefings. Diplomatic declarations offer eligible goals. Other declaration paths receive a default settlement or defense objective. Outcome is recorded at peace or elimination. The Situation Room reports observed battle losses and estimated deployed upkeep, with shared engagements included for each opponent. Full results and limits are in PROGRESS.md. The earlier war-aims claim needs reconciliation before integration.

@@ -1,4 +1,9 @@
-import {activeAssaults,orderSummary,startAssault,withdrawAssault} from './assault.js';
+import {localOrders} from './localOrders.js';
+import {availableAims,willingness} from './warAims.js';
+import {warBrief} from './warBrief.js';
+import {SUPPORT_NAMES,supportChoices,requestSupport,cancelSupport} from './operationSupport.js';
+import {LEVELS,controlOf} from './operationControl.js';
+import {activeAssaults,orderSummary,startAssault,withdrawAssault,setOperationLevel,setOperationLimit,decideOperation,reinforcementCandidates,reinforceAssault} from './assault.js';
 import {businessHTML,businessAction} from './stateBusiness.js';
 import {remaining as contractHours} from './serviceRecords.js';
 import {assignCommand,mandates} from './regions.js';
@@ -368,6 +373,9 @@ export class UI {
   // ---------- map interaction ----------
   onMapClick(hit, e) {
     const S = this.G.S;
+    if(hit.operation!=null&&!this.moveMode&&!this.missionMode){
+      this.openTab('brief');const el=document.querySelector('[data-operation-id="'+hit.operation+'"]');el?.scrollIntoView({block:'nearest'});return;
+    }
     if (hit.battle != null && !this.moveMode) { const b = S.battles?.[hit.battle]; if (b) { this.battleReport(b.id); return; } }
     const dest = hit.army ? hit.army.loc : hit.prov;
     if (this.missionMode && this.view?.type === 'army' && dest != null && dest >= 0) { const r = setMission(this.G, this.view.a, this.missionMode, dest); sfx(r.ok ? 'order' : 'error'); this.toast(r.msg, !r.ok); if (r.ok) this.setMove(false); this.renderSide(); return; }
@@ -387,12 +395,13 @@ export class UI {
       const orders=choices();
       const recommended=orders.find(x=>!x.reason&&x.id==='attack')||orders.find(x=>!x.reason&&x.id==='reinforce')||orders.find(x=>!x.reason);
       let selected=orders.find(x=>!x.reason&&x.id===hit.intent)||recommended;
+      let commanderId=hit.commanderId;
       const flight=ready.length===1&&available(G,ready[0])&&runway(G,this.P,dest)?flightQuote(G,ready[0],dest):null;
       const panel=()=>{
         const plan=selected?.plan;
         const forecast=plan?fieldForecast(G,selected).map(line=>'<div>'+esc(line)+'</div>').join(''):'';
-        const summary=plan?orderSummary(G,dest,selected):null;
-        const offensive=['attack','blitz'].includes(selected?.id);
+        const summary=plan?orderSummary(G,dest,selected,commanderId):null;
+        const offensive=['attack','blitz','encircle','siege','raid','occupy'].includes(selected?.id);
         const reason=selected?.id==='attack'?'One entry point. The commander will secure the gate and advance automatically.':
           selected?.id==='reinforce'?'Friendly territory. Join the local garrison.':selected?.detail;
         const eta=summary?(summary.earliest===summary.latest?summary.latest:summary.earliest+'–'+summary.latest)+' h':'';
@@ -405,12 +414,15 @@ export class UI {
             '<p>'+esc(reason)+'</p><div class="orderStats"><div>Committed<b>'+esc(orderStrength(plan.reachable.map(it=>it.a)))+'</b></div>'+
             '<div>Travel estimate<b>'+esc(eta)+'</b></div><div>Readiness<b>'+esc(summary.risk)+' · '+summary.supply+'%</b></div></div>'+
             (offensive?'<p>'+esc(summary.objective)+'</p>':'')+
+            (offensive&&summary.commander?'<p class="note"><b>Commander · '+esc(summary.commander.title)+'</b> · '+esc(summary.commander.profile.traits.specialization)+' · '+summary.commander.score+' match</p>':'')+
             intel+
             '<div class="field-status">'+forecast+'</div>':'<p>No valid order. Check the reasons below.</p>')+
           '<details '+(!plan||selected!==recommended?'open':'')+'><summary>Modify order</summary><div class="fieldChoices">'+orders.map(x=>'<button data-m="intent-'+x.id+'" aria-pressed="'+(x===selected)+'" '+(x.reason?'disabled':'')+'><b>'+x.name+'</b><small>'+esc(x.reason||x.detail)+'</small></button>').join('')+'</div></details>'+
+          (summary&&offensive&&summary.commanders.length>1?'<details '+(commanderId!=null?'open':'')+'><summary>Appoint commander</summary><div class="fieldChoices">'+summary.commanders.map(c=>'<button data-m="commander-'+c.army+'" aria-pressed="'+(c.army===summary.commander.army)+'"><b>'+esc(c.title)+'</b><small>'+c.score+' match · '+esc(c.reason)+'</small></button>').join('')+'</div></details>':'')+
           '<div class="actions">'+(plan?'<button class="btn-blue" data-m="advance">'+(plan.wars.length?'Review war declaration':'Authorize '+selected.name.toLowerCase())+'</button>':'')+
           (flight&&!flight.reason?'<button data-m="fly">Airlift · '+flight.hours+'h</button>':'')+
           '<button data-m="gather">Gather intel</button><button data-m="survey">View city</button><button data-m="suspend">Save plan</button><button data-m="look">Inspect</button><button data-m="cancel">Cancel</button></div></div>',key=>{
+          if(key.startsWith('commander-')){const id=+key.slice(10);if(summary?.commanders.some(c=>c.army===id)){commanderId=id;panel();}return;}
           if(key.startsWith('intent-')){
             const option=orders.find(x=>x.id===key.slice(7));
             if(option&&!option.reason){selected=option;panel();}
@@ -418,7 +430,7 @@ export class UI {
           }
           this.closeModal();
           if(key==='suspend'||key==='survey'||key==='gather'){
-            const draft={S,dest,owner,ids:ready.map(a=>a.id),target:hit.army?.id,intent:selected?.id,priorReport:summary?.observation};
+            const draft={S,dest,owner,ids:ready.map(a=>a.id),target:hit.army?.id,intent:selected?.id,commanderId,priorReport:summary?.observation};
             this.fieldDraft=draft;
             if(key==='gather'){this.openTab('satdesk');return;}
             if(key==='survey')return this.openLocalCity(dest,()=>{
@@ -433,15 +445,15 @@ export class UI {
             (hit.army&&(!S.armies.includes(hit.army)||hit.army.loc!==dest||!seen(G,this.P,hit.army))))
             return this.toast('Situation changed. Select the destination again.');
           const fresh=choices().find(x=>x.id===selected.id);
-          const signature=x=>JSON.stringify([x.site,x.strike,x.plan?.wars,x.plan?.reachable.map(i=>[i.a.id,i.path])]);
+          const signature=x=>JSON.stringify([x.site,x.strike,x.plan?.wars,x.plan?.reachable.map(i=>[i.a.id,i.path]),x.corridor]);
           if(fresh.reason||signature(fresh)!==signature(selected))return this.toast('Route changed. Review the destination again.',true);
           if(offensive&&orderSummary(G,dest,fresh).observation!==summary.observation)
-            return this.onMapClick({...hit,priorReport:summary.observation,intent:selected.id},{});
+            return this.onMapClick({...hit,priorReport:summary.observation,intent:selected.id,commanderId},{});
           this.fieldDraft=null;
           const assault=offensive&&fresh.strike===owner&&owner!==this.P&&!allied(G,this.P,owner);
           if(assault){
             const units=fresh.plan.reachable.map(i=>i.a);
-            const expected={kind:fresh.id,routes:fresh.plan.reachable.map(({a,path})=>({id:a.id,from:a.loc,path}))};
+            const expected={kind:fresh.id,corridor:fresh.corridor,commanderId:summary.commander?.army,routes:fresh.plan.reachable.map(({a,path})=>({id:a.id,from:a.loc,path}))};
             const issue=()=>{
               const result=startAssault(G,units,dest,owner,expected);
               this.toast(result.msg,!result.ok);
@@ -489,7 +501,7 @@ export class UI {
       this.fieldDraft=null;this.toast('Plan expired. Select the formation and destination again.',true);return;
     }
     list.length===1?this.openArmy(list[0]):this.openGroup(list);
-    this.onMapClick({prov:d.dest,army:target,intent:d.intent,priorReport:d.priorReport},{});
+    this.onMapClick({prov:d.dest,army:target,intent:d.intent,commanderId:d.commanderId,priorReport:d.priorReport},{});
   }
   developmentPlan(key='steelmill',back=null) {
     const G=this.G;
@@ -552,7 +564,7 @@ export class UI {
       const waiting=q.find(x=>x.k==='b')!==job;
       controls=`<div class="row"><b>Level ${lvl+1} · ${waiting?'Waiting':this.realDur(job.left)+' left'}</b><progress max="${job.tot}" value="${job.tot-job.left}"></progress></div>
         <div class="actions"><button data-m="site-rush">Rush $${fmtB(rushCost(G,P,p,index))}</button>
-        <button data-m="site-cancel">Cancel · ${job.left<job.tot?'half':'full'} refund</button></div>`;
+        <button data-m="site-cancel">Cancel · ${job.inherited?'no':job.left<job.tot?'half':'full'} refund</button></div>`;
     } else if(lvl<3) {
       controls=`<div class="actions"><button data-m="site-build" class="btn-green" ${blocked?'disabled':''}>${lvl?'Upgrade to level '+(lvl+1):'Activate level 1'}</button>
         <span>$${fmtB(cost.money)} · ${cost.steel} steel · ${this.realDur(B.days*24)}</span></div>
@@ -610,7 +622,7 @@ export class UI {
         ${s.by!=null?`<div><progress max="1" value="${s.progress}"></progress> ${Math.floor(s.progress*100)}% · ${esc(nm(G,s.by))}</div>`:''}
       </header>
       <div class="district-columns">
-      <div><section class="service-card"><strong>${esc(benefit(s))}</strong><p>${esc(operation(G,p,s))}</p>
+      <div><section class="service-card"><strong>${esc(benefit(s))}</strong><p>${esc(inSight(G,this.P,p)?operation(G,p,s):'Current service status unavailable without observation.')}</p>
         ${s.loss?`<small>Occupation cuts local output by ${Math.round(100*s.loss)} percentage points.</small>`:''}</section>
       ${this.siteManagement(p,s,key,job)}</div>
       <section class="dispatch"><div class="kick">Army orders</div>
@@ -618,6 +630,9 @@ export class UI {
       <div class="dispatch-forecast" aria-live="polite"></div>
       ${candidates.length?`<button class="${friendly?'btn-blue':'btn-red'}" data-m="site">${action}</button>
       <button data-m="auto">${S.prov.o[p]===this.P?'Defend':'Capture'} province · Auto</button>`:''}
+      <div class="actions"><button data-m="reserve">Reserve</button><button data-m="flank">Flank</button>
+      <button data-m="fallback">Fall back to gate</button><button data-m="withdraw">Withdraw</button></div>
+      <small>Local orders finish the current street first. Reserves hold there. Flanking needs two formations. Withdrawal leaves immediately for a secure neighbor.</small>
       <p class="note">A site order holds this location. Auto advances between objectives. ${captureGoal(S,p)} Arrive via two streets within four hours for +20% firepower.</p>
       </section></div>
       <footer><button data-m="view">View province</button><button data-m="no">Close</button></footer></div>`,k=>{
@@ -647,6 +662,10 @@ export class UI {
       }
       const list=selected.length?selected:candidates.filter(a=>a.id===+$('#district-army')?.value);
       this.closeModal();
+      if(['reserve','flank','fallback','withdraw'].includes(k)){
+        const error=localOrders(G,p,map.siteList(p),list,k,i);
+        return this.toast(error||'Orders issued to '+list.length+' formations',!!error);
+      }
       if(k==='view') { this.localCity?.close(); return this.openProvince(p); }
       if(k!=='site' && k!=='auto') return;
       if(!list.length) return this.toast('Choose an available land army',true);
@@ -1106,7 +1125,7 @@ export class UI {
       const meters=[['Health',hp*100],['Morale',moraleOf(this.G,a.loc)],['Supply',(a.sup??1)*100]];
       h+=`<section class="field-status"><header>${state} · ${esc(pn(this.G,goal))}</header>
         <div class="field-meters">${meters.map(([label,v])=>`<div>${label} <b>${Math.round(v)}%</b><progress max="100" value="${v}"></progress></div>`).join('')}</div>
-        <small>Strength ${Math.round(armyStrength(a))} · ${Math.round(armySpeed(this.G,a,false))} km/day · ${a.priority?.recover?'Resume at 90% health':a.priority?'Hold objective':travel?'Move order':'Automatic control'}</small></section>`;
+        ${a.supLocal?`<small>${esc(a.supLocal)}</small>`:'' }<small>Strength ${Math.round(armyStrength(a))} · ${Math.round(armySpeed(this.G,a,false))} km/day · ${a.priority?.recover?'Resume at 90% health':a.priority?'Hold objective':travel?'Move order':'Automatic control'}</small></section>`;
       if(hp<1 || a.priority?.recover) {
         h+=`<div class="row"><small>Recovery +${+health.rate.toFixed(1)}% HP/day</small>
           ${!a.priority?.recover && !a.path.length && service?.care && hp<serviceRules.release && (a.sup??1)>=.5 && !localBattle?
@@ -1117,7 +1136,7 @@ export class UI {
       h+='<button class="mini" data-act="army-details">'+(this.view.expanded?'Less':'Army details')+'</button>';
       if(!this.view.expanded)return h;
     }
-    if (mine) { const g = CMD.genOf(this.G, a); const r = CMD.rankOf(g.xp); const nx = CMD.RANKS[r + 1]; h += `<p class="note">Commander: <b>${esc(CMD.genTitle(g))}</b> · ${g.xp} xp${nx ? ` (${nx[0]} at ${nx[1]})` : ''} · +${r * 5}% fire</p>`; }
+    if (mine) { const g = CMD.commanderProfile(a); const r = CMD.rankOf(g.xp); const nx = CMD.RANKS[r + 1]; h += `<p class="note">Commander: <b>${esc(CMD.genTitle(g))}</b> · ${g.xp} xp${nx ? ` (${nx[0]} at ${nx[1]})` : ''} · +${r * 5}% fire</p><p class="note">${esc(g.traits.specialization)} · Competence ${g.traits.competence} · Aggression ${g.traits.aggression} · Loyalty ${g.traits.loyalty} · Reputation ${g.reputation}</p>`; }
     if(mine&&dom==='land'&&S.prov.o[a.loc]===a.o&&!a.path.length&&!a.prog){
       const local=S.regional?.[a.loc];
       h+='<h3>Regional command · '+esc(pn(this.G,a.loc))+'</h3><p class="note">'+
@@ -1494,7 +1513,7 @@ export class UI {
       ${station('gov','Cabinet',n.gov?.approval!=null?Math.round(n.gov.approval)+'% public approval':'Meet the ministers')}
       ${station('research','Science council',next.length?next.length+' affordable projects':fmtN(n.rp)+' RP available')}
       </div>`;
-    h+=this.assaultDesk()+inbox(this.G);
+    h+=this.assaultDesk()+this.conflictCards()+inbox(this.G);
     h+='<button data-act="desk" data-dest="business">State business · Cabinet, press and visits</button>';
     if(S.homeResponse)h+='<section class="sec"><h3>Home front · Peace pressure '+S.homeResponse.pressure+'/100</h3><p>'+esc(S.homeResponse.report)+'</p>'+(S.homeResponse.pressure>=30?'<b>Voters are calling for peace negotiations.</b>':'')+'</section>';
     if(S.decisions?.length)h+='<button data-act="decision-history">Decision history · '+S.decisions.length+'</button>';
@@ -2348,14 +2367,36 @@ export class UI {
           (hours!=null?hours+' h to delivery':r.status==='Ordered'?'Interrupted':r.status)+'</b></div>';
       }).join('')+'</section>';
   }
+  supportDesk(r){
+    const t=this.G.S.t;
+    return '<h4>Joint support</h4><button data-act="operation-support" data-id="'+r.id+'">Request support</button>'+
+      (r.support||[]).slice().reverse().map(q=>'<div class="row"><span><b>'+esc(SUPPORT_NAMES[q.kind])+' · #'+q.army+'</b><br><small>'+
+        esc(q.status)+(q.closed?' · '+esc(q.detail):' · '+Math.max(0,q.due-t)+' h to estimated arrival')+
+        ' · '+q.oilSpent.toFixed(2)+' / '+q.oil+' oil'+(q.money?' · $'+q.money.toFixed(3)+'B':'')+
+        (q.kind==='sea'?' · Escort #'+q.escort:'')+'</small></span>'+
+        (!q.closed&&['Requested','Loading'].includes(q.status)?'<button class="mini" data-act="operation-support-cancel" data-id="'+r.id+'" data-q="'+q.id+'">Cancel</button>':'')+'</div>').join('');
+  }
+  operationControls(r){
+    const c=controlOf(r),l=c.limits,a=c.alert,id=r.id;
+    const choice=(key,values)=>values.map(([v,label])=>'<button class="mini" data-act="operation-limit" data-id="'+id+'" data-k="'+key+'" data-v="'+v+'" aria-pressed="'+(l[key]===v)+'">'+label+'</button>').join('');
+    return '<p><b>Objective:</b> '+esc(r.forecast?.objective||'Secure approved objective')+'</p>'+
+      '<div class="actions">'+LEVELS.map(level=>'<button class="mini" data-act="operation-level" data-id="'+id+'" data-v="'+level+'" aria-pressed="'+(c.level===level)+'">'+level+'</button>').join('')+'</div>'+
+      '<p class="note">'+(c.level==='Tactical'?'Direct orders · current marches retained':c.level==='Presidential'?'Strategic oversight · commanders execute approved objectives':'Delegated field command')+(c.held?' · New assignments on hold':'')+'</p>'+
+      '<p>Strength loss limit</p><div class="actions">'+choice('loss',[[0,'None'],[10,'10%'],[25,'25%'],[50,'50%']])+'</div>'+
+      '<p>Reinforcements</p><div class="actions">'+choice('reinforcement',[['ask','Ask'],['allow','Allow'],['deny','Deny']])+'</div>'+
+      '<p>Limit or loss of contact</p><div class="actions">'+choice('withdrawal',[['review','Review / hold'],['automatic','Withdraw if safe']])+'</div>'+
+      (['attack','blitz','occupy'].includes(r.kind)?'<button data-act="operation-reinforce" data-id="'+id+'" '+(l.reinforcement==='deny'?'disabled':'')+'>Add reinforcement</button>':'')+
+      (a?'<article class="opcard"><b>Decision required · '+esc(a.reason)+'</b><p>'+esc(a.evidence)+'</p><p>Alternatives: continue under observation, hold new assignments, or withdraw by a safe route. Default: '+esc(a.action)+(a.resolved?' · applied':' in '+Math.max(0,a.due-this.G.S.t)+' h')+'</p><div class="actions">'+
+      [['delay','Delay 6 h'],['hold','Hold'],['resume','Resume'],['withdraw','Withdraw']].map(([v,name])=>'<button data-act="operation-decision" data-id="'+id+'" data-v="'+v+'">'+name+'</button>').join('')+'</div></article>':c.held?'<button data-act="operation-decision" data-id="'+id+'" data-v="resume">Resume delegated orders</button>':'');
+  }
   assaultDesk(){
-    const {S}=this.G,list=activeAssaults(S);
+    const {S}=this.G,list=activeAssaults(S).filter(r=>r.owner===S.player);
     if(!list.length&&!S.assaults?.length&&!this.fieldDraft)return '';
     const last=S.assaults?.find(r=>r.ended!=null);
     return '<section class="sec"><h3>Field operations</h3>'+
       (this.fieldDraft?.S===S?'<button data-act="resume-assault">Resume plan · '+esc(pn(this.G,this.fieldDraft.dest))+'</button>':'')+
-      list.map(r=>'<article><b>#'+r.id+' · '+esc(pn(this.G,r.dest))+' · '+esc(r.phase)+'</b><p>'+esc(r.commander)+(r.slowed?' · Blitz ended · '+esc(r.slowed):r.kind==='blitz'?' · Blitz':'')+' · '+
-        esc(r.progress||(r.eta>S.t?'Estimated arrival in '+(r.eta-S.t)+' h':'Past original ETA'))+'</p><div class="actions">'+
+      list.map(r=>'<article data-operation-id="'+r.id+'"><b>#'+r.id+' · '+esc(pn(this.G,r.dest))+' · '+esc(r.phase)+'</b><p>'+esc(r.commander)+(r.slowed?' · Blitz ended · '+esc(r.slowed):r.kind==='blitz'?' · Blitz':r.kind==='encircle'?' · Encirclement':r.kind==='siege'?' · Siege':r.kind==='raid'?' · Raid':r.kind==='occupy'?' · Occupation':'')+' · '+
+        (r.appointment?esc(r.appointment.manual?'Player appointed · '+r.appointment.reason:'Recommended · '+r.appointment.reason)+'<br>':'')+(r.phaseDetail?esc(r.phaseDetail)+'<br>':'')+esc(r.progress||(r.eta>S.t?'Estimated arrival in '+(r.eta-S.t)+' h':'Past original ETA'))+'</p>'+this.operationControls(r)+this.supportDesk(r)+'<div class="actions">'+
         '<button data-act="follow-assault" data-id="'+r.id+'">Follow</button>'+
         '<button data-act="withdraw-assault" data-id="'+r.id+'">Withdraw</button></div></article>').join('')+
       (last?'<p>Last report · '+esc(pn(this.G,last.dest))+' · '+esc(last.result)+' · '+(last.ended-last.authorized)+' h</p>':'')+'</section>';
@@ -2429,6 +2470,24 @@ export class UI {
       '<h3>International news</h3>'+(S.news||[]).slice(-10).reverse().map(x=>'<article class="sec"><b>'+esc(x.head)+'</b><p>'+esc(x.text||'')+'</p>'+
         (x.p!=null?'<button data-act="bfocus" data-p="'+x.p+'">Show province</button>':x.a!=null?'<button data-act="desk" data-envoy="'+x.a+'">Country dossier</button>':'')+'</article>').join('')+
       '<button data-act="desk" data-dest="news">World news</button>';
+  }
+  conflictCards(){
+    const G=this.G,{S,W}=G;
+    const list=items=>Object.entries(items).map(([t,n])=>n+' × '+(UNITS[t]?.name||t)).join(', ')||'None recorded';
+    return G.enemies(S.player).map(i=>{
+      const w=warBrief(G,i);
+      let h='<section class="sec"><h3>'+esc(nm(G,i))+' · Day '+(1+Math.floor((S.t-w.start)/24))+'</h3>'+
+        '<p>'+esc(w.objective)+' · Enemy homeland held '+w.gains+' · Home provinces lost '+w.losses+'</p>'+
+        '<p>In theatre · '+esc(list(w.equipment))+'<br>Equipment lost in shared battles · '+esc(list(w.lost))+
+        '<br>Estimated upkeep and security · $'+(w.cost*1000).toFixed(2)+'M/day</p>'+
+        '<p>National approval '+Math.round(S.nations[S.player].gov.approval)+'% · Sanctions against us '+w.sanctions+'</p>'+
+        '<p><b>Command</b> · '+esc(w.advice)+'</p>';
+      for(const [p,x] of w.occupied)h+='<button data-act="bfocus" data-p="'+p+'">'+esc(pn(G,+p))+
+        ' · Resistance '+x.resistance+'% · '+x.posts+' posted · '+(S.damage?.[p]?.displaced||0)+' displaced</button>';
+      for(const p of w.places)h+='<div class="actions"><button data-act="bfocus" data-p="'+p+'">'+esc(pn(G,p))+' · Map</button>'+
+        (p<W.P&&S.fronts[p]?'<button data-act="watch-battle" data-p="'+p+'">City</button>':'')+'</div>';
+      return h+'<button data-act="desk" data-envoy="'+i+'">Discuss peace and concessions · '+(willingness(G,i,S.player)>=45?'Overtures likely':'No clear signal')+'</button></section>';
+    }).join('');
   }
   militaryHTML() {
     const { S, W } = this.G; const mine = S.armies.filter(a => a.o === this.P);
@@ -2563,7 +2622,7 @@ export class UI {
   }
   logHTML() {
     const S = this.G.S; const P = this.P; const f = this.logFilter;
-    const ok = l => f === 'all' ? true : f === 'mine' ? (l.a === P || l.b === P || ['build', 'loss', 'capture', 'battle', 'msg'].includes(l.kind)) : f === 'war' ? ['war', 'nuke', 'battle', 'loss', 'capture', 'peace'].includes(l.kind) : ['diplo', 'peace', 'msg'].includes(l.kind);
+    const ok = l => f === 'all' ? true : f === 'mine' ? (l.a === P || l.b === P || ['build', 'loss', 'capture', 'battle', 'msg'].includes(l.kind)) : f === 'war' ? ['war', 'nuke', 'battle', 'loss', 'capture', 'peace', 'district-control'].includes(l.kind) : ['diplo', 'peace', 'msg'].includes(l.kind);
     let h = `<div class="kick">Event log</div><h2 class="ttl">World events</h2><div class="actions">${[['all', 'All'], ['mine', 'Yours'], ['war', 'War'], ['diplo', 'Diplomacy']].map(([k, l]) => `<button data-act="lf" data-f="${k}" class="${f === k ? 'btn-blue' : ''}">${l}</button>`).join('')}</div>`;
     for (const l of S.log.filter(ok).slice(-120).reverse()) h += `<div class="log ${l.kind}"><time>${esc(fmtDate(l.t))}</time><b>${esc(l.msg)}</b>${l.bid && this.findBattle(l.bid) ? ` <button class="mini" data-act="breport" data-id="${l.bid}">Report</button>` : ''}</div>`;
     return h;
@@ -2596,6 +2655,36 @@ export class UI {
       case 'resume-assault':
         this.openTab(null);if(this.residence.active)this.residence.leave(false);
         return this.resumeFieldOrder();
+      case 'operation-level':case 'operation-limit':case 'operation-decision': {
+        const id=+b.dataset.id,v=b.dataset.v,k=b.dataset.k;
+        if(act==='operation-decision'&&v==='withdraw')return this.modal('<h2 class="ttl">Confirm withdrawal?</h2><p>Return by a safe approved route.</p><button data-m="yes">Withdraw</button><button data-m="no">Cancel</button>',key=>{this.closeModal();if(key==='yes'){const q=decideOperation(G,id,v);this.toast(q.msg,!q.ok);this.renderDrawer();}});
+        const q=act==='operation-level'?setOperationLevel(G,id,v):act==='operation-limit'?setOperationLimit(G,id,k,k==='loss'?+v:v):decideOperation(G,id,v);
+        this.toast(q.msg,!q.ok);this.renderDrawer();return;
+      }
+      case 'operation-support': {
+        const r=activeAssaults(S).find(r=>r.id===+b.dataset.id&&r.owner===P);
+        if(!r)return;
+        const rows=supportChoices(G,r);
+        return this.modal('<h2 class="ttl">Joint support · #'+r.id+'</h2><p>Choose an available formation. Arrival uses campaign hours. Costs and readiness are rechecked before launch.</p>'+
+          rows.map((q,i)=>'<button class="opcard" data-m="support-'+i+'" '+(q.reason?'disabled':'')+'><b>'+esc(SUPPORT_NAMES[q.kind])+' · #'+q.army+'</b><br><small>'+
+            (q.stage!=null?' • '+esc(pn(G,q.stage)):'')+(q.escort?' · Escort #'+q.escort:'')+
+            (q.reason?' · '+esc(q.reason):' · '+q.hours+' h · '+q.oil+' oil'+(q.money?' · $'+q.money.toFixed(3)+'B':'')+
+              ' · Capacity '+q.capacity+(q.remaining!=null?' · '+q.remaining+' transports remaining':'')+(q.ready?' · Ready again in '+(q.ready-S.t)+' h':''))+'</small></button>').join('')+
+            (rows.length?'':'<p>No support formations available.</p>')+'<button data-m="cancel">Cancel</button>',key=>{
+          this.closeModal();if(key.startsWith('support-')){const q=rows[+key.slice(8)];if(q){const z=requestSupport(G,r.id,q.kind,q.army,q.stage,q.escort);this.toast(z.msg,!z.ok);this.renderDrawer();}}
+        });
+      }
+      case 'operation-support-cancel': {
+        const z=cancelSupport(G,+b.dataset.id,+b.dataset.q);this.toast(z.msg,!z.ok);this.renderDrawer();return;
+      }
+      case 'operation-reinforce': {
+        const id=+b.dataset.id,r=activeAssaults(S).find(x=>x.id===id&&x.owner===P);
+        if(!r)return;
+        const candidates=reinforcementCandidates(G,r);
+        return this.modal('<h2 class="ttl">Authorize reinforcement</h2><p>Select an unassigned formation with an approved route.</p>'+
+          candidates.map(a=>'<button data-m="unit-'+a.id+'">#'+a.id+' · '+esc(pn(G,a.loc))+' · '+esc(orderStrength([a]))+'</button>').join('')+
+          (candidates.length?'':'<p>No eligible formations.</p>')+'<button data-m="cancel">Cancel</button>',key=>{this.closeModal();if(key.startsWith('unit-')){const q=reinforceAssault(G,id,+key.slice(5),true);this.toast(q.msg,!q.ok);this.renderDrawer();}});
+      }
       case 'follow-assault': {
         const r=activeAssaults(S).find(x=>x.id===+b.dataset.id);
         if(!r)return this.toast('Operation already closed.');
@@ -2609,7 +2698,7 @@ export class UI {
       }
       case 'withdraw-assault': {
         const id=+b.dataset.id;
-        return this.modal('<h2 class="ttl">Withdraw from assault #'+id+'?</h2><p>Halt on friendly ground or return to a safe province.</p><button data-m="withdraw">Withdraw</button><button data-m="cancel">Cancel</button>',key=>{
+        return this.modal('<h2 class="ttl">Withdraw from operation #'+id+'?</h2><p>Halt on friendly ground or return to a safe province.</p><button data-m="withdraw">Withdraw</button><button data-m="cancel">Cancel</button>',key=>{
           this.closeModal();
           if(key==='withdraw'){const result=withdrawAssault(G,id);this.toast(result.msg,!result.ok);this.renderDrawer();}
         });
@@ -2781,7 +2870,17 @@ export class UI {
       case 'lf': this.logFilter = b.dataset.f; break;
       case 'cancelT': cancelTreaty(G, P, i, b.dataset.t); break;
       case 'sanction': sanction(G, P, i); break;
-      case 'war': this.confirm(`Declare war on ${nm(G, i)}?`, `Their allies may join them, and every nation will think a little less of you.${hasTreaty(G, P, i, 'nap') ? ' Breaking your non-aggression pact will be seen as betrayal.' : ''}`, 'Declare war', () => { declareWar(G, P, i); this.map.ownersChanged(); this.renderDrawer(); }); return;
+      case 'war': {
+        const aims=availableAims(G,P,i);
+        this.modal('<h2 class="ttl">Declare war on '+esc(nm(G,i))+'?</h2><p>Allies may intervene. International standing will fall.'+
+          (hasTreaty(G,P,i,'nap')?' Breaking the non-aggression pact will be seen as betrayal.':'')+
+          '</p><label>War aim <select id="warAim">'+aims.map((x,k)=>'<option value="'+k+'">'+esc(x.label)+'</option>').join('')+
+          '</select></label><p>Conditions are assessed when hostilities end.</p><div class="actions"><button class="btn-red" data-m="ok">Declare war</button><button data-m="no">Cancel</button></div>',k=>{
+          const aim=aims[+$('#warAim').value];
+          this.closeModal();
+          if(k==='ok'){declareWar(G,P,i,undefined,aim);this.map.ownersChanged();this.renderDrawer();}
+        });return;
+      }
       case 'aid': this.aidModal(i); return;
       case 'draftDispatch': {
         const box=$('#msgBox');
@@ -2958,7 +3057,7 @@ export class UI {
     q.forEach((it, i) => {
       const head = q.find(x => (x.k === 'b') === (it.k === 'b')) === it; const pct = Math.round((1 - it.left / it.tot) * 100);
       const name = it.k === 'b' ? `${BUILDINGS[it.id].name} → level ${getB(S, p, it.id) + 1 + q.slice(0, i).filter(x => x.k === 'b' && x.id === it.id).length}` : (it.members||[it.id]).map(k=>UNITS[k].name).join(' + ');
-      h += `<div class="qcard${head ? ' on' : ''}"><div class="bart sm">${it.k === 'b' ? buildingArt(it.id, getB(S, p, it.id) + 1,this.G.W.provinces[p]) : unitArt(it.id)}</div><div class="qb"><div class="row"><span><b>${esc(name)}</b> <small class="note">${lineOf(it)}${head ? '' : ' · waiting'}</small></span><span>${head ? this.realDur(it.left) + ' left' : ''}</span></div><div class="bar"><i style="width:${pct}%"></i></div><div class="actions"><button class="mini" data-act="rushI" data-i="${i}">Rush $${fmtB(rushCost(this.G, this.P, p, i))}</button><button class="mini" data-act="cancelI" data-i="${i}" title="${pct > 0 ? 'Half refund: work has started' : 'Full refund'}">Cancel</button></div></div></div>`;
+      h += `<div class="qcard${head ? ' on' : ''}"><div class="bart sm">${it.k === 'b' ? buildingArt(it.id, getB(S, p, it.id) + 1,this.G.W.provinces[p]) : unitArt(it.id)}</div><div class="qb"><div class="row"><span><b>${esc(name)}</b> <small class="note">${lineOf(it)}${head ? '' : ' · waiting'}</small></span><span>${head ? this.realDur(it.left) + ' left' : ''}</span></div><div class="bar"><i style="width:${pct}%"></i></div><div class="actions"><button class="mini" data-act="rushI" data-i="${i}">Rush $${fmtB(rushCost(this.G, this.P, p, i))}</button><button class="mini" data-act="cancelI" data-i="${i}" title="${it.inherited?'No refund for inherited work':pct > 0 ? 'Half refund: work has started' : 'Full refund'}">Cancel</button></div></div></div>`;
     });
     return h + `</div>`;
   }
@@ -3254,6 +3353,7 @@ export function startScreen(W, opts, onPick, onContinue) {
         <div class="row"><label for="scb">Balance</label><select id="scb"><option value="">Realistic: the real world's strengths</option><option value="1" ${scn.fair ? 'selected' : ''}>Fair: every nation pulled toward a mid-sized power</option></select></div>
         <div class="row"><label for="scc">Challenge</label><select id="scc"><option value="">None: free play</option>${Object.entries(CHALLENGES).map(([k, c]) => `<option value="${k}" ${scn.challenge === k ? 'selected' : ''}>${esc(c.name)} (${esc(W.countries[c.country]?.name || c.country)}, ${c.days} days)</option>`).join('')}</select></div>
         ${scn.challenge ? `<p class="note">${esc(CHALLENGES[scn.challenge].desc)}</p>` : ''}
+        <div class="row"><label for="captureMode">Province capture</label><select id="captureMode"><option value="">City fronts · Secure key districts</option><option value="classic" ${scn.classicCapture?'selected':''}>Classic · Weighted control</option></select></div>
         <div class="row"><label for="scm">Mode</label><select id="scm"><option value="">Normal</option><option value="1" ${scn.creative ? 'selected' : ''}>Creative: unlimited resources</option></select></div>
         <div class="row"><label for="sca">AI aggression</label><select id="sca">${AGGR.map(([v, l]) => `<option value="${v}" ${scn.aggr === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="tens">${Object.entries(TENSION).map(([k, t]) => `<button data-ten="${k}" class="${scn.tension === k ? 'on' : ''}"><b>${esc(t.name)}</b><small>${esc(t.desc)}</small></button>`).join('')}</div>
@@ -3265,6 +3365,7 @@ export function startScreen(W, opts, onPick, onContinue) {
     card.querySelector('#scp').onchange = e => { if (e.target.value) scn.pace = 'session'; else delete scn.pace; redraw(); };
     card.querySelector('#scb').onchange = e => { if (e.target.value) scn.fair = true; else delete scn.fair; redraw(); };
     card.querySelector('#scc').onchange = e => { const k = e.target.value; if (k) { scn.challenge = k; pick = CHALLENGES[k].country; scn.pace = 'session'; } else delete scn.challenge; redraw(); };
+    card.querySelector('#captureMode').onchange=e=>{scn.classicCapture=e.target.value==='classic';};
     card.querySelector('#scm').onchange = e => { if (e.target.value) scn.creative = true; else delete scn.creative; redraw(); };
   };
   const redraw = () => { const sc = card.querySelector('.anylist')?.scrollTop; const st = card.scrollTop; draw(); const l = card.querySelector('.anylist'); if (l) l.scrollTop = sc; card.scrollTop = st; };

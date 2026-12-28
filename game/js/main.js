@@ -82,7 +82,8 @@ async function readSlot(id) {
 }
 const slotEntry = (id, name) => ({ id, name, code: G.W.codes[G.S.player], gt: G.S.t, t: Date.now(), v: G.S.v, scn: G.S.scn, start: G.S.start, alive: !!G.S.nations[G.S.player]?.alive });
 async function save(force) {
-  if (!G || saving || !active) return; // no slot: the open world was deleted saving = true;
+  if (!G || saving || !active) return; // no slot: the open world was deleted
+  saving = true;
   try {
     G.S.lastReal = Date.now(); const s = await packState(G.S); const t = Date.now(); const id = active;
     try { localStorage.setItem(localKey(id), JSON.stringify({ t, s })); } catch { }

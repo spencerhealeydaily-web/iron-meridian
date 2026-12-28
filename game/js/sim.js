@@ -1,3 +1,6 @@
+import {availableAims,settleAim} from './warAims.js';
+import {handover,occupationDay} from './occupation.js';
+import {supportBeforeTick,supportAfterTick,holdForSupport,accountSupportOil} from './operationSupport.js';
 import {burstPace,burstFuel,burstEffort} from './blitz.js';
 import {checkAssaults,updateAssaults} from './assault.js';
 import {orderFactor} from './stateBusiness.js';
@@ -12,8 +15,9 @@ import {reviewBases} from './facilities.js';
 import {resupplyShields} from './posture.js';
 import {SUPPORT} from './data.js';
 import { dailyIntegrity } from "./integrity.js";
-import { hospital, occupiedProduction, serviceRules, garrisonDefense } from './services.js';
+import { hospital, occupiedProduction, serviceRules, localCommandFactor, localDefense } from './services.js';
 import { entrySite, sites, refreshSites, operates, initFronts, clearFront, reconcile, tickFronts } from './territory.js';
+import {stackFireFactor} from './strongpoints.js';
 // Pure simulation: hourly ticks, daily economy, player/AI actions. No DOM.
 import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL, techFx, PACE, AMMO, FUEL } from './data.js';
 import { rng, getB, setB, addLog, addNews, newArmy, fmtDate, migrateState, setStart } from './state.js';
@@ -33,6 +37,8 @@ import { weeklyStrategy } from './strategist.js';
 import { dailyCorrespondence } from './voice.js';
 import { initFrontier, weeklyFrontier, aiFrontier, aiIncomeMult, aiResearchMult } from './frontier.js';
 import { initCosmos, dailyCosmos, aiCosmos } from './cosmos.js';
+import { aiDefenseWeek } from './aiCityDefense.js';
+import { facilityRule, facilitySiteKind } from './facilityCatalog.js';
 import { hourlyFront, dailyFront, aiFront } from './frontwar.js';
 import { hourlyStar, dailyStar, aiStar } from './starcmd.js';
 import { dailyEnd, weeklyEnd, aiEnd, pactBlocks } from './endgame.js';
@@ -291,18 +297,18 @@ export function missing(n, c) { return Object.entries(c).filter(([k, v]) => (n[k
 // prevent upgrading a separate rail junction in the same province.
 function constructionBlock(S,nat,p,k) {
   if (S.prov.o[p] !== nat) return 'Not your province';
-  const kind = k==='infra' ? 'transport' : k==='industry' ? 'economy' : k;
+  const kind = facilitySiteKind(k);
   const site=S.fronts?.[p]?.sites.find(s=>s.kind===kind);
   if (!site) return null;
   if (site.owner!==nat) return 'Site occupied';
   return site.contested || site.by!=null ? 'Site contested' : null;
 }
-import {bunker} from './strongpoints.js';
 import {effectiveLevel as townLevel,settle,occupiedCity} from './borough.js';
 export function canBuild(G, nat, p, k) {
   const town=G.S.boroughs?.[p];
   if(town?.job && settle(town,Date.now()).job)return 'Builder busy in the city';
   const { S, W } = G; const n = S.nations[nat]; const b = BUILDINGS[k];
+  if(!b || !facilityRule(k))return 'Unknown facility';
   const blocked=constructionBlock(S,nat,p,k);
   if (blocked) return blocked;
   if (getB(S, p, k) + S.prov.q[p].filter(q => q.k === 'b' && q.id === k).length >= 3) return 'Max level';
@@ -343,11 +349,11 @@ export function recruit(G, nat, p, t) {
 // cancel a queued item: a full refund if work had not started, half once under way
 export function cancelItem(G, nat, p, i) {
   const { S } = G; const q = S.prov.q[p]?.[i]; if (!q || S.prov.o[p] !== nat) return { ok: false, msg: 'Nothing to cancel' };
-  const started = q.left < q.tot; const f = started ? 0.5 : 1; const n = S.nations[q.sponsor??nat];
+  const started = q.left < q.tot; const f = q.inherited?0:started ? 0.5 : 1; const n = S.nations[q.sponsor??nat];
   for (const [r, v] of Object.entries(q.c || {})) n[r] = (n[r] || 0) + v * f;
   settleContract(S,q,'Cancelled');
   S.prov.q[p].splice(i, 1);
-  return { ok: true, msg: `Cancelled: ${q.k === 'b' ? BUILDINGS[q.id].name : UNITS[q.id].name} (${started ? 'half' : 'full'} refund).` };
+  return { ok: true, msg: `Cancelled: ${q.k === 'b' ? BUILDINGS[q.id].name : UNITS[q.id].name} (${q.inherited?'no':started ? 'half' : 'full'} refund).` };
 }
 export function rushCost(G, nat, p, i = 0) {
   const q = G.S.prov.q[p][i];
@@ -381,6 +387,7 @@ export function buyTech(G, nat, id) {
 }
 
 export function splitArmy(G, army, idxs) {
+  if(army.raid)return null; // A limited patrol must keep its assigned group until it returns.
   const attached=new Set(idxs.map(i=>army.u[i]?.formation).filter(Boolean));
   const chosen=new Set(idxs);
   idxs=army.u.flatMap((u,i)=>chosen.has(i)||attached.has(u.formation)?[i]:[]);
@@ -407,8 +414,8 @@ export function splitByType(G, army) {
   return out;
 }
 // can b be folded into a? same owner, same province, same domain, neither halfway along a road
-const busyArmy = (G, a) => !!G?.S.ops?.some(o => !o.done && o.army === a.id); // running a crossing operation
-export function canMerge(a, b, G) { return !a.mis && !b.mis && a !== b && a.o === b.o && a.loc === b.loc && !a.march && !b.march && (a.site??0)===(b.site??0) && armyDomain(a) === armyDomain(b) && !a.prog && !b.prog && a.u.length && b.u.length && !busyArmy(G, b); }
+const busyArmy = (G, a) => !!a.raid || !!G?.S.ops?.some(o => !o.done && o.army === a.id); // running a crossing operation
+export function canMerge(a, b, G) { return !a.raid && !b.raid && !a.mis && !b.mis && a !== b && a.o === b.o && a.loc === b.loc && !a.march && !b.march && (a.site??0)===(b.site??0) && armyDomain(a) === armyDomain(b) && !a.prog && !b.prog && a.u.length && b.u.length && !busyArmy(G, b); }
 export function mergeInto(G, a, b) {
   if (!canMerge(a, b, G)) return false;
   a.u.push(...b.u); b.u = []; G.S.armies = G.S.armies.filter(x => x.u.length); return true;
@@ -432,8 +439,12 @@ export function warAid(G) {
 }
 
 // ---------- diplomacy actions ----------
-export function declareWar(G, a, b, reason) {
+export function declareWar(G, a, b, reason, selection) {
   const { S, W } = G; if (a === b || atWar(G, a, b) || !S.nations[b].alive || !S.nations[a].alive) return; // bug bash: a fallen nation cannot declare war
+  const aim=a===S.player?availableAims(G,a,b).find(x=>x.kind===(selection?.kind||'peace')&&x.ally===selection?.ally):
+    {kind:'home',label:'Defend national territory'};
+  if(!aim)return;
+  if(aim.kind==='independence')delete S.peace.puppets[a];
   const brokeNap = hasTreaty(G, a, b, 'nap');
   S.treaties = S.treaties.filter(t => !((t.a === a && t.b === b) || (t.a === b && t.b === a)));
   S.wars.push([a, b, S.t]); refreshWars(G);
@@ -444,6 +455,8 @@ export function declareWar(G, a, b, reason) {
   addNews(S, { kind: 'war', a, b, head: `${nm(G, a)} declares war on ${nm(G, b)}`, text: reason ? `${nm(G, a)} went to war ${reason}.` : '' });
   { const nb = S.nations[b]; if (!(nb.mobT > S.t - 24 * 365)) { const pop = W.coreProvs[b].reduce((t, p) => t + (S.prov.o[p] === b ? S.prov.pop[p] : 0), 0); nb.manpower += pop * 0.004 / 1000; nb.mobT = S.t; addLog(S, b === S.player ? 'war' : 'diplo', `${nm(G, b)} orders a general mobilization: ${Math.round(pop * 0.004 / 1000)}k reservists called up.`, { a: b }); } } // balance pass: invaded nations call up their reserves
   warChoice(G,a,b,reason,brokeNap,just);
+  const record=warRecord(S,a,b);
+  if(record){record.aim=aim;record.objective=aim.label;consequence(S,record.id,aim.label);}
   if(brokeNap&&(a===S.player||b===S.player))emergencySession(G,a,b,'the broken nonaggression pact with '+nm(G,b),warRecord(S,a,b)?.id);
   emit(G, { type: 'war', a, b }); onAttacked(G, b, a); onWar(G, a, b); onDecision(G, a, 'war');
   for (const q of puppetsOf(G, a)) if (q !== b && !atWar(G, q, b)) declareWar(G, q, b, `following ${nm(G, a)} into war`); // puppets follow their master
@@ -452,12 +465,22 @@ export function declareWar(G, a, b, reason) {
   for (const t of treatiesOf(G, b)) {
     if (t.type !== 'alliance') continue; const c = t.a === b ? t.b : t.a;
     if (c === a || atWar(G, c, a) || allied(G, c, a) || !S.nations[c].alive) continue;
-    if (c === S.player || op(G, c, b) > 15) { S.wars.push([c, a, S.t]); refreshWars(G); addLog(S, 'war', `${nm(G, c)} joins the war against ${nm(G, a)} to defend its ally ${nm(G, b)}.`, { a: c, b: a }); }
+    if (c === S.player || op(G, c, b) > 15) {
+      S.wars.push([c, a, S.t]); refreshWars(G);
+      if(c===S.player||a===S.player){
+        warChoice(G,c,a,'defending '+nm(G,b),false,true);
+        const allyRecord=warRecord(S,c,a);
+        allyRecord.aim=c===S.player?{kind:'defense',ally:b}:{kind:'home'};
+        allyRecord.objective=c===S.player?'Defend '+nm(G,b):'Defend national territory';
+        consequence(S,allyRecord.id,allyRecord.objective);
+      }
+      addLog(S, 'war', `${nm(G, c)} joins the war against ${nm(G, a)} to defend its ally ${nm(G, b)}.`, { a: c, b: a }); }
   }
   aiOnWarDeclared(G, a, b);
 }
 export function makePeace(G, a, b) {
   const { S } = G; const before = S.wars.length;
+  if(atWar(G,a,b))settleAim(G,a,b,true);
   S.wars = S.wars.filter(w => !((w[0] === a && w[1] === b) || (w[0] === b && w[1] === a))); refreshWars(G);
   if (S.wars.length !== before && (a === S.player || b === S.player)) { S.tally ||= {}; S.tally.peace = (S.tally.peace || 0) + 1; }
   if (S.wars.length !== before) { peaceRecord(S,a,b); onDecision(G, a, 'peace'); onDecision(G, b, 'peace'); }
@@ -614,6 +637,7 @@ export function tick(G) {
   if(S.boroughs) for(const town of Object.values(S.boroughs)) if(town.job)settle(town,Date.now());
   reviewBases(G);serviceFleets(G);
   landFlights(G,event=>emit(G,event));
+  supportBeforeTick(G);
   checkAssaults(G);
   for(const a of S.armies){
     if(armyDomain(a)!=='land')continue;
@@ -627,6 +651,7 @@ export function tick(G) {
   tickFronts(G,armyDomain,transfer,()=>{
     combat(G); commandTick(G, btl0, G.btl); airMissions(G); carrierStrikes(G);
   });
+  supportAfterTick(G);
   updateAssaults(G);
   if(S.t%SAT_EVERY(G)===0&&G.hasT(S.player,'sat1'))updateIntel(G);
   recoveryTick(G); resolveChecks(G); tickOps(G); tickWorks(G);
@@ -680,11 +705,12 @@ function moveArmies(G) {
     if (!a.path.length) continue;
     // hold to finish capturing an enemy province (land armies)
     const dom = armyDomain(a);
-    if (armyHolds(G, a)) continue; // capturing, or AI holding while fighting
+    if (armyHolds(G, a)||holdForSupport(G,a)) continue; // capturing, or AI holding while fighting
     { const n = S.nations[a.o]; let f = 0; for (const u of a.u) f += FUEL[UNITS[u.t].cls] || 0; if (dom === 'land' && a.loc >= W.P) f = 0; /* carried on transports: the fleet's fuel */ if (f) {
       const before=n.oil;
       n.oil = Math.max(0, n.oil - f * PACE * (a.burst?burstFuel:1));
       if(a.o===S.player){
+        accountSupportOil(G,a,before-n.oil);
         const record=S.assaults?.find(r=>r.ended==null&&r.dest===a.path.at(-1)&&r.ids.includes(a.id));
         if(record)record.oil+=before-n.oil;
       }
@@ -732,6 +758,11 @@ function combat(G) {
     const owners = [...new Set(list.map(a => a.o))]; if (owners.length < 2) continue;
     const atSea = loc >= W.P;
     const participants=[];
+    const localGarrison=new Map();
+    for(const a of list)if(!atSea&&!a.march&&armyDomain(a)==='land'){
+      const k=a.o+'|'+(a.site??0);
+      localGarrison.set(k,(localGarrison.get(k)||0)+a.u.length);
+    }
     for (const A of list) {
       const foes = list.filter(B => atWar(G, A.o, B.o) &&
         (atSea || armyDomain(A)!=='land' || armyDomain(B)!=='land' ||
@@ -742,7 +773,8 @@ function combat(G) {
       const targets = foes.flatMap(B => B.u.map(u => [B, u]));
       const nA = S.nations[A.o]; const shells = (nA.ammo ?? 1) > 0 ? 1 : AMMO.out; // out of munitions: half fire
       { let use = 0; for (const u of A.u) use += AMMO.use[UNITS[u.t].cls] * (u.t === 'artillery' ? AMMO.arty : 1); if (nA.ammo != null) { const was = nA.ammo; nA.ammo = Math.max(0, nA.ammo - use / 24 * PACE); nA._ammoUsed = (nA._ammoUsed || 0) + Math.min(was, use / 24 * PACE); if (was > 0 && nA.ammo <= 0 && A.o === S.player) addLog(S, 'supply', 'OUT OF MUNITIONS: our forces are firing at half strength until the arms industry catches up. Keep steel and money flowing.'); } }
-      const r = cmdFire(G, A, loc) * shells * (0.85 + G.rnd() * 0.3) * (assaulting(G, A) ? 0.6 : 1) * supplyFire(A) * airFire(G, A.o, loc) * cyberFire(G, A.o); // and who holds the sky, and whether its comms work // caught on the river bank; short of ammunition
+      const crowd=S.fronts[loc]?.cityRules===1&&!atSea&&!A.march&&armyDomain(A)==='land'?stackFireFactor(localGarrison.get(A.o+'|'+(A.site??0))):1;
+      const r = crowd * cmdFire(G, A, loc) * shells * (0.85 + G.rnd() * 0.3) * (assaulting(G, A) ? 0.6 : 1) * supplyFire(A) * airFire(G, A.o, loc) * Math.min(cyberFire(G, A.o), atSea?1:localCommandFactor(S,loc,A.o)); // and who holds the sky, and whether its comms work // caught on the river bank; short of ammunition
       // fire per class
       const fire = [0, 0, 0, 0];
       const t0 = G.btlT.get(loc) ?? S.t; const ships = A.u.some(u => UNITS[u.t].cls === 'naval');
@@ -755,15 +787,13 @@ function combat(G) {
         if(atSea&&u.t==='carrier'&&escortCount(B))d*=.8;
         const owner = S.prov.o[loc];
         if (atSea) { if (armyDomain(B) === 'land') d *= 1.5; } // a troopship going down takes everyone with it
-        else if (B.o === owner || allied(G, B.o, owner)) d /= (1.1 + 0.15 * (operates(S,loc,'fort') ? getB(S, loc, 'fort') : 0)) * (W.provinces[loc].c === W.codes[B.o] ? 1.15 : 1); // defending your own homeland (balance pass)
+        else if (B.o === owner || allied(G, B.o, owner)) d /= 1.1 * (W.provinces[loc].c === W.codes[B.o] ? 1.15 : 1); // defending your own homeland (balance pass)
         if (UNITS[u.t].cls === 'air' && hasT(S.nations[B.o], 'jet2')) d *= 0.8;
         if (assaulting(G, B) && UNITS[u.t].cls !== 'air') d *= 1.5;
         const post=S.fronts[loc]?.sites[B.site??0];
         if(A.approach?.until>S.t && A.approach.site===A.site && post?.flank===A.o && !A.march && A.site===B.site && armyDomain(A)==='land') d*=1.2;
         if(A.disruptedUntil>S.t)d*=.5;
-        if(!B.march && armyDomain(B)==='land' && bunker(S,loc,post,B.o))
-          d*=S.boroughs[loc].works[post.kind].type==='fortress' ? .45 : .65;
-        else if(post?.kind==='military' && post.owner===B.o && !B.march && armyDomain(B)==='land') d*=1-garrisonDefense(post);
+        if(!atSea)d*=localDefense(S,loc,post,B.o,!B.march,armyDomain(B)==='land',B.o===owner||allied(G,B.o,owner),localGarrison.get(B.o+'|'+(B.site??0)));
         d /= cmdGuard(G, B, loc); // reserves committed, and the general's experience
         d *= PACE; // PACE: see data.js
         dmg.set(u, (dmg.get(u) || 0) + d); const key = loc + '|' + A.o; dealt.set(key, (dealt.get(key) || 0) + d);
@@ -817,6 +847,17 @@ function trackBattles(G, byLoc, newBtl, dealt, dmg) {
     b.res = mine && !foe ? 'won' : foe && !mine ? 'lost' : 'ended';
     const sum = o => Object.values(o || {}).reduce((t, v) => t + v, 0); const me = b.sides[P] || {};
     const theirs = Object.entries(b.sides).filter(([o]) => atWar(G, +o, P)).reduce((t, [, sd]) => t + sum(sd.lost), 0);
+    for(const key of Object.keys(b.sides)){
+      const record=warRecord(S,P,+key);
+      if(!record)continue;
+      const enemyLoss=record.opposingLosses??={};
+      for(const [t,count] of Object.entries(b.sides[key].lost))enemyLoss[t]=(enemyLoss[t]||0)+count;
+      const lost=record.equipmentLost??={};
+      for(const [t,count] of Object.entries(me.lost||{}))lost[t]=(lost[t]||0)+count;
+    }
+    if(b.res!=='ended'&&b.sides[P]){
+      S.warHeadline={t:S.t,p:loc,result:b.res,lost:sum(me.lost),bid:b.id};
+    }
     const msg = `${b.res === 'won' ? 'Victory' : b.res === 'lost' ? 'Defeat' : 'Battle over'} in ${pn(G, loc)}: you lost ${sum(me.lost)} unit${sum(me.lost) === 1 ? '' : 's'}, the enemy lost ${theirs}.`;
     if (b.res === 'won' && b.sides[P]) { S.tally ||= {}; S.tally.won = (S.tally.won || 0) + 1; }
     addLog(S, 'battle', msg, { p: loc, bid: b.id }); S.battleLog.push(b); if (S.battleLog.length > 30) S.battleLog.shift();
@@ -826,14 +867,24 @@ function trackBattles(G, byLoc, newBtl, dealt, dmg) {
 
 export function transfer(G, p, to) {
   const { S, W } = G; const from = S.prov.o[p];
+  if(from===to)return; // A repeated ownership notification is a no-op.
   // liberation: if the core owner is fighting the occupier, return it to them
   const core = G.W.cidx[W.provinces[p].c];
   if (core !== to && S.nations[core].alive && from !== core && (allied(G, to, core)) && atWar(G, core, from)) to = core;
   consequence(S,warRecord(S,from,to)?.id,nm(G,to)+' took '+pn(G,p)+'.');
-  occupiedCity(S.boroughs?.[p],Date.now());
-  for(const q of S.prov.q[p])settleContract(S,q,'Factory lost');
-  clearFront(S,p); noteTransfer(S, p, from, to); S.prov.o[p] = to; S.prov.occ[p] = 0; S.prov.occBy[p] = -1; S.prov.q[p] = [];
+  const cityCapture=S.fronts[p]?.cityRules===1;
+  occupiedCity(S.boroughs?.[p],Date.now(),cityCapture);
+  handover(G,p,from,to,core,cityCapture);
+  const inherited=[];
+  for(const q of S.prov.q[p]){
+    if(cityCapture&&q.k==='b') {
+      // Preserve prepaid physical construction, not the former owner's refund rights.
+      const work={...q,inherited:true};delete work.sponsor;inherited.push(work);
+    }else settleContract(S,q,'Factory lost');
+  }
+  clearFront(S,p); noteTransfer(S, p, from, to); S.prov.o[p] = to; S.prov.occ[p] = 0; S.prov.occBy[p] = -1; S.prov.q[p] = inherited;
   S.prov.gdp[p] *= 0.95;
+  if(cityCapture)addNews(S,{kind:'war',a:to,b:from,p,head:nm(G,to)+' took '+pn(G,p),text:'City control transferred after occupation.'});
   const fn = S.nations[from];
   if (from === S.player || to === S.player) addLog(S, from === S.player ? 'loss' : 'capture', `${nm(G, to)} captured ${pn(G, p)} from ${nm(G, from)}.`, { p, a: to, b: from });
   if (fn.cap === p) {
@@ -852,6 +903,7 @@ export function transfer(G, p, to) {
 }
 function eliminate(G, i, by) {
   const { S } = G; const n = S.nations[i]; n.alive = false;
+  for(const enemy of enemiesOf(G,i))settleAim(G,i,enemy,false);
   S.armies = S.armies.filter(a => a.o !== i); S.wars = S.wars.filter(w => w[0] !== i && w[1] !== i); refreshWars(G);
   S.treaties = S.treaties.filter(t => t.a !== i && t.b !== i);
   addLog(S, 'war', `${nm(G, i)} has been conquered by ${nm(G, by)}.`, { a: by, b: i });
@@ -948,7 +1000,7 @@ function daily(G) {
     A.uranium += URANIUM[code] ? 0.0015 * sg * URANIUM[code] : 0;
     A.mp += S.prov.pop[p] * 4.5e-5 / 1000 * f; A.mpCap += S.prov.pop[p] * 0.02 / 1000 * (core ? 1 : 0.3);
     A.labs += (operates(S,p,'lab') ? getB(S, p, 'lab') : 0) * (fallF > 0.5 ? 1 : 0.3); A.pop += S.prov.pop[p]; A.provs++; A.gdp += gdp;
-    if(S.fronts[p]) for(const shipment of occupiedProduction(S.fronts[p])) {
+    if(S.fronts[p]) for(const shipment of occupiedProduction(S.fronts[p],S,p)) {
       const recipient=agg[shipment.o];
       recipient.steel+=shipment.steel;
       recipient.capacity+=shipment.capacity;
@@ -970,10 +1022,11 @@ function daily(G) {
     replenish(n,i===S.player?0:dailyIncome(G,i)*2);
   }
   resupplyShields(G);
+  occupationDay(G);
   tickDepots(G); dailySupply(G, allied, (S2, p) => getB(S2, p, 'port') > 0 && operates(S2,p,'port'));
   servicePosts(G);
   updateBlockades(G);
-  if (S.t % (24 * 7) === 0) { weeklyDiplomacy(G); weeklyPolitics(G); weeklyHomeFront(G); weeklyAlarms(G, nukeCtx(G)); weeklyNonProlif(G, nukeCtx(G)); weeklyTechTrade(G); weeklyEvents(G, { emit: ev => emit(G, ev), neighbors: i => neighborsOf(G, i), revolution: i => revolution(G, i) }); recordStats(G); warAid(G); } // blocs, demands, cables, elections: world news
+  if (S.t % (24 * 7) === 0) { aiDefenseWeek(G); weeklyDiplomacy(G); weeklyPolitics(G); weeklyHomeFront(G); weeklyAlarms(G, nukeCtx(G)); weeklyNonProlif(G, nukeCtx(G)); weeklyTechTrade(G); weeklyEvents(G, { emit: ev => emit(G, ev), neighbors: i => neighborsOf(G, i), revolution: i => revolution(G, i) }); recordStats(G); warAid(G); } // blocs, demands, cables, elections: world news
   if (S.t % (24 * 7) === 0) { weeklyGov(G, govCtx(G)); weeklyCrime(G); weeklySociety(G, { ...govCtx(G), media: i => mediaDrift(G, i), protest: (i, riot) => startProtest(G, i, riot) }); weeklyMedia(G); weeklyIncidents(G); weeklyIntervene(G); weeklyTerror(G); weeklyLiving(G, { protest: (i, riot) => startProtest(G, i, riot) }); weeklyStrategy(G); weeklyFrontier(G); weeklyEnd(G); for (let i = 0; i < W.N; i++) if (i !== S.player && S.nations[i].alive) { aiFrontier(G, i); aiCosmos(G, i); aiFront(G, i); aiStar(G, i); aiEnd(G, i); aiStarWar(G, i); } } // power blocs, agencies and ministers; crime and the drug trade
   standingOrders(G, { weekly: S.t % (24 * 7) === 0, redeploy: () => { const mine = S.armies.filter(a => a.o === S.player && !a.path.length && armyDomain(a) === 'land' && !G.btl.has(a.loc)); redeploy(G, S.player, mine); return mine.filter(a => a.path.length).length; } });
   dailyIntegrity(G);

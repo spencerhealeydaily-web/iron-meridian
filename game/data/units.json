@@ -1,6 +1,6 @@
 {
- "version": 1,
- "source": "Unit reference sheet supplied by the game owner (generated with Astra), cut into sprites",
+ "version": 2,
+ "source": "Original owner-supplied unit reference sheet (generated with Astra), plus original seven-unit artwork created 2026-12-26; fitted transparent sprites",
  "categories": [
   "ground",
   "infantry",
@@ -21,13 +21,16 @@
   "airdef": "sam_launcher",
   "fighter": "fighter_jet",
   "drone": "drone",
-  "swarm": "drone",
+  "swarm": "drone_swarm",
   "loiter": "cruise_missile",
   "bomber": "bomber",
   "heli": "transport_helicopter",
   "navy": "destroyer",
   "carrier": "aircraft_carrier",
-  "sub": "submarine"
+  "sub": "submarine",
+  "bridging": "bridging_unit",
+  "crane": "crane_rig",
+  "ropeway": "ropeway_rig"
  },
  "units": {
   "light_tank": {
@@ -256,18 +259,18 @@
    "name": "Anti-Aircraft Infantry",
    "category": "infantry",
    "image": "assets/units/infantry/anti_aircraft_infantry.png",
-   "width": 87,
-   "height": 119,
+   "width": 512,
+   "height": 850,
    "anchor": [
     0.5,
-    0.975
+    0.965
    ],
    "movement": "foot",
    "domain": "land",
    "role": "Shoulder-fired air-defence missiles",
    "gameType": "airdef",
    "formation": 3,
-   "placeholder": "reuses the anti-tank launcher soldier; the sheet has no dedicated MANPADS soldier"
+   "source": "Original generated game artwork · 2026-12-26"
   },
   "sniper": {
    "id": "sniper",
@@ -597,18 +600,18 @@
    "name": "Amphibious Assault Ship",
    "category": "naval",
    "image": "assets/units/naval/amphibious_assault_ship.png",
-   "width": 160,
-   "height": 90,
+   "width": 512,
+   "height": 299,
    "anchor": [
     0.5,
-    0.956
+    0.965
    ],
    "movement": "naval",
    "domain": "sea",
    "role": "Lands troops on enemy shores",
    "gameType": "navy",
    "formation": 1,
-   "placeholder": "uses a generic warship; the sheet has no amphibious assault ship (well deck / flat deck)"
+   "source": "Original generated game artwork · 2026-12-26"
   },
   "field_artillery": {
    "id": "field_artillery",
@@ -683,18 +686,18 @@
    "name": "Mortar",
    "category": "artillery",
    "image": "assets/units/artillery/mortar.png",
-   "width": 161,
-   "height": 103,
+   "width": 512,
+   "height": 371,
    "anchor": [
     0.5,
-    0.971
+    0.965
    ],
    "movement": "foot",
    "domain": "land",
    "role": "Light indirect fire",
    "gameType": "artillery",
    "formation": 1,
-   "placeholder": "reuses the field gun; the sheet has no mortar team"
+   "source": "Original generated game artwork · 2026-12-26"
   },
   "mobile_aa_artillery": {
    "id": "mobile_aa_artillery",
@@ -1205,6 +1208,78 @@
    "role": "Spare picture from the reference sheet",
    "gameType": null,
    "formation": 1
+  },
+  "drone_swarm": {
+   "id": "drone_swarm",
+   "name": "Drone Swarm",
+   "category": "air",
+   "image": "assets/units/air/drone_swarm.png",
+   "anchor": [
+    0.5,
+    0.965
+   ],
+   "movement": "air",
+   "domain": "air",
+   "role": "Cluster of unmanned aircraft",
+   "gameType": "swarm",
+   "formation": 1,
+   "width": 512,
+   "height": 305,
+   "source": "Original generated game artwork · 2026-12-26"
+  },
+  "bridging_unit": {
+   "id": "bridging_unit",
+   "name": "Bridging Unit",
+   "category": "ground",
+   "image": "assets/units/ground/bridging_unit.png",
+   "anchor": [
+    0.5,
+    0.965
+   ],
+   "movement": "tracked",
+   "domain": "land",
+   "role": "Engineering support vehicle",
+   "gameType": "bridging",
+   "formation": 1,
+   "width": 512,
+   "height": 334,
+   "source": "Original generated game artwork · 2026-12-26"
+  },
+  "crane_rig": {
+   "id": "crane_rig",
+   "name": "Crane & Winch Rig",
+   "category": "ground",
+   "image": "assets/units/ground/crane_rig.png",
+   "anchor": [
+    0.5,
+    0.965
+   ],
+   "movement": "vehicle",
+   "domain": "land",
+   "role": "Engineering lifting support",
+   "gameType": "crane",
+   "formation": 1,
+   "width": 512,
+   "height": 363,
+   "source": "Original generated game artwork · 2026-12-26"
+  },
+  "ropeway_rig": {
+   "id": "ropeway_rig",
+   "name": "Ropeway Rig",
+   "category": "infantry",
+   "image": "assets/units/infantry/ropeway_rig.png",
+   "anchor": [
+    0.5,
+    0.965
+   ],
+   "movement": "foot",
+   "domain": "land",
+   "role": "Portable cableway equipment",
+   "gameType": "ropeway",
+   "formation": 1,
+   "width": 512,
+   "height": 318,
+   "source": "Original generated game artwork · 2026-12-26"
   }
  }
 }

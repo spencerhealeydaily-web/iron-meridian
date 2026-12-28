@@ -1,6 +1,77 @@
 # Progress log
 
+## 2026-12-28: Integrated city verification
+
+- PR #24 (`32559c5`) merged. Cross-camera, zoom, hitbox, route privacy, unchanged vehicle art and same-seed visible/offscreen automatic combat, dual-origin arrival/cancellation and single battle/ownership regression passed. All Node checks, USA 60-day, Haiti 30-day and Chromium defense/assault, facility and Frontier checks passed ([CI 52324554803](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52324554803)). `multiArrival` added to default test command. Touch was emulated; regional survey, physical hardware, production and release-specific verification are not complete. Later single gate standard supersedes earlier dual local entry wording.
+- 22 non-Citizens tasks remain (City Fronts 15, Attacking 7, Frontier 0). Citizens and production unchanged.
+
+## 2026-12-28: Local movement preview and browser coverage
+
+- PR #23 (`28410e8`) adds read-only route previews and reachable/blocked/queued objective status, without issuing orders or moving units. Cityfronts, territory, street and Chromium defense/assault passed ([CI 52322599117](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52322599117)).
+- PR #21 (`506e3f0`) runs all seven specified browser scenarios: watchfloor, residence, atlas, localcity, border_orders, marching and territory. Obsolete test setup and order selector expectations repaired without weakening consent or camera invariants. All passed; desktop and touch-emulated screenshots uploaded ([CI 52322231411](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52322231411)).
+- 25 non-Citizens tasks remain (City Fronts 18, Attacking 7, Frontier 0). Citizens and production unchanged. Fresh combined review-branch verification before continuing broader checks.
+
+## 2026-12-28: Versioned city save migration
+
+- PR #22 merged (`a455550`). Save format 5 preserves actual district order for saved front indices; retains legacy untagged battle rules, paid construction, local march progress, formations, damage and original clock. Both core v1–4 fixtures and representative full-world v4 fixture passed; untouched original packed bytes retained in test and size increase below 10%. Full Node/USA/Haiti and Chromium facility/assault checks passed ([CI 52322108647](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52322108647)).
+- 27 non-Citizens tasks remain (City Fronts 20, Attacking 7, Frontier 0). No actual player saves converted and no production deployment. An older build will refuse new format-5 saves; retain original format-4 saves before rollback. Continue broader browser and movement verification.
+
+## 2026-12-28: Once-only city occupation
+
+- PR #19 merged (`9409500`). Stable claimant tie breaks, no repeat GDP or ownership event, one immediate news report, inherited prepaid construction and no refund windfall on cancellation. Damage and surviving garrisons persist. Legacy/non-city transfer policy unaffected; recruitment contracts continue to terminate on loss. Full Node/USA/Haiti and Chromium defense/assault/desktop/facility economy passed ([CI 52320624912](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52320624912)).
+- 28 non-Citizens tasks remain (City Fronts 21, Attacking 7, Frontier 0). Citizens and production unchanged. Seven-scenario browser coverage is in PR #21 and still needs all checks to pass.
+
+## 2026-12-28: Flanking and city stack limits
+
+- PR #20 merged (`70019d2`). Combined land firepower at one modern city site is capped at 12 unit-equivalents per nation, based on the existing formation cap; extra units can still enter and defend. A visible crowding status explains the reduction. Tests verify distinct-street flank bonus limits and engineer clearing of a real closed street. Full simulation, USA/Haiti and Chromium defense/assault checks passed ([CI 52320475037](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52320475037)).
+- 29 non-Citizens tasks remain (City Fronts 22, Attacking 7, Frontier 0). Production and Citizens unchanged. PR #19 ownership and PR #21 browser cover remain in review.
+
+## 2026-12-28: Garrison and facility economy verification
+
+- PR #17 (`26ac43f`) implements shared bunker capacity, proportional overflow protection, exact full-capacity fort multiplier, garrison count and site-limited protection. Structurally closed export links and power are unavailable; unseen district service status is hidden. All Node, USA/Haiti and Chromium defense/assault/desktop checks passed ([CI 52318281576](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52318281576)).
+- PR #18 (`45e1b7c`) verifies fixed-survey upgrades and shared facility queues, stale dialogs, duplicate orders, cancellation, rush costs, saved mid-construction payments and funded repairs. Focused Node tests, Chromium facility economy and borough tests passed ([CI 52318657761](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52318657761)). The revised fixed-aerial design deliberately avoids changing roofs or adding vacant parcels.
+- Two further checklist items verified; 30 non-Citizens tasks remain (City Fronts 23, Attacking 7, Frontier 0). All changes are on the roadmap review branch only; Citizens and live production remain unchanged. Continue with the remaining City Fronts movement and ownership requirements, and reconcile the separate Attacking claims before altering them.
+
+## 2026-12-28: City Fronts review completion
+
+- PR #16 merged into the roadmap review branch (`da915ee`), covering the complete facility catalog and the follow-up defense/consequence task: explicit mappings for all 11 facilities; automatic weekly AI defensive budgets; tiered bunker repairs; dynamic street closures; structural damage that persists through save, occupation and recovery.
+- Focused tests, full Node and USA/Haiti simulations, and Chromium defense, assault and desktop-order tests passed ([CI 52316510007](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52316510007), `fe86352`). 32 non-Citizens boxes remain (City Fronts 25, Attacking 7, Frontier 0). No production or Citizens changes.
+- Continue with the broader defense capacity and garrison task on PR #17; do not mark it complete until all checks pass. The existing Attacking work claims are unchanged.
+
+## 2026-12-28: Frontier roadmap completion
+
+- PR #15 merged into the roadmap review branch (`0637d27`). All three Frontier tasks now checked: recorded fleet engagements appear on both strategic space maps (distant reports obey communications latency), recurring solar freight lanes carry paid cargo with escorts/interception, and the commissioned flagship has a walkable command deck with working consoles.
+- Full Node/USA and Haiti simulations and the Chromium Frontier player-flow test passed: https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52314533512 (`18b6f9f`). Citizens and production untouched; 34 non-Citizens boxes remain (City Fronts 27, Attacking 7). Interstellar commercial freight was not added. Continue City Fronts on an isolated review branch and preserve the separate attacking claims.
+
 **Current handoff** — [Attacking](ATTACKING.md#resume-here) contains the shared task list and work assignments. [The Finishing Touches](THE_FINISHING_TOUCHES.md#resume-here) records the previous release.
+
+## 2026-12-26: Commander handoff and linked joint operations
+
+- AT-14–18: saved authority levels, standing limits, reinforcement consent, decision alerts, simultaneous fronts, local handoff and campaign phases. Full simulation and desktop verification passed.
+- AT-19–23: selectable operation map overlays, friendly supply and reinforcement routes, saved scheduled air sorties, actual airlift and escorted sea transport, port-loss diversion, resource and mission-result accounting. Focused and full local simulation tests passed. [Desktop verification](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52038986734) passed. AT-19–23 checked off on review branch.
+- The Citizens roadmap is excluded. No main merge or live publication until reconciliation and release verification. Next: AT-25 facility consequences and AT-28 battle observation; continue City Fronts and Frontier until required checklists are clear.
+
+## 2026-12-26: Required artwork and City Fronts reconciliation
+
+- All seven required unit illustrations in ART_HANDOFF.md now have fitted transparent original PNG sprites. Mapped swarm, bridging, crane and ropeway to their new roster art and replaced the three placeholders. Verified asset dimensions, alpha channels, file existence and all roster mappings with `node tests/rosterArt.test.mjs`. Original style retained; no change to tactical square counters or Citizens. Optional high-resolution replacements for older assets remain separate.
+- Reconciled the later fixed aerial design with two obsolete City Fronts checklist items (3.1 superseded, 3.4 already implemented). Re-ran aerial, cityfronts and districts tests; coverage and stable geometry pass for 2,788 provinces. Other city and Frontier tasks remain open.
+- AT-13 full local regression and cloud desktop checks passed and its roadmap item is verified. Changes are on the review branch, not yet published.
+
+## 2026-12-26: AT-13 review candidate and AT-08/09 verification
+
+- GitHub Actions passed both the full simulation suite and desktop order/assault checks for `cf8fa2c`; AT-08 and AT-09 are verified on the review branch. The Haiti 30-day simulation has the same two existing morale/output assertions on unchanged main and review branch. No merge or live publication yet.
+- Implemented fictional commander profiles, transparent recommendation scores, selectable appointment from committed formations, draft persistence, saved appointment and one-time reputation/experience credit on operation completion. Legacy names and experience are preserved. Focused commander, attacking and raid regressions passed; extended desktop test queued for CI. Citizens remains untouched. Next: AT-15 delegated limits and AT-14 control handoff.
+
+## 2026-12-26: AT-09 review candidate (War only)
+
+- Added a limited game patrol (Raid), a safe-return state and a non-capturing formation marker, plus Occupy validation against existing secure local control and supplied garrison. No new sovereignty shortcut or Citizens changes.
+- Targeted `raid.test.mjs`, `fieldOrders.test.mjs`, `containment.test.mjs` and `attacking.test.mjs` passed. The first verifies return after save, blocked return, no capture and one report. Desktop checks extended but cannot launch without Chromium in this cloud workspace; AT-09 remains partial. No live publication or main merge. Next: desktop verification and AT-13.
+
+## 2026-12-26: AT-08 review candidate (War only)
+
+- Encircle and Siege are implemented through field order selection and the saved assault system. External supply corridors, gate control, supply readiness, isolation time, relief and bounded province morale strain drive the abstract campaign mechanics.
+- `node tests/containment.test.mjs` passed for both orders. Preview purity, authorization, changed corridors, gate hold, reload, defender supply penalty, relief and withdrawal are covered. Added both order previews to the desktop test and registered the new Node test in `npm test`.
+- Desktop Chromium is missing in this cloud workspace; interactive verification remains pending. No live publication or main merge. AT-08 remains partial and the separate Citizens roadmap and branch are untouched. Reconcile with the concurrent `gameplay/attacking` work before merge. Next: verify the desktop order flow, then AT-09.
 
 ## 2026-12-03: Session 1, v0.1 first playable
 
@@ -2084,3 +2155,19 @@ ROADMAP COMPLETE: every Phase item and this pass of the ongoing items are done.
 - Added linked recruitment and support, foreign garrison orders, strategic facility capacity and national interceptor reserves. Version 4 reads prior saves. Existing armies and paid orders keep their composition.
 - Verified USA 60 days, Haiti 30 days, targeted Chromium paths, and local Pages/D1 sign-in and save reload with a mock provider. The AI probe test now uses a fixed decision draw after a probabilistic failure on Haiti.
 - See ROADMAP_COMMAND.md for playtest paths and limits. The website is the release target. Separate artifact publish pending.
+
+## 2026-12-26 · AT-25/28 district services and observation
+- Implemented district-based legal service suspension/reversal, command disruption, forward-depot eligibility and strongest-only fortification protection. Existing hospital, renewable power and secure-runway rules remain in use.
+- Battle observation now has coverage-gated schematic low-light and thermal views, saved damage/control event labels, camera-follow and reduced-motion handling. Observation cannot advance time or expose extra contacts.
+- Verified code commit `993fffd7c9342681dac1a24b953cd783868ddb6a`: [Node and syntax](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52052798987) and [desktop](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52052799100) passed. The first desktop run failed on the sensor fixture; rerun with explicit no-sensor/live-sensor setup passed. USA 60-day simulation passed locally; Haiti's two pre-existing morale/output failures are not yet resolved. Both new focused regressions passed.
+- Attacking: 32/40 verified. AT-29/30 next. 27 City Fronts boxes and three Frontier Next items are still open (some city boxes include overlapping or physical-device verification); Citizens untouched. Review PR #14 only; no main merge or publication.
+
+- Follow-up: reproduced the original two Haiti failures at the exact pre-AT-25/28 snapshot (`9c1c710` local copy of remote `5303316`); Haiti’s prior conquest/relocation invalidated the old assumption of an owned core capital. Corrected only the test fixture: an independent intact country, equal starting morale, real daily morale updates and the same output comparisons, with a separate explicit fallout check. The long-running stress scenario is still executed for the original duration. Local `node tests/sim.test.mjs 60 USA` and `node tests/sim.test.mjs 30 HTI` both now print ALL OK. Added the explicit Haiti run to the cloud verify workflow. No production changes in this follow-up.
+- The Haiti fixture correction passed [cloud verification](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52053182873) and [desktop verification](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52053182874) at `7374a22`.
+
+## 2026-12-26 · AT-29 battle replay and reports
+- Recorded real operation control changes and manual city orders on the campaign clock; reports summarize tactical hours, manual orders, paused autonomous assignments, observed damage, displacement, evacuation and patients. Existing saves retain their prior records.
+- Same-seed regression completed an automatic assault in 66 hours and an intervention assault in 83 hours, with eight tactical hours under manual authority and a distinct saved report. These are scenario outcomes, not guaranteed assault durations. The test saves/reloads at first contact and verifies actual occupation rather than fabricating an outcome.
+- Recovery regression confirms damage, wounded, evacuation and interrupted services persist through occupation and reload. Browser assay checks saved action and authority records.
+- Code commit `f5bba1428db9f083e32eb90e299d244e4304b4f0` passed [full simulation and syntax verification](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52053472807), including USA 60 days and Haiti 30 days, and [desktop verification](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52053472845). Focused replay, recovery, operations, attacking, raid, support and commanders tests passed locally.
+- Attacking now 33/40. Remaining AT-30–36. City Fronts and Frontier still have open checklist work; Citizens untouched. Draft PR #14 only. No main merge or live publication.

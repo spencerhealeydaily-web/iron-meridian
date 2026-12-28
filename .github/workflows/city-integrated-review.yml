@@ -1,0 +1,42 @@
+name: Integrated city roadmap verification
+on:
+  push:
+    branches: [gameplay/city-integrated-review]
+  pull_request:
+    branches: [gameplay/roadmap-completion]
+    paths:
+      - 'tests/ui/cityIntegration.py'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: find game/js -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+      - run: node tests/multiArrival.test.mjs
+      - run: npm test
+      - run: node tests/sim.test.mjs 30 HTI
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.62.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/ui/cityIntegration.py
+      - run: python tests/ui/defenses.py
+      - run: python tests/ui/facilityEconomy.py
+      - run: python tests/ui/frontierBattle.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integrated-war-screenshots
+          path: tests/ui/out/*.png

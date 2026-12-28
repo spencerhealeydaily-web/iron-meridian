@@ -1,18 +1,20 @@
+import {operationHolds} from './operationControl.js';
 // Sites are stable for the duration of a campaign in a province. Only active
 // fronts need serialized records. The province graph remains the travel graph.
 import {resolveWorks,wearBunker,sectors,titles} from './strongpoints.js';
 import {cityPlan} from './cityplan.js';
-import { getB } from './state.js';
+import { getB, addLog } from './state.js';
 import { siteTier, districtName } from './architecture.js';
 import { PACE, BUILDINGS, UNITS } from './data.js';
 
 // Old saves without the city rule tag finish under their original rules.
 const objectives={city:30,transport:20,depot:20,military:15,economy:15};
 import {localStreet,onFoot} from './streets.js';
+import {districtKey,structurallyClosed} from './structuralDamage.js';
 export const holdHours=f=>f.cityRules===1?(f.capital?10:6):rules.secureHours;
 export const areaGoal=f=>f.capital?9:7;
 export function captureGoal(S,p){
-  const front=S.fronts[p]||{cityRules:1,capital:S.nations[S.prov.o[p]]?.cap===p};
+  const front=S.fronts[p]||{cityRules:S.scn?.classicCapture?0:1,capital:S.nations[S.prov.o[p]]?.cap===p};
   if(!front.cityRules)return 'Secure multiple sites and '+rules.threshold+'% control.';
   return 'Hold '+areaGoal(front)+' of 13 areas including the gate and Capitol for '+holdHours(front)+' uninterrupted hours.';
 }
@@ -25,11 +27,17 @@ export const rules = {
   weights: { city:40, transport:23, economy:17, town:10, fort:10, port:15, hospital:5, lab:6, airbase:9, silo:6, renew:5, resource:9, military:12, steelmill:8, munitions:9 },
   duration: { city:1.3, transport:1, economy:1, town:.8, fort:1.5, port:1.1 }
 };
-// Until a site falls, the legal owner continues to operate it.
-export function operates(S,p,kind) {
+// One authoritative district per facility. A separate garrison (also drawn
+// as a fort) must not impersonate a built provincial fort.
+export function facilitySite(S,p,kind) {
   const list=S.fronts?.[p]?.sites;
-  const site=list?.find(s=>s.kind===kind) || list?.find(s=>s.art===kind);
-  return !site || (site.owner===S.prov.o[p] && (kind==='fort' || (!site.contested && site.by==null)));
+  const key=districtKey(kind);
+  return list?.find(s=>s.kind===key);
+}
+export function operates(S,p,kind) {
+  if(structurallyClosed(S,p,kind))return false;
+  const site=facilitySite(S,p,kind);
+  return !site || (site.owner===S.prov.o[p] && ((kind==='fort' && !S.fronts[p].cityRules) || (!site.contested && site.by==null)));
 }
 // Geographic rows are [name, projected X, projected Y, thousands, capital, province].
 // Keep the largest centres, then choose outlying towns to cover rural districts.
@@ -127,7 +135,7 @@ export function sites(G, p) {
     add('military','Regional garrison','fort',.03,.04);
   for(const k of ['steelmill','munitions'])
     if(level(k)) add(k,BUILDINGS[k].name,k,0,.06);
-  const modern=!S.fronts?.[p] || S.fronts[p].cityRules===1;
+  const modern=S.fronts?.[p]?S.fronts[p].cityRules===1:!S.scn?.classicCapture;
   if(modern) {
     if(!result.some(s=>s.kind==='military')) add('military','Regional garrison','fort',.03,.04);
     add('depot','Supply depot','road',.25,.06);
@@ -208,7 +216,7 @@ export function refreshSites(G,p) {
 }
 export function newFront(G,p) {
   const owner = G.S.prov.o[p];
-  return {cityRules:1,capital:G.S.nations?.[owner]?.cap===p,delayed:[],owner,controller:owner,sites:sites(G,p),timer:0,status:'Contested',share:0,output:1};
+  return {cityRules:G.S.scn?.classicCapture?0:1,capital:G.S.nations?.[owner]?.cap===p,delayed:[],owner,controller:owner,sites:sites(G,p),timer:0,status:'Contested',share:0,output:1};
 }
 export function clearFront(S,p) {
   delete S.fronts[p]; S.prov.occ[p]=0; S.prov.occBy[p]=-1;
@@ -311,6 +319,7 @@ export function marchStep(G,p,a,list,to) {
   const rail=list.find(s=>s.kind==='transport');
   const speed=rail?.owner===a.o && !rail.contested && rail.by==null?1+.2*getB(S,p,'infra'):1;
   const lane=localStreet(G,p,a,list,to);
+  if(lane?.blocked)return 0;
   if(lane)return Math.min(.5,speed*readiness(a)/(1.2+lane.length/(onFoot(a)?55:80)));
   return Math.min(.5,PACE*speed*readiness(a)/(rules.marchHours*scale));
 }
@@ -348,11 +357,18 @@ function maneuver(G,p,troops,f) {
       if(f.delayed?.includes(a.march?.to??a.site) || a.disruptedUntil>S.t)continue;
     }
     const manual=a.priority?.p===p;
-    let to=manual?a.priority.i:a.march?.to;
+    if(manual){
+      for(const key of ['current','via']){
+        const stop=a.priority[key];
+        if(stop!=null&&(stop===a.site||!list[stop]))delete a.priority[key];
+      }
+    }
+    let to=manual?(a.priority.current??a.priority.via??a.priority.i):a.march?.to;
     if(!manual && a.path.length && !G.atWar(a.o,S.prov.o[p])) { a.march=null; continue; }
     const mandate=!manual&&a.o===S.player&&f?.owner===a.o&&S.regional?.[p]?.mandate;
     if(mandate==='hold'){a.march=null;continue;}
     if(mandate==='guard'&&to!=null&&!['city','transport'].includes(list[to]?.kind)){a.march=null;to=null;}
+    if(to==null && operationHolds(S,a,p))continue;
     if(to==null && f) {
       if(current.contested && current.owner===a.o)continue;
       if(f.controller===a.o && a.o!==f.owner && !f.sites.some(s=>s.contested || s.by===f.owner)) continue;
@@ -364,13 +380,16 @@ function maneuver(G,p,troops,f) {
       for(const [i,s] of list.entries()) {
         if(mandate==='guard'&&!['city','transport'].includes(s.kind))continue;
         const hostile=G.atWar(a.o,s.owner);
-        const danger=enemies.some(b=>(b.march?.to??b.site)===i);
-        if(!danger && (!hostile || (f.cityRules && !sectors.includes(s.kind)))) continue;
+        // Counter visible pressure, never read a hostile queued destination.
+        const danger=enemies.some(b=>b.site===i);
+        const flanked=s.flank!=null&&G.atWar(a.o,s.flank);
+        if(!manual&&f.cityRules&&i!==a.site&&localStreet(G,p,a,list,i)?.blocked)continue;
+        if(!danger && !flanked && (!hostile || (f.cityRules && !sectors.includes(s.kind)))) continue;
         const logistics=(a.sup??1)<.7 ? s.supply*75 : s.supply*12;
         const service=(s.kind==='hospital' && wounded?26:0)+
           (hasExport && (s.kind==='transport' || s.kind==='port')?12:0);
         const score=(f.cityRules && ['city','transport'].includes(s.kind)?65:0)+service+(reserved.has(a.o+'|'+i)?-500:0)+(s.by===a.o?200:0)
-          +(danger && a.o===f.owner?100:0)+(a.site===i && hostile?55:0)+s.weight+logistics+(s.kind==='fort'?8:0);
+          +(flanked?160:0)+(danger && a.o===f.owner?100:0)+(a.site===i && hostile?55:0)+s.weight+logistics+(s.kind==='fort'?8:0);
         candidates.push({i,score});
       }
       to=candidates.sort((x,y)=>y.score-x.score)[0]?.i;
@@ -391,6 +410,12 @@ function maneuver(G,p,troops,f) {
   }
 }
 
+// Existing claimant retains priority; simultaneous arrivals resolve by stable campaign army ID.
+export function cityClaimant(attackers,previous,sites,owner) {
+  if(attackers.some(a=>a.o===previous))return previous;
+  const ordered=[...attackers].sort((a,b)=>(a.id??Infinity)-(b.id??Infinity)||a.o-b.o);
+  return ordered[0]?.o??sites.find(s=>s.owner!==owner)?.owner??previous;
+}
 export function tickFronts(G,domain,transfer,fight) {
   const {S,W}=G, groups=new Map();
   reconcile(G);
@@ -414,10 +439,10 @@ export function tickFronts(G,domain,transfer,fight) {
   for(const key of Object.keys(S.fronts)) {
     const p=+key,f=S.fronts[p]; if(!f) continue;
     const troops=(groups.get(p)||[]).filter(a=>a.u.length), owner=f.owner;
-    const attackers=troops.filter(a=>G.atWar(owner,a.o));
+    const attackers=troops.filter(a=>!a.raid&&G.atWar(owner,a.o));
     const previous=S.prov.occBy[p];
-    const by=attackers.find(a=>a.o===previous)?.o ?? attackers[0]?.o
-      ?? f.sites.find(s=>s.owner!==owner)?.owner ?? previous;
+    const by=f.cityRules===1?cityClaimant(attackers,previous,f.sites,owner):
+      attackers.find(a=>a.o===previous)?.o ?? attackers[0]?.o ?? f.sites.find(s=>s.owner!==owner)?.owner ?? previous;
     if(by!==previous) { f.timer=0; f.presence=0; }
     // Friendly co-belligerents can share the burden without blocking each
     // other indefinitely. A withdrawn contingent no longer contributes.
@@ -430,7 +455,7 @@ export function tickFronts(G,domain,transfer,fight) {
       if(s.contested) { wearBunker(S,p,s); blocked=true; continue; }
       if(attackers.length && s.owner!==owner && s.owner!==by && !G.atWar(by,s.owner) &&
         !attackers.some(a=>a.o===s.owner)) { s.owner=owner; s.hours=0; s.by=null; s.progress=0; }
-      const unit=here.find(a=>!(a.disruptedUntil>S.t) && G.atWar(a.o,s.owner) && (a.o===owner || G.atWar(a.o,owner)));
+      const unit=here.find(a=>!a.raid && !(a.disruptedUntil>S.t) && G.atWar(a.o,s.owner) && (a.o===owner || G.atWar(a.o,owner)));
       if(!unit) { s.progress=0; s.by=null; delete s.unit; continue; }
       const side=unit.o;
       if(side!==owner && (f.delayed?.includes(i) || unit.disruptedUntil>S.t))continue;
@@ -438,11 +463,14 @@ export function tickFronts(G,domain,transfer,fight) {
       s.unit=unit.id;
       if(s.by!==side) { s.progress=0; s.by=side; }
       const resistance=side===owner ? 1 : s.defense+(operates(S,p,'fort') ? .35*getB(S,p,'fort') : 0);
-      const strength=Math.max(...here.filter(a=>a.o===side && !(a.disruptedUntil>S.t)).map(readiness));
+      const strength=Math.max(...here.filter(a=>!a.raid && a.o===side && !(a.disruptedUntil>S.t)).map(readiness));
       s.progress+=PACE*strength/(rules.captureHours*resistance);
       if(s.progress>=1) {
         if(side===owner) reclaimed=true;
+        const before=s.owner;
         s.owner=side; s.progress=0; s.by=null; s.hours=0; delete s.unit;
+        if(f.cityRules && (side===S.player||before===S.player||troops.some(a=>a.o===S.player)))
+          addLog(S,'district-control',s.name+' · control changed',{p,district:s.kind,a:side,b:before});
       }
     }
     const holding=attackers.filter(a=>a.o===by && !a.march);

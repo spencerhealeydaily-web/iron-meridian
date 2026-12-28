@@ -1,6 +1,7 @@
 // Immutable plan of the entire district, including future facilities. The
 // campaign saves site keys, never canvas coordinates or decorative scenery.
 import {transportNetwork} from './districts.js';
+import {facilitySiteKind} from './facilityCatalog.js';
 
 const blocks={
   depot:[-2,2],city:[0,0], transport:[-1,0], economy:[-1,-1], town:[1,0],
@@ -32,7 +33,7 @@ export function cityPlan(q) {
     }
     graph=transportNetwork(nodes,()=>true);
   }
-  const slot=k=>keys.indexOf(({industry:'economy',infra:'transport'})[k]||k);
+  const slot=k=>keys.indexOf(facilitySiteKind(k));
   function points(list) {
     if(list.some(s=>s.kind.startsWith('ward')))includeWards();
     const towns=list.filter(s=>s.kind.startsWith('town:')).map(s=>s.kind).sort();

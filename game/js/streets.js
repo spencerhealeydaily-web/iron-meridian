@@ -1,3 +1,4 @@
+import {roofs} from './secondaryRoofs.js';
 import {frontages} from './frontages.js';
 // Street coordinates use the survey's 6 horizontal / 4 vertical pixels per
 // model metre. Paths terminate on the frontage, never at the building centre.
@@ -9,6 +10,7 @@ const cache=new Map();
 const foot=new Set(['infantry','sof','engineer','militia']);
 export const onFoot=a=>a.u.every(u=>foot.has(u.t));
 const distance=([x,y],[u,v])=>Math.hypot((x-u)/6,(y-v)/4);
+export const streetLink=(a,b)=>[a.join(','),b.join(',')].sort().join('|');
 export const lengthOf=line=>line.slice(1).reduce((n,pt,i)=>n+distance(line[i],pt),0);
 
 // Slab intersection against building lots expanded by a vehicle half-width.
@@ -35,6 +37,7 @@ export function network(plan){
   });
   const junctions=plan.streets.flat();
   boxes.push(...frontages(plan));
+  for(const [x,y,w,h] of roofs[plan.name]||[])boxes.push([plan.mirror?1536-x:x,y,w,h]);
   const safe=p=>p[0]>5&&p[0]<1531&&p[1]>5&&p[1]<1019&&clearLane(boxes,p,p,3);
   const corners=boxes.flatMap(([x,y,w,h])=>[-1,1].flatMap(s=>[-1,1].map(t=>[x+s*(w+18),y+t*(h+12)]))).filter(safe);
   const doors=boxes.slice(0,plan.sites.length).map(([x,y,w,h],i)=>{
@@ -90,14 +93,74 @@ export function network(plan){
       routes.set([from,to,walking].join(),{path,narrow,length:dist[to]});
     }
   }
-  const net={boxes,doors,roads:[...roads.values()],alleys:[...alleys.values()],route:(a,b,walking=false)=>routes.get([a,b,walking].join())};
+  const dynamic=new Map();
+  function route(a,b,walking=false,closed=null){
+    if(!closed?.size)return routes.get([a,b,walking].join());
+    const key=[a,b,walking,...[...closed].sort()].join(';');
+    if(dynamic.has(key))return dynamic.get(key);
+    if(a===b||!doors[a]||!doors[b])return;
+    const dist=nodes.map(()=>Infinity),prev=[],open=new Set([a]);dist[a]=0;
+    while(open.size){
+      const u=[...open].reduce((x,y)=>dist[x]<dist[y]?x:y);open.delete(u);
+      if(u===b)break;
+      for(const [v,d,width] of edges[u]){
+        if(!walking&&width<4||closed.has(streetLink(nodes[u],nodes[v])))continue;
+        const alt=dist[u]+d;if(alt>=dist[v])continue;
+        dist[v]=alt;prev[v]=[u,width];open.add(v);
+      }
+    }
+    let result;
+    if(Number.isFinite(dist[b])){
+      const path=[nodes[b]];let narrow=false;
+      for(let v=b;v!==a;){const [u,width]=prev[v];if(width<4)narrow=true;path.unshift(nodes[u]);v=u;}
+      result={path,narrow,length:dist[b]};
+    }else result={path:[],length:Infinity,blocked:true};
+    if(dynamic.size>512)dynamic.clear();
+    dynamic.set(key,result);return result;
+  }
+  const net={boxes,doors,roads:[...roads.values()],alleys:[...alleys.values()],route};
   cache.set(key,net);
   return net;
+}
+// A district roadblock closes the last segment of its normal vehicle
+// approach from the gate. The gate itself retains its established entry rule.
+// Stable geometric link keys let a single closure affect routes in both directions.
+export function closedStreetLinks(net,works){
+  const closed=new Set();
+  for(const [kind,work] of Object.entries(works||{})){
+    const slot=sectors.indexOf(kind);
+    if(slot<0||kind==='transport'||work.type!=='block'||work.hp<=0)continue;
+    const path=net.route(sectors.indexOf('transport'),slot)?.path;
+    if(path?.length>1)closed.add(streetLink(path.at(-2),path.at(-1)));
+  }
+  return closed;
+}
+// An unsecured junction forces through traffic around the main approach.
+// Keep access to the gate itself open so it can always be contested.
+export function columnRoute(net,i,j,a,works,front){
+  const closed=closedStreetLinks(net,works);
+  const gate=sectors.indexOf('transport'),walking=onFoot(a);
+  const direct=net.route(i,j,walking,closed);
+  if(!front?.cityRules||i===gate||j===gate||!direct?.path?.length)return direct;
+  const junction=front.sites.find(s=>s.kind==='transport');
+  if(!junction||junction.owner===a.o&&!junction.contested&&junction.by==null)return direct;
+  const trunk=net.route(gate,0,walking)?.path||[];
+  const trunkLinks=new Set(trunk.slice(1).map((v,k)=>streetLink(trunk[k],v)));
+  for(let k=1;k<direct.path.length;k++){
+    const link=streetLink(direct.path[k-1],direct.path[k]);
+    if(!trunkLinks.has(link))continue;
+    closed.add(link);
+    const detour=net.route(i,j,walking,closed);
+    if(detour&&!detour.blocked&&detour.length>direct.length)return detour;
+    closed.delete(link);
+  }
+  return direct;
 }
 export function localStreet(G,p,a,list,to){
   const i=sectors.indexOf(list[a.site??0]?.kind),j=sectors.indexOf(list[to]?.kind);
   if(i<0||j<0||i===j)return;
   const q=G.W.provinces[p];
   distributeScenes(G.W.provinces);
-  return network(aerialPlan(terrainType(q),mirrorScene(q))).route(i,j,onFoot(a));
+  const net=network(aerialPlan(terrainType(q),mirrorScene(q)));
+  return columnRoute(net,i,j,a,G.S.boroughs?.[p]?.works,G.S.fronts?.[p]);
 }
