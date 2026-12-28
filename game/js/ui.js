@@ -619,7 +619,7 @@ export class UI {
         ${s.by!=null?`<div><progress max="1" value="${s.progress}"></progress> ${Math.floor(s.progress*100)}% · ${esc(nm(G,s.by))}</div>`:''}
       </header>
       <div class="district-columns">
-      <div><section class="service-card"><strong>${esc(benefit(s))}</strong><p>${esc(operation(G,p,s))}</p>
+      <div><section class="service-card"><strong>${esc(benefit(s))}</strong><p>${esc(inSight(G,this.P,p)?operation(G,p,s):'Current service status unavailable without observation.')}</p>
         ${s.loss?`<small>Occupation cuts local output by ${Math.round(100*s.loss)} percentage points.</small>`:''}</section>
       ${this.siteManagement(p,s,key,job)}</div>
       <section class="dispatch"><div class="kick">Army orders</div>

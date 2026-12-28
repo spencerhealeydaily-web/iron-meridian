@@ -41,6 +41,11 @@ export function workCost(type,old) {
   const d=defenses[type];
   return d.cost.map(n=>Math.ceil(n*(old?(endurance(type,old)-old.hp)/d.strength:1)));
 }
+// Capacity uses whole campaign unit counters, shared across all formations at the position.
+export function bunkerCapacity(work) {
+  if(!work || work.hp<=0)return 0;
+  return work.type==='fortress'?12:work.type==='bunker'?4+2*((work.tier||1)-1):0;
+}
 export function bunker(S,p,site,side) {
   return site && site.owner===side && S.prov.o[p]===side &&
     ['bunker','fortress'].includes(S.boroughs?.[p]?.works?.[site.kind]?.type);

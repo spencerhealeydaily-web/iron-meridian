@@ -1,7 +1,7 @@
 name: City defense review
 on:
   push:
-    branches: [gameplay/city-defense-review]
+    branches: [gameplay/city-defense-review, gameplay/city-garrison-review]
   pull_request:
     branches: [gameplay/roadmap-completion]
     paths:
@@ -9,6 +9,9 @@ on:
       - 'game/js/structuralDamage.js'
       - 'game/js/streets.js'
       - 'game/js/territory.js'
+      - 'game/js/strongpoints.js'
+      - 'game/js/services.js'
+      - 'game/js/ui.js'
 permissions:
   contents: read
 jobs:

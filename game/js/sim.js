@@ -739,6 +739,11 @@ function combat(G) {
     const owners = [...new Set(list.map(a => a.o))]; if (owners.length < 2) continue;
     const atSea = loc >= W.P;
     const participants=[];
+    const localGarrison=new Map();
+    for(const a of list)if(!atSea&&!a.march&&armyDomain(a)==='land'){
+      const k=a.o+'|'+(a.site??0);
+      localGarrison.set(k,(localGarrison.get(k)||0)+a.u.length);
+    }
     for (const A of list) {
       const foes = list.filter(B => atWar(G, A.o, B.o) &&
         (atSea || armyDomain(A)!=='land' || armyDomain(B)!=='land' ||
@@ -768,7 +773,7 @@ function combat(G) {
         const post=S.fronts[loc]?.sites[B.site??0];
         if(A.approach?.until>S.t && A.approach.site===A.site && post?.flank===A.o && !A.march && A.site===B.site && armyDomain(A)==='land') d*=1.2;
         if(A.disruptedUntil>S.t)d*=.5;
-        if(!atSea)d*=localDefense(S,loc,post,B.o,!B.march,armyDomain(B)==='land',B.o===owner||allied(G,B.o,owner));
+        if(!atSea)d*=localDefense(S,loc,post,B.o,!B.march,armyDomain(B)==='land',B.o===owner||allied(G,B.o,owner),localGarrison.get(B.o+'|'+(B.site??0)));
         d /= cmdGuard(G, B, loc); // reserves committed, and the general's experience
         d *= PACE; // PACE: see data.js
         dmg.set(u, (dmg.get(u) || 0) + d); const key = loc + '|' + A.o; dealt.set(key, (dealt.get(key) || 0) + d);
@@ -953,7 +958,7 @@ function daily(G) {
     A.uranium += URANIUM[code] ? 0.0015 * sg * URANIUM[code] : 0;
     A.mp += S.prov.pop[p] * 4.5e-5 / 1000 * f; A.mpCap += S.prov.pop[p] * 0.02 / 1000 * (core ? 1 : 0.3);
     A.labs += (operates(S,p,'lab') ? getB(S, p, 'lab') : 0) * (fallF > 0.5 ? 1 : 0.3); A.pop += S.prov.pop[p]; A.provs++; A.gdp += gdp;
-    if(S.fronts[p]) for(const shipment of occupiedProduction(S.fronts[p])) {
+    if(S.fronts[p]) for(const shipment of occupiedProduction(S.fronts[p],S,p)) {
       const recipient=agg[shipment.o];
       recipient.steel+=shipment.steel;
       recipient.capacity+=shipment.capacity;
