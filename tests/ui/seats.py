@@ -36,7 +36,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         page.wait_for_timeout(900)
         page.screenshot(path=out/('seat-'+nation+'.png'))
         if nation=='USA':
-            page.click('[data-action=defend]')
+            page.wait_for_selector('.borough.tactical [data-action=works]')
             page.click('.tactical [data-plot="0"]')
             page.click('[data-action=works]')
             page.click('[data-work=fortress]')

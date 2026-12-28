@@ -27,3 +27,14 @@ Each arrival stays eligible for four game hours. If one column arrives at 10 and
 - [ ] If players struggle to predict timing, show both estimated arrival times beside the routes and flag missed windows.
 - [ ] If wide flanks dominate, test a defender reserve order that intercepts the exposed wing before increasing defensive stats.
 - [ ] Revisit hex movement only if street routes leave too few viable directions across multiple province layouts.
+
+## Province defenses
+
+- [x] Open owned provinces directly in defense planning. Select a position and choose **Fortify** before combat. Up to four positions can have defenses.
+- [x] Keep fortresses and bunkers for garrisons, roadblocks for delaying columns and traps for disrupting an approach. Keep repair, bunker reinforcement and dismantling available.
+- [x] Remove the local building upgrade menu and construction controls from district orders. Preserve existing city layouts, passive supplies, unfinished projects and world map development.
+- [x] Keep scouting and attacking in the same local view. Hide defense construction during combat and in foreign territory.
+
+## World map
+
+- [x] Bundle NASA Blue Marble imagery for the globe. Use the same source for regional views and keep Landsat at close zoom.

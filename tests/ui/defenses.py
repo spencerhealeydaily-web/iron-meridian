@@ -34,7 +34,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
       ui.openTab(null);ui.openProvince(p);
     }""")
     page.click('#side [data-act=localcity]')
-    page.wait_for_selector('.townscene .built')
+    page.wait_for_selector('.townscene .position')
     js("""async()=>{
       const {G,ui}=__im,{S,W}=G;
       const {newArmy}=await import('./js/state.js');
@@ -54,7 +54,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
       };
     }""")
     page.wait_for_selector('.threeCity')
-    page.click('[data-action=defend]')
+    page.wait_for_function('document.querySelector(".builder select")?.options[0]?.value===String(garrison.id)')
     page.click("[data-action=groupOrders]")
     page.locator("#groupRoster input").last.check()
     assert page.locator("#flankPlan").inner_text()

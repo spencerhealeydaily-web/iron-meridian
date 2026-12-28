@@ -43,10 +43,10 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     page.click('#side [data-act=localcity]')
     page.click('.borough [data-action=districts]')
     page.wait_for_function("document.querySelector('#localcity .lc-field')?.width>0")
-    page.click('#localcity [data-cmd=build]')
-    page.click('#localcity [data-act=build][data-k=hospital]')
+    assert not page.locator('#localcity [data-cmd=build]').count()
+    page.click('#localcity [data-cmd=back]')
+    assert js('externalBuild().ok')
     assert js('queued()')==1
-    page.click('#localcity [data-cmd=done]')
     js('__im.ui.siteOrders(p,idx)')
     page.wait_for_selector('[data-m=site-cancel]')
     assert page.locator('[data-m=site-build]').count()==0

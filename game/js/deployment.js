@@ -144,11 +144,9 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     const army=own.find(a=>a.id===armyId)||own[0];armyId=army?.id;
     const target=index(list,pos),site=list[target];
     const r=mission(army),control=r&&controlOf(r);
-    const key=JSON.stringify([control,S.t,armyId,pos,S.prov.o[p],city.works,city.plots,editing,!!f,mine,all.map(a=>[a.id,a.site,a.march,a.priority,a.path.length,a.u.length])]);
+    const key=JSON.stringify([control,S.t,armyId,pos,S.prov.o[p],city.works,city.plots,editing,editing&&city.stock.map(Math.floor),!!f,mine,all.map(a=>[a.id,a.site,a.march,a.priority,a.path.length,a.u.length])]);
     if(key===last)return;last=key;
     if(f||!mine)editing=false;
-    get('[data-action=defend]').hidden=!!f||!mine;
-    get('[data-action=defend]').textContent='City';
     get('[data-action=districts]').textContent='Districts →';
     bar.innerHTML='<b></b><span></span>';
     const objective=mine&&f?.cityRules?'Enemy '+f.held+'/'+areaGoal(f)+' areas · '+(list[1].contested?'Gate contested':list[1].owner===me?'Gate secure':list[0].owner===me?'Protect Capitol':'Retake Capitol'):f&&captureSummary(f);
@@ -156,7 +154,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     if(!mine&&!f)bar.firstChild.textContent='RECON · '+W.codes[S.prov.o[p]];
     const incident=f?.incident;
     bar.lastChild.textContent=incident && S.t-incident.at<4?incident.message+' · '+name(sectors.indexOf(incident.kind)):
-      f?'Include gate and Capitol · Hold '+holdHours(f)+' h':mine?'Choose an army and tap a position to hold it.':captureGoal(S,p);
+      f?'Include gate and Capitol · Hold '+holdHours(f)+' h':mine?'Select a position to fortify or assign troops.':captureGoal(S,p);
     buttons.forEach((b,i)=>{if(!city.plots[i])b.replaceChildren();});
     for(const [i,b] of markers.entries()){
       b.querySelectorAll('span,.post,.forceCount,.smoke,.damage-sign').forEach(el=>el.remove());
@@ -216,7 +214,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     const eta=!wait && army && current!==target && site?Math.ceil((1-(army.march?.to===target?army.march.progress:0))/marchStep(G,p,army,list,target)):0;
     info.textContent=army? (army.disruptedUntil>S.t?'Disrupted · ':wait?'Securing gate · ':'')+
       (army.priority?.release>S.t?'Waiting for wing · '+(army.priority.release-S.t)+'h left':army.march?'Moving → '+label(army.march.to):order!=null?(current===order?'Holding ':'Ordered → ')+label(order):'Auto · '+label(current)):
-      'Send land troops from the map.';
+      'Select a position, then Fortify.';
     if(r)info.textContent+=' · '+r.commander+' · '+control.level+' · '+(control.limits.loss?control.limits.loss+'% strength limit':'No strength limit')+' · '+control.limits.reinforcement+' reinforcements · '+control.limits.withdrawal+' withdrawal';
     if(r)bar.firstChild.textContent+=' · '+(r.forecast?.objective||'Approved objective');
     post.textContent=(site&&atWar(G,me,site.owner)?'Attack ':'Hold ')+name(pos)+(eta===Infinity?' · All approaches blocked':eta?' · '+eta+'h':'');
@@ -265,7 +263,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       document.querySelector('#groupGoal').textContent='Objective · '+list[i].name;
       return;
     }
-    if(action==='works')editing=true;
+    if(action==='works'&&S.prov.o[p]===me&&!S.fronts[p])editing=true;
     if(action==='dismiss')editing=false;
     if(type) {
       const err=prepare(S,p,sectors[pos],type);

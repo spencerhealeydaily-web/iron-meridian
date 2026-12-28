@@ -31,12 +31,9 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, sync_playwright() a
     page.tap('[data-sector]')
     page.tap('.borough [data-action=districts]')
     assert not page.locator('#localcity [data-lot]').count()
-    page.tap('#localcity [data-cmd=build]')
-    facility=page.locator('#localcity aside [data-act=build]:enabled').first
-    key=facility.get_attribute('data-k')
-    facility.tap()
-    assert js('key=>__im.G.S.prov.q.some(q=>q.some(j=>j.id===key))',key)
-    page.tap('#localcity aside [data-act=cancelI]')
+    page.tap('#localcity [data-cmd=city]')
+    page.tap('[data-action=works]')
+    page.wait_for_selector('[data-work=trap]')
     page.keyboard.press('Escape')
     page.keyboard.press('Escape')
     assert page.input_value('.agencyScreen input')=='Texas'

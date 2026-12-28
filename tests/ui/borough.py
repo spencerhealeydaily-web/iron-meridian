@@ -1,4 +1,4 @@
-"""Province inspection, construction orders, objective targeting and small screens."""
+"""Province inspection, defense orders, objective targeting and small screens."""
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
@@ -42,10 +42,10 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
       ui.openTab(null);ui.openProvince(p);
     }""")
     page.click('#side [data-act=localcity]')
-    page.wait_for_selector('.townscene .built')
+    page.wait_for_selector('.townscene .position')
     page.wait_for_selector('.threeCity')
     page.wait_for_timeout(1200)
-    assert js('''() => [...document.querySelectorAll('.townscene button:not(.gate)')].every(b=>b.ariaLabel && !b.innerText)''')
+    assert js('''() => [...document.querySelectorAll('.townscene button:not(.gate)')].every(b=>b.ariaLabel)''')
     page.wait_for_function('document.querySelector(".fromAir .survey")?.naturalWidth===1536')
     page.screenshot(path=out/'borough.png')
     if fallback:
@@ -69,51 +69,25 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         page.screenshot(path=out/'facade.png')
         page.click('.cameraControls [aria-label="Reset camera"]')
         page.click('.cameraControls [aria-label="Aerial view"]')
-    assert page.locator('.townscene button.built').count()==12
-    assert not page.locator('.townscene .vacant').count()
-    barracks='.townscene button[data-plot="1"]'
-    page.wait_for_selector(barracks+'[aria-label$="1"]')
-    assert not page.locator('.cityLots > *, .townscene .built i').count()
-    before=js('document.querySelector(".survey").outerHTML')
-    bounds=page.locator(barracks).bounding_box()
-    page.screenshot(path=out/'barracks-level1.png')
-    # Click the dome inside the surveyed landmark.
-    base=page.locator('[data-plot="0"]').bounding_box()
-    page.mouse.click(base['x']+base['width']/2,base['y']+base['height']*.27)
-    page.click('[data-build-plot="0"]')
-    page.click('.builder [data-action=cancel]')
-    assert js('!__im.G.S.boroughs[p].job')
-    # Advance only the two building deadlines. Settlement and rendering
-    # still run through the same refresh path as a real-time completion.
-    for plot in (0,1):
-        page.click(f'[data-plot="{plot}"]')
-        page.click(f'[data-build-plot="{plot}"]')
-        assert js('__im.G.S.boroughs[p].job.level===2')
-        assert not page.locator('.cityLots .lotCrane').count()
-        if plot==1:
-            js('__im.G.S.boroughs[p].job.end=Date.now()+30000')
-            page.click('.builder [data-action=speed]')
-        else:
-            js('__im.G.S.boroughs[p].job.end=Date.now()')
-        page.wait_for_function('!__im.G.S.boroughs[p].job')
-    page.wait_for_selector(barracks+'[aria-label$="2"]')
-    assert not page.locator('.cityLots > *, .townscene .built i').count()
-    assert js('document.querySelector(".survey").outerHTML')==before
-    assert page.locator(barracks).bounding_box()==bounds
-    page.click(barracks)
-    assert '22% training speed' in page.inner_text('.parcel')
-    page.click('.parcel [data-action=close]')
-    page.screenshot(path=out/'barracks-level2.png')
+    assert page.locator('.townscene .position').count()==13
+    assert not page.locator('[data-build-plot], [data-cmd=build], .parcel').count()
+    page.click('[data-plot="1"]')
+    page.click('[data-action=works]')
+    assert page.locator('[data-work]').count()==4
+    page.click('[data-work=trap]')
+    page.wait_for_selector('[data-plot="1"] .post')
+    assert js('__im.G.S.boroughs[p].works.military.type==="trap"')
     page.set_viewport_size(dict(width=390,height=844))
     page.wait_for_timeout(400)
     page.screenshot(path=out/'borough-touch.png')
     page.tap('[data-plot="6"]')
-    page.tap('[data-build-plot="5"]')
-    assert js('__im.G.S.boroughs[p].job.id===5')
+    page.tap('[data-action=works]')
+    page.tap('[data-work=block]')
+    page.wait_for_selector('[data-plot="6"] .post')
     page.tap('.borough [data-action=districts]')
     assert not page.locator('#localcity [data-lot]').count()
     page.tap('[data-cmd=city]')
     page.tap('.borough [data-action=back]')
     assert not errors,errors
-    print('Existing city, upgrade, speed-up, cancellation and touch return OK')
+    print('Province defenses and touch return OK')
     browser.close()

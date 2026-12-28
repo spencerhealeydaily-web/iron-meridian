@@ -32,9 +32,8 @@ export function openLocalCity(ui,p,onReturn) {
     <header><button data-cmd="back">‹ Map</button>
       <div class="lc-title"><small></small><h2></h2></div>
       <div class="lc-data"></div>
-      <button data-cmd="city">City</button><button data-cmd="build">Upgrades</button>
+      <button data-cmd="city">City</button>
     </header>
-    <aside hidden><button data-cmd="done">Close ×</button><div></div></aside>
     <nav><button data-cmd="in" aria-label="Zoom in">+</button>
       <button data-cmd="out" aria-label="Zoom out">−</button>
       <button data-cmd="fit" aria-label="Fit province">⛶</button></nav>
@@ -47,7 +46,7 @@ export function openLocalCity(ui,p,onReturn) {
   const $=s=>root.querySelector(s);
   const field=$('.lc-field'),c=field.getContext('2d'), inset=$('.lc-inset'), deck=$('.lc-sites');
   $('h2').textContent=q.n;
-  let width,height,cx,cy,k,fit,midY,frame=0,focus=-1,hits=[],last='',lastBuild='',jobs=[];
+  let width,height,cx,cy,k,fit,midY,frame=0,focus=-1,hits=[],last='';
   let rendered='';
   const mini=Math.min(300/(r-l),196/(b-t)), mx=(l+r)/2,my=(t+b)/2;
   $('.lc-follow input').onchange=e=>{ui.followBattles=e.target.checked;};
@@ -170,31 +169,18 @@ export function openLocalCity(ui,p,onReturn) {
 
 
   }
-  function construct(show) {
-    const panel=$('aside');
-    panel.hidden=!show||S.prov.o[p]!==ui.P;
-    if(panel.hidden) { schedule(); return; }
-    const markup=(S.prov.q[p].length?ui.queueHTML(p):'')+ui.constructionHTML(p,true);
-    if(markup!==lastBuild) {
-      jobs=S.prov.q[p].slice();
-      $('aside div').innerHTML=lastBuild=markup;
-    }
-  }
   let previousFront=S.fronts[p];
   function refresh() {
     const owner=S.prov.o[p], mine=owner===ui.P, list=map.siteList(p);
     const f=S.fronts[p];
     if(f && f!==previousFront && (mine||S.prov.occBy[p]===ui.P||f.support?.includes(ui.P)))town.show();
     previousFront=f;
-    $('[data-cmd=city]').textContent=f?'Battle':mine?'City':'Recon';
+    $('[data-cmd=city]').textContent=f?'Battle':mine?'Defenses':'Recon';
     $('.lc-follow').hidden=!f;
     $('.lc-follow input').checked=ui.followBattles;
     $('.lc-title small').textContent=nm(G,owner)+'  /  '+(f?f.status+' '+Math.floor(S.prov.occ[p]*100)+'%':'Province');
     $('.lc-data').textContent=fmtPop(S.prov.pop[p])+' residents   ·   '+(mine?'$'+fmtB(ui.me.money)+'   ·   '+Math.floor(ui.me.steel)+' steel':list.filter(s=>s.owner===ui.P).length+' sites held');
     if(f?.cityRules) $('.lc-data').textContent=captureSummary(f)+' · '+f.timer+'/'+holdHours(f)+' h';
-    const btn=$('[data-cmd=build]');
-    btn.textContent=mine?'Upgrades'+(S.prov.q[p].length?' · '+S.prov.q[p].length:''):'Army orders';
-    if(!$('aside').hidden) construct(true);
     const key=JSON.stringify([owner,list.map(s=>[s.name,s.tier,s.owner,s.contested,s.weight,s.art,atWar(G,ui.P,s.owner)])]);
     if(last!==key) {
       last=key;
@@ -231,16 +217,10 @@ export function openLocalCity(ui,p,onReturn) {
   if(onReturn) $('[data-cmd=back]').textContent='‹ Operations';
   root.onclick=e=>{
     const btn=e.target.closest('button'); if(!btn) return;
-    const {site,cmd,act,i}=btn.dataset;
+    const {site,cmd}=btn.dataset;
     if(site!=null) return select(+site);
-    if(act) {
-      if(S.prov.o[p]!==ui.P || i!=null && jobs[i]!==S.prov.q[p][i]) { refresh(); return; }
-      ui.onSide(e,{type:'prov',p}); refresh(); return;
-    }
     switch(cmd) {
-      case 'build': return S.prov.o[p]===ui.P?construct($('aside').hidden):select(focus>=0?focus:0);
       case 'city':return town.show();
-      case 'done':return construct(false);
       case 'back':return close();
       case 'in':return zoom(1.5);
       case 'out':return zoom(1/1.5);
@@ -280,15 +260,13 @@ export function openLocalCity(ui,p,onReturn) {
     if(dragged) return;
     const x=e.clientX,y=e.clientY;
     const h=[...hits].reverse().find(h=>Math.abs(x-h.x)<h.w*.44 && y<=h.y+8 && y>h.y-h.w*.67);
-    if(!$('aside').hidden) return construct(false);
     if(h) select(h.i);
-    else construct(false);
   };
   function keys(e) {
     if(!document.getElementById('modal').classList.contains('hidden')) return;
     e.stopPropagation();
     if(e.key==='Escape' && town.escape())return;
-    if(e.key==='Escape') return $('aside').hidden?close():construct(false);
+    if(e.key==='Escape') return close();
     if(e.key==='+' || e.key==='=') zoom(1.35);
     if(e.key==='-') zoom(1/1.35);
     if(e.key.startsWith('Arrow')) {
@@ -307,5 +285,5 @@ export function openLocalCity(ui,p,onReturn) {
   window.addEventListener('keydown',keys,true);
   const town=mountBorough(root,ui,p,close);
   refresh(); resize();town.show();
-  return {p,close,refresh,construct,get active(){return root.isConnected;}};
+  return {p,close,refresh,get active(){return root.isConnected;}};
 }

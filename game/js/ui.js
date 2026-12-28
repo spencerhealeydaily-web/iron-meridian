@@ -624,7 +624,7 @@ export class UI {
       <div class="district-columns">
       <div><section class="service-card"><strong>${esc(benefit(s))}</strong><p>${esc(inSight(G,this.P,p)?operation(G,p,s):'Current service status unavailable without observation.')}</p>
         ${s.loss?`<small>Occupation cuts local output by ${Math.round(100*s.loss)} percentage points.</small>`:''}</section>
-      ${this.siteManagement(p,s,key,job)}</div>
+      ${this.localCity?'':this.siteManagement(p,s,key,job)}</div>
       <section class="dispatch"><div class="kick">Army orders</div>
       ${candidates.length?pick:'No land army available.'}
       <div class="dispatch-forecast" aria-live="polite"></div>
@@ -633,13 +633,12 @@ export class UI {
       <div class="actions"><button data-m="reserve">Reserve</button><button data-m="flank">Flank</button>
       <button data-m="fallback">Fall back to gate</button><button data-m="withdraw">Withdraw</button></div>
       <small>Local orders finish the current street first. Reserves hold there. Flank with 2+ formations. Arrive within 4h at 45° for +20% firepower or 120° for +35%. The lead waits up to 6h. Withdrawal leaves immediately for a secure neighbor.</small>
-      <p class="note">A site order holds this location. Auto advances between objectives. ${captureGoal(S,p)} Arrive via two streets within four hours for +20% firepower.</p>
+      <p class="note">A site order holds this location. Auto advances between objectives. ${captureGoal(S,p)}</p>
       </section></div>
       <footer><button data-m="view">View province</button><button data-m="no">Close</button></footer></div>`,k=>{
       if(k==='plan') return this.developmentPlan(key,{p,i});
       if(k==='construction' || k==='training') {
         this.closeModal();
-        if(k==='construction' && this.localCity) return this.localCity.construct(true);
         this.localCity?.close(); this.openProvince(p);
         const target=$(k==='construction'?'#pc':'#pr');
         if(target) $('#side').scrollTop=target.offsetTop-60;
