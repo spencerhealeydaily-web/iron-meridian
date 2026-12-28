@@ -280,8 +280,22 @@ export const MIGRATIONS = {
   // v2 → v3: per-province morale, score and ranking, the daily newspaper (empire.js). Morale starts at national stability;
   // the first game day moves it toward its proper target.
   // Existing orders retain the original quote and deliver one unit.
-  3: S => { S.nextFormation=1; },
+  3: S => { S.nextFormation??=1; },
   2: S => { if (!Array.isArray(S.prov.mor)) S.prov.mor = S.prov.o.map(o => Math.round(S.nations[o]?.stab ?? 50)); S.score ||= S.nations.map(() => 0); S.scoreH ||= []; S.papers ||= []; },
+  // v4 → v5: retain the actual serialized front order as stable district IDs.
+  // Existing army, march and priority indices continue to refer to that order.
+  // Untagged weighted fronts retain their legacy rules until they finish.
+  4: S => {
+    S.siteOrder??={};
+    for(const [p,f] of Object.entries(S.fronts||{})) {
+      if(!Array.isArray(f.sites))continue;
+      const keys=f.sites.map(s=>s.kind);
+      if(keys.every(k=>typeof k==='string'&&k.length)&&new Set(keys).size===keys.length)S.siteOrder[p]=keys;
+    }
+    // Old damage totals and last-hit timestamps do not reveal precise building condition.
+    // Preserve them rather than inventing a per-district damage distribution.
+    for(const d of Object.values(S.damage||{}))d.structures??={};
+  },
 };
 export function migrateState(S) {
   if (!S || !Array.isArray(S.nations) || !S.prov) return { ok: false, reason: 'not a saved world' };
