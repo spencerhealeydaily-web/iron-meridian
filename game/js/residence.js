@@ -123,6 +123,7 @@ export class Residence {
   }
   get active(){ return !this.el.hidden; }
   leave(restore=true){
+    this.endWalk?.();this.endWalk=null;
     if(!this.active) return;
     dismissAdvisor();
     this.el.hidden=true;
@@ -159,6 +160,7 @@ export class Residence {
     $('atlasNav').querySelector('[data-room]').setAttribute('aria-label','Return to desk');
   }
   show(room='civil'){
+    this.endWalk?.();this.endWalk=null;
     const ui=this.ui;
     if(!this.active && !this.radar) {
       const {sel,selArmy,selArmies}=ui.map;
@@ -183,7 +185,7 @@ export class Residence {
       ${(military?offices.military:desk(art)).map(([key,label,x,y,w,h])=>`<button data-office="${key}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%" aria-label="${label}"></button>`).join('')}
       </section></div>
       <aside class="dutyStrip" aria-live="polite"><small></small></aside>
-      <footer><button data-office="world">World map</button><span id="officePulse"></span>
+      <footer><button data-office="world">World map</button><button data-office="walk">Walk office</button><span id="officePulse"></span>
       ${ui.fieldDraft?.S===ui.G.S?button('resume-field','Resume plan'):''}
       ${!military&&art!=='office'?button('gov','Cabinet')+button('borders','Immigration'):''}
       <button data-switch="operations" id="frontWatch">Operations</button></footer>`;
@@ -259,6 +261,15 @@ export class Residence {
     if(key==='diplo') sfx('phone');
     if(key==='terminal' || key==='operations') sfx('order');
     switch(key){
+      case 'walk':{
+        const trigger=this.el.querySelector('[data-office=walk]');
+        if(!trigger||this.endWalk)return;
+        trigger.disabled=true;
+        return import('./officeWalk.js').then(({walk})=>{
+          if(trigger.isConnected&&this.active&&!this.endWalk)this.endWalk=walk(this);
+        }).catch(()=>ui.toast('Office walk requires WebGL. Desk controls are still available.',true))
+          .finally(()=>trigger.disabled=false);
+      }
       case 'civilRoom':return this.show('civil');
       case 'militaryRoom':return this.show('military');
       case 'back':return this.show(this.room);

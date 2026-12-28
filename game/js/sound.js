@@ -1,4 +1,4 @@
-// Sound hooks. Every effect is synthesized with Web Audio (no audio files).
+// Sound hooks. Synthesized effects share the master volume with the office controls.
 // Muted by default; the player turns it on in the menu (or with M). Settings live in localStorage.
 // Call sfx(name) from anywhere; unknown names and muted state are no-ops.
 
@@ -38,6 +38,8 @@ function hiss(t, dur, peak, lp, hp = 20, q = 0.7) {
 const FX = {
   traffic(t){ hiss(t,7.5,.052,480,80);const f=hiss(t+1.7,3,.075,850,140);f.frequency.exponentialRampToValueAtTime(280,t+4.7); },
   vent(t){ hiss(t,7.5,.045,350,65);hiss(t+3,.26,.015,3200,1200); },
+  shoe(t) { tone("sine",113,52,t,.105,.17); hiss(t,.085,.065,1400,120); },
+  passing(t) { tone("sine",93,50,t,.12,.068); hiss(t,.09,.03,1120,90); },
   steps(t) {
     for(const [delay,volume] of [[.26,.045],[.56,.085],[.84,.12]]) {
       tone('sine',105,51,t+delay,.17,volume); hiss(t+delay,.14,volume*.6,1150,100);

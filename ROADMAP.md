@@ -1,5 +1,7 @@
 # Roadmap
 
+[Walkable headquarters](ROADMAP_OFFICE.md) · Office movement, staff and sound.
+
 [Province combat roadmap](ROADMAP_FLANKING.md) · Coordinated attacks, route selection and balance checks.
 
 **Current expansion** · [The Finishing Touches](THE_FINISHING_TOUCHES.md) tracks the ten releases and the next unfinished task.

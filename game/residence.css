@@ -209,3 +209,23 @@ body.radar-mode #atlasNav svg{width:23px;height:23px;color:#87e2c9}
 #wallKey span:nth-child(3):before{border-color:#f6c275;background:linear-gradient(135deg,transparent 43%,#f6c275 44% 56%,transparent 57%)}
 #wallKey span:nth-child(4):before{border:dashed 1.5px #a6c8ea}
 body:has(#unitbar:not(.hidden),#movehint:not(.hidden),#localcity:not(.hidden),#side:not(.hidden),#drawer:not(.hidden)) :is(#wallPosition,#wallKey){visibility:hidden}
+
+#officeWalk{position:absolute;inset:0;z-index:25;background:#18232b;color:#f7ecd2;touch-action:none;user-select:none}
+#officeWalk canvas{width:100%;height:100%;display:block;cursor:grab}
+#officeWalk canvas:active{cursor:grabbing}
+#officeWalk nav{position:absolute;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:12px;background:linear-gradient(#07141bea,transparent)}
+#officeWalk strong{font:clamp(16px,2vw,26px) Georgia,serif;text-shadow:0 1px 5px #000}
+#officeWalk button,.walkGuide,.walkHelp{padding:10px 15px;color:#ffe8b3;background:#101f27ed;border:1px solid #b39a69;border-radius:5px;font:14px system-ui}
+#officeWalk button{min-height:44px}
+.walkGuide,.walkHelp,#officeWalk [data-use]{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
+.walkGuide{top:68px;font-size:12px;pointer-events:none}
+.walkHelp{bottom:18px;pointer-events:none}
+#officeWalk [data-use]{bottom:80px;color:#152329;background:#f3d599;font-weight:bold}
+.walkStick{position:absolute;bottom:25px;left:25px;width:100px;height:100px;border-radius:100%;background:#13232c99;border:1px solid #fff9;display:grid;place-items:center}
+.walkStick i{width:38px;height:38px;border-radius:100%;background:#f4e2bcbd}
+@media(max-width:760px),(pointer:coarse){
+ .walkHelp{display:none}
+ #officeWalk [data-use]{left:auto;right:15px;bottom:30px;transform:none}
+ #officeWalk button{padding:7px;font-size:12px}
+}
+.walkGuide .here{color:white;border-bottom:2px solid #edc06d;padding-bottom:3px}
