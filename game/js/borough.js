@@ -90,16 +90,16 @@ export function changeJob(S,p,action,now) {
   const city=borough(S,p,now),j=city.job;
   if(!j)return;
   if(action==='cancel') {
-    city.stock=city.stock.map((n,i)=>Math.min(9999,n+j.cost[i]));
+    if(!j.inherited)city.stock=city.stock.map((n,i)=>Math.min(9999,n+j.cost[i]));
     city.job=null;
   } else if(action==='speed' && city.boosts>0) {
     city.boosts--;j.end=Math.max(now,j.end-60000);settle(city,now);
   }
 }
-export function occupiedCity(city,now) {
+export function occupiedCity(city,now,preserveWork=false) {
   if(!city)return;
   settle(city,now);
-  city.job=null;
+  if(preserveWork&&city.job)city.job.inherited=true;else city.job=null;
   delete city.works;
   const protectedShare=Math.min(1,effectiveLevel(city,2)/5);
   city.stock=city.stock.map(n=>n*(.5+.5*protectedShare));

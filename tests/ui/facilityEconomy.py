@@ -72,6 +72,21 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     page.wait_for_timeout(400)
     page.screenshot(path=out/'facility-mobile.png')
     page.click('[data-m=no]')
+    js("""async()=>{const {G,ui,map}=__im,{S,W}=G;
+      const {setB}=await import('./js/state.js');const {build,transfer}=await import('./js/sim.js');
+      const owner=W.cidx.MEX;window.captured=W.provinces.find(q=>q.c==='MEX'&&q.id!==S.nations[owner].cap).id;
+      S.nations[owner].money=1000;S.nations[owner].steel=1000;
+      S.prov.q[captured]=[];setB(S,captured,'hospital',1);
+      if(!build(G,owner,captured,'hospital').ok)throw Error('fixture build rejected');
+      S.fronts[captured]={cityRules:1};transfer(G,captured,S.player);map._siteTime=-1;
+      ui.siteOrders(captured,map.siteList(captured).findIndex(s=>s.kind==='hospital'));
+    }""")
+    assert 'no refund' in page.inner_text('[data-m=site-cancel]')
+    inherited_cash=js('money()')
+    page.click('[data-m=site-cancel]')
+    page.wait_for_selector('[data-m=site-build]')
+    assert js('money()')==inherited_cash
+    page.click('[data-m=no]')
     assert not errors,errors
     print('One shared facility queue, cancellation, stale dialog rejection, save accounting and rush passed')
     browser.close()

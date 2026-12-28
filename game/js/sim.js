@@ -347,11 +347,11 @@ export function recruit(G, nat, p, t) {
 // cancel a queued item: a full refund if work had not started, half once under way
 export function cancelItem(G, nat, p, i) {
   const { S } = G; const q = S.prov.q[p]?.[i]; if (!q || S.prov.o[p] !== nat) return { ok: false, msg: 'Nothing to cancel' };
-  const started = q.left < q.tot; const f = started ? 0.5 : 1; const n = S.nations[q.sponsor??nat];
+  const started = q.left < q.tot; const f = q.inherited?0:started ? 0.5 : 1; const n = S.nations[q.sponsor??nat];
   for (const [r, v] of Object.entries(q.c || {})) n[r] = (n[r] || 0) + v * f;
   settleContract(S,q,'Cancelled');
   S.prov.q[p].splice(i, 1);
-  return { ok: true, msg: `Cancelled: ${q.k === 'b' ? BUILDINGS[q.id].name : UNITS[q.id].name} (${started ? 'half' : 'full'} refund).` };
+  return { ok: true, msg: `Cancelled: ${q.k === 'b' ? BUILDINGS[q.id].name : UNITS[q.id].name} (${q.inherited?'no':started ? 'half' : 'full'} refund).` };
 }
 export function rushCost(G, nat, p, i = 0) {
   const q = G.S.prov.q[p][i];
@@ -838,14 +838,23 @@ function trackBattles(G, byLoc, newBtl, dealt, dmg) {
 
 export function transfer(G, p, to) {
   const { S, W } = G; const from = S.prov.o[p];
+  if(from===to)return; // A repeated ownership notification is a no-op.
   // liberation: if the core owner is fighting the occupier, return it to them
   const core = G.W.cidx[W.provinces[p].c];
   if (core !== to && S.nations[core].alive && from !== core && (allied(G, to, core)) && atWar(G, core, from)) to = core;
   consequence(S,warRecord(S,from,to)?.id,nm(G,to)+' took '+pn(G,p)+'.');
-  occupiedCity(S.boroughs?.[p],Date.now());
-  for(const q of S.prov.q[p])settleContract(S,q,'Factory lost');
-  clearFront(S,p); noteTransfer(S, p, from, to); S.prov.o[p] = to; S.prov.occ[p] = 0; S.prov.occBy[p] = -1; S.prov.q[p] = [];
+  const cityCapture=S.fronts[p]?.cityRules===1;
+  occupiedCity(S.boroughs?.[p],Date.now(),cityCapture);
+  const inherited=[];
+  for(const q of S.prov.q[p]){
+    if(cityCapture&&q.k==='b') {
+      // Preserve prepaid physical construction, not the former owner's refund rights.
+      const work={...q,inherited:true};delete work.sponsor;inherited.push(work);
+    }else settleContract(S,q,'Factory lost');
+  }
+  clearFront(S,p); noteTransfer(S, p, from, to); S.prov.o[p] = to; S.prov.occ[p] = 0; S.prov.occBy[p] = -1; S.prov.q[p] = inherited;
   S.prov.gdp[p] *= 0.95;
+  if(cityCapture)addNews(S,{kind:'war',a:to,b:from,p,head:nm(G,to)+' took '+pn(G,p),text:'City control transferred after occupation.'});
   const fn = S.nations[from];
   if (from === S.player || to === S.player) addLog(S, from === S.player ? 'loss' : 'capture', `${nm(G, to)} captured ${pn(G, p)} from ${nm(G, from)}.`, { p, a: to, b: from });
   if (fn.cap === p) {
