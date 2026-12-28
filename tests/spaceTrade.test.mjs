@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {startTradeRoute,stopTradeRoute,dailyTrade,tradeRoutes,tradeQuote} from '../game/js/spaceTrade.js';
+const G={S:{player:0,t:24,log:[],nations:[{alive:true,money:20},{alive:true,money:20}],cos:{next:10,sites:[{id:0,b:'luna',r:'ice',lvl:2,o:0},{id:1,b:'mars',r:'metal',lvl:2,o:0}],fleets:[{id:1,o:0,at:'luna',ships:{transport:2,warship:1,torch:0,lander:0}}]}},hasT:()=>false,allied:(a,b)=>a===b,atWar:(a,b)=>a!==b,rnd:()=>0};
+let K=G.S.cos;
+const quote=tradeQuote(G,0,0,1);assert(quote.days>0&&quote.gross>quote.cost);
+const result=startTradeRoute(G,0,0,1,true);assert(result.ok);
+let r=tradeRoutes(G,0)[0];
+assert.equal(K.fleets[0].ships.transport,1);assert.equal(K.fleets[0].ships.warship,0);
+assert.equal(G.S.nations[0].money,20-quote.cost);
+assert.equal(r.status,'outbound');assert.equal(r.earned,0);
+assert(!startTradeRoute(G,0,0,1).ok);
+G.S.t=r.eta-1;dailyTrade(G);assert.equal(r.delivered,0);
+G.S.t=r.eta;dailyTrade(G);assert.equal(r.delivered,quote.units);assert.equal(r.status,'returning');assert.equal(r.earned,quote.gross);
+const amount=G.S.nations[0].money;dailyTrade(G);assert.equal(G.S.nations[0].money,amount);
+assert(stopTradeRoute(G,0,r.id).ok);G.S.t=r.eta;dailyTrade(G);assert.equal(tradeRoutes(G,0).length,0);
+assert.equal(K.fleets[0].ships.transport,2);assert.equal(K.fleets[0].ships.warship,1);
+// Hostile fleet intercepts cargo; save/load mid-transit cannot repeat the sale.
+assert(startTradeRoute(G,0,0,1,false).ok);r=tradeRoutes(G,0)[0];
+K.fleets.push({id:3,o:1,at:'mars',ships:{warship:3,transport:0,lander:0,torch:0}});
+G.S=JSON.parse(JSON.stringify(G.S));K=G.S.cos;r=tradeRoutes(G,0)[0];
+G.S.t=r.eta;dailyTrade(G);assert(r.lost>0&&r.delivered<quote.units);assert(G.S.nations[1].money>20);
+const paid=G.S.nations[0].money;dailyTrade(G);assert.equal(G.S.nations[0].money,paid);
+G.S.t=r.eta;G.S.nations[0].money=0;dailyTrade(G);assert.equal(r.status,'paused');
+assert(stopTradeRoute(G,0,r.id).ok);assert.equal(tradeRoutes(G,0).length,0);assert.equal(K.fleets[0].ships.transport,2);
+console.log('Space freight: dispatch, cargo, interception, cancellation and save/load OK');

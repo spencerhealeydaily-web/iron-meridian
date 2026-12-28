@@ -141,7 +141,9 @@ The design follows the evidence of 2026, not science fiction that writes soldier
 - [x] Their catalogue has colony ships, gates, arks, star fleets, standing orders and joint colonies; their briefings show the race beyond Earth, their own colonies and, through spies, rivals' plans.
 - [x] Allies invite you into joint colonies; losing enemies offer a settlement for peace.
 
-## Next
-- [ ] Space combat you can watch: fleet battles drawn on the system and star maps.
-- [ ] Trade between worlds: shipping lanes, cargo and piracy.
-- [ ] Your flagship's own war room as a scene you can walk around.
+## Next — implemented on Frontier review branch
+- [x] Space combat you can watch: fleet battles drawn on the system and star maps. Recorded actual encounters appear immediately in the solar system and only when intelligence arrives in the distant-star view; reduced motion is supported.
+- [x] Trade between worlds: shipping lanes, cargo and piracy. Recurring solar-system freight contracts reserve a transport and optional escort, load paid cargo, advance on campaign time, face hostile fleet interception and return reserved vessels when canceled. Interstellar commercial freight is not introduced by this release.
+- [x] Your flagship's own war room as a scene you can walk around. A walkable command deck with collision and functional solar, long-range, fleet and status consoles is accessible from the commissioned flagship.
+
+Verification (2026-12-28): [GitHub Actions 52314533512](https://github.com/spencerhealeydaily-web/iron-meridian/actions/runs/52314533512) passed full Node/USA, Haiti and the Chromium Frontier player flow. Focused regressions: `fleetBattle.test.mjs`, `flagshipRoom.test.mjs`, `spaceTrade.test.mjs`. Tested revision `18b6f9f`; production publication pending review-branch reconciliation.

@@ -11,6 +11,9 @@ import * as SC from './starcmd.js';
 import { BODIES } from './cosmos.js';
 import * as EG from './endgame.js';
 import * as SW from './starwar.js';
+import { visibleFleetBattles, drawFleetBattle } from './fleetBattle.js';
+import { FlagshipRoom } from './flagshipRoom.js';
+import { tradeRoutes, tradeQuote, tradeProblem, startTradeRoute, stopTradeRoute } from './spaceTrade.js';
 import { globe as getGlobe, project as gProject, invert as gInvert, discR, FLAT } from './globe.js';
 
 const $ = s => document.querySelector(s);
@@ -49,6 +52,7 @@ export class FrontView {
   color(o) { return o === this.P ? PLAYER_COLOR : this.ui.map.colors[o] || '#888'; }
   // ---- mode ----
   toggle(v = !this.on) {
+    if (!v) this.room?.close();
     this.on = v; document.body.classList.toggle('frontier', v); this.ui.close?.(); this.ui.openTab?.(null);
     if (v) { this.resize(); this.fit(); this.refresh(true); }
     $('#frontBtn')?.classList.toggle('on', v); sfx('click');
@@ -90,7 +94,7 @@ export class FrontView {
     this.bar.addEventListener('click', e => this.act(e));
     this.panel.addEventListener('click', e => this.act(e));
     this.bar.addEventListener('change', e => { if (e.target.id === 'fother' && e.target.value) { this.setBody(e.target.value); return; } if (e.target.id === 'froe') { FW.setROE(this.G, this.P, e.target.value); this.ui.toast(FW.ROE[e.target.value].name + ': ' + FW.ROE[e.target.value].desc); this.refresh(true); } });
-    window.addEventListener('keydown', e => { if (!this.on || e.target.closest?.('input,textarea,select')) return; if (e.key === 'Escape') { this.sel = null; this.refresh(true); }
+    window.addEventListener('keydown', e => { if (!this.on || this.room?.open || e.target.closest?.('input,textarea,select')) return; if (e.key === 'Escape') { this.sel = null; this.refresh(true); }
       const step = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, 10], ArrowDown: [0, -10] }[e.key]; if (step) { e.preventDefault(); e.stopPropagation(); if (this.view?.lon0 != null) this.turn(...step); else if (this.view) { this.view.x -= step[0] * 4; this.view.y += step[1] * 4; } } }, true);
   }
   zoomAt(x, y, f) { const v = this.view; if (v.lon0 != null) { const ll = gInvert(this.gview(), x, y); v.k = Math.max(v.fitK * 0.9, Math.min(160, v.k * f)); if (ll) this.grab(ll, x, y); return; } const wide = this.body === 'sys' || this.body === 'deep'; const lo = v.fitK ? v.fitK * 0.9 : wide ? 0.35 : 6; const k = Math.max(lo, Math.min(wide ? 12 : 160, v.k * f)); f = k / v.k; v.x = x - (x - v.x) * f; v.y = y - (y - v.y) * f; v.k = k; this.clampView(); }
@@ -132,6 +136,10 @@ export class FrontView {
       case 'body': this.setBody(d.b); return;
       case 'earth': this.toggle(false); return;
       case 'commission': r = SC.commission(G, P); break;
+      case 'bridge': if (SC.flagOf(G, P)) (this.room ||= new FlagshipRoom(this)).show(); return;
+      case 'trade-origin': this.tradeFrom=+d.id; this.refresh(true); return;
+      case 'trade-start': r=startTradeRoute(G,P,this.tradeFrom,+d.id,d.escort==='yes'); break;
+      case 'trade-stop': r=stopTradeRoute(G,P,+d.id); break;
       case 'flaggo': this.flagTo(d.b); return;
       case 'station': r = SC.buildStation(G, P, d.k, d.o); break;
       case 'surface': this.setBody(d.b); return;
@@ -390,6 +398,14 @@ export class FrontView {
     for (const st of K.stations || []) { const [x0, y0] = sp(st.at === 'leo' ? 'earth' : st.at); const a = st.ang + t / 24 * 0.3; const x = x0 + Math.cos(a) * (st.at === 'l5' ? 0 : 14), y = y0 + Math.sin(a) * (st.at === 'l5' ? 0 : 9);
       ctx.save(); ctx.translate(x, y); ctx.rotate(a * 2); ctx.globalAlpha = st.open ? 1 : 0.5; ctx.strokeStyle = this.color(st.o); ctx.lineWidth = 1.6;
       if (st.k === 'ring') { ctx.beginPath(); ctx.ellipse(0, 0, 5, 2.2, 0, 0, 7); ctx.stroke(); } else { ctx.fillStyle = '#cfd8e0'; ctx.fillRect(-7, -2.2, 14, 4.4); ctx.strokeRect(-7, -2.2, 14, 4.4); ctx.fillStyle = 'rgba(120,200,120,.8)'; ctx.fillRect(-5, -0.8, 10, 1.6); } ctx.restore(); }
+    // Commercial lanes and the actual loaded or returning freighter.
+    for (const route of tradeRoutes(G,P)) {
+      const a=sp(route.a), b=sp(route.b); ctx.save();ctx.setLineDash([3,5]);ctx.strokeStyle='#66d5b2';ctx.globalAlpha=.65;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();ctx.setLineDash([]);
+      const outbound=route.status==='outbound', moving=outbound||route.status==='returning';
+      const q=moving?Math.max(0,Math.min(1,(t-route.t0)/Math.max(1,route.eta-route.t0))):0;
+      const p=outbound?q: moving?1-q:0;
+      ctx.fillStyle='#9bf6d0';ctx.fillRect(a[0]+(b[0]-a[0])*p-3,a[1]+(b[1]-a[1])*p-3,6,6);ctx.restore();
+    }
     // fleets under way, and the flagships
     for (const fl of K.fleets || []) { if (!fl.dest) continue; const [ax, ay] = sp(fl.at === 'leo' ? 'earth' : fl.at), [bx, by] = sp(fl.dest === 'leo' ? 'earth' : fl.dest); const q = Math.max(0, Math.min(1, (t - fl.t0) / Math.max(1, fl.eta - fl.t0))); ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.fillStyle = this.color(fl.o); ctx.beginPath(); ctx.arc(ax + (bx - ax) * q, ay + (by - ay) * q, 2.5, 0, 7); ctx.fill(); }
     for (const [i, fg] of Object.entries(K.flag || {})) { const me = +i === P; let x, y, ang = 0; const at = o => sp(o === 'leo' ? 'earth' : o);
@@ -398,9 +414,38 @@ export class FrontView {
       if (!me && v.k < 0.6) continue;
       ctx.save(); ctx.translate(x, y); ctx.rotate(ang); const s2 = me ? 7 : 4.5; if (me) { ctx.shadowColor = '#ffe08a'; ctx.shadowBlur = 10; } ctx.fillStyle = me ? '#ffe9a8' : this.color(+i); ctx.beginPath(); ctx.moveTo(s2, 0); ctx.lineTo(-s2 * 0.7, s2 * 0.6); ctx.lineTo(-s2 * 0.35, 0); ctx.lineTo(-s2 * 0.7, -s2 * 0.6); ctx.closePath(); ctx.fill(); if (fg.dest && me) { ctx.fillStyle = 'rgba(120,200,255,.8)'; ctx.fillRect(-s2 * 1.4 - Math.random() * 3, -1, s2 * 0.7, 2); } ctx.restore();
       if (me) { ctx.font = '700 11px "Barlow Condensed",sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#ffe9a8'; ctx.fillText(fg.name, x + 9, y - 6); } }
+    for (const battle of visibleFleetBattles(K, P, G.S.t)) {
+      if (!pts[battle.place]) continue;
+      const [x, y] = pts[battle.place];
+      drawFleetBattle(ctx, x, y, battle, P, now, window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    }
   }
   crumb() { const B = BODIES[this.body]; if (!B?.dyn) return ''; const u = B.uni != null ? EG.initEnd(this.G).unis.find(x => x.id === B.uni) : null; return `<span class="fflag"><button class="mini" data-f="body" data-b="deep">✧ Beyond</button> › ${esc(u ? u.name : EG.STARS[B.star]?.name || '')} › <b>${esc(B.name)}</b></span>`; }
   flagChip() { const f = SC.flagOf(this.G, this.P); if (!f) return ''; return `<span class="fflag" title="Your flagship: you command the Frontier from it">✦ ${esc(f.name)} · ${f.dest ? `→ ${esc(BODIES[f.dest].name)} ${Math.max(0, Math.ceil((f.eta - this.G.S.t) / 24))}d` : esc(BODIES[f.at].name)}</span>`; }
+  tradeHTML(){
+    const G=this.G,P=this.P,K=this.K();
+    const origins=K.sites.filter(s=>s.o===P&&s.lvl>0&&s.r&&!BODIES[s.b]?.dyn&&K.fleets.some(f=>f.o===P&&f.at===s.b&&!f.dest&&f.ships.transport));
+    const candidates=K.sites.filter(s=>s.lvl>0&&s.o>=0&&(s.o===P||G.allied(P,s.o))&&!BODIES[s.b]?.dyn);
+    const source=origins.find(s=>s.id===this.tradeFrom);
+    let h='<div class="sec"><b>Commercial shipping lanes</b>';
+    const routes=tradeRoutes(G,P);
+    for(const r of routes){
+      const due=Math.max(0,Math.ceil((r.eta-G.S.t)/24));
+      h+=`<div class="site"><b>${esc(BODIES[r.a].name)} → ${esc(BODIES[r.b].name)}</b><p class="fnote">${esc(r.status)}${r.status==='paused'?' · '+esc(r.reason||''):' · '+due+'d'} · ${r.delivered} delivered, ${r.lost} lost · net ${(r.earned-r.spent).toFixed(2)}B</p><p class="fnote">${r.cargo?r.cargo.units+' '+esc(RES_NAME[r.cargo.goods])+' aboard · ':''}${esc(r.last||'')}${r.escort?' · escorted':''}</p><button data-f="trade-stop" data-id="${r.id}" ${r.stop?'disabled':''}>${r.stop?'Ending after return':'End contract'}</button></div>`;
+    }
+    if(!origins.length)return h+'<p class="fnote">Park a transport above an owned producing settlement to establish a commercial route.</p></div>';
+    h+='<p class="fnote">Choose the departure settlement.</p><div class="fgrid">'+origins.map(s=>`<button data-f="trade-origin" data-id="${s.id}" ${s===source?'class="on"':''}>${esc(s.name)}<span class="c">${esc(BODIES[s.b].name)} · ${esc(RES_NAME[s.r])}</span></button>`).join('')+'</div>';
+    if(source){
+      const other=candidates.filter(s=>s.b!==source.b);
+      h+='<p class="fnote">Destination: choose a cargo contract or attach an available warship. The convoy repeats until you end the contract.</p>';
+      for(const s of other){
+        const q=tradeQuote(G,P,source.id,s.id);if(!q)continue;
+        h+=`<div class="site"><b>${esc(s.name)} · ${esc(BODIES[s.b].name)}</b><p class="fnote">${q.units} units · ${q.days}d each way · load ${q.cost.toFixed(2)}B · sale ${q.gross.toFixed(2)}B if delivered</p>`;
+        for(const escort of [false,true]){const why=tradeProblem(G,P,source.id,s.id,escort);h+=`<button data-f="trade-start" data-id="${s.id}" data-escort="${escort?'yes':'no'}" ${why?'disabled title="'+esc(why)+'"':''}>${escort?'Escorted':'Unescorted'} route</button>`;}h+='</div>';
+      }
+    }
+    return h+'</div>';
+  }
   sysHTML() {
     const G = this.G, P = this.P, K = this.K(); const f = SC.flagOf(G, P); const cls = SC.flagClass(G, P); const o = this.sel?.orb; let h = '';
     if (o) { const b = o === 'leo' || o === 'l5' ? null : o; const name = o === 'leo' ? 'Earth orbit' : o === 'l5' ? 'Earth–Moon L5' : BODIES[o].name; h += `<h3>${esc(name)}</h3>`;
@@ -411,10 +456,11 @@ export class FrontView {
       return h + `<p class="fhint">Right-click a world to send the flagship there.</p>`; }
     h += `<h3>The solar system</h3>`;
     if (!f) { const why = SC.commissionProblem(G, P); h += `<p class="fnote">Command the Frontier from a flagship: it travels between worlds, and where it is, your forces fight better and build faster.</p><button class="btn-go" data-f="commission" ${why ? `disabled title="${esc(why)}"` : ''}>Commission a flagship ($${SC.FLAG_COST}B)</button>${why ? `<div class="fnote">${esc(why)}</div>` : ''}`; }
-    else { const days = f.dest ? Math.max(0, Math.ceil((f.eta - G.S.t) / 24)) : 0; h += `<div class="sec"><div class="row"><span>Flagship</span><b>${esc(f.name)}</b></div><div class="row"><span>Class</span><span title="${esc(cls.desc)}">${esc(cls.name)}</span></div><div class="row"><span>${f.dest ? 'Under way to' : 'At'}</span><span>${esc(BODIES[f.dest || f.at].name)}${f.dest ? ` · ${days} day${days === 1 ? '' : 's'}` : ''}</span></div><div class="row"><span>Command presence</span><span>+${Math.round(cls.cmd * 100)}% fire, faster building</span></div></div>`;
+    else { h += `<button data-f="bridge" class="btn-go">Enter flagship command deck</button>`; const days = f.dest ? Math.max(0, Math.ceil((f.eta - G.S.t) / 24)) : 0; h += `<div class="sec"><div class="row"><span>Flagship</span><b>${esc(f.name)}</b></div><div class="row"><span>Class</span><span title="${esc(cls.desc)}">${esc(cls.name)}</span></div><div class="row"><span>${f.dest ? 'Under way to' : 'At'}</span><span>${esc(BODIES[f.dest || f.at].name)}${f.dest ? ` · ${days} day${days === 1 ? '' : 's'}` : ''}</span></div><div class="row"><span>Command presence</span><span>+${Math.round(cls.cmd * 100)}% fire, faster building</span></div></div>`;
       const next = SC.FLAGS.slice(0, SC.FLAGS.indexOf(cls)).at(-1); if (next) h += `<div class="fnote">Next refit: ${esc(next.name)} with research (${esc(next.desc)})</div>`; }
     const st = (K.stations || []).filter(x => x.o === P); if (st.length) h += `<div class="sec"><b>Your stations</b>${st.map(x => `<div class="row"><span>${esc(SC.STATIONS[x.k].name)} · ${esc(SC.ORBITS[x.at])}</span><span>${x.open ? Math.round(x.pop) + 'k' : 'building'}</span></div>`).join('')}</div>`;
     const fl = (K.fleets || []).filter(x => x.o === P && x.dest); if (fl.length) h += `<div class="sec"><b>Fleets under way</b>${fl.map(x => `<div class="row"><span>→ ${esc(BODIES[x.dest].name)}</span><span>${Math.max(0, Math.ceil((x.eta - G.S.t) / 24))}d</span></div>`).join('')}</div>`;
+    h += this.tradeHTML();
     h += `<p class="fhint">Click a world or the L5 point for its stations and surface. Right-click a world to send the flagship. Build fleets and settle new worlds from the Space tab.</p><button data-f="space">Open the Space tab</button>`;
     return h;
   }
@@ -442,6 +488,11 @@ export class FrontView {
     // voyages: probes (small, slow) and colony ships (bright)
     const voyage = (o, st, t0, eta, big) => { const [ax, ay] = sp('sun'), [bx, by] = sp(st); const q = Math.max(0, Math.min(1, (t - t0) / Math.max(1, eta - t0))); const x = ax + (bx - ax) * q, y = ay + (by - ay) * q; ctx.strokeStyle = o === P ? 'rgba(255,230,150,.35)' : 'rgba(255,255,255,.08)'; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = o === P ? (big ? '#ffe9a8' : '#9fe0ff') : this.color(o); ctx.beginPath(); ctx.arc(x, y, big ? 3.5 : 2, 0, 7); ctx.fill(); };
     for (const p of E.probes) voyage(p.o, p.star, p.t0, p.eta, false); for (const sh of E.ships) voyage(sh.o, sh.star, sh.t0, sh.eta, true);
+    for (const battle of visibleFleetBattles(E, P, t)) {
+      if (!EG.STARS[battle.place]) continue;
+      const [x, y] = sp(battle.place);
+      drawFleetBattle(ctx, x, y, battle, P, now, window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    }
     // other universes: portals along the edge, swirling
     const mine = E.unis.filter(u => u.o === P); mine.forEach((u, k) => { const x = 40 + k * 70, y = H - 60; for (let r = 18; r > 2; r -= 3) { ctx.strokeStyle = `hsla(${(u.seed % 360 + r * 8 + now / 20) % 360},80%,65%,${0.25 + (18 - r) / 30})`; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.6, now / 1500 + r, 0, 7); ctx.stroke(); } ctx.fillStyle = 'rgba(230,220,255,.85)'; ctx.font = '600 10px "Barlow Condensed",sans-serif'; ctx.textAlign = 'center'; ctx.fillText(u.eta > t ? 'crossing…' : u.name.replace(' universe', ''), x, y + 28); });
   }
