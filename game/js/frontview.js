@@ -12,6 +12,7 @@ import { BODIES } from './cosmos.js';
 import * as EG from './endgame.js';
 import * as SW from './starwar.js';
 import { visibleFleetBattles, drawFleetBattle } from './fleetBattle.js';
+import { FlagshipRoom } from './flagshipRoom.js';
 import { globe as getGlobe, project as gProject, invert as gInvert, discR, FLAT } from './globe.js';
 
 const $ = s => document.querySelector(s);
@@ -50,6 +51,7 @@ export class FrontView {
   color(o) { return o === this.P ? PLAYER_COLOR : this.ui.map.colors[o] || '#888'; }
   // ---- mode ----
   toggle(v = !this.on) {
+    if (!v) this.room?.close();
     this.on = v; document.body.classList.toggle('frontier', v); this.ui.close?.(); this.ui.openTab?.(null);
     if (v) { this.resize(); this.fit(); this.refresh(true); }
     $('#frontBtn')?.classList.toggle('on', v); sfx('click');
@@ -91,7 +93,7 @@ export class FrontView {
     this.bar.addEventListener('click', e => this.act(e));
     this.panel.addEventListener('click', e => this.act(e));
     this.bar.addEventListener('change', e => { if (e.target.id === 'fother' && e.target.value) { this.setBody(e.target.value); return; } if (e.target.id === 'froe') { FW.setROE(this.G, this.P, e.target.value); this.ui.toast(FW.ROE[e.target.value].name + ': ' + FW.ROE[e.target.value].desc); this.refresh(true); } });
-    window.addEventListener('keydown', e => { if (!this.on || e.target.closest?.('input,textarea,select')) return; if (e.key === 'Escape') { this.sel = null; this.refresh(true); }
+    window.addEventListener('keydown', e => { if (!this.on || this.room?.open || e.target.closest?.('input,textarea,select')) return; if (e.key === 'Escape') { this.sel = null; this.refresh(true); }
       const step = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, 10], ArrowDown: [0, -10] }[e.key]; if (step) { e.preventDefault(); e.stopPropagation(); if (this.view?.lon0 != null) this.turn(...step); else if (this.view) { this.view.x -= step[0] * 4; this.view.y += step[1] * 4; } } }, true);
   }
   zoomAt(x, y, f) { const v = this.view; if (v.lon0 != null) { const ll = gInvert(this.gview(), x, y); v.k = Math.max(v.fitK * 0.9, Math.min(160, v.k * f)); if (ll) this.grab(ll, x, y); return; } const wide = this.body === 'sys' || this.body === 'deep'; const lo = v.fitK ? v.fitK * 0.9 : wide ? 0.35 : 6; const k = Math.max(lo, Math.min(wide ? 12 : 160, v.k * f)); f = k / v.k; v.x = x - (x - v.x) * f; v.y = y - (y - v.y) * f; v.k = k; this.clampView(); }
@@ -133,6 +135,7 @@ export class FrontView {
       case 'body': this.setBody(d.b); return;
       case 'earth': this.toggle(false); return;
       case 'commission': r = SC.commission(G, P); break;
+      case 'bridge': if (SC.flagOf(G, P)) (this.room ||= new FlagshipRoom(this)).show(); return;
       case 'flaggo': this.flagTo(d.b); return;
       case 'station': r = SC.buildStation(G, P, d.k, d.o); break;
       case 'surface': this.setBody(d.b); return;
@@ -417,7 +420,7 @@ export class FrontView {
       return h + `<p class="fhint">Right-click a world to send the flagship there.</p>`; }
     h += `<h3>The solar system</h3>`;
     if (!f) { const why = SC.commissionProblem(G, P); h += `<p class="fnote">Command the Frontier from a flagship: it travels between worlds, and where it is, your forces fight better and build faster.</p><button class="btn-go" data-f="commission" ${why ? `disabled title="${esc(why)}"` : ''}>Commission a flagship ($${SC.FLAG_COST}B)</button>${why ? `<div class="fnote">${esc(why)}</div>` : ''}`; }
-    else { const days = f.dest ? Math.max(0, Math.ceil((f.eta - G.S.t) / 24)) : 0; h += `<div class="sec"><div class="row"><span>Flagship</span><b>${esc(f.name)}</b></div><div class="row"><span>Class</span><span title="${esc(cls.desc)}">${esc(cls.name)}</span></div><div class="row"><span>${f.dest ? 'Under way to' : 'At'}</span><span>${esc(BODIES[f.dest || f.at].name)}${f.dest ? ` · ${days} day${days === 1 ? '' : 's'}` : ''}</span></div><div class="row"><span>Command presence</span><span>+${Math.round(cls.cmd * 100)}% fire, faster building</span></div></div>`;
+    else { h += `<button data-f="bridge" class="btn-go">Enter flagship command deck</button>`; const days = f.dest ? Math.max(0, Math.ceil((f.eta - G.S.t) / 24)) : 0; h += `<div class="sec"><div class="row"><span>Flagship</span><b>${esc(f.name)}</b></div><div class="row"><span>Class</span><span title="${esc(cls.desc)}">${esc(cls.name)}</span></div><div class="row"><span>${f.dest ? 'Under way to' : 'At'}</span><span>${esc(BODIES[f.dest || f.at].name)}${f.dest ? ` · ${days} day${days === 1 ? '' : 's'}` : ''}</span></div><div class="row"><span>Command presence</span><span>+${Math.round(cls.cmd * 100)}% fire, faster building</span></div></div>`;
       const next = SC.FLAGS.slice(0, SC.FLAGS.indexOf(cls)).at(-1); if (next) h += `<div class="fnote">Next refit: ${esc(next.name)} with research (${esc(next.desc)})</div>`; }
     const st = (K.stations || []).filter(x => x.o === P); if (st.length) h += `<div class="sec"><b>Your stations</b>${st.map(x => `<div class="row"><span>${esc(SC.STATIONS[x.k].name)} · ${esc(SC.ORBITS[x.at])}</span><span>${x.open ? Math.round(x.pop) + 'k' : 'building'}</span></div>`).join('')}</div>`;
     const fl = (K.fleets || []).filter(x => x.o === P && x.dest); if (fl.length) h += `<div class="sec"><b>Fleets under way</b>${fl.map(x => `<div class="row"><span>→ ${esc(BODIES[x.dest].name)}</span><span>${Math.max(0, Math.ceil((x.eta - G.S.t) / 24))}d</span></div>`).join('')}</div>`;
