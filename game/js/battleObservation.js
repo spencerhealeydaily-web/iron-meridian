@@ -2,6 +2,7 @@
 // contact, advances the clock, or consumes a reconnaissance report.
 import {sectors} from './strongpoints.js';
 import {inSight} from './spy.js';
+import {structuralDamage} from './structuralDamage.js';
 
 export function observationModes(G,p,o){
   const {S}=G;
@@ -18,6 +19,6 @@ export function recordedDistrict(G,p,kind,o){
   const idx=sectors.indexOf(kind);
   const hit=S.damage?.[p]?.hits?.[idx<0?'site:'+kind:idx];
   const change=S.log.findLast(e=>e.kind==='district-control'&&e.p===p&&e.district===kind);
-  return {hit:Number.isFinite(hit)?hit:null,smoke:!!site?.contested&&Number.isFinite(hit)&&S.t-hit<=2,
+  return {damage:structuralDamage(S,p,kind),hit:Number.isFinite(hit)?hit:null,smoke:!!site?.contested&&Number.isFinite(hit)&&S.t-hit<=2,
     owner:site?.owner??S.prov.o[p],change:change?.t??null};
 }

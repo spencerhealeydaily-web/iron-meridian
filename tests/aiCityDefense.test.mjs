@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {aiDefenseWeek,quoteAIDefense} from '../game/js/aiCityDefense.js';
+import {prepare} from '../game/js/strongpoints.js';
+const S={player:0,t:168,lastReal:0,prov:{o:[0,1,1,2],gdp:[100,200,100,50]},fronts:{2:{}},nations:[{alive:true,cap:0,money:100,steel:100},{alive:true,cap:1,money:100,steel:100},{alive:true,cap:3,money:1,steel:5}]};
+const W={P:4,coreProvs:[[0],[1,2],[3]],provinces:[{},{},{},{}],edges:[[{to:1}],[{to:0}],[{to:0}],[{to:0}]]};
+const G={S,W,atWar:(a,b)=>a!==b};
+const q=quoteAIDefense('block',null),built=aiDefenseWeek(G);
+assert.deepEqual(built,[{owner:1,p:1,kind:'transport',type:'block'}]);
+assert.equal(S.nations[1].money,100-q.money);assert.equal(S.nations[1].steel,100-q.steel);
+assert.deepEqual(S.boroughs[1].stock,[260,208,222,210,195]);
+assert.equal(S.nations[1].cityDefense.projects,1);assert.equal(S.boroughs[0],undefined);assert.equal(S.boroughs[2],undefined);assert.equal(S.boroughs[3],undefined);
+assert.ok(prepare(S,1,'city','bunker'));
+assert.deepEqual(aiDefenseWeek(G),[]);const money=S.nations[1].money;
+S.t=336;S.boroughs[1].works.transport.hp=1;assert.equal(aiDefenseWeek(G)[0].type,'block');
+assert.equal(S.boroughs[1].works.transport.hp,4);assert(S.nations[1].money<money);
+const stock=S.boroughs[1].stock.slice();
+S.t=337;assert.deepEqual(aiDefenseWeek(G),[]);assert.deepEqual(S.boroughs[1].stock,stock);
+console.log('AI defense budgets: local stores, national charges, ownership, repair, no repeat OK');
