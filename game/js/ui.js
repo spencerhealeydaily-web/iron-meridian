@@ -1115,7 +1115,7 @@ export class UI {
       const meters=[['Health',hp*100],['Morale',moraleOf(this.G,a.loc)],['Supply',(a.sup??1)*100]];
       h+=`<section class="field-status"><header>${state} · ${esc(pn(this.G,goal))}</header>
         <div class="field-meters">${meters.map(([label,v])=>`<div>${label} <b>${Math.round(v)}%</b><progress max="100" value="${v}"></progress></div>`).join('')}</div>
-        <small>Strength ${Math.round(armyStrength(a))} · ${Math.round(armySpeed(this.G,a,false))} km/day · ${a.priority?.recover?'Resume at 90% health':a.priority?'Hold objective':travel?'Move order':'Automatic control'}</small></section>`;
+        ${a.supLocal?`<small>${esc(a.supLocal)}</small>`:'' }<small>Strength ${Math.round(armyStrength(a))} · ${Math.round(armySpeed(this.G,a,false))} km/day · ${a.priority?.recover?'Resume at 90% health':a.priority?'Hold objective':travel?'Move order':'Automatic control'}</small></section>`;
       if(hp<1 || a.priority?.recover) {
         h+=`<div class="row"><small>Recovery +${+health.rate.toFixed(1)}% HP/day</small>
           ${!a.priority?.recover && !a.path.length && service?.care && hp<serviceRules.release && (a.sup??1)>=.5 && !localBattle?

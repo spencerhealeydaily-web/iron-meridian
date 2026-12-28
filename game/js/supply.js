@@ -15,6 +15,8 @@ import { interdicted } from './airwar.js';
 import { cyberSupply } from './cyber.js';
 import { siegeSupplyFactor } from './containment.js';
 import {operates} from './territory.js';
+import {localStreet} from './streets.js';
+import {structurallyClosed} from './structuralDamage.js';
 
 export const RANGE = 900;   // supply-km at which supply runs out (Logistics Networks: +25%)
 export const DEPOT = { steel: 6, money: 0.4, hours: 48 };
@@ -85,23 +87,48 @@ export function supplyMapCached(G, nat) {
   const day = Math.floor(G.S.t / 24); if (G._smDay !== day) { G._smDay = day; G._sm = new Map(); }
   let m = G._sm.get(nat); if (!m) G._sm.set(nat, m = supplyMap(G, nat)); return m;
 }
+// Local support follows the same street closures as movement. Troops at the
+// contested gate can receive carried supplies from outside, but once inside
+// an unsecured or inaccessible gate cannot sustain a full strategic line.
+export function localSupplyConnection(G,a,home=false) {
+  const {S}=G,p=a.loc,f=S.fronts?.[p];
+  if(f?.cityRules!==1)return null;
+  const list=f.sites,loc=list[a.site??0]?a.site??0:0;
+  const friendly=s=>s&&(s.owner===a.o||G.allied?.(a.o,s.owner))&&!s.contested&&s.by==null&&!structurallyClosed(S,p,s.kind);
+  const reachable=i=>i===loc||!localStreet(G,p,{...a,site:loc},list,i)?.blocked;
+  const gate=list.findIndex(s=>s.kind==='transport');
+  const secured=gate>=0&&friendly(list[gate])&&reachable(gate);
+  const atApproach=!home&&gate===loc&&!structurallyClosed(S,p,'transport');
+  const external=secured||atApproach?1:.25;
+  const available=list.reduce((n,s,i)=>n+(s.supply>0&&friendly(s)&&reachable(i)?s.supply:0),0);
+  const depot=list.findIndex(s=>s.kind==='depot');
+  const depotConnected=depot>=0&&friendly(list[depot])&&reachable(depot);
+  return {external,available,reason:(secured?'Gate connected':atApproach?'At gate approach':'Local gate disconnected')+(depotConnected?' · depot connected':' · no connected depot')};
+}
 // Daily: every land army gets a.sup (0..1) and a short description; out of supply it wears down.
 // Returns per-nation supply costs, which the economy deducts.
 export function dailySupply(G, allied, hasPort) {
   const { S, W } = G; G.allied = (a, b) => allied(G, a, b); G.portOf = (p, nat) => S.prov.o[p] === nat && hasPort(S, p);
   const costs = {};
   for (const a of S.armies) {
-    if (!a.u.length || !a.u.some(u => UNITS[u.t].cls === 'soft' || UNITS[u.t].cls === 'hard')) { a.sup = 1; continue; }
+    if (!a.u.length || !a.u.some(u => UNITS[u.t].cls === 'soft' || UNITS[u.t].cls === 'hard')) { a.sup = 1; delete a.supLocal; continue; }
     const owner = S.prov.o[a.loc], core = W.cidx[W.provinces[a.loc].c]; const fr = o => o === a.o || allied(G, a.o, o); const home = fr(owner) && fr(core); // conquered ground needs supplying
     const prev = a.sup ?? 1;
-    if (home) { a.sup = (S.fronts?.[a.loc]?.output ?? 1)*(networkIntact(S,a.loc)?1:.65); a.supHow = null; a.supKm = 0; }
+    const local=localSupplyConnection(G,a,home);
+    if(local)a.supLocal=local.reason;else delete a.supLocal;
+    if (home) {
+      const output=S.fronts?.[a.loc]?.output ?? 1;
+      a.sup=local?Math.min(1,output*local.external+Math.min(local.external===1?.4:.2,local.available)):output*(networkIntact(S,a.loc)?1:.65);
+      a.supHow = null; a.supKm = 0;
+    }
     else {
       const m = supplyMapCached(G, a.o);
       // Isolated troops can forage locally, but multiple captured facilities
       // cannot replace a severed line. Contested sites supply neither side.
-      const available=S.fronts?.[a.loc]?.sites.reduce((n,s)=>n+(s.owner===a.o && !s.contested && s.by==null ? s.supply : 0),0) || 0;
-      const bonus=Math.min(m.lvl[a.loc]>0 ? .4 : .2,available);
-      a.sup = Math.min(1,+m.lvl[a.loc].toFixed(2) + bonus); a.supKm = Number.isFinite(m.cost[a.loc]) ? Math.round(m.cost[a.loc]) : null; a.supHow = m.how[a.loc];
+      const available=local?.available??(S.fronts?.[a.loc]?.sites.reduce((n,s)=>n+(s.owner===a.o && !s.contested && s.by==null ? s.supply : 0),0) || 0);
+      const external=m.lvl[a.loc]*(local?.external??1);
+      const bonus=Math.min(external>0 && (!local || local.external===1) ? .4 : .2,available);
+      a.sup = Math.min(1,+external.toFixed(2) + bonus); a.supKm = Number.isFinite(m.cost[a.loc]) ? Math.round(m.cost[a.loc]) : null; a.supHow = m.how[a.loc];
       // carrying it costs: oil for the trucks and the vehicles, money for everything
       const n = S.nations[a.o]; const far = 1 + (a.supKm ?? m.range) / m.range; const veh = a.u.filter(u => UNITS[u.t].cls === 'hard').length;
       const c = costs[a.o] ||= { oil: 0, money: 0 }; c.oil += (0.04 * veh + 0.01 * a.u.length) * far; c.money += 0.003 * a.u.length * far;
