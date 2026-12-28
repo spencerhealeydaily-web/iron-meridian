@@ -169,7 +169,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       const visible=w && (mine||w.type!=='trap');
       b.className='position'+(i===pos?' chosen':'')+(danger?' hostile':'')+(s.contested?' clash':'');
       b.dataset.control=s.contested?'clash':danger?'hostile':s.owner===me?'held':'neutral';
-      const state=s.contested?(s.flank!=null?'FLANK':'FIGHT'):f?.delayed?.includes(idx)?'BLOCKED':s.by!=null?Math.floor(100*s.progress)+'%':W.codes[s.owner];
+      const state=s.contested?(s.flank!=null?'+'+(s.flankPct||20)+'%':'FIGHT'):f?.delayed?.includes(idx)?'BLOCKED':s.by!=null?Math.floor(100*s.progress)+'%':W.codes[s.owner];
       const record=recordedDistrict(G,p,s.kind,me);
       const strength=group=>badge(group.flatMap(a=>a.u));
       const friendCount=friends.reduce((n,a)=>n+a.u.length,0);
@@ -215,7 +215,7 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
     const wait=army&&!mine&&list[current]?.kind==='transport'&&atWar(G,me,list[current].owner);
     const eta=!wait && army && current!==target && site?Math.ceil((1-(army.march?.to===target?army.march.progress:0))/marchStep(G,p,army,list,target)):0;
     info.textContent=army? (army.disruptedUntil>S.t?'Disrupted · ':wait?'Securing gate · ':'')+
-      (army.march?'Moving → '+label(army.march.to):order!=null?(current===order?'Holding ':'Ordered → ')+label(order):'Auto · '+label(current)):
+      (army.priority?.release>S.t?'Waiting for wing · '+(army.priority.release-S.t)+'h left':army.march?'Moving → '+label(army.march.to):order!=null?(current===order?'Holding ':'Ordered → ')+label(order):'Auto · '+label(current)):
       'Send land troops from the map.';
     if(r)info.textContent+=' · '+r.commander+' · '+control.level+' · '+(control.limits.loss?control.limits.loss+'% strength limit':'No strength limit')+' · '+control.limits.reinforcement+' reinforcements · '+control.limits.withdrawal+' withdrawal';
     if(r)bar.firstChild.textContent+=' · '+(r.forecast?.objective||'Approved objective');
@@ -236,15 +236,18 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       const i=index(list,pos);
       if(!available.length||i<0)return ui.toast('Select a formation and an objective.');
       const friendly=list[i].owner===me||G.allied(me,list[i].owner);
+      const selection=()=>{
+        const ids=new Set([...document.querySelectorAll('#groupRoster input:checked')].map(x=>+x.value));
+        return available.filter(a=>ids.has(a.id));
+      };
       ui.modal('<h2 class="ttl">Formation orders</h2><p id="groupGoal"></p>'+
         '<div id="groupRoster">'+available.map(a=>'<label class="row"><input type="checkbox" value="'+a.id+'" '+(a.id===armyId?'checked':'')+'> Formation #'+a.id+' · '+a.u.length+' units</label>').join('')+
-        '</div><p>Attached units move together. A new objective follows the current street. Flank requires two formations and separate approaches.</p>'+
+        '</div><p>Attached units move together. A new objective follows the current street. Flank with 2+ formations. The lead waits up to 6h. Arrive within 4h at 45° for +20% firepower or 120° for +35%.</p><p id="flankPlan" aria-live="polite"></p>'+
         '<div class="actions"><button data-m="advance">'+(friendly?'Reinforce':'Advance')+'</button><button data-m="reserve">Hold in reserve</button>'+
         '<button data-m="flank">Flank</button><button data-m="fallback">Fall back to gate</button><button data-m="withdraw">Withdraw to a friendly province</button>'+
         '<button data-m="cancel">Cancel</button></div><p id="orderError" role="alert"></p>',order=>{
           if(order==='cancel')return ui.closeModal();
-          const ids=new Set([...document.querySelectorAll('#groupRoster input:checked')].map(x=>+x.value));
-          const chosen=available.filter(a=>ids.has(a.id));
+          const chosen=selection();
           const now=map.siteList(p);
           const error=now[i]?.kind!==list[i].kind?'Objective changed. Reopen orders.':localOrders(G,p,now,chosen,order,i);
           if(error){document.querySelector('#orderError').textContent=error;return;}
@@ -254,6 +257,11 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
           }
           armyId=chosen[0].id;ui.closeModal();last='';update();
         });
+      const preview=()=>{
+        document.querySelector('#flankPlan').textContent=localOrders(G,p,map.siteList(p),selection(),'flank',i,true);
+      };
+      document.querySelector('#groupRoster').onchange=preview;
+      preview();
       document.querySelector('#groupGoal').textContent='Objective · '+list[i].name;
       return;
     }

@@ -27,3 +27,14 @@ resolveWorks(G,0,f,[army]);
 assert.equal(work.depot,undefined);assert.equal(closedStreetLinks(net,work).size,0);
 assert.deepEqual(net.route(12,2,false,closedStreetLinks(net,work)),normal);
 console.log('Local stack cap, distinct approach bonus and engineer restoration of an actual closed street OK');
+
+import {crossfire,bearing} from '../game/js/crossfire.js';
+const bearingAt=degrees=>({street:String(degrees),angle:degrees*Math.PI/180});
+for(const [degrees,value] of [[20,0],[45,.2],[90,.2],[119,.2],[120,.35],[180,.35],[350,0]])
+  assert.equal(crossfire(bearingAt(0),bearingAt(degrees)),value);
+assert.equal(bearing([[0,2],[0,1]]),Math.PI/2);
+const opposing={...wing,approach:{...wing.approach,angle:Math.PI}};
+const anchor={...lead,approach:{...lead.approach,angle:0}};
+assert.equal(flankBonus(anchor,[anchor,wing,opposing],1),.35);
+assert.equal(flankBonus(anchor,[anchor,{...opposing,o:3}],1),0);
+assert.equal(flankBonus(anchor,[anchor,{...opposing,march:{to:2}}],1),0);

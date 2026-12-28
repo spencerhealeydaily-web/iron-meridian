@@ -87,7 +87,7 @@ export class UnitBar {
       h+='<div class="ub-tools">';
       if(ui.fieldDraft?.S===G.S&&ui.fieldDraft.ids.includes(a.id))h+='<button data-act="resume-field">Resume plan</button>';
       if(a.priority)h+='<button data-act="resume-auto">Auto</button>';
-      if(!a.path.length)h+='<button data-act="localcity" data-p="'+a.loc+'">Inside province</button>';
+      if(!a.path.length)h+='<button data-act="localcity" data-p="'+a.loc+'">Province</button>';
       h+='<button data-act="army-details">'+(ui.view.expanded?'Less':'Army details')+'</button></div>';
     }
     h += `<button data-act="close" class="ub-x"  title="Close" aria-label="Close">${svg('close')}</button></div>`;

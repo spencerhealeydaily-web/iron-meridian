@@ -16,7 +16,7 @@ import {resupplyShields} from './posture.js';
 import {SUPPORT} from './data.js';
 import { dailyIntegrity } from "./integrity.js";
 import { hospital, occupiedProduction, serviceRules, localCommandFactor, localDefense } from './services.js';
-import { entrySite, sites, refreshSites, operates, initFronts, clearFront, reconcile, tickFronts } from './territory.js';
+import { flankBonus, entrySite, sites, refreshSites, operates, initFronts, clearFront, reconcile, tickFronts } from './territory.js';
 import {stackFireFactor} from './strongpoints.js';
 // Pure simulation: hourly ticks, daily economy, player/AI actions. No DOM.
 import { UNITS, BUILDINGS, BLD_ORDER, TECH_BY_ID, OIL, URANIUM, STEEL, techFx, PACE, AMMO, FUEL } from './data.js';
@@ -773,6 +773,7 @@ function combat(G) {
       const targets = foes.flatMap(B => B.u.map(u => [B, u]));
       const nA = S.nations[A.o]; const shells = (nA.ammo ?? 1) > 0 ? 1 : AMMO.out; // out of munitions: half fire
       { let use = 0; for (const u of A.u) use += AMMO.use[UNITS[u.t].cls] * (u.t === 'artillery' ? AMMO.arty : 1); if (nA.ammo != null) { const was = nA.ammo; nA.ammo = Math.max(0, nA.ammo - use / 24 * PACE); nA._ammoUsed = (nA._ammoUsed || 0) + Math.min(was, use / 24 * PACE); if (was > 0 && nA.ammo <= 0 && A.o === S.player) addLog(S, 'supply', 'OUT OF MUNITIONS: our forces are firing at half strength until the arms industry catches up. Keep steel and money flowing.'); } }
+      const flank=S.fronts[loc]?.cityRules===1 && armyDomain(A)==='land'?flankBonus(A,list,S.t):0;
       const crowd=S.fronts[loc]?.cityRules===1&&!atSea&&!A.march&&armyDomain(A)==='land'?stackFireFactor(localGarrison.get(A.o+'|'+(A.site??0))):1;
       const r = crowd * cmdFire(G, A, loc) * shells * (0.85 + G.rnd() * 0.3) * (assaulting(G, A) ? 0.6 : 1) * supplyFire(A) * airFire(G, A.o, loc) * Math.min(cyberFire(G, A.o), atSea?1:localCommandFactor(S,loc,A.o)); // and who holds the sky, and whether its comms work // caught on the river bank; short of ammunition
       // fire per class
@@ -791,7 +792,7 @@ function combat(G) {
         if (UNITS[u.t].cls === 'air' && hasT(S.nations[B.o], 'jet2')) d *= 0.8;
         if (assaulting(G, B) && UNITS[u.t].cls !== 'air') d *= 1.5;
         const post=S.fronts[loc]?.sites[B.site??0];
-        if(A.approach?.until>S.t && A.approach.site===A.site && post?.flank===A.o && !A.march && A.site===B.site && armyDomain(A)==='land') d*=1.2;
+        if(flank && A.site===B.site && armyDomain(B)==='land') d*=1+flank;
         if(A.disruptedUntil>S.t)d*=.5;
         if(!atSea)d*=localDefense(S,loc,post,B.o,!B.march,armyDomain(B)==='land',B.o===owner||allied(G,B.o,owner),localGarrison.get(B.o+'|'+(B.site??0)));
         d /= cmdGuard(G, B, loc); // reserves committed, and the general's experience

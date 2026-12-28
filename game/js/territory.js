@@ -1,3 +1,4 @@
+import {bearing,crossfire} from './crossfire.js';
 import {operationHolds} from './operationControl.js';
 // Sites are stable for the duration of a campaign in a province. Only active
 // fronts need serialized records. The province graph remains the travel graph.
@@ -334,13 +335,16 @@ export function arrivalStreet(points,from,to) {
 }
 export function flankBonus(column,group,now) {
   const route=column.approach;
-  if(!route || column.march || route.p!==column.loc || route.site!==column.site || now>=route.until) return 0;
-  return group.some(a=>a.o===column.o && a.loc===column.loc && a.site===column.site && !a.march &&
+  if(!route || column.path?.length || column.march || route.p!==column.loc || route.site!==column.site || now>=route.until) return 0;
+  let bonus=0;
+  for(const a of group)if(a.o===column.o && a.loc===column.loc && a.site===column.site && !a.march &&
     a.approach?.p===route.p && a.approach.site===route.site && a.approach.until>now &&
-    a.approach.street!==route.street) ? .2 : 0;
+    !a.path?.length) bonus=Math.max(bonus,crossfire(route,a.approach));
+  return bonus;
 }
 function maneuver(G,p,troops,f) {
   const {S,W}=G, list=f?.sites || sites(G,p);
+  const arrivals=[];
   const reserved=new Set();
   for(const a of troops) {
     a.site??=0;
@@ -400,13 +404,25 @@ function maneuver(G,p,troops,f) {
     if(a.march?.to!==to) a.march={to,progress:0};
     a.march.step=marchStep(G,p,a,list,to);
     a.march.progress+=a.march.step;
-    if(a.march.progress>=1) {
-      if(f?.cityRules===1) {
-        const street=localStreet(G,p,a,list,to)?.path.at(-2).join()||arrivalStreet(cityPlan(W.provinces[p]).points(list),a.site,to);
-        if(street) a.approach={p,site:to,street,until:S.t+4};
-      }
-      a.site=to; a.march=null;
+    if(a.march.progress>=1 && a.march.step>0)arrivals.push(a);
+  }
+  // Resolve after movement so the rendezvous is independent of army order.
+  const ready=new Set(arrivals);
+  for(const a of arrivals){
+    const {to}=a.march, order=a.priority;
+    if(order?.team && order.i===to && order.p===p && troops.some(b=>
+      b.o===a.o && b.priority?.team===order.team && b.priority.i===to &&
+      !b.path.length && b.site!==to && !(ready.has(b)&&b.march.to===to))){
+      order.release??=S.t+6;
+      if(S.t<order.release){a.march.progress=.999;a.march.step=0;continue;}
     }
+    if(order)delete order.release;
+    if(f?.cityRules===1){
+      const path=localStreet(G,p,a,list,to)?.path;
+      const street=path?.at(-2)?.join()||arrivalStreet(cityPlan(W.provinces[p]).points(list),a.site,to);
+      a.approach=street?{p,site:to,street,angle:path?.length>=2?bearing(path):undefined,until:S.t+4}:null;
+    }
+    a.site=to; a.march=null;
   }
 }
 
@@ -431,8 +447,11 @@ export function tickFronts(G,domain,transfer,fight) {
     if(f?.cityRules)resolveWorks(G,p,f,troops);
     if(f || troops.some(a=>a.march || a.priority?.p===p)) maneuver(G,p,troops,f);
     if(f?.cityRules===1) {
-      for(const site of f.sites) delete site.flank;
-      for(const a of troops) if(flankBonus(a,troops,S.t)) f.sites[a.site].flank=a.o;
+      for(const site of f.sites){delete site.flank;delete site.flankPct;}
+      for(const a of troops){
+        const pct=Math.round(100*flankBonus(a,troops,S.t)),site=f.sites[a.site];
+        if(pct>(site.flankPct||0)){site.flank=a.o;site.flankPct=pct;}
+      }
     }
   }
   fight?.();

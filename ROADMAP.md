@@ -1,5 +1,7 @@
 # Roadmap
 
+[Province combat roadmap](ROADMAP_FLANKING.md) · Coordinated attacks, route selection and balance checks.
+
 **Current expansion** · [The Finishing Touches](THE_FINISHING_TOUCHES.md) tracks the ten releases and the next unfinished task.
 
 Each item is sized for one work session (about 1–2 hours of focused building).

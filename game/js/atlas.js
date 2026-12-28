@@ -86,7 +86,7 @@ export function mountAtlas(map,ui) {
     } else if(level===0) {
       map.cam.k=map.minK();
       map.focus(p,1.3);
-    } else if(level===1) map.focusDistrict(p);
+    }
     else {
       ui.openProvince(p);
       ui.openLocalCity(p);
@@ -97,7 +97,7 @@ export function mountAtlas(map,ui) {
 }
 
 export function updateAtlas(map) {
-  const k=map.cam.k, level=document.getElementById('localcity')?2:k<4?0:1;
+  const level=document.getElementById('localcity')?2:0;
   const nav=document.querySelector('#atlasNav');
   if(nav.dataset.current===String(level)) return;
   nav.dataset.current=level;

@@ -1,4 +1,4 @@
-"""Campaign art and playable atlas camera presets."""
+"""Campaign art and playable atlas navigation."""
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
@@ -33,10 +33,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
         ui.close();map.sel=tex;
         window.ordersBefore=JSON.stringify(G.S.armies);
     }""")
-    page.click('#atlasNav [data-level="1"]')
-    page.wait_for_function('__im.map._atlas?.length===4 && __im.map.cam.k>=4 && document.querySelector("#atlasNav").dataset.current==="1"')
-    page.wait_for_timeout(1350)
-    page.screenshot(path=out/'atlas-region.png')
+    assert page.locator("#atlasNav [data-level]").all_text_contents()==["World","Province"]
     page.click('#atlasNav [data-level="2"]')
     page.wait_for_selector('#localcity')
     page.wait_for_timeout(1800)

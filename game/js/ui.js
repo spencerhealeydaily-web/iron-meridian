@@ -617,7 +617,7 @@ export class UI {
         <div class="kick">${esc(pn(G,p))} &nbsp; / &nbsp; Tier ${s.tier||1}</div>
         <h2 class="ttl">${esc(s.name)}</h2>
         <span class="${friendly?'friendly':'hostile'}">${s.contested?'Contested · ':''}Held by ${esc(nm(G,s.owner))}</span>
-        ${s.flank!=null?'<p>'+esc(nm(G,s.flank))+' · Two approaches · +20% firepower</p>':''}
+        ${s.flank!=null?'<p>'+esc(nm(G,s.flank))+' · Crossfire · +'+(s.flankPct||20)+'% firepower</p>':''}
         <b>${sectors.includes(s.kind)?'Capture area':'Support site'}</b>${s.population?' · '+fmtPop(s.population)+' residents':''}
         ${s.by!=null?`<div><progress max="1" value="${s.progress}"></progress> ${Math.floor(s.progress*100)}% · ${esc(nm(G,s.by))}</div>`:''}
       </header>
@@ -632,7 +632,7 @@ export class UI {
       <button data-m="auto">${S.prov.o[p]===this.P?'Defend':'Capture'} province · Auto</button>`:''}
       <div class="actions"><button data-m="reserve">Reserve</button><button data-m="flank">Flank</button>
       <button data-m="fallback">Fall back to gate</button><button data-m="withdraw">Withdraw</button></div>
-      <small>Local orders finish the current street first. Reserves hold there. Flanking needs two formations. Withdrawal leaves immediately for a secure neighbor.</small>
+      <small>Local orders finish the current street first. Reserves hold there. Flank with 2+ formations. Arrive within 4h at 45° for +20% firepower or 120° for +35%. The lead waits up to 6h. Withdrawal leaves immediately for a secure neighbor.</small>
       <p class="note">A site order holds this location. Auto advances between objectives. ${captureGoal(S,p)} Arrive via two streets within four hours for +20% firepower.</p>
       </section></div>
       <footer><button data-m="view">View province</button><button data-m="no">Close</button></footer></div>`,k=>{
@@ -929,7 +929,7 @@ export class UI {
       <canvas class="province-outline" width="220" height="158" aria-hidden="true"></canvas>
       <div class="kick">${esc(nm(this.G,o))}</div><h2 class="ttl">${esc(pr.n)}</h2>
       <div class="province-census">${fmtPop(S.prov.pop[p])} people &nbsp; · &nbsp; $${fmtB(S.prov.gdp[p]/1000)} GDP</div></div>`;
-    h+=`<button class="local-enter" data-act="localcity" data-p="${p}"><span>Inside Province</span><small>Province view &nbsp; ↗</small></button>`;
+    h+=`<button class="local-enter" data-act="localcity" data-p="${p}"><span>Province</span><small>Open local map &nbsp; ↗</small></button>`;
     h+=basePanel(this.G,p);
     if(reconBrief(this.G,p))h+='<p class="note">Intelligence · '+esc(reconBrief(this.G,p))+'</p>';
     if(n.cap===p)h+='<p class="note">★ National capital · Hold for '+(S.fronts[p]?holdHours(S.fronts[p]):10)+' hours. Wartime loss costs 20 stability and 12% of reserves. Income falls 25% and research suffers a 20% penalty for 14 days.</p>';
@@ -1132,7 +1132,7 @@ export class UI {
           '<button class="mini" data-act="recover">Recover</button>':''}</div>`;
       }
       if(a.priority)h+='<button class="mini" data-act="resume-auto">Resume automatic command</button>';
-      if(!a.path.length)h+='<button class="mini" data-act="localcity" data-p="'+a.loc+'">Inside province ↗</button>';
+      if(!a.path.length)h+='<button class="mini" data-act="localcity" data-p="'+a.loc+'">Province ↗</button>';
       h+='<button class="mini" data-act="army-details">'+(this.view.expanded?'Less':'Army details')+'</button>';
       if(!this.view.expanded)return h;
     }
