@@ -6,7 +6,19 @@
 
 ## Complete graphics overhaul
 
-**The illustrated world is the game's visual identity at every zoom level.** Use the South Texas scene below and the 18 environment examples in section 3 as the visual standard. Carry their sculpted terrain, warm light, distinctive local colors, miniature settlements and restrained green-and-brass interface from the battlefield to the entire globe. The globe should feel like the same handcrafted world seen from farther away.
+**The illustrated world is the game's visual identity at every zoom level.** The original South Texas concept below is the primary visual benchmark for the whole scene. Carry their sculpted terrain, warm light, distinctive local colors, miniature settlements and restrained green-and-brass interface from the battlefield to the entire globe. The globe should feel like the same handcrafted world seen from farther away.
+
+![Approved South Texas concept with sculpted terrain, integrated cities, an active crossing and miniature formations.](docs/world-map/South-Texas-Art-Target.png)
+
+**Match the whole scene.** A similar background alone fails review. Replace the old Field Atlas settlement and vehicle sprites, generic unit icons, road strokes, bridge blocks, outlined rivers and stepped coastal bands. Exclude these assets from every production view, including loading and low-detail modes. Use this concept to judge scale, perspective, materials, light and composition. Keep the game layers interactive and adapt geography and architecture to each region.
+
+| Look closely at | Required replacement |
+|---|---|
+| San Antonio, Laredo and Corpus Christi | Build settlements from local blocks that follow the ground. Streets must join approach roads, and docks must meet the water. Eliminate rectangular bases, floating cutouts and uniform shadow halos. |
+| Armor and infantry | Create fresh miniatures with readable silhouettes, road-aligned headings, grounded wheels or tracks and shadows cast in the same direction as trees and buildings. Give infantry its own symbol. |
+| Roads and the Laredo crossing | Shape road shoulders into the ground. Connect both approaches to a dimensional bridge with visible supports and a shadow on the river. |
+| Rio Grande and Gulf coast | Vary river width, bank vegetation, shallow water, foam and reflections. Remove hard outlines, repeated scallops and concentric color strips. |
+| Orders and interface | Redraw the unit and command icons. Keep warm route arrows, a faint local hex grid, readable ivory labels and a restrained dark green command bar. |
 
 **Retire satellite imagery throughout the map.** Remove NASA GIBS, Blue Marble, Landsat and all other photographic satellite layers from the planned renderer, including bundled textures, cached imagery, loading screens, transitions, offline mode and low-detail fallbacks. Skip photorealistic Earth-from-space effects. This decision supersedes previous satellite rendering instructions. The live renderer remains unchanged until implementation.
 
@@ -18,8 +30,6 @@
 
 For the illustration pilot, start with **40 reusable art assets across six test regions**. Only expand production if those scenes match the South Texas reference in motion, hold up on a phone, and preserve real geography. Reserve **372 assets** for the full first release, including **128 terrain illustrations across 24 environments**. These are proposed production targets, subject to a review after the pilot.
 
-![South Texas from the existing prototype. Use its lighting, visual depth and legibility as the art benchmark. Its geography is illustrative.](docs/world-map/South-Texas.jpg)
-
 ## 1. What the player should experience
 
 From the globe, follow a formation down to a river crossing without opening an Inside view. At a distance, see the shape of the coastline, mountain belts and major cities. Closer in, distinguish farms from scrubland and spot the roads approaching a bridge. Select a unit to reveal a small, subdued hex grid and a readable route. Pan across a provincial border and the river, road, lighting and unit positions continue uninterrupted.
@@ -28,7 +38,7 @@ The same ground should be recognizable every time the player returns. A captured
 
 ## 2. What we have and what is missing
 
-The existing Field Atlas assigns one primary environment to each province. It has 18 land looks, a sea texture, six settlement sprites and three vehicle sprites. South Texas has a hand-composed shoreline and river. The rest use simplified game geometry and illustrative terrain, roads and sample orders. The atlas is a useful style reference. Full-scene images with shadows, baked-in rivers or a fixed camera may need replacing for seamless zoom.
+The existing Field Atlas assigns one primary environment to each province. It has 18 land looks, a sea texture, six settlement sprites and three vehicle sprites. South Texas has a hand-composed shoreline and river. The rest use simplified game geometry and illustrative terrain, roads and sample orders. The atlas documents coverage and layout experiments only. Its old art is retired. Full-scene images with shadows, baked-in rivers or a fixed camera may need replacing for seamless zoom.
 
 | Finding from the current atlas | Why it matters |
 |---|---|
@@ -57,7 +67,7 @@ Count one independently reusable, approved visual element as one asset. A sheet 
 | Formation models | 3 | 6 | 12 | 12 silhouettes mapped to confirmed game roles |
 | **Cumulative total** | **40** | **178** | **372** | **40 initially, then 138, then 194** |
 
-**How many new illustrations?** If all 18 existing terrain looks pass the production checks, 110 more terrain illustrations are needed. If none pass, budget for 128. Across all categories, 28 candidates are easy to identify today, including the sea and nine sprites. Reusing all 28 would leave 344 assets to make. Reserve capacity for all 372 until the audit. A transition mask takes different effort from a city model.
+**How many new illustrations?** Plan for all 372 world assets, including 128 new terrain illustrations. The existing previews count as zero production assets. Use the environment categories for planning. Budget the 48 battle additions separately as described in section 14.
 
 ### Terrain allocation
 
@@ -98,7 +108,7 @@ Each receives four variants, for 24 more. These can occupy part of a province. T
 | Volcanic terrain | Hawaiʻi and Iceland | Represent basalt, lava fields and vegetated volcanic slopes with local palettes. |
 | Alluvial plains and irrigated ground | Nile Valley and Indus basin | Let green cultivation follow water through dry country. |
 
-![The 18 existing environment examples. These are the starting references for the art audit.](docs/world-map/Environment-gallery.jpg)
+[Archived environment inventory](docs/world-map/Environment-gallery.jpg) · Consult only for the list of landscapes. Its prototype assets are retired.
 
 ## 4. How to mix environments accurately
 
@@ -157,7 +167,7 @@ Blend levels over a short overlapping zoom range. Keep the point under the curso
 
 | Phase | Lead and deliverable | Exit test |
 |---|---|---|
-| 0 · Audit | Art lead and geography lead classify the 28 candidates, document rights and select hardware and reference cameras. | Every candidate marked reuse, rework or replace. Approve a four-view comparison of one location at globe, regional, operational and tactical scale. Inventory every existing satellite dependency and plan its removal. |
+| 0 · Audit | Art lead and geography lead inventory the retired assets and their replacements, document rights and select hardware and reference cameras. | Every legacy visual has a replacement assigned. Approve a four-view comparison of one location at globe, regional, operational and tactical scale. Inventory every existing satellite dependency and plan its removal. |
 | 1 · Geographic foundation | Map engineer and geography lead assemble one continuous corridor across South Texas and northern Mexico. | The illustrated globe loads offline. River, border, road, settlement and bridge stay aligned as each becomes visible. Retire legacy tile requests and replace satellite-loading tests with illustrated coverage tests. |
 | 2 · Pilot, 40 cumulative | Artists and rendering engineer deliver the six scenes below and a camera recording on desktop and mobile. | All six pass the art and gameplay review. Measure effort per approved asset, revision rates and memory. Pause bulk art if the approach fails. |
 | 3 · Regional beta, 178 cumulative | Art team builds the remaining 138 beta items. Map team samples 72 provinces, three per target environment wherever supported. | Review ordinary land, difficult terrain and a boundary for each environment. All 12 edge types work. Resolve obvious repeats before scaling up. |
@@ -166,7 +176,7 @@ Blend levels over a short overlapping zoom range. Keep the point under the curso
 
 ### Six pilot scenes and the exact 40-item order
 
-Use eight ground masters covering cultivated fields, broadleaf forest, dry scrub, open grass, tropical canopy, rice paddies, bare rock and dense city blocks. Use two masks each for farm–forest, farm–grass and farm–tropical canopy. Reuse existing illustrative placeholders for supporting scenery and track any gaps.
+Use eight ground masters covering cultivated fields, broadleaf forest, dry scrub, open grass, tropical canopy, rice paddies, bare rock and dense city blocks. Use two masks each for farm–forest, farm–grass and farm–tropical canopy. Use neutral shapes for unfinished work in rules tests. Require fresh art in every visual review.
 
 | Scene | Question that must be answered |
 |---|---|
@@ -187,6 +197,7 @@ For scale, **332 assets remain after the pilot**. At an illustrative 10, 20 or 3
 
 ## 8. Acceptance and maintenance
 
+- **Whole-scene review.** Compare a playable South Texas frame with the original concept side by side at the same framing. Inspect the five rows above separately. Repeat with the interface hidden and with formations moving through the crossing. Reject any surviving legacy assets, pasted-on edges, drifting shadows or inconsistent scale before expanding to more provinces.
 - **Graphics release gate.** Record uninterrupted zoom out and back in for all six pilot regions on desktop and mobile. Repeat on a cold cache, with missing detail tiles, with a legacy cache and offline. Require zero satellite imagery requests or displayed photographic layers, including the first frame. Reject abrupt palette changes, swapped shorelines, lighting jumps or a switch to a realistic globe. Compare each recording with the approved four-view reference.
 - **Automated coverage.** Capture each province at four zoom levels on desktop and mobile, for 22,304 baseline images. Check empty frames, corrupt tiles, missing names, invalid centers, duplicate landmarks, disconnected roads, units on water, label collisions and gaps at tile edges. Add separate camera paths that cross borders and the date line.
 - **Human art review.** Review every opening view and the 72 beta locations in motion. Score geographic credibility, depth, variation, tactical legibility and zoom continuity from 1 to 5. Require at least 4 on every dimension and no critical defects. Keep a screenshot and explanation for every failure.
@@ -312,7 +323,7 @@ A fictional encounter using the existing South Texas visual reference. The suppl
 
 ## 14. What the battle system adds to the illustration plan
 
-The original **372** covers the world art library, including basic formation and defense silhouettes. Reuse those first. Budget **48 additional battle visuals** for the full proposal, giving a provisional combined ceiling of **420** if all are needed. These counts cover reusable visual elements. Animation, effects programming, audio, interaction design and networking require separate estimates.
+The original **372** covers the world art library, including basic formation and defense silhouettes. Use those newly commissioned pieces first. Budget **48 additional battle visuals** for the full proposal, giving a provisional combined ceiling of **420** if all are needed. These counts cover reusable visual elements. Animation, effects programming, audio, interaction design and networking require separate estimates.
 
 | Additional visual set | Pilot | Full | Contents |
 |---|---:|---:|---|

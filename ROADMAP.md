@@ -1,6 +1,6 @@
 # Roadmap
 
-[World Map & Interactive Battle Roadmap](ROADMAP_WORLD_MAP_AND_BATTLES.md) · **Approved graphics overhaul.** Use the same illustrated terrain from tactical view to globe. Retire NASA and all other satellite imagery at every zoom level. Battle mechanics remain proposals.
+[World Map & Interactive Battle Roadmap](ROADMAP_WORLD_MAP_AND_BATTLES.md) · **Approved graphics overhaul.** Follow the [original South Texas art target](docs/world-map/South-Texas-Art-Target.png) from tactical view to globe. Replace all legacy map assets, including cities and units. Retire NASA and all other satellite imagery at every zoom level. Battle mechanics remain proposals.
 
 [Province combat roadmap](ROADMAP_FLANKING.md) · Coordinated attacks, route selection and balance checks.
 
