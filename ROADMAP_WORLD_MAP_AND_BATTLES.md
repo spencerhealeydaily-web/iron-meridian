@@ -308,6 +308,8 @@ The support tray shows **Ready, Assigned, Arriving, On station, Returning, Rearm
 
 ## 13. A playable example · The Laredo crossing
 
+[Open the standalone B0 exercise](docs/world-map/Laredo.html) · [Test results and art inventory](docs/world-map/Laredo-review.md)
+
 A fictional encounter using the existing South Texas visual reference. The supply depot, orchard, tracks and escape routes below are scenario elements. Validate real geography separately.
 
 | Moment | Attacker | Defender | What the map communicates |
