@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {borderFixture} from './attackFixture.mjs';
+import {newArmy} from '../game/js/state.js';
+import {reviewFlank} from '../game/js/localOrders.js';
+import {sites} from '../game/js/territory.js';
+
+const {G,S,o}=borderFixture();
+const p=994,list=sites(G,p),target=list.findIndex(s=>s.kind==='city');
+const group=['infantry','armor'].map(t=>{
+  const a=newArmy(S,o,p,[t]);
+  a.site=list.findIndex(s=>s.kind==='transport');
+  a.priority={p,i:a.site,order:'reserve'};
+  return a;
+});
+const review=(accepted,units=group)=>reviewFlank(G,p,list,units,target,accepted);
+const before=structuredClone(group);
+const old=review();
+assert.equal(old.routes[1].bonus,35);
+assert.ok(old.routes.every(r=>r.metres>0&&r.path.length>1));
+assert.match(review(old.key,group.slice(0,1)).error,/two formations/);
+assert.ok(!review(old.key,[...group].reverse()).committed);
+S.boroughs??={};
+const works={city:{type:'block',hp:4}};
+S.boroughs[p]={...S.boroughs[p],works};
+const revised=review(old.key);
+assert.equal(revised.routes[1].bonus,20);
+assert.notEqual(old.key,revised.key);
+assert.ok(!revised.committed);
+assert.deepEqual(group,before);
+works.city.hp=0;
+assert.ok(!review(revised.key).committed);
+assert.deepEqual(group,before);
+assert.ok(review(old.key).committed);
+assert.ok(group.every(a=>a.priority.order==='flank'));
+assert.equal(group[1].priority.via,old.routes[1].via);
+console.log('Forecast, roster change, detour, reopening and explicit acceptance passed');

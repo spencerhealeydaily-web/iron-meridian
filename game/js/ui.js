@@ -1,3 +1,4 @@
+import {flankPreview} from './flankPreview.js';
 import {localOrders} from './localOrders.js';
 import {availableAims,willingness} from './warAims.js';
 import {warBrief} from './warBrief.js';
@@ -325,7 +326,7 @@ export class UI {
       const p=Number(district.dataset.province), i=Number(district.dataset.site);
       const pick=$('#district-army')?.value, scroll=$('#modalCard').scrollTop;
       if(this.map.siteList(p)[i]?.kind===district.dataset.kind) {
-        this.siteOrders(p,i);
+        this.siteOrders(p,i,district.querySelector('#flankPlan')?.forecast);
         if(pick && $('#district-army')) {
           const input=$('#district-army');
           if([...input.options].some(o=>o.value===pick)) { input.value=pick; input.onchange?.(); }
@@ -597,7 +598,7 @@ export class UI {
       <small>Game hours at current supply. Fighting pauses capture.${units.length<list.length?' '+(list.length-units.length)+' cannot join.':''}</small>
       ${plan.wars.length?`<p class="dispatch-warn">War declaration required · ${plan.wars.map(o=>esc(nm(G,o))).join(', ')}</p>`:''}`;
   }
-  siteOrders(p,i) {
+  siteOrders(p,i,previousForecast) {
     const {G,map}=this, {S,W}=G, s=map.siteList(p)[i];
     if(!s) return;
     distributeScenes(W.provinces);
@@ -609,7 +610,7 @@ export class UI {
     const friendly=s.owner===this.P || allied(G,this.P,s.owner);
     const present=candidates.filter(a=>a.loc===p && !a.march && (a.site??0)===i);
     const action=friendly ? (present.length?'Reinforce':'Hold position') : S.prov.o[p]===this.P?'Counterattack':'Attack and hold';
-    const pick=selected.length ? `<p>${orderStrength(selected)} selected · ${esc(this.mix(selected.flatMap(a=>a.u)))}</p>` :
+    const pick=selected.length ? `<p>${orderStrength(selected)} selected · ${esc(this.mix({u:selected.flatMap(a=>a.u)}))}</p>` :
       `<label>Choose a land army<select id="district-army">${candidates.map(a=>`<option value="${a.id}">#${a.id} · ${esc(pn(G,a.loc))} · ${esc(this.sizeLabel(a.u))}${present.includes(a)?' · Here':''}</option>`).join('')}</select></label>`;
     this.modal(`<div class="district-order" data-tick="${S.t}" data-province="${p}" data-site="${i}" data-kind="${esc(s.kind)}">
       <header class="district-hero">
@@ -630,6 +631,7 @@ export class UI {
       <div class="dispatch-forecast" aria-live="polite"></div>
       ${candidates.length?`<button class="${friendly?'btn-blue':'btn-red'}" data-m="site">${action}</button>
       <button data-m="auto">${S.prov.o[p]===this.P?'Defend':'Capture'} province · Auto</button>`:''}
+      <div id="flankPlan" aria-live="polite"></div>
       <div class="actions"><button data-m="reserve">Reserve</button><button data-m="flank">Flank</button>
       <button data-m="fallback">Fall back to gate</button><button data-m="withdraw">Withdraw</button></div>
       <small>Local orders finish the current street first. Reserves hold there. Flank with 2+ formations. Arrive within 4h at 45° for +20% firepower or 120° for +35%. The lead waits up to 6h. Withdrawal leaves immediately for a secure neighbor.</small>
@@ -660,8 +662,13 @@ export class UI {
         return this.siteOrders(p,i);
       }
       const list=selected.length?selected:candidates.filter(a=>a.id===+$('#district-army')?.value);
+      if(k==='flank'){
+        if(!flank(map.siteList(p),list,true))return;
+        this.closeModal();
+        return this.toast('Orders issued to '+list.length+' formations');
+      }
       this.closeModal();
-      if(['reserve','flank','fallback','withdraw'].includes(k)){
+      if(['reserve','fallback','withdraw'].includes(k)){
         const error=localOrders(G,p,map.siteList(p),list,k,i);
         return this.toast(error||'Orders issued to '+list.length+' formations',!!error);
       }
@@ -670,6 +677,8 @@ export class UI {
       if(!list.length) return this.toast('Choose an available land army',true);
       this.command(list.filter(a=>S.armies.includes(a) && a.o===this.P),{prov:p,site:k==='site'?i:undefined},false,!friendly);
     });
+    const flank=flankPreview($('#modalCard'),G,p,s.kind,i);
+    if(selected.length>=2)flank(map.siteList(p),selected,false,previousForecast);
     const input=$('#district-army');
     const update=()=>{
       const list=selected.length?selected:candidates.filter(a=>a.id===+input?.value);

@@ -1,3 +1,4 @@
+import {flankPreview} from './flankPreview.js';
 import {localOrders} from './localOrders.js';
 import {activeAssaults,setOperationLevel,recordLocalOrder} from './assault.js';
 import {controlOf} from './operationControl.js';
@@ -240,14 +241,16 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
       };
       ui.modal('<h2 class="ttl">Formation orders</h2><p id="groupGoal"></p>'+
         '<div id="groupRoster">'+available.map(a=>'<label class="row"><input type="checkbox" value="'+a.id+'" '+(a.id===armyId?'checked':'')+'> Formation #'+a.id+' · '+a.u.length+' units</label>').join('')+
-        '</div><p>Attached units move together. A new objective follows the current street. Flank with 2+ formations. The lead waits up to 6h. Arrive within 4h at 45° for +20% firepower or 120° for +35%.</p><p id="flankPlan" aria-live="polite"></p>'+
+        '</div><p>Attached units move together. A new objective follows the current street. Flank with 2+ formations. The lead waits up to 6h. Arrive within 4h at 45° for +20% firepower or 120° for +35%.</p><div id="flankPlan" aria-live="polite"></div>'+
         '<div class="actions"><button data-m="advance">'+(friendly?'Reinforce':'Advance')+'</button><button data-m="reserve">Hold in reserve</button>'+
         '<button data-m="flank">Flank</button><button data-m="fallback">Fall back to gate</button><button data-m="withdraw">Withdraw to a friendly province</button>'+
         '<button data-m="cancel">Cancel</button></div><p id="orderError" role="alert"></p>',order=>{
           if(order==='cancel')return ui.closeModal();
           const chosen=selection();
           const now=map.siteList(p);
-          const error=now[i]?.kind!==list[i].kind?'Objective changed. Reopen orders.':localOrders(G,p,now,chosen,order,i);
+          document.querySelector('#orderError').textContent='';
+          if(order==='flank'&&!flank(now,chosen,true))return;
+          const error=order==='flank'?null:now[i]?.kind!==list[i].kind?'Objective changed. Reopen orders.':localOrders(G,p,now,chosen,order,i);
           if(error){document.querySelector('#orderError').textContent=error;return;}
           for(const a of chosen){
             const r=mission(a);
@@ -255,8 +258,10 @@ export function deployment(ui,p,panel,buttons,coords,point,city) {
           }
           armyId=chosen[0].id;ui.closeModal();last='';update();
         });
+      const flank=flankPreview(document.querySelector('#modalCard'),G,p,list[i].kind,i);
       const preview=()=>{
-        document.querySelector('#flankPlan').textContent=localOrders(G,p,map.siteList(p),selection(),'flank',i,true);
+        document.querySelector('#orderError').textContent='';
+        flank(map.siteList(p),selection());
       };
       document.querySelector('#groupRoster').onchange=preview;
       preview();
