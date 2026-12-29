@@ -3,7 +3,7 @@ import {borderFixture} from './attackFixture.mjs';
 import {newArmy,packState,unpackState} from '../game/js/state.js';
 import {makeG,declareWar,tick} from '../game/js/sim.js';
 import {sites} from '../game/js/territory.js';
-import {localOrders} from '../game/js/localOrders.js';
+import {reviewFlank} from '../game/js/localOrders.js';
 import {startAssault,setOperationLevel} from '../game/js/assault.js';
 import {operationHolds} from '../game/js/operationControl.js';
 
@@ -64,30 +64,21 @@ for(const level of ['Operational','Tactical']){
 console.log('BE-4 authority proxy PASS | four traces through arrival',baseline.at(-1));
 
 // Same local order on the Texas fixture used for BE-3. Re-check the live API
-// after a material detour. Strict mode expresses the desired future contract.
+// after a material detour. Both campaign panels use this preview contract.
 const list=sites(G,p),gate=list.findIndex(s=>s.kind==='transport'),city=list.findIndex(s=>s.kind==='city');
 const group=['infantry','armor'].map(k=>newArmy(S,o,p,[k]));
 for(const u of group)u.site=gate;
 S.boroughs??={};
 S.boroughs[p]={...S.boroughs[p],works:{}};
-const issue=preview=>localOrders(G,p,list,group,'flank',city,preview);
-const before=structuredClone(group),old=issue(true);
-assert.match(old,/\+35%/);
+const issue=accepted=>reviewFlank(G,p,list,group,city,accepted);
+const before=structuredClone(group),old=issue();
+assert.match(old.text,/\+35%/);
 S.boroughs[p].works.city={type:'block',hp:4};
-const fresh=issue(true);
-assert.match(fresh,/\+20%/);
-assert.deepEqual(group,before);
-const response=issue(false);
-const accepted=response===undefined;
-console.log('BE-4 stale forecast | +35% -> +20% | current:',accepted?'accepted':'refused',
-  '| desired: require confirmation, preserve both orders');
-if(process.argv.includes('--require-reconfirmation')){
-  assert.deepEqual(group,before,'A changed preview must leave both formations unchanged pending confirmation');
-  assert.match(response,/review|confirm|changed/i);
-}else if(accepted){
-  assert.ok(group.every(u=>u.priority.i===city));
-  assert.ok(fresh.includes('via '+list[group[1].priority.via].name+' ('));
-}else{
-  assert.deepEqual(group,before);
-  assert.match(response,/review|confirm|changed/i);
-}
+const fresh=issue(old.key);
+assert.match(fresh.text,/\+20%/);
+assert.ok(!fresh.committed);
+assert.deepEqual(group,before,'Changed forecast must preserve orders until accepted');
+assert.ok(issue(fresh.key).committed);
+assert.ok(group.every(u=>u.priority.i===city));
+assert.ok(fresh.text.includes('via '+list[group[1].priority.via].name+' ('));
+console.log('BE-4 revised forecast PASS | +35% to +20% required confirmation');
