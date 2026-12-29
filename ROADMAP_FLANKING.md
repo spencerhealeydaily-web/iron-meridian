@@ -37,4 +37,6 @@ Each arrival stays eligible for four game hours. If one column arrives at 10 and
 
 ## World map
 
+> **Historical satellite work.** The [complete graphics overhaul](ROADMAP_WORLD_MAP_AND_BATTLES.md#complete-graphics-overhaul) supersedes the satellite entries below. Use illustrated terrain at every zoom level, including the globe.
+
 - [x] Bundle NASA Blue Marble imagery for the globe. Use the same source for regional views and keep Landsat at close zoom.

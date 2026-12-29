@@ -1,6 +1,6 @@
 # Roadmap
 
-[World Map & Interactive Battle Roadmap](ROADMAP_WORLD_MAP_AND_BATTLES.md) · Illustration and combat design proposal for reference.
+[World Map & Interactive Battle Roadmap](ROADMAP_WORLD_MAP_AND_BATTLES.md) · **Approved graphics overhaul.** Use the same illustrated terrain from tactical view to globe. Retire NASA and all other satellite imagery at every zoom level. Battle mechanics remain proposals.
 
 [Province combat roadmap](ROADMAP_FLANKING.md) · Coordinated attacks, route selection and balance checks.
 

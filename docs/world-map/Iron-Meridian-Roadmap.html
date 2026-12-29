@@ -177,6 +177,7 @@ vertical-align: middle;
 </header>
 <nav id="TOC" role="doc-toc">
 <ul>
+<li><a href="#complete-graphics-overhaul" id="toc-complete-graphics-overhaul">Complete graphics overhaul</a></li>
 <li><a href="#what-the-player-should-experience" id="toc-what-the-player-should-experience">1. What the player should
 experience</a></li>
 <li><a href="#what-we-have-and-what-is-missing" id="toc-what-we-have-and-what-is-missing">2. What we have and what is
@@ -208,8 +209,29 @@ the battle system adds to the illustration plan</a></li>
 roadmap</a></li>
 </ul>
 </nav>
-<p><strong>Planning only · 2,788 provinces · One continuous world
-map</strong></p>
+<p><strong>Approved art direction · Implementation planned · 2,788
+provinces</strong></p>
+<h2 id="complete-graphics-overhaul">Complete graphics overhaul</h2>
+<p><strong>The illustrated world is the game’s visual identity at every
+zoom level.</strong> Use the South Texas scene below and the 18
+environment examples in section 3 as the visual standard. Carry their
+sculpted terrain, warm light, distinctive local colors, miniature
+settlements and restrained green-and-brass interface from the
+battlefield to the entire globe. The globe should feel like the same
+handcrafted world seen from farther away.</p>
+<p><strong>Retire satellite imagery throughout the map.</strong> Remove
+NASA GIBS, Blue Marble, Landsat and all other photographic satellite
+layers from the planned renderer, including bundled textures, cached
+imagery, loading screens, transitions, offline mode and low-detail
+fallbacks. Skip photorealistic Earth-from-space effects. This decision
+supersedes previous satellite rendering instructions. The live renderer
+remains unchanged until implementation.</p>
+<p><strong>Preserve geographic accuracy through shape and
+placement.</strong> Use elevation, land-cover classifications,
+coastlines and vector features to guide the artwork. Render the visible
+surface with the game’s own materials. Keep the outlines of continents,
+the positions of cities and the paths of rivers recognizable even where
+relief and color are stylized for clarity.</p>
 <p><strong><a href="#battle">Jump to the battle redesign</a></strong> ·
 <a href="#crossing">Play through the example</a> · <a href="#delivery">See the production plan</a></p>
 <p><strong>The design goal.</strong> Let players draw a maneuver, change
@@ -604,9 +626,11 @@ These are the starting references for the art audit.</figcaption>
 <h2 id="how-to-mix-environments-accurately">4. How to mix environments
 accurately</h2>
 <ol type="1">
-<li><strong>Build a source register.</strong> Record provider, coverage,
-date, license, attribution, redistribution rights, resolution and known
-gaps. Evaluate ESA WorldCover for land cover, Copernicus DEM for relief,
+<li><strong>Build a source register.</strong> Separate numeric and
+vector inputs from visible art. Only illustrated materials may supply
+the visible ground and ocean colors. Record provider, coverage, date,
+license, attribution, redistribution rights, resolution and known gaps.
+Evaluate ESA WorldCover for land cover, Copernicus DEM for relief,
 Natural Earth for distant geography, and suitable licensed hydrography,
 roads and settlement data for close views. Confirm permissions and
 attribution before inclusion. Check OpenStreetMap database obligations
@@ -776,14 +800,15 @@ readability</h2>
 <tbody>
 <tr class="odd">
 <td>Globe</td>
-<td>Consistent satellite color, oceans, major terrain and national
-context</td>
+<td>Illustrated oceans, shaped coastlines, broad forest and desert
+colors, raised mountain chains and national context</td>
 <td>Small roads, individual buildings and hexes</td>
 </tr>
 <tr class="even">
 <td>Regional</td>
-<td>Continuous relief, principal rivers, settlement clusters, major
-routes</td>
+<td>The same ridges resolve into valleys, forest masses into woodland
+and city symbols into settlement markers. Major rivers and routes
+appear.</td>
 <td>Fine clutter and local defenses</td>
 </tr>
 <tr class="odd">
@@ -800,11 +825,21 @@ movement and flanking previews</td>
 </tbody>
 </table>
 <p>Blend levels over a short overlapping zoom range. Keep the point
-under the cursor or fingers fixed. Start from a color-matched distant
-version of the same geographic layers. Stream nearby detail first and
-retain the previous level until the replacement is ready. Limit camera
-rotation if the pilot uses directional painted sprites. Free rotation
-requires geometry or a complete set of directional views.</p>
+under the cursor or fingers fixed. Build the globe from simplified
+versions of the same illustrated terrain and water materials. Keep land
+colors, shadow direction and shoreline style consistent across the
+curved globe and close map. On a slow connection, draw a small bundled
+illustrated globe first. On lower-end devices, reduce detail density and
+shadow cost while preserving the art style. Stream nearby detail first
+and retain the previous level until the replacement is ready. Limit
+camera rotation if the pilot uses directional painted sprites. Free
+rotation requires geometry or a complete set of directional views.</p>
+<p><strong>Zoom-out example.</strong> Start on the Laredo bridge. As the
+camera pulls back, individual trees merge into patches of brush, farm
+plots become broad gold and green shapes, and the bridge gives way to
+the line of the Rio Grande. At globe scale, the Gulf retains its
+illustrated water and coastline. Zooming back in reveals the same
+crossing in the same place.</p>
 <p><strong>Illustration test for flanking.</strong> At the Laredo
 crossing, the direct approach and a wider approach should be distinct at
 a glance. Preview only routes permitted by the game. A second force
@@ -831,15 +866,19 @@ and stopping points</h2>
 <td>0 · Audit</td>
 <td>Art lead and geography lead classify the 28 candidates, document
 rights and select hardware and reference cameras.</td>
-<td>Every candidate marked reuse, rework or replace. Approve the visual
-reference and source register.</td>
+<td>Every candidate marked reuse, rework or replace. Approve a four-view
+comparison of one location at globe, regional, operational and tactical
+scale. Inventory every existing satellite dependency and plan its
+removal.</td>
 </tr>
 <tr class="even">
 <td>1 · Geographic foundation</td>
 <td>Map engineer and geography lead assemble one continuous corridor
 across South Texas and northern Mexico.</td>
-<td>A shared river, border, road, settlement and bridge remain aligned
-from globe to tactical zoom.</td>
+<td>The illustrated globe loads offline. River, border, road, settlement
+and bridge stay aligned as each becomes visible. Retire legacy tile
+requests and replace satellite-loading tests with illustrated coverage
+tests.</td>
 </tr>
 <tr class="odd">
 <td>2 · Pilot, 40 cumulative</td>
@@ -944,6 +983,14 @@ minutes each takes roughly 93 reviewer-hours before fixes. These are
 planning scenarios, not delivery promises.</p>
 <h2 id="acceptance-and-maintenance">8. Acceptance and maintenance</h2>
 <ul>
+<li><strong>Graphics release gate.</strong> Record uninterrupted zoom
+out and back in for all six pilot regions on desktop and mobile. Repeat
+on a cold cache, with missing detail tiles, with a legacy cache and
+offline. Require zero satellite imagery requests or displayed
+photographic layers, including the first frame. Reject abrupt palette
+changes, swapped shorelines, lighting jumps or a switch to a realistic
+globe. Compare each recording with the approved four-view
+reference.</li>
 <li><strong>Automated coverage.</strong> Capture each province at four
 zoom levels on desktop and mobile, for 22,304 baseline images. Check
 empty frames, corrupt tiles, missing names, invalid centers, duplicate

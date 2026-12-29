@@ -2,7 +2,15 @@
 
 [Offline HTML edition](docs/world-map/Iron-Meridian-Roadmap.html)
 
-**Planning only  ·  2,788 provinces  ·  One continuous world map**
+**Approved art direction  ·  Implementation planned  ·  2,788 provinces**
+
+## Complete graphics overhaul
+
+**The illustrated world is the game's visual identity at every zoom level.** Use the South Texas scene below and the 18 environment examples in section 3 as the visual standard. Carry their sculpted terrain, warm light, distinctive local colors, miniature settlements and restrained green-and-brass interface from the battlefield to the entire globe. The globe should feel like the same handcrafted world seen from farther away.
+
+**Retire satellite imagery throughout the map.** Remove NASA GIBS, Blue Marble, Landsat and all other photographic satellite layers from the planned renderer, including bundled textures, cached imagery, loading screens, transitions, offline mode and low-detail fallbacks. Skip photorealistic Earth-from-space effects. This decision supersedes previous satellite rendering instructions. The live renderer remains unchanged until implementation.
+
+**Preserve geographic accuracy through shape and placement.** Use elevation, land-cover classifications, coastlines and vector features to guide the artwork. Render the visible surface with the game's own materials. Keep the outlines of continents, the positions of cities and the paths of rivers recognizable even where relief and color are stylized for clarity.
 
 **[Jump to the battle redesign](#battle)** · [Play through the example](#crossing) · [See the production plan](#delivery)
 
@@ -94,7 +102,7 @@ Each receives four variants, for 24 more. These can occupy part of a province. T
 
 ## 4. How to mix environments accurately
 
-1. **Build a source register.** Record provider, coverage, date, license, attribution, redistribution rights, resolution and known gaps. Evaluate ESA WorldCover for land cover, Copernicus DEM for relief, Natural Earth for distant geography, and suitable licensed hydrography, roads and settlement data for close views. Confirm permissions and attribution before inclusion. Check OpenStreetMap database obligations separately if used.
+1. **Build a source register.** Separate numeric and vector inputs from visible art. Only illustrated materials may supply the visible ground and ocean colors. Record provider, coverage, date, license, attribution, redistribution rights, resolution and known gaps. Evaluate ESA WorldCover for land cover, Copernicus DEM for relief, Natural Earth for distant geography, and suitable licensed hydrography, roads and settlement data for close views. Confirm permissions and attribution before inclusion. Check OpenStreetMap database obligations separately if used.
 2. **Choose a single coordinate system for the world.** Convert game coordinates to geographic anchors and verify them against known towns and coastlines. Keep game ownership polygons independent of the physical terrain. Handle longitude wrap, polar regions and islands explicitly.
 3. **Make spatial layers.** On a common grid, align elevation, slope, water, tree cover, crops, soil, built-up areas and roads. Start with roughly 30–100 m source cells where available and aggregate for wider views. Preserve narrow rivers, bridges and road connections as lines and points. Mark unknown areas and confidence levels. Use province averages only as fallback guidance.
 4. **Choose the ground at each location.** Water outlines take priority. Relief determines the shape of the terrain. Cover and local climate choose materials. Add vegetation, fields and buildings using density masks. Anchor variation to world coordinates and a stable seed so it survives zoom, loading and save restoration.
@@ -134,12 +142,14 @@ For every asset, record an ID, environment, region, scale, permissible slope, pa
 
 | View | What appears | What stays hidden |
 |---|---|---|
-| Globe | Consistent satellite color, oceans, major terrain and national context | Small roads, individual buildings and hexes |
-| Regional | Continuous relief, principal rivers, settlement clusters, major routes | Fine clutter and local defenses |
+| Globe | Illustrated oceans, shaped coastlines, broad forest and desert colors, raised mountain chains and national context | Small roads, individual buildings and hexes |
+| Regional | The same ridges resolve into valleys, forest masses into woodland and city symbols into settlement markers. Major rivers and routes appear. | Fine clutter and local defenses |
 | Operational | Towns, bridges, ports, formation markers, route choices | Individual foliage and unselected hexes |
 | Tactical | Miniature units, terrain details, visible defenses, selected movement and flanking previews | Unrelated labels and undiscovered threats |
 
-Blend levels over a short overlapping zoom range. Keep the point under the cursor or fingers fixed. Start from a color-matched distant version of the same geographic layers. Stream nearby detail first and retain the previous level until the replacement is ready. Limit camera rotation if the pilot uses directional painted sprites. Free rotation requires geometry or a complete set of directional views.
+Blend levels over a short overlapping zoom range. Keep the point under the cursor or fingers fixed. Build the globe from simplified versions of the same illustrated terrain and water materials. Keep land colors, shadow direction and shoreline style consistent across the curved globe and close map. On a slow connection, draw a small bundled illustrated globe first. On lower-end devices, reduce detail density and shadow cost while preserving the art style. Stream nearby detail first and retain the previous level until the replacement is ready. Limit camera rotation if the pilot uses directional painted sprites. Free rotation requires geometry or a complete set of directional views.
+
+**Zoom-out example.** Start on the Laredo bridge. As the camera pulls back, individual trees merge into patches of brush, farm plots become broad gold and green shapes, and the bridge gives way to the line of the Rio Grande. At globe scale, the Gulf retains its illustrated water and coastline. Zooming back in reveals the same crossing in the same place.
 
 **Illustration test for flanking.** At the Laredo crossing, the direct approach and a wider approach should be distinct at a glance. Preview only routes permitted by the game. A second force cannot cross the river merely because a decorative road reaches it. Hold should clear movement arrows. Keep projected orders visually distinct from confirmed orders.
 
@@ -147,8 +157,8 @@ Blend levels over a short overlapping zoom range. Keep the point under the curso
 
 | Phase | Lead and deliverable | Exit test |
 |---|---|---|
-| 0 · Audit | Art lead and geography lead classify the 28 candidates, document rights and select hardware and reference cameras. | Every candidate marked reuse, rework or replace. Approve the visual reference and source register. |
-| 1 · Geographic foundation | Map engineer and geography lead assemble one continuous corridor across South Texas and northern Mexico. | A shared river, border, road, settlement and bridge remain aligned from globe to tactical zoom. |
+| 0 · Audit | Art lead and geography lead classify the 28 candidates, document rights and select hardware and reference cameras. | Every candidate marked reuse, rework or replace. Approve a four-view comparison of one location at globe, regional, operational and tactical scale. Inventory every existing satellite dependency and plan its removal. |
+| 1 · Geographic foundation | Map engineer and geography lead assemble one continuous corridor across South Texas and northern Mexico. | The illustrated globe loads offline. River, border, road, settlement and bridge stay aligned as each becomes visible. Retire legacy tile requests and replace satellite-loading tests with illustrated coverage tests. |
 | 2 · Pilot, 40 cumulative | Artists and rendering engineer deliver the six scenes below and a camera recording on desktop and mobile. | All six pass the art and gameplay review. Measure effort per approved asset, revision rates and memory. Pause bulk art if the approach fails. |
 | 3 · Regional beta, 178 cumulative | Art team builds the remaining 138 beta items. Map team samples 72 provinces, three per target environment wherever supported. | Review ordinary land, difficult terrain and a boundary for each environment. All 12 edge types work. Resolve obvious repeats before scaling up. |
 | 4 · World coverage, 372 cumulative | Art team completes 194 more items. Geography team produces the per-province review list and exception log. | All 2,788 provinces render, all critical errors closed, every opening view reviewed. |
@@ -177,6 +187,7 @@ For scale, **332 assets remain after the pilot**. At an illustrative 10, 20 or 3
 
 ## 8. Acceptance and maintenance
 
+- **Graphics release gate.** Record uninterrupted zoom out and back in for all six pilot regions on desktop and mobile. Repeat on a cold cache, with missing detail tiles, with a legacy cache and offline. Require zero satellite imagery requests or displayed photographic layers, including the first frame. Reject abrupt palette changes, swapped shorelines, lighting jumps or a switch to a realistic globe. Compare each recording with the approved four-view reference.
 - **Automated coverage.** Capture each province at four zoom levels on desktop and mobile, for 22,304 baseline images. Check empty frames, corrupt tiles, missing names, invalid centers, duplicate landmarks, disconnected roads, units on water, label collisions and gaps at tile edges. Add separate camera paths that cross borders and the date line.
 - **Human art review.** Review every opening view and the 72 beta locations in motion. Score geographic credibility, depth, variation, tactical legibility and zoom continuity from 1 to 5. Require at least 4 on every dimension and no critical defects. Keep a screenshot and explanation for every failure.
 - **Geographic verification.** Compare each pilot against independent licensed references. Check coast, water connectivity, primary settlement and road crossing positions. At operational zoom, aim for agreement within one source cell or the documented source uncertainty, whichever is larger. Flag simplifications at closer zoom.
