@@ -1,5 +1,7 @@
 # Roadmap
 
+[World Map & Interactive Battle Roadmap](ROADMAP_WORLD_MAP_AND_BATTLES.md) · Illustration and combat design proposal for reference.
+
 [Province combat roadmap](ROADMAP_FLANKING.md) · Coordinated attacks, route selection and balance checks.
 
 **Current expansion** · [The Finishing Touches](THE_FINISHING_TOUCHES.md) tracks the ten releases and the next unfinished task.
