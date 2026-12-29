@@ -321,6 +321,18 @@ A fictional encounter using the existing South Texas visual reference. The suppl
 
 **Replay the same opening three ways.** Win with a fast road push and no support. Try a slower engineering flank that preserves the bridge. Then defend with a staged withdrawal that saves the convoy even if the crossing falls. If one opening always wins, revisit timing, information and road capacity before adding more abilities.
 
+### Regional encounters within the campaign · USA-50
+
+Use the 50 US state sketches as a library of local scenery and player choices. Keep all 55 starting US provinces, including D.C., Guam, Puerto Rico, Saint Croix and Tinian. Apply the same selection rules worldwide. No province requires a custom arena or extra art allocation.
+
+Geography · Follow the actual route. Traffic from Oklahoma enters northern Texas. Use Laredo only when the route reaches that crossing. A peaceful convoy can pass the same landmark without starting a battle. Fit the view to the terrain across the four zoom levels. Verify coordinates, permissions, connections and movement class before promoting a sketch. If evidence is missing, keep existing routes. A drawn bridge never creates access.
+
+Campaign · Allow any number of legal approaches, including none. Preserve ownership, supply, movement costs, fog, campaign time and save continuity. Keep current city capture rules and legacy saves intact. Scenic points confer no control. Players can delegate and return without a mandatory timed match.
+
+B0 and B4 · Compare three openings at Laredo from both sides. Close a route, check the preview, delegate, save and resume. Quick and direct command must agree for identical orders and knowledge. Check that an ordinary delegated encounter needs at most two required interventions.
+
+M04, M06 and M08 · Contrast a northern Texas entry, a peaceful crossing and an island with no land link. Repeat the selection check in Bavaria, Bali, East Kazakhstan, Greater London and the Amazon near Manaus. Record a failure if an unrelated landmark appears, a route is invented or campaign state changes solely from zooming. Work within the existing 40-asset pilot and 372-asset world budget.
+
 ## 14. What the battle system adds to the illustration plan
 
 The original **372** covers the world art library, including basic formation and defense silhouettes. Use those newly commissioned pieces first. Budget **48 additional battle visuals** for the full proposal, giving a provisional combined ceiling of **420** if all are needed. These counts cover reusable visual elements. Animation, effects programming, audio, interaction design and networking require separate estimates.
