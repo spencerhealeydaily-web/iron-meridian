@@ -1,0 +1,8 @@
+[
+  {"id":"texas","provinceId":994,"links":[{"toProvinceId":2236},{"toProvinceId":996}]},
+  {"id":"bavaria","provinceId":117,"links":[{"toProvinceId":114}]},
+  {"id":"bali","provinceId":2064,"links":[]},
+  {"id":"east-kazakhstan","provinceId":92,"links":[{"toProvinceId":93}]},
+  {"id":"greater-london","provinceId":2547,"links":[{"toProvinceId":1799}]},
+  {"id":"manaus-region","provinceId":1028,"links":[{"toProvinceId":220}]}
+]
