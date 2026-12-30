@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="iron-meridian-pilot-south-texas" viewBox="0 0 1600 900" width="1600" height="900"
+     data-scene-id="pilot-south-texas" data-provinces="994,996" data-crs="EPSG:4326"
+     data-bounds="27.35,-99.75,29.55,-97.10" data-attribution="Original artwork for Iron Meridian (Cedar/Gemini, 2026-12-29); geographic reference: Natural Earth (PD), Copernicus DEM, ESA WorldCover (CC BY 4.0)">
+  <defs>
+    <!-- Warm low-angle side lighting palette matching approved South Texas benchmark -->
+    <linearGradient id="grad-scrub" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#b99c6b"/>
+      <stop offset="50%" stop-color="#9e8755"/>
+      <stop offset="100%" stop-color="#847246"/>
+    </linearGradient>
+    <linearGradient id="grad-farmland" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#c9b468"/>
+      <stop offset="100%" stop-color="#8e9e56"/>
+    </linearGradient>
+    <linearGradient id="grad-gulf" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2e7c8a"/>
+      <stop offset="55%" stop-color="#1f5d6e"/>
+      <stop offset="100%" stop-color="#154052"/>
+    </linearGradient>
+    <linearGradient id="grad-river" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3a8894"/>
+      <stop offset="100%" stop-color="#296e7d"/>
+    </linearGradient>
+    <filter id="cast-shadow" x="-10%" y="-10%" width="130%" height="130%">
+      <feDropShadow dx="4" dy="5" stdDeviation="3" flood-color="#261d12" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <!-- LAYER 1: GROUND (CE-G1 IDs: ter-scrub-dry, ter-farm-cult, ter-grass-open, msk-farm-grass-soft) -->
+  <g id="layer-ground" data-asset-ids="ter-scrub-dry,ter-farm-cult,ter-grass-open,det-veg-mesquite">
+    <rect width="1600" height="900" fill="url(#grad-scrub)"/>
+    <!-- Cultivated fields corridor (San Antonio to coastal plain) -->
+    <path d="M 180 80 L 980 60 L 1240 340 L 1060 560 L 520 420 L 210 260 Z" fill="url(#grad-farmland)" opacity="0.72"/>
+    <!-- Open steppe / dry brush south of Rio Grande (Tamaulipas [996]) -->
+    <path d="M 0 560 Q 480 640 940 720 L 1260 900 L 0 900 Z" fill="#9a8252" opacity="0.85"/>
+    <!-- Subtle mesquite scrub clusters (cosmetic only; no movement modifier) -->
+    <g id="det-veg-mesquite" fill="#5a6b3c" opacity="0.7" filter="url(#cast-shadow)">
+      <circle cx="420" cy="490" r="10"/><circle cx="436" cy="496" r="8"/><circle cx="412" cy="502" r="7"/>
+      <circle cx="670" cy="560" r="11"/><circle cx="686" cy="566" r="9"/>
+      <circle cx="310" cy="690" r="12"/><circle cx="328" cy="698" r="9"/>
+      <circle cx="790" cy="740" r="10"/><circle cx="808" cy="744" r="8"/>
+    </g>
+  </g>
+  <!-- LAYER 2: WATER &amp; SHORES (CE-G1 IDs: wat-river-surface, wat-ocean-coastal, wat-bank-veg, wat-surf-foam) -->
+  <g id="layer-water" data-asset-ids="wat-river-surface,wat-ocean-coastal,wat-bank-veg,wat-surf-foam">
+    <!-- Gulf of Mexico &amp; Corpus Christi bay coastline -->
+    <path d="M 1490 0 C 1430 140 1370 280 1340 430 C 1310 560 1280 720 1240 900 L 1600 900 L 1600 0 Z" fill="url(#grad-gulf)"/>
+    <!-- Shallow coastal shelf &amp; surf foam -->
+    <path d="M 1490 0 C 1430 140 1370 280 1340 430 C 1310 560 1280 720 1240 900" fill="none" stroke="#8fd0d6" stroke-width="6" opacity="0.55"/>
+    <!-- Rio Grande (varying width, no hard outline) -->
+    <path d="M 0 515 C 180 545 340 595 510 615 C 690 635 840 675 1030 745 C 1140 785 1215 815 1265 835"
+          fill="none" stroke="#4d683b" stroke-width="34" stroke-linecap="round" opacity="0.55"/>
+    <path d="M 0 515 C 180 545 340 595 510 615 C 690 635 840 675 1030 745 C 1140 785 1215 815 1265 835"
+          fill="none" stroke="url(#grad-river)" stroke-width="20" stroke-linecap="round"/>
+  </g>
+  <!-- LAYER 3: ROADS &amp; CROSSING (CE-G1 IDs: trn-road-paved, trn-road-dirt, lmk-laredo-crossing) -->
+  <g id="layer-roads" data-asset-ids="trn-road-paved,trn-road-dirt,lmk-laredo-crossing">
+    <!-- I-35 / US-59 corridor: San Antonio -> Laredo -> Nuevo Laredo -->
+    <path d="M 330 175 C 390 310 475 450 515 615 C 520 690 480 790 450 900"
+          fill="none" stroke="#6f5d42" stroke-width="11" stroke-linecap="round"/>
+    <path d="M 330 175 C 390 310 475 450 515 615 C 520 690 480 790 450 900"
+          fill="none" stroke="#d9cbb0" stroke-width="5" stroke-linecap="round"/>
+    <!-- Laredo -> Corpus Christi corridor -->
+    <path d="M 515 615 C 740 570 1040 495 1315 445"
+          fill="none" stroke="#6f5d42" stroke-width="9" stroke-linecap="round"/>
+    <path d="M 515 615 C 740 570 1040 495 1315 445"
+          fill="none" stroke="#d4c5a8" stroke-width="4" stroke-linecap="round"/>
+    <!-- Dimensional Rio Grande crossing (lmk-laredo-crossing) with shadow on river -->
+    <g id="lmk-laredo-crossing" data-anchor-lat="27.4994" data-anchor-lon="-99.5075" filter="url(#cast-shadow)">
+      <rect x="505" y="596" width="22" height="40" rx="2" fill="#c7b99e" stroke="#4c4335" stroke-width="2"/>
+      <line x1="516" y1="596" x2="516" y2="636" stroke="#7d725e" stroke-width="1.5" stroke-dasharray="4 3"/>
+    </g>
+  </g>
+  <!-- LAYER 4: SETTLEMENTS (CE-G1 IDs: set-town-center, set-lowrise-block, set-port-dock) -->
+  <g id="layer-settlements" data-asset-ids="set-town-center,set-lowrise-block,set-port-dock" filter="url(#cast-shadow)">
+    <!-- San Antonio anchor (29.4241N, -98.4936W) -->
+    <g id="anchor-san-antonio" data-anchor-lat="29.4241" data-anchor-lon="-98.4936" transform="translate(300,150)">
+      <rect x="0" y="0" width="24" height="16" fill="#dfd2bc"/><rect x="28" y="4" width="18" height="22" fill="#cfc0a7"/>
+      <rect x="8" y="22" width="26" height="14" fill="#d9cab2"/><rect x="38" y="28" width="16" height="14" fill="#c4b397"/>
+    </g>
+    <!-- Laredo (north bank) &amp; Nuevo Laredo (south bank) -->
+    <g id="anchor-laredo" data-anchor-lat="27.5036" data-anchor-lon="-99.5076" transform="translate(455,555)">
+      <rect x="0" y="0" width="22" height="14" fill="#dfd2bc"/><rect x="26" y="6" width="18" height="16" fill="#cbbba1"/>
+      <rect x="8" y="18" width="20" height="14" fill="#d6c6ad"/>
+    </g>
+    <g id="anchor-nuevo-laredo" data-anchor-lat="27.4763" data-anchor-lon="-99.5164" transform="translate(465,648)">
+      <rect x="0" y="0" width="20" height="14" fill="#d4bfa3"/><rect x="24" y="4" width="18" height="16" fill="#c4ae90"/>
+      <rect x="10" y="20" width="22" height="12" fill="#cbb598"/>
+    </g>
+    <!-- Corpus Christi coastal port (27.8006N, -97.3964W) -->
+    <g id="anchor-corpus-christi" data-anchor-lat="27.8006" data-anchor-lon="-97.3964" transform="translate(1285,420)">
+      <rect x="0" y="0" width="26" height="18" fill="#dfd2bc"/><rect x="28" y="8" width="22" height="18" fill="#c9baa0"/>
+      <rect x="46" y="16" width="28" height="7" fill="#9a9386"/> <!-- port dock meeting water -->
+    </g>
+  </g>
+  <!-- LAYER 5: UNIT OVERLAYS (toggleable independently from terrain; CE-G1 IDs: frm-armor-mbt, def-berm-intact) -->
+  <g id="layer-units-overlay" data-asset-ids="frm-armor-mbt,frm-infantry-squad,def-berm-intact" opacity="1">
+    <!-- Friendly armored formation approaching Laredo (ivory/olive distinct shape) -->
+    <g id="unit-friendly-01" transform="translate(480,505)" filter="url(#cast-shadow)">
+      <rect x="-12" y="-7" width="24" height="14" rx="2" fill="#ebe3ce" stroke="#2d3b2c" stroke-width="2"/>
+      <line x1="0" y1="0" x2="16" y2="8" stroke="#2d3b2c" stroke-width="2.5"/>
+    </g>
+    <!-- Hostile entrenched perimeter south bank (orange + distinct diamond/chevron shape) -->
+    <polygon points="500,685 570,675 595,725 515,740" fill="#d95338" fill-opacity="0.18" stroke="#d95338" stroke-width="2.5"/>
+    <g id="unit-hostile-01" transform="translate(545,705)" filter="url(#cast-shadow)">
+      <polygon points="0,-10 12,0 0,10 -12,0" fill="#d95338" stroke="#2b120d" stroke-width="2"/>
+    </g>
+  </g>
+  <!-- LAYER 6: INTERFACE CHROME (DEFAULT OFF for M01/M06 interface-off review; set display="inline" to preview HUD) -->
+  <g id="layer-ui-chrome" display="none">
+    <rect x="0" y="0" width="1600" height="48" fill="#131f17" fill-opacity="0.92"/>
+    <text x="24" y="30" fill="#e2b344" font-family="sans-serif" font-size="18" font-weight="bold">IRON MERIDIAN // SOUTH TEXAS CORRIDOR</text>
+    <text x="315" y="142" fill="#f4efe4" font-family="sans-serif" font-size="13" font-weight="bold">• SAN ANTONIO</text>
+    <text x="415" y="546" fill="#f4efe4" font-family="sans-serif" font-size="13" font-weight="bold">• LAREDO</text>
+    <text x="1225" y="410" fill="#f4efe4" font-family="sans-serif" font-size="13" font-weight="bold">• CORPUS CHRISTI</text>
+    <text x="538" y="622" fill="#e2b344" font-family="monospace" font-size="12" font-weight="bold">CONTESTED CROSSING</text>
+  </g>
+</svg>

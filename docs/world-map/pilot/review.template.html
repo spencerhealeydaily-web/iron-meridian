@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iron Meridian · Border survey</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1550px;padding:3vw;color:#f7f0d9;background:#101f1e;font:15px/1.5 system-ui}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+small,summary{font-weight:700;text-transform:uppercase;letter-spacing:2px;color:#e2bc78}
+h1,h2,p{margin:0}h1,h2{font:normal clamp(29px,3.6vw,52px) Georgia}h2{font-size:24px}nav{margin:18px 0}
+button,summary{cursor:pointer}button{padding:9px 14px;border:1px solid #50685d;border-radius:5px;background:#213631;color:inherit;font:inherit}
+button:hover,button:focus-visible{border-color:#ffe4a1}button[aria-pressed=true]{background:#e4bf79;color:#162e29}
+main{display:grid;grid-template-columns:minmax(0,1fr) 315px;gap:20px}
+aside,details{background:#192e2b;padding:18px;border:1px solid #425650;border-radius:8px}
+#frame{position:relative;aspect-ratio:16/9;overflow:hidden;background:#263a35;border-radius:6px}
+#art,#marks{width:100%;position:absolute;inset:0}#marks{height:100%}
+#layers{justify-content:start;gap:15px;margin-top:10px}input{accent-color:#edbf73}
+#places button{display:flex;justify-content:space-between;width:100%;margin:6px 0}
+#info{line-height:1.7;margin-top:14px;font-variant-numeric:tabular-nums}
+#info b{display:block;color:#f6d192}p{color:#bccdc4;margin:8px 0}
+details{margin-top:16px}ol{columns:3;padding-left:24px}li{padding:4px;break-inside:avoid;color:#b6c8c1}.used{color:#ffd987}
+#status{color:#ffc492;border:1px solid #916746;padding:6px 12px;border-radius:15px}
+@media(max-width:850px){main{display:block}aside{margin-top:14px}ol{columns:1}button{font-size:14px}#layers{gap:7px}body{padding:14px}}
+</style>
+<header><div><small>Iron Meridian &nbsp; / &nbsp; Geography review 01</small><h1>South Texas &amp; Tamaulipas</h1></div><span id="status">Placement on hold</span></header>
+<nav><div class="row"><button id="compare" aria-pressed="true">Compare</button><button id="clean" aria-pressed="false">Artwork only</button><button id="all" aria-pressed="false">All anchors</button></div><span>● Drawn position &nbsp; / &nbsp; ⊕ Expected position</span></nav>
+<main><section>
+<div id="frame"><img id="art" alt="Cedar's proposed dry scrub, farmland, river and coast composition"><svg id="marks" viewBox="0 0 1600 900" aria-hidden="true"></svg></div>
+<div id="layers" class="row"></div>
+<p>Draft artwork by Cedar. Landmarks are illustrative. The bridge has no verified route or movement permissions.</p>
+</section>
+<aside><small>Anchor offsets &nbsp; / &nbsp; 1600 × 900</small><h2>Registration check</h2>
+<div id="places"></div><div id="info" aria-live="polite"></div></aside></main>
+<details><summary id="count"></summary><p>Gold entries appear in SVG layer metadata. A reference does not establish that a reusable asset has been delivered or approved.</p><ol id="list"></ol></details>
+<details><summary>How to read this comparison</summary>
+<p>Expected positions linearly map the submitted longitude and latitude bounds to the SVG canvas with north at the top. Drawn positions use each settlement group’s origin and the bridge deck centre. The offsets diagnose alignment with the submitted bounds. They do not measure survey accuracy or distance on Earth.</p>
+<p>The map coordinates use the campaign’s Natural Earth projection. The game uses simplified borders. Verify the shore, road approaches, bridge and river together before using this image at any scale. The artwork needs a new registration pass, not just relocated labels.</p></details>
+<script>
+const data=/*REVIEW_DATA*/;
+const base=atob('SVG_DATA');
+const $=id=>document.getElementById(id);
+let selected=0,mode='compare';
+function art(){
+  let copy=base;
+  for(const item of $('layers').querySelectorAll('input')){
+    const pattern=new RegExp('id="layer-'+item.value+'"( display="none")?');
+    copy=copy.replace(pattern,'id="layer-'+item.value+'"'+(item.checked?'':' display="none"'));
+  }
+  $('art').src='data:image/svg+xml;base64,'+btoa(copy);
+}
+for(const [id,label] of Object.entries({ground:'Ground',water:'Water',roads:'Roads',settlements:'Towns','units-overlay':'Units','ui-chrome':'Interface'})){
+  const tag=document.createElement('label'),input=document.createElement('input');
+  input.type='checkbox';input.checked=id!=='ui-chrome';input.value=id;input.onchange=art;
+  tag.append(input,' '+label);$('layers').append(tag);
+}
+for(const [i,a] of data.anchors.entries()){
+  const b=document.createElement('button');
+  b.innerHTML='<span>'+a.name+'</span><b>'+a.delta+' px</b>';
+  b.onclick=()=>{selected=i;mode='compare';render()};$('places').append(b);
+}
+function render(){
+  for(const k of ['compare','clean','all'])$(k).setAttribute('aria-pressed',mode===k);
+  const a=data.anchors[selected],xy=p=>p.map(x=>x.toFixed(1)).join(', ');
+  $('info').innerHTML='<b>'+a.name+(a.pid?' · Province '+a.pid:' · Reference only')+'</b>Drawn &nbsp; '+xy(a.drawn)+'<br>Expected &nbsp; '+xy(a.expected)+'<br>Game map &nbsp; '+xy(a.projected)+'<br>Latitude &nbsp; '+a.lat+'°<br>Longitude &nbsp; '+a.lon+'°';
+  $('marks').replaceChildren();
+  for(const [i,v] of data.anchors.entries()){
+    $('places').children[i].setAttribute('aria-pressed',i===selected&&mode!=='clean');
+    if(mode==='clean'||mode==='compare'&&i!==selected)continue;
+    const [x,y]=v.drawn,[u,w]=v.expected;
+    const mark=(name,attrs)=>{
+      const el=document.createElementNS('http://www.w3.org/2000/svg',name);
+      for(const k in attrs)el.setAttribute(k,attrs[k]);
+      $('marks').append(el);
+    };
+    mark('line',{x1:x,y1:y,x2:u,y2:w,stroke:'#192424','stroke-width':8});
+    mark('line',{x1:x,y1:y,x2:u,y2:w,stroke:'#fae2a1','stroke-width':4,'stroke-dasharray':'12 7'});
+    mark('circle',{cx:x,cy:y,r:15,fill:'#9a3825',stroke:'#fff','stroke-width':5});
+    mark('circle',{cx:u,cy:w,r:19,fill:'#143d38',stroke:'#fff','stroke-width':5});
+    mark('path',{d:'M'+(u-12)+' '+w+'h24 M'+u+' '+(w-12)+'v24',stroke:'#fff','stroke-width':5});
+  }
+}
+for(const id of ['compare','clean','all'])$(id).onclick=()=>{mode=id;render()};
+$('count').textContent='Pilot manifest · '+new Set(data.referenced).size+' of '+data.assets.length+' IDs referenced';
+for(const id of data.assets){
+  const li=document.createElement('li');li.textContent=id;
+  if(data.referenced.includes(id))li.className='used';
+  $('list').append(li);
+}
+art();render();
+</script></html>
