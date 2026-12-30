@@ -141,6 +141,13 @@ const outline = []; for (let lat = -90; lat <= 90; lat += 2) outline.push([-180,
 // towns for map labels: [name, x, y, population in thousands, national capital 0/1, province id], biggest first
 const kOf = new Map(keep.map((i, k) => [i, k])); const towns = [];
 for (const [hit, list] of cities) for (const c of list) if (c.pop >= 100000 || c.cap) towns.push([c.n, Math.round(c.x * 2) / 2, Math.round(c.y * 2) / 2, Math.round(c.pop / 1000), c.cap ? 1 : 0, kOf.get(hit)]);
+// The simplified river boundary puts both Laredos in Tamaulipas. Match the
+// named city and country rather than hard-coding a generated province index.
+const texas = provinces.find(q=>q.c==='USA' && q.n==='Texas');
+for(const town of towns) {
+  const hit=provinces[town[5]];
+  if(texas && town[0]==='Laredo' && hit?.c==='MEX' && hit.n==='Tamaulipas') town[5]=texas.id;
+}
 towns.sort((a, b) => b[4] - a[4] || b[3] - a[3]);
 const out = { w: W, h: H, q: Q, arcs: pArcs, provinces, countries, grat, towns, outline: line(outline.map(([lo, la]) => [lo + (lo < 0 ? 1e-6 : -1e-6), la])) };
 fs.writeFileSync(outPath, JSON.stringify(out));

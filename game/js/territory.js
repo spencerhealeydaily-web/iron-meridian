@@ -247,6 +247,18 @@ function summarize(f, by) {
 }
 export function initFronts(G) {
   const {S,W}=G;
+  // The pre-correction Tamaulipas slot now represents Nuevo Laredo. Keep
+  // saved slot indices, occupying side and in-flight orders across the rename.
+  const old='town:934,685.5', next='town:933.5,685.5';
+  if(W.provinces[996]?.n==='Tamaulipas' &&
+      (S.siteOrder?.[996]?.includes(old)||S.fronts?.[996]?.sites.some(s=>s.kind===old)) &&
+      W.towns?.some(t=>t[0]==='Laredo' && t[5]===994)){
+    const order=S.siteOrder?.[996];
+    if(order && !order.includes(next)) S.siteOrder[996]=order.map(k=>k===old?next:k);
+    const rows=S.fronts?.[996]?.sites;
+    const slot=rows?.find(s=>s.kind===old);
+    if(slot && !rows.some(s=>s.kind===next)) slot.kind=next;
+  }
   if (S.fronts) {
     for(const key in S.fronts) {
       const f=S.fronts[key];
