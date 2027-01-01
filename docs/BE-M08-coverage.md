@@ -38,3 +38,20 @@ All 2,788 land records across 28 ranges passed. Checked 13,278 directed neighbor
 | 2700–2787 | 88 | 0 | 0 |
 
 This checks graph structure only. It cannot verify historical or geographical accuracy, legal movement, sea zones, rendering, or the M08 visual exit test. Rerun when the input digest changes.
+
+## Follow-up on the campaign validation branch
+
+[Province review list](world-map/province-review.csv) · Rebuild with `node tools/world-review.mjs > docs/world-map/province-review.csv`. Store human decisions separately by province ID and build. The inventory flags 114 provinces with no land neighbors, both banks of the Laredo crossing and the two inland sea corrections. Isolation can be legitimate. Do not invent a route to clear a flag.
+
+The new digest appears in [the source register](BE-M02-provenance.md). All 13,278 directed land links still pass. Chromium drew 2,788 district thumbnails at 120 × 80 and found no blank or transparent frames or missing road networks. The sweep began before the inland correction. Comparing scene and mirror assignments identified 11 affected IDs. A second pass drew those IDs again on the corrected build with zero failures.
+
+```sh
+export CHROME=/usr/bin/chromium
+python tests/ui/worldSweep.py
+PROVINCES=559,560,562,565,568,573,574,2338,2340,2342,2343 python tests/ui/worldSweep.py
+CAPTURE_DIR=/tmp/pilot python tests/ui/openingViews.py
+```
+
+The last command captures six regions at four zoom levels on two screen sizes. It checks the camera center, pixel variation and continuity of ownership and orders. For production art coverage, use a new capture directory per build and add `--all` to select every land province. Use `--resume` only on the same build. The complete set requires 22,304 frames. Thumbnails cannot replace full opening review or independent geography checks.
+
+The category counts reconcile to 40, 178 and 372 cumulative art slots. The 40 unique pilot names are reservations. Counting names, scene types or screenshots as accepted artwork would overstate progress.

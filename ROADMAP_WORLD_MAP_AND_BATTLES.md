@@ -1,6 +1,8 @@
 # Iron Meridian — World Map & Interactive Battle Roadmap
 
 [Offline HTML edition](docs/world-map/Iron-Meridian-Roadmap.html)
+[Campaign validation and remaining checks](docs/world-map/Campaign-validation.md) · [Observer guide](docs/world-map/Study-guide.md) · [Province review list](docs/world-map/province-review.csv)
+
 
 **Approved art direction  ·  Implementation planned  ·  2,788 provinces**
 
