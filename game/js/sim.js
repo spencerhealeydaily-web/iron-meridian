@@ -92,6 +92,10 @@ export const GROWTH_K = 0.11, BASE_GROWTH = 0.012;
 export function makeG(W, S) {
   { const m = migrateState(S); if (!m.ok) throw new Error(m.reason); } setStart(S.start);
   const G = { W, S, rnd: rng(S), warSet: new Set(), listeners: [], btl: new Set(), btlT: new Map() };
+  // Prior daily income drives decisions before the next economic update.
+  // Older saves have no snapshot and retain their existing first-day fallback.
+  if (Array.isArray(S.lastDailyIncome) && S.lastDailyIncome.length === W.N &&
+      S.lastDailyIncome.every(Number.isFinite)) G._inc = S.lastDailyIncome;
   if (!S.op0) S.op0 = S.op.slice();
   { const K = BLD_ORDER.length, P = W.P, k0 = S.prov.b.length / P; if (k0 !== K && Number.isInteger(k0)) { const b = new Array(P * K).fill(0); for (let p = 0; p < P; p++) for (let j = 0; j < Math.min(k0, K); j++) b[p * K + j] = S.prov.b[p * k0 + j]; S.prov.b = b; } } // saves from before new building kinds
   refreshWars(G); syncBridges(G); syncWorks(G); updateSeasons(G); setMaxHP((G2, o, t) => maxHP(G2.S.nations[o], t)); setSupplyEmitter(emit); G.allied = (x, y) => allied(G, x, y); G.ultimatum = (i, amt) => issueUltimatum(G, i, amt, secCtx(G)); G.startProtest = (x, riot) => startProtest(G, x, riot); G.atWar = (x, y) => atWar(G, x, y); G.unRegime = i => unSanctionLoss(G, i) > 0; G.hasT = (o, t) => hasT(S.nations[o], t); setNavalEmitter(emit); setAirEmitter(emit); setMissileEmitter(emit); initBlocs(G); initLeaders(G); initGov(G, isDemocracy); G.op = (a, b) => op(G, a, b); G.addOp = (a, b, d) => addOp(G, a, b, d); G.declareWar = (a, b, r) => declareWar(G, a, b, r); G.makePeace = (a, b) => makePeace(G, a, b); G.sanction = (a, b) => sanction(G, a, b); G.cancelTreaty = (a, b, t) => cancelTreaty(G, a, b, t); G.coup = i => coup(G, i); G.revolution = i => revolution(G, i); G.neighbors = i => neighborsOf(G, i); G.enemies = i => enemiesOf(G, i); G.protest = (i, riot) => startProtest(G, i, riot); initCrime(G); if (initMigration(G) || !S.migr.flows || !Object.keys(S.migr.flows).length) migrationWeekly(G, { neighbors: i => neighborsOf(G, i) }, true); initSociety(G); initMedia(G); initTerror(G); initLiving(G); initFrontier(G); initCosmos(G); initDoctrine(G); initNPT(G); setSpyEmitter(emit); setCyberEmitter(emit); setPoliticsEmitter(emit); initFronts(G); G.portOf = (p, nat) => S.prov.o[p] === nat && getB(S, p, 'port') > 0 && operates(S,p,'port'); setEmitter(emit); setWorksEmitter(emit);
@@ -706,6 +710,11 @@ function moveArmies(G) {
     // hold to finish capturing an enemy province (land armies)
     const dom = armyDomain(a);
     if (armyHolds(G, a)||holdForSupport(G,a)) continue; // capturing, or AI holding while fighting
+    // A route closed since the order was issued must stop before fuel is billed.
+    const next = a.path[0]; const e = W.edges[a.loc].find(e => e.to === next);
+    if (!e) { a.path = []; a.prog = 0; continue; }
+    const mob = dom === 'land' ? armyMobility(a) : null; const tm = mob ? moveMul(e, mob, S.nations[a.o], a) : 1;
+    if (mob && tm <= 0) { a.path = []; a.prog = 0; continue; } // orders made before terrain rules, or a road lost
     { const n = S.nations[a.o]; let f = 0; for (const u of a.u) f += FUEL[UNITS[u.t].cls] || 0; if (dom === 'land' && a.loc >= W.P) f = 0; /* carried on transports: the fleet's fuel */ if (f) {
       const before=n.oil;
       n.oil = Math.max(0, n.oil - f * PACE * (a.burst?burstFuel:1));
@@ -715,10 +724,6 @@ function moveArmies(G) {
         if(record)record.oil+=before-n.oil;
       }
     } }
-    const next = a.path[0]; const e = W.edges[a.loc].find(e => e.to === next);
-    if (!e) { a.path = []; a.prog = 0; continue; }
-    const mob = dom === 'land' ? armyMobility(a) : null; const tm = mob ? moveMul(e, mob, S.nations[a.o], a) : 1;
-    if (mob && tm <= 0) { a.path = []; a.prog = 0; continue; } // orders made before terrain rules, or a road lost
     a.prog += armySpeed(G, a, e.sea) * tm * (a.burst?burstPace:1) / 24;
     if (mob === 'foot' && exposed(e, S.nations[a.o], a)) for (const u of a.u) u.hp -= maxHP(S.nations[a.o], u.t) * 0.015 / 24; // exposure on a high, trackless crossing
     if (a.prog >= e.km) {
@@ -1039,7 +1044,7 @@ function daily(G) {
   // upkeep
   const upk = new Array(N).fill(0), oilUse = new Array(N).fill(0);
   for (const a of S.armies.concat((S.airlifts||[]).map(f=>f.army))) for (const u of a.u) { const U = UNITS[u.t]; upk[a.o] += U.upkeep * Math.sqrt(PRICE_T[S.nations[a.o].tier]) * (1 - techFx(S.nations[a.o], 'upk')); oilUse[a.o] += (U.cost.oil || 0) * 0.03; }
-  G._inc = new Array(N).fill(0);
+  G._inc = S.lastDailyIncome = new Array(N).fill(0);
   const prod = { steel: 0, oil: 0, uranium: 0 }, use = { steel: 0, oil: 0, uranium: 0 };
   for (let i = 0; i < N; i++) {
     const n = S.nations[i]; if (!n.alive) continue; const A = agg[i];
