@@ -31,7 +31,8 @@ svg{width:100%;display:block}svg text{fill:#fff;font:600 15px system-ui;paint-or
 <label>Exit sector<select id="zone"><option value="north">North / short road</option><option value="south">South / orchard road</option></select></label>
 <label>Order<select id="order"></select></label>
 <label id="approval"><input type="checkbox" id="confirm"> Approve the strike on this report</label>
-<div id="forecast" aria-live="polite"></div><button id="go"></button>
+<div id="forecast" aria-live="polite"></div><button id="delegate">Draft suggested order</button><button id="run">Delegate up to 3 windows</button>
+<p id="advice" aria-live="polite"></p><button id="go"></button>
 </aside></main>
 <details><summary>How to play</summary>
 <p>Choose a sector on the diagram or the list. Each turn represents one simultaneous 12-second window. The intercepting commander tries to delay evacuation for ten windows. The convoy starts at the rally point and needs three moves north or four south. A switch costs one window and one step. No support order destroys the convoy.</p>
@@ -183,10 +184,29 @@ function step(prev,A,D){
  return s
 }
 function replay(history){return history.reduce((s,p)=>step(s,p.a,p.d),fresh())}
+function patrolVisible(s,z){
+ const f=s.flight.a
+ return f?.k==='patrol'&&f.z===z&&['Arriving','On station'].includes(f.phase)
+}
 function auto(s,side){
- const z=side==='a'?(s.contact?.z||'north'):s.z
- const tryKeys=side==='a'?['patrol','suppress','wait']:s.stranded?['rescue','abandon','wait']:(s.flight.a?.phase==='Arriving'||s.flight.a?.k==='strike'&&s.flight.a.phase==='Assigned')?['escort','move']:['move']
- return {k:tryKeys.find(k=>!quote(s,side,k,z).why),z}
+ // Construct the same observation the side panel can show. No enemy commitments.
+ const a=side==='a',contact=a&&s.contact&&s.t-s.contact.at<=2?s.contact:null
+ const z=a?(contact?.z||'north'):s.z
+ const view={t:s.t,safe:s.safe,roads:s.roads,contact,fuel:{[side]:s.fuel[side]},flight:{[side]:s.flight[side]},
+  ...(a?{ammo:s.ammo,reload:s.reload}:{z,distance:s.distance,stranded:s.stranded,escort:s.escort,truck:s.truck,decoy:s.decoy})}
+ const keys=a?['patrol','suppress','wait']:view.stranded?['rescue','abandon','wait']:
+  patrolVisible(s,z)?['escort','move','wait']:['move','wait']
+ return {k:keys.find(k=>!quote(view,side,k,z).why),z}
+}
+function delegated(initial,side){
+ let s=initial
+ while(!done(s)&&s.t-initial.t<3){
+  const a=auto(s,'a'),d=auto(s,'d')
+  const choice=side==='a'?a:d
+  if(['escort','rescue','abandon','strike','truck'].includes(choice.k))return {state:s,approval:true}
+  s=step(s,a,d)
+ }
+ return {state:s,approval:false}
 }
 </script>
 <script>
@@ -213,7 +233,7 @@ function draw(){
   s.escort+' escort · '+s.decoy+' decoy · '+s.truck+' truck · '+(s.stranded?'Stranded':s.distance+'/'+lengthOf(s.z)+' moves'))
  el('routes').innerHTML=zones.map((name,i)=>{
   const y=i?252:62,r=s.roads[name],open=r.blocked?'Debris '+r.blocked:r.smoke?'Smoke '+r.smoke:r.open?'Cleared canopy':'Open'
-  const active=s.flight.a,warning=active?.k==='patrol'&&active.z===name&&['Arriving','On station'].includes(active.phase)
+  const active=s.flight.a,warning=patrolVisible(s,name)
   const x=335+s.distance*310/lengthOf(name)
   const marker=a?(seen&&s.contact.z===name?'<circle cx="475" cy="'+y+'" r="17" fill="#993f2d"/><text x="470" y="'+(y+5)+'">?</text>':''):
    (name===s.z?'<rect x="'+(x-11)+'" y="'+(s.distance?y-9:150)+'" width="22" height="18" fill="#fbd58a"/>':'')
@@ -226,6 +246,12 @@ function draw(){
  const q=quote(s,side,k,z,el('confirm').checked)
  el('forecast').textContent=(q.why?q.why+'. ':'')+q.detail
  el('forecast').dataset.error=q.why?'yes':'no'
+ el('delegate').disabled=done(s)
+ el('run').hidden=el('mode').value==='both'
+ el('run').disabled=done(s)
+ const suggested=auto(s,side)
+ el('advice').textContent=done(s)?'':('Suggested order · '+cards[side][suggested.k][0]+' / '+suggested.z+
+  (['escort','abandon','rescue'].includes(suggested.k)?' · Review resource use before confirming.':' · Edit or resolve to confirm.'))
  el('go').disabled=!!q.why
  el('go').textContent=done(s)?'Exercise complete':el('mode').value==='both'&&a?'Seal order':'Resolve window'
  el('note').textContent=done(s)?s.log.at(-1).message:'Choose an exit above. A patrol can contest only one road.'
@@ -249,6 +275,23 @@ function pass(next){
  document.querySelector('main').inert=true;document.querySelector('nav').inert=true
  el('take').focus()
  el('take').onclick=()=>{setup(next);el('curtain').hidden=true;document.querySelector('main').inert=false;document.querySelector('nav').inert=false;el('order').focus()}
+}
+el('delegate').onclick=()=>{
+ const suggestion=auto(state,side)
+ el('order').value=suggestion.k
+ el('zone').value=suggestion.z
+ el('confirm').checked=false
+ draw()
+ el('go').focus()
+}
+el('run').onclick=()=>{
+ if(sealed||el('mode').value==='both'||done(state))return
+ const previous=state.t,result=delegated(state,side)
+ state=result.state
+ start()
+ if(result.approval)el('delegate').click()
+ if(!done(state))el('note').textContent='Delegated '+(state.t-previous)+' windows. '+(result.approval?'Review the reserve order or choose an alternative.':'Direct command restored.')
+ save()
 }
 el('go').onclick=()=>{
  const order={k:el('order').value,z:el('zone').value,approve:el('confirm').checked}

@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
 const html=readFileSync(new URL('../docs/world-map/Laredo-support.html',import.meta.url),'utf8')
-const {step,fresh,replay,quote,auto,done}=vm.runInNewContext(html.split('<script id="support-engine">')[1].split('</script>')[0]+';({step,fresh,replay,quote,auto,done})')
+const {step,fresh,replay,quote,auto,done,delegated}=vm.runInNewContext(html.split('<script id="support-engine">')[1].split('</script>')[0]+';({step,fresh,replay,quote,auto,done,delegated})')
 const card=(k,z='north')=>({k,z,approve:true})
 const play=(s,a,d,z='north',exit='north')=>step(s,card(a,z),card(d,exit))
 const test=(s,needle)=>assert.ok(s.log.some(e=>e.message.includes(needle)),needle)
@@ -58,3 +58,34 @@ const stale=play(play(play(first,'wait','divert','north','south'),'wait','wait')
 assert.ok(quote(stale,'a','strike','north',true).why)
 assert.throws(()=>play(play(hit,'wait','rescue'),'wait','truck'))
 assert.equal(play(play(hit,'wait','rescue'),'wait','abort').fuel.d,3)
+{
+ const a=fresh(),b=fresh()
+ b.flight.a={k:'strike',phase:'Assigned',z:'north'}
+ assert.deepEqual(auto(a,'d'),auto(b,'d'))
+ b.flight.a={k:'patrol',phase:'Arriving',z:'south'}
+ assert.deepEqual(auto(a,'d'),auto(b,'d'))
+ b.flight.a.z='north'
+ assert.equal(auto(b,'d').k,'escort')
+ b.flight.a=null;b.z='south';b.distance=2;b.stranded=true
+ assert.deepEqual(auto(a,'a'),auto(b,'a'))
+ let s=fresh()
+ while(!done(s)){
+  const prior=JSON.stringify(s),left=auto(s,'a'),right=auto(s,'d')
+  assert.equal(JSON.stringify(s),prior)
+  s=step(s,left,right)
+  assert.deepEqual(replay(s.history),s)
+ }
+}
+for(const side of ['a','d']){
+ const start=play(fresh(),'patrol','move')
+ const quick=delegated(start,side)
+ let direct=start
+ while(direct.t<quick.state.t)direct=step(direct,auto(direct,'a'),auto(direct,'d'))
+ assert.deepEqual(direct,quick.state)
+ assert.deepEqual(replay(quick.state.history),quick.state)
+ if(side==='d'){
+  assert.ok(quick.approval)
+  assert.equal(quick.state.escort,1)
+  assert.equal(quick.state.t,start.t)
+ }else assert.ok(quick.state.t>start.t)
+}

@@ -16,6 +16,10 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server,sync_playwright() as
         p.on('pageerror',lambda x:errors.append(str(x)))
         p.goto(url)
         p.set_default_timeout(15000)
+        p.click("#delegate")
+        assert p.input_value("#order")=="patrol"
+        assert "Window 1 " in p.inner_text("#clock")
+        p.select_option("#order","wait")
         p.click('[data-zone=south]')
         assert p.input_value('#zone')=='south'
         p.click('[data-zone=north]')
@@ -26,6 +30,8 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server,sync_playwright() as
         p.click('#go')
         p.reload()
         if os.getenv('SHOT'):p.screenshot(path=os.getenv('SHOT')+str(w)+'.png')
+        p.click("#delegate")
+        assert "Arriving" in p.inner_text("#status")
         assert 'Arriving' in p.inner_text('#status')
         p.select_option('#order','abort')
         p.click('#go')
@@ -50,6 +56,12 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server,sync_playwright() as
         pair('wait','wait')
         assert 'Evacuated' in p.inner_text('#note')
         assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        p.select_option("#mode","d")
+        p.click("#run")
+        assert "Review the reserve" in p.inner_text("#note")
+        assert p.input_value("#order")=="escort"
+        p.reload()
+        assert "1 escort" in p.inner_text("#status")
         assert not errors,errors
         print('B3 browser',w,h,'passed')
         p.close()

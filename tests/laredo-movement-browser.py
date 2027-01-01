@@ -49,6 +49,12 @@ with sync_playwright() as pw:
         page.click('#apply')
         page.click('#next')
         assert 'Side pressure ended' in page.inner_text('#record')
+        page.select_option("#grove","D3")
+        page.click("#ignite")
+        assert "D3 warning" in page.inner_text("#ground")
+        page.click("#next")
+        page.reload()
+        assert "D3 burning" in page.inner_text("#ground")
         assert not errors,errors
         print(width,'queue, closure, conditional movement, visible and hidden grid, reload, pressure and screen passed')
         page.close()
