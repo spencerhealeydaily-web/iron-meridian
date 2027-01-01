@@ -1,5 +1,9 @@
 # Progress log
 
+## 2027-01-01 · Atlas field test
+
+[Seven-milestone release record](docs/world-map/Atlas-release.md) · [Crossing walkthrough](docs/world-map/Atlas-crossing.mp4). Rendered terrain, reversible convoy geometry, bridge closure costs, route reconfirmation and three training exercises. Human B0 and Q02 checks remain open.
+
 ## 2026-12-28 · War and city release
 
 [Play Iron Meridian](https://iron-meridian-2jw.pages.dev/) · [Review deployment](https://gameplay-roadmap-completion.iron-meridian-2jw.pages.dev/) · [Integration #26](https://github.com/spencerhealeydaily-web/iron-meridian/pull/26) · [Release #14](https://github.com/spencerhealeydaily-web/iron-meridian/pull/14)

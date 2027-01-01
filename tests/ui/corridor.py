@@ -78,5 +78,25 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     js('__im.ui.openLocalCity(texas)')
     page.click('.borough [data-action=back]')
     assert js('state()===before')
+    js("""async()=>{
+      const {G,map}=__im,{S,W}=G;
+      const {demolish,clearBlown}=await import('./js/bridges.js');
+      const {laredoPreview}=await import('./js/laredoCrossing.js');
+      const {newArmy}=await import('./js/state.js');
+      const scout=newArmy(S,S.player,texas,['armor']);
+      const before=laredoPreview(G,scout);
+      if(before.status!=='open')throw Error('bridge unavailable');
+      map.setPreview(scout,996);
+      view(before.x,before.y,137);
+      if(!demolish(G,S.player,texas,996).ok)throw Error('demolition');
+      map.draw(performance.now());
+      const closed=laredoPreview(G,scout);
+      if(closed.status!=='closed'||map.preview.items[0].path?.[0]===996)throw Error('stale path');
+      window.restoreBridge=()=>{clearBlown(G,texas,996);map.draw(performance.now());
+        if(laredoPreview(G,scout,closed.status).status!=='restored'||map.preview.items[0].path[0]!==996)throw Error('restore')};
+    }""")
+    page.wait_for_timeout(500)
+    page.screenshot(path=out/'pilot-closed.jpg')
+    js('restoreBridge()')
     assert not errors,errors
     print('Both banks, regional corridor, city, district and zoom passed')

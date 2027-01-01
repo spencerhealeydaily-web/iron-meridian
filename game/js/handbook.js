@@ -262,6 +262,11 @@ export const CHAPTERS = [
       '<b>Your world may have diverged:</b> each effect is checked against it. A ceasefire between two countries that are not at war in your world, or news about a nation you have conquered, is skipped, with the reason shown.',
       '<b>Your own nation</b> is never changed without your say. Choose <i>Ask me first</i> (the default), <i>Let it happen</i>, or <i>Keep my nation out</i>.',
       'It fits naturally: the game\'s calendar is always today\'s real date.'])}` },
+  { id: 'laredo', title: 'Laredo · Training exercises', body: () => `
+    <p>Take either side of a river crossing. Each exercise opens separately and keeps its orders outside your campaign. Pause the campaign first if you want to stop its clock.</p>
+    <p><a href="drills/Laredo.html" target="_blank" rel="noopener">Crossing tabletop</a> · Try three openings or pass the screen between turns.</p>
+    <p><a href="drills/Laredo-movement.html" target="_blank" rel="noopener">Movement</a> · Queue at the bridge or clear the orchard approach.</p>
+    <p><a href="drills/Laredo-support.html" target="_blank" rel="noopener">Support and evacuation</a> · Find the convoy, verify reports and cover a withdrawal.</p>` },
   { id: 'goals', title: 'Statistics and achievements', body: () => `
     ${ul(['The Statistics tab ranks every nation by GDP, military power, territory and population, with graphs over time.',
       'There are 28 achievements, measured against where your nation started, so the United States can\'t earn "become the largest economy" on day one.'])}` },

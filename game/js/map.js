@@ -693,6 +693,16 @@ export class MapView {
   }
   draw(now) {
     if(this.wall && matchMedia('(prefers-reduced-motion: reduce)').matches) now=0;
+    const crossing=this.G.S.bridges?.['994_996']?.s;
+    if(this._crossing!==crossing){
+      this._crossing=crossing;
+      this.invalidate();
+      if(this.preview){
+        const {items,dest,add,site,strike}=this.preview;
+        this.preview=null;
+        this.setPreview(items.map(i=>i.a),dest,add,site,strike);
+      }
+    }
     const fronts=this.G.S.fronts;
     if(this._frontTick!==this.G.S.t || this._fronts!==fronts) {
       const key=Object.keys(fronts||{}).map(p=>p+'/'+fronts[p].sites.map(s=>[s.owner,s.by,+s.contested].join(':')).join('|')).join(',');
