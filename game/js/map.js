@@ -1,10 +1,11 @@
 import {drawAssaultOverlay} from './assaultOverlay.js';
 import {drawOperations} from './operationsMap.js';
-import {satellite} from './satellite.js';
+import {alignBanks,pathBetween,onward,along} from './corridor.js';
+import {terrainDetail,settlements} from './miniature.js';
 import {strategicAnchors,wallBase,tracks,strategicLabels} from './strategicmap.js';
-import { paintAtlas } from './atlas.js';
+
 import { marchPlan } from './march.js';
-import { drawLandscape } from './landscape.js';
+
 import { placeSites, transportNetwork, drawRoads, drawWater } from './districts.js';
 import { sites, entrySite } from './territory.js';
 // Canvas map renderer: provinces, borders, armies, battles, missiles. Camera + input.
@@ -65,25 +66,6 @@ const PAT = {
 };
 const PAINT_COVER = { jungle: [70, 104, 58], forest: [92, 118, 72], farmland: [168, 172, 112], steppe: [178, 160, 110], desert: [206, 182, 132], tundra: [160, 166, 150], ice: [232, 234, 236], rock: [140, 128, 112], wetland: [102, 128, 104], urban: [150, 130, 112] };
 
-// a sprawl of rooftops, made once per variant and reused: dense and taller in the middle, thinning out, with streets
-const SPRITES = [];
-// city art: miniature towns built from Kenney's isometric building tiles (CC0, kenney.nl), six variants
-const CITY_IMG = typeof Image !== 'undefined' ? Array.from({ length: 6 }, (_, i) => { const im = new Image(); im.src = `data/art/city${i}.png`; return im; }) : [];
-function citySprite(seed) {
-  { const im = CITY_IMG[Math.abs(seed) % 6]; if (im?.complete && im.naturalWidth) return im; }
-  const v = Math.abs(seed) % 8; if (SPRITES[v]) return SPRITES[v]; const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
-  let s = 1234567 + v * 7919; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-  const ROOF = ['#c98f86', '#b9787a', '#d9aaa1', '#a86868', '#c7a29a', '#8f8d93', '#b4a8a4', '#e2c3bb', '#9e5f62'];
-  g.strokeStyle = 'rgba(70,60,55,.35)'; g.lineWidth = 1; for (let i = 0; i < 6; i++) { const a = rnd() * TAU; g.beginPath(); g.moveTo(S / 2, S / 2); g.lineTo(S / 2 + Math.cos(a) * S * 0.48, S / 2 + Math.sin(a) * S * 0.48); g.stroke(); }
-  const blobs = Array.from({ length: 4 }, () => [S / 2 + (rnd() - 0.5) * S * 0.35, S / 2 + (rnd() - 0.5) * S * 0.35, S * (0.18 + rnd() * 0.16)]);
-  { const gr = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S * 0.48); gr.addColorStop(0, 'rgba(120,95,90,.35)'); gr.addColorStop(0.7, 'rgba(120,95,90,.18)'); gr.addColorStop(1, 'rgba(120,95,90,0)'); g.fillStyle = gr; g.fillRect(0, 0, S, S); }
-  for (let i = 0; i < 4200; i++) {
-    const [bx, by, br] = blobs[i % blobs.length]; const a = rnd() * TAU, d = Math.pow(rnd(), 0.75) * br * 1.5; const x = bx + Math.cos(a) * d, y = by + Math.sin(a) * d; const far = Math.hypot(x - S / 2, y - S / 2) / (S / 2); if (far > 0.96 || rnd() < far * far * 0.9) continue;
-    const w = 2.2 + rnd() * 3.6 * (1 - far * 0.45), h = 2.2 + rnd() * 3.6 * (1 - far * 0.45); const ang = Math.floor(rnd() * 4) * 0.4 - 0.6;
-    g.save(); g.translate(x, y); g.rotate(ang); g.fillStyle = 'rgba(40,30,30,.45)'; g.fillRect(-w / 2 + 0.8, -h / 2 + 0.8, w, h); g.fillStyle = ROOF[Math.floor(rnd() * ROOF.length)]; g.fillRect(-w / 2, -h / 2, w, h); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(-w / 2, -h / 2, w, 0.8); g.restore();
-  }
-  return (SPRITES[v] = c);
-}
 export class MapView {
   constructor(canvas, G) {
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.G = G; const W = G.W;
@@ -112,6 +94,7 @@ export class MapView {
       }
       return { path, bb: [minX, minY, maxX, maxY] };
     });
+    this.displayTowns=alignBanks(W);
     this.anchors=strategicAnchors(this);
     this.grat = new Path2D(); for (const l of W.grat) l.forEach(([x, y], i) => i ? this.grat.lineTo(x, y) : this.grat.moveTo(x, y));
     this.outline = new Path2D(); W.outline.forEach(([x, y], i) => i ? this.outline.lineTo(x, y) : this.outline.moveTo(x, y)); this.outline.closePath();
@@ -123,15 +106,6 @@ export class MapView {
     this.forceFlat = (() => { try { return localStorage.getItem('im-mapview') === 'flat'; } catch { return false; } })(); // Menu: the flat map instead of the globe
     this.relief = null; this.showRelief = (() => { try { return localStorage.getItem('im-relief') !== '0'; } catch { return true; } })();
     const img = new Image(); img.onload = () => { this.relief = img; this.invalidate(); setTimeout(() => { this.reliefLayers(); this.invalidate(); }, 30); }; img.onerror = () => {}; img.src = 'data/relief.jpg';
-    // Match the streamed NASA Blue Marble tiles even offline and at world scale.
-    const earth=new Image();
-    earth.onload=()=>{
-      this.earth=earth;
-      this._gtexT=-Infinity;
-      this.invalidate();
-    };
-    earth.decoding='async';
-    earth.src='data/earth.webp';
     this.bindInput(); this.resize();
     new ResizeObserver(() => this.resize()).observe(canvas);
   }
@@ -295,7 +269,13 @@ export class MapView {
       if (pts.size === 0) drag = null;
     };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); this.spinning=false; cancelPress(); drag = null; pinch = null; this.dragArmy = null; this.preview = null; this.box = null; this.lasso = null; });
-    cv.addEventListener('wheel', e => { e.preventDefault(); this.zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+    cv.addEventListener('wheel', e => { e.preventDefault();
+      if(e.deltaY<0 && this.cam.k>=310 && !this.wall && !this.preview && !this.boxMode){
+        const [x,y]=this.toWorld(e.offsetX,e.offsetY)||[];
+        const p=this.anchors.findIndex((a,i)=>i<this.G.W.P&&Math.hypot(a.x-x,a.y-y)<2.1);
+        if(p>=0 && this.enterDistrict?.(p))return;
+      }
+      this.zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
     cv.addEventListener('dblclick', e => { if (e.pointerType !== 'touch' && !this.coarse) this.zoomAt(e.offsetX, e.offsetY, 2); });
   }
 
@@ -363,7 +343,7 @@ export class MapView {
     gl.render(this.vw, this.vh, terrainDpr, o, { earth: true, glow: [0.55, 0.78, 1] }); // composited by the page under this canvas
     // committed routes of our armies, on the globe
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (const a of S.armies) { if (!a.path.length || a.o!==S.player) continue; const [sx, sy] = this.armyPos(a); const pts = [[sx, sy], ...a.path.map((p,i)=>this.routePoint(a,p,a.path[i-1]??a.loc))]; const atk = this.hostile(a.path[a.path.length - 1]); const sel = this.isSel(a);
+    for (const a of S.armies) { if (!a.path.length || a.o!==S.player) continue; const [sx, sy] = this.armyPos(a); const pts = [[sx, sy], ...this.remainingRoute(a,a.path)]; const atk = this.hostile(a.path[a.path.length - 1]); const sel = this.isSel(a);
       ctx.beginPath(); this.gLine(ctx, pts); ctx.strokeStyle = 'rgba(15,15,12,0.45)'; ctx.lineWidth = sel ? 4.6 : 3.6; ctx.stroke(); ctx.strokeStyle = atk ? '#ff8a72' : '#f4f1e0'; ctx.lineWidth = sel ? 2.4 : 1.8; ctx.setLineDash([7, 4]); ctx.lineDashOffset = -now / 50; ctx.stroke(); ctx.setLineDash([]);
       const [ex, ey] = this.toScreen(pts.at(-1)[0], pts.at(-1)[1]); const [px, py] = this.toScreen(pts.at(-2)[0], pts.at(-2)[1]); if (ex > -5e4 && px > -5e4) { const ang = Math.atan2(ey - py, ex - px), L = sel ? 9 : 7; ctx.beginPath(); ctx.moveTo(ex + Math.cos(ang) * L * 0.4, ey + Math.sin(ang) * L * 0.4); ctx.lineTo(ex - Math.cos(ang - 0.5) * L, ey - Math.sin(ang - 0.5) * L); ctx.lineTo(ex - Math.cos(ang + 0.5) * L, ey - Math.sin(ang + 0.5) * L); ctx.closePath(); ctx.fillStyle = atk ? '#ff8a72' : '#f4f1e0'; ctx.fill(); } }
     for (const a of S.armies) { if (!a.mis || a.o!==S.player) continue; const b = W.provinces[a.loc], t = W.provinces[a.mis.p]; ctx.beginPath(); this.gLine(ctx, [[b.x, b.y], [(b.x * 2 + t.x) / 3, (b.y * 2 + t.y) / 3], [(b.x + t.x * 2) / 3, (b.y + t.y * 2) / 3], [t.x, t.y]]); ctx.strokeStyle = 'rgba(255,190,90,.7)'; ctx.lineWidth = 1.4; ctx.setLineDash([2, 4]); ctx.lineDashOffset=-now/40; ctx.stroke(); ctx.setLineDash([]); }
@@ -449,12 +429,6 @@ export class MapView {
   }
   pattern(ctx, key, k) { const t = this.patTile(key, ...PAT[key]); if (!t) return null; const p = ctx.createPattern(t, 'repeat'); p.setTransform(new DOMMatrix().scale(1 / k)); return p; }
   wavePattern(ctx) { const t = this.patTile('wave', ...PAT.wave); return t ? ctx.createPattern(t, 'repeat') : null; }
-  // the share of each province under forest or jungle (0..1), for the tree stipple
-  forestShare() {
-    if (this._fs) return this._fs; const W = this.G.W; const f = new Float32Array(W.P); const fi = W.terrain.cover.indexOf('forest'), ji = W.terrain.cover.indexOf('jungle');
-    for (let p = 0; p < W.P; p++) { const t = W.provinces[p].t; if (!t) continue; let n = 0; t.lc.forEach(v => n += v || 0); if (n) f[p] = ((t.lc[fi] || 0) + (t.lc[ji] || 0)) / n; }
-    return (this._fs = f);
-  }
   // the hillshade split into a shadow layer and a light layer (alpha from how far each pixel is from flat grey),
   // so the relief darkens and lightens the parchment without pushing its colour about as 'overlay' does
   reliefLayers() {
@@ -511,10 +485,10 @@ export class MapView {
     const geo = this.mode === 'geo';
     const far=geo ? Math.max(0,Math.min(1,(7-k)/5)) : 0;
     const orbit=geo && this.showRelief && !this.wall;
-    const natural=orbit && this.earth?1:0;
+
     const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, '#5f7c86'); g.addColorStop(1, '#55717b');
     ctx.fillStyle = this.wall?'#0e202e':g; ctx.fillRect(0, 0, VW, VH);
-    const fs = geo ? this.forestShare() : null; const rl = this.relief && this.showRelief ? this._rl : null; // built off the first frame, once the relief image loads
+    const rl = this.relief && this.showRelief ? this._rl : null; // built off the first frame, once the relief image loads
     // the world wraps east–west like a globe: draw every copy that shows
     for (const off of this.wrapOffs(c.x, VW)) { const cx = c.x + off;
       ctx.setTransform(d * k, 0, 0, d * k, d * cx, d * c.y);
@@ -535,14 +509,6 @@ export class MapView {
         const fc = this.fillColor(i); ctx.fillStyle = fc; ctx.fill(this.paths[i].path, 'evenodd');
         if (geo) { ctx.strokeStyle = fc; ctx.lineWidth = 1 / k; ctx.stroke(this.paths[i].path); } // a hairline in the same colour closes the seams between fills
       }
-      if(natural) {
-        ctx.save();
-        ctx.imageSmoothingQuality='high';
-        ctx.drawImage(this.earth,0,0,W.w,W.h);
-        ctx.restore();
-      }
-      if(orbit)satellite(this,ctx,k,[x0,y0,x1,y1]);
-      if(!orbit && geo && (k<10 || !this._atlas?.length)) this.biomeTiles(ctx,k,vis);
       for(const i of vis) {
         const b=this.paths[i].bb;
         if (S.prov.fall[i] > 1) { ctx.fillStyle = `rgba(180,200,40,${Math.min(0.55, S.prov.fall[i] / 140)})`; ctx.fill(this.paths[i].path, 'evenodd'); }
@@ -554,24 +520,19 @@ export class MapView {
           ctx.stroke(); ctx.restore();
         }
       }
-      // forests: a stipple of little trees, as thick as the province is wooded
-      if (!orbit && geo && k<10) { const tp = this.pattern(ctx, 'tree', k); if (tp) { ctx.save(); ctx.fillStyle = tp;
-        for (const i of vis) { const f = fs[i]; if (f < 0.1) continue; ctx.globalAlpha = Math.min(.68, .18 + (f-.1)) * Math.min(1,Math.max(0,(k-.8)/3),(10-k)/3); ctx.fill(this.paths[i].path, 'evenodd'); }
-        ctx.restore(); } }
-      if (rl && !natural) { // the hillshade: a soft shadow pass and a light pass, strongest at the zooms the 4000px relief suits
+      if (rl) { // the hillshade: a soft shadow pass and a light pass, strongest at the zooms the 4000px relief suits
         const a = k <= 3 ? 0.82 + 0.06 * Math.log2(Math.max(1, k)) : Math.max(0.38, 0.92 - 0.3 * Math.log2(k / 3));
         ctx.save(); ctx.imageSmoothingQuality = 'high'; ctx.globalAlpha = a*Math.min(1,.32+k*.22); ctx.drawImage(rl.sh, 0, 0, W.w, W.h); ctx.globalAlpha = a * .7; ctx.drawImage(rl.li, 0, 0, W.w, W.h); ctx.restore();
-      } else if (!natural && this.relief && this.showRelief) {
+      } else if (this.relief && this.showRelief) {
         ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.6; ctx.drawImage(this.relief, 0, 0, W.w, W.h); ctx.restore();
       }
-      if (!orbit && geo) { const pp = this.pattern(ctx, 'paper', k); if (pp) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = pp; ctx.fillRect(0, 0, W.w, W.h); ctx.restore(); } } // a faint paper grain over it all
-      if(!orbit && geo) paintAtlas(ctx,this,k,vis);
-      if(!orbit && geo && k>6 && !this._atlas?.length) for(const i of vis) {
-        ctx.save(); ctx.clip(this.paths[i].path,'evenodd'); drawLandscape(ctx,this,i,k); ctx.restore();
+      if(geo){
+        const bounds=[x0,y0,x1,y1];
+        terrainDetail(ctx,this,k,bounds,vis);
+        const water=drawWater(ctx,this,k,bounds);
+        if(k>5)for(const i of vis)if(i!==994&&i!==996)drawRoads(ctx,this,i,k,water);
+        settlements(ctx,this,k,bounds);
       }
-      const water=geo && !orbit ? drawWater(ctx,this,k,[x0,y0,x1,y1]) : [];
-      if(!orbit && geo && k>4) for(const i of vis) drawRoads(ctx,this,i,k,water);
-
       if (k > 1.2) { ctx.strokeStyle = orbit?"#ffedc499":`rgba(52,40,26,${Math.min(0.5, 0.18 + (k - 1.2) * 0.12)})`; ctx.lineWidth = 0.8 / k; ctx.stroke(this.bProv); } // thin inked province lines, as on a campaign map
       if (k > 2 && this.mode !== 'terrain' && (!geo || k<10)) this.drawLinks(ctx,k);
       if(!orbit && geo && k>2 && !W.rivers) {
@@ -657,8 +618,11 @@ export class MapView {
     const start=this.routePoint(a,a.loc,a.loc,a.site??0);
     const t=Math.min(1,displayProg(this.G,a,this.frac)/e.km);
     if(!t) return start;
-    const dest=this.routePoint(a,a.path[0],a.loc);
-    return start.map((v,i)=>v+(dest[i]-v)*t);
+    return along(pathBetween(this,a.loc,a.path[0]),t).point;
+  }
+  remainingRoute(a,path){
+    const edge=this.G.W.edges[a.loc].find(e=>e.to===a.path[0]);
+    return onward(this,a,path,edge?Math.min(1,displayProg(this.G,a,this.frac)/edge.km):0);
   }
   // route preview for one or more armies toward a province: { list:[{a,path|null,days}], dest, add, t }
   setPreview(sel, dest, add, site, strike) {
@@ -682,7 +646,7 @@ export class MapView {
     const border=pv.wars?.length;
     const ink=border?'#ffce6c':pv.attack?'#ff7a63':'#7fe0a0';
     if (!go.length && !bad.length) return; // already there
-    const route=it=>it.path.map((p,i)=>this.routePoint(it.a,p,it.path[i-1]??it.a.loc,p===pv.dest?pv.site:undefined));
+    const route=it=>this.remainingRoute(it.a,it.path);
     const [dx,dy]=this.toScreen(...this.routePoint(items[0].a,pv.dest,items[0].path?.at(-2)??items[0].a.loc,pv.site));
     if (this.globeMain) { ctx.setTransform(d, 0, 0, d, 0, 0); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; for (const it of go) { ctx.beginPath(); const [sx, sy] = this.armyPos(it.a); this.gLine(ctx, [[sx, sy], ...route(it)]); ctx.strokeStyle = 'rgba(10,30,20,0.55)'; ctx.lineWidth = 5; ctx.stroke(); ctx.save(); ctx.strokeStyle=ink; ctx.lineWidth=2.6; ctx.setLineDash([10,4]); ctx.lineDashOffset=-performance.now()/50; ctx.stroke(); ctx.restore(); } }
     else { ctx.setTransform(d * k, 0, 0, d * k, d * this.cam.x, d * this.cam.y); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; }
@@ -755,7 +719,7 @@ export class MapView {
       for (const a of S.armies) {
         if (!a.path.length || a.o!==S.player) continue;
         const [sx, sy] = this.armyPos(a); ctx.beginPath(); ctx.moveTo(sx, sy);
-        const route=a.path.map((p,i)=>this.routePoint(a,p,a.path[i-1]??a.loc));
+        const route=this.remainingRoute(a,a.path);
         for (const pt of route) ctx.lineTo(...pt);
         const atk = this.hostile(a.path[a.path.length - 1]); const col = atk ? '#ff8a72' : '#f4f1e0'; const sel = this.isSel(a);
         ctx.strokeStyle = 'rgba(15,15,12,0.45)'; ctx.lineWidth = (sel ? 4.6 : 3.6) / k; ctx.stroke();
@@ -1013,7 +977,7 @@ export class MapView {
     const B = this.G.S.bridges; if (!B || this.cam.k < 0.8) return; const W = this.G.W;
     for (const [key, b] of Object.entries(B)) {
       if (b.s !== 'blown') continue; const [a, c] = key.split('_').map(Number); const pa = W.provinces[a], pc = W.provinces[c];
-      const [x, y] = this.toScreen((pa.x + pc.x) / 2, (pa.y + pc.y) / 2); if (x < -20 || y < -20 || x > this.vw + 20 || y > this.vh + 20) continue;
+      const [x, y] = key==="994_996" ? this.toScreen(934.075,685.55) : this.toScreen((pa.x + pc.x) / 2, (pa.y + pc.y) / 2); if (x < -20 || y < -20 || x > this.vw + 20 || y > this.vh + 20) continue;
       ctx.save(); ctx.lineCap = 'round';
       ctx.fillStyle = 'rgba(27,29,32,.85)'; ctx.beginPath(); ctx.roundRect(x - 13, y - 9, 26, 18, 4); ctx.fill();
       ctx.strokeStyle = '#ff6b5e'; ctx.lineWidth = 2.4;

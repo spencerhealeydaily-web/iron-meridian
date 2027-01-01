@@ -31,7 +31,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),handler) as server,sync_playwright() as
       result.heapBeforeMB=performance.memory.usedJSHeapSize/1e6;
       t=now();ui.openLocalCity(states[0]);
       while(!document.querySelector('.survey'))await new Promise(r=>setTimeout(r,30));
-      await document.querySelector('.survey').decode();
+      while(document.querySelector('.survey').width<=300)await new Promise(requestAnimationFrame);
       result.cityEntryMs=now()-t;
       result.heapCityMB=performance.memory.usedJSHeapSize/1e6;
       ui.localCity.close();

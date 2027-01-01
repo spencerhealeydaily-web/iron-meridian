@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Laredo | Reserve and withdrawal</title><link rel="icon" href="data:,">
+<style>
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0 auto;padding:22px 4%;max-width:1400px;background:#10211f;color:#f5f3e6;font:15px/1.45 system-ui}
+h1,h2,p{margin:.35em 0}h1{font:36px Georgia}h2{font-size:19px}nav,header,.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+small,a{color:#d7c589}small{letter-spacing:.11em;text-transform:uppercase;font-weight:650}
+button,select{border:1px solid #516e64;background:#172f2c;padding:9px 11px;border-radius:5px;font:inherit;color:inherit;max-width:100%}button{cursor:pointer}button:hover{border-color:#f5daa0}button:disabled{opacity:.5;cursor:default}
+#go,#take{background:#e4ca84;font-weight:700;color:#14221d;width:100%}label{display:block;margin:9px 0}aside select{display:block;width:100%;margin-top:4px}main{display:grid;grid-template-columns:1.85fr 1fr;gap:18px;margin:12px 0}
+aside,article,nav{background:#19332e;border:1px solid #345149;padding:16px;border-radius:8px}article{margin-bottom:10px}nav{margin:15px 0;padding:6px 14px}
+svg{width:100%;display:block}svg text{fill:#fff;font:600 15px system-ui;paint-order:stroke;stroke:#152e28;stroke-width:4px}svg g[data-zone]{cursor:pointer}svg g[data-zone]:focus{outline:2px solid #ffe6a8}
+#forecast,#status{background:#10211f;padding:12px;margin:12px 0;color:#dfece4;border-left:3px solid #8ac6b2}
+#forecast[data-error=yes]{border-color:#efac7e}#status{font-size:14px}#log{max-height:225px;overflow:auto}#log p{border-bottom:1px solid #35594c;padding:5px 0}
+#curtain{position:fixed;inset:0;background:#10211f;padding:25vh 12%;text-align:center}#take{max-width:320px}#note{color:#ecd28e}
+@media(max-width:860px){main{display:block}aside{margin-bottom:12px}h1{font-size:27px}body{padding:12px}svg text{font-size:18px}}
+</style>
+<header><div><small>Iron Meridian / Laredo crossing / B3</small><h1>Reserve and withdrawal</h1></div><a href="Laredo.html">Tabletop</a><a href="Laredo-movement.html">Movement</a></header>
+<nav><label>Command <select id="mode"><option value="a">Interception</option><option value="d">Evacuation</option><option value="both">Pass and play</option></select></label><b id="clock"></b><button id="reset">New exercise</button></nav>
+<main><section><article><div class="row"><small>Rio Grande / road network</small><span id="weather"></span></div>
+<svg viewBox="0 0 710 318" aria-label="Two withdrawal routes from the crossing. Choose a search sector.">
+<defs><pattern id="field" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="#799381" opacity=".15"/></pattern></defs>
+<rect width="710" height="318" fill="url(#field)"/>
+<path d="M70 -10 Q255 45 180 155T215 340" stroke="#4c8c93" stroke-width="33" fill="none"/><text x="25" y="70">Rio Grande</text>
+<path d="M15 159H322L432 62H672M322 159L425 252H672" stroke="#b7aa88" stroke-width="8" stroke-linejoin="round" fill="none"/>
+<path d="M145 159H215" stroke="#e9e3c2" stroke-width="19"/><text x="128" y="194">Bridge</text><text x="270" y="131">Rally point</text>
+<path d="M37 147L52 159L37 171Z" fill="#89c7ea"/><text x="10" y="195">Guard</text>
+<g id="routes"></g></svg>
+<p id="note"></p></article>
+<article><small>Operations log</small><div id="log" aria-live="polite"></div></article></section>
+<aside><small id="side"></small><h2 id="task"></h2><div id="status"></div>
+<label>Exit sector<select id="zone"><option value="north">North / short road</option><option value="south">South / orchard road</option></select></label>
+<label>Order<select id="order"></select></label>
+<label id="approval"><input type="checkbox" id="confirm"> Approve the strike on this report</label>
+<div id="forecast" aria-live="polite"></div><button id="go"></button>
+</aside></main>
+<details><summary>How to play</summary>
+<p>Choose a sector on the diagram or the list. Each turn represents one simultaneous 12-second window. The intercepting commander tries to delay evacuation for ten windows. The convoy starts at the rally point and needs three moves north or four south. A switch costs one window and one step. No support order destroys the convoy.</p>
+<p>Tap a sector to define the road area to search. A real sighting or a convincing decoy can activate a staged helicopter. Patrols cover only one exit. A recently observed contact permits a strike or bombardment. The convoy can hide, move, spend an escort or send a decoy. A disabled convoy can abandon its equipment or request rescue. Fog closes the air approaches in window six. Every flight returns and rearms before reassignment.</p>
+<p>Solo opponents use fixed plans and observed contacts. Pass and play seals the first order before handing over the device. Resolving a window saves the order history on this device. Reload restores completed windows. This is a standalone exercise and does not change the campaign.</p>
+</details><div id="curtain" hidden><h1 id="handover"></h1><p>The previous order is sealed.</p><button id="take">Take command</button></div>
+<script id="support-engine">
+const zones=['north','south']
+const lengthOf=z=>z==='north'?3:4
+const fresh=()=>({t:0,z:'north',distance:0,safe:false,stranded:false,heavy:true,escort:1,decoy:1,truck:1,
+ fuel:{a:6,d:4},flight:{a:null,d:null},ammo:3,reload:0,contact:null,
+ roads:{north:{smoke:0,blocked:0},south:{smoke:0,blocked:0}},history:[],log:[]})
+const flightCost={recon:1,strike:3,patrol:2,rescue:2}
+const guns=['smoke','suppress','damage']
+const cards={
+ a:{wait:['Hold fire','Save fuel and shells. The convoy may leave.'],
+ recon:['Search sector','1 fuel. Report next window. Smoke or concealment breaks observation. Decoys can fool scouts.'],
+ strike:['Airstrike','3 fuel including return. Disable a convoy in the selected sector next window. Smoke, escort, relocation or fog can defeat it.'],
+ patrol:['Respond to withdrawal','2 fuel. Stage for a report from this exit. Arrive one window after confirmation and contest up to two windows. Escort, alternate exit or a decoy can defeat the patrol.'],
+ suppress:['Suppress road','1 shell. Lost movement next window unless the convoy takes cover or diverts. No terrain damage.'],
+ smoke:['Smoke screen','1 shell. Hide the sector for two windows and slow both sides. A diverted convoy avoids it.'],
+ damage:['Break canopy','1 shell. Open cover but leave impassable debris for two windows. Road rescue also stops.'],
+ abort:['Recall flight','Abort before resolution. Pay 1 fuel for return, release unused fuel and spend one window returning.']},
+ d:{move:['Advance','One step toward the preferred exit. Blocked by patrols, debris, smoke and suppression.'],
+ wait:['Take cover','Spend this window concealed. Break observation unless the canopy is gone.'],
+ divert:['Switch exit','Lose one step and this window to change roads. Escapes a single patrol.'],
+ escort:['Escort convoy','Spend the only escort to move through a patrol, airstrike or suppression. Debris still blocks movement.'],
+ decoy:['Send false signal','Spend one decoy and hold. The other exit reports an apparent withdrawal. A patrol can discover the deception.'],
+ abandon:['Leave equipment','Drop heavy equipment and rejoin the retreat on foot. A blocked road still needs clearance.'],
+ rescue:['Helicopter rescue','2 fuel. Recover stranded personnel next window. Leave equipment. Fog or a hostile patrol can prevent pickup.'],
+ truck:['Road rescue','Spend the reserve truck to recover one stranded convoy with equipment. Smoke, patrol or debris can turn it back.'],
+ abort:['Recall flight','Recall before pickup. Pay 1 return fuel and release unused fuel.']}}
+const done=s=>s.safe||s.t>=10
+const sight=(s,z)=>s.contact?.z===z&&s.t-s.contact.at<=1
+function quote(s,side,k,z,approve=false){
+ const f=s.flight[side],d=s.roads[z],card=cards[side]?.[k]
+ let why=''
+ if(!card||!d)why='Invalid order or sector'
+ else if(done(s))why='Exercise complete'
+ else if(k==='abort'&&(!f||!['Assigned','Arriving'].includes(f.phase)))why='No flight within the recall window'
+ else if(flightCost[k]&&f)why='One air assignment allowed. Flight '+f.phase.toLowerCase()
+ else if(flightCost[k]>s.fuel[side])why='Insufficient fuel'
+ else if(guns.includes(k)&&(!s.ammo||s.reload))why=s.reload?'Guns reloading for one window':'No shells left'
+ else if((guns.includes(k)||k==='strike')&&!sight(s,z))why='Need a recent report in this sector'
+ else if(k==='strike'&&!approve)why='Approval required'
+ else if(k==='escort'&&!s.escort)why='Escort already committed'
+ else if(k==='decoy'&&!s.decoy)why='Decoy spent'
+ else if(['truck','rescue','abandon'].includes(k)&&!s.stranded)why='No stranded convoy'
+ else if(['truck','abandon'].includes(k)&&f?.phase==='Assigned')why='Recall the pickup before changing recovery orders'
+ else if(k==='truck'&&!s.truck)why='Reserve truck spent'
+ else if(s.stranded&&['move','divert','escort'].includes(k))why='Recover the convoy or leave equipment'
+ else if(k==='divert'&&z===s.z)why='Select the other exit'
+ else if(side==='d'&&['move','escort','truck','rescue'].includes(k)&&z!==s.z&&s.distance)why='Switch exits first'
+ else if(side==='d'&&s.stranded&&['truck','rescue'].includes(k)&&z!==s.z)why='Select the stranded convoy’s road'
+ const flight=flightCost[k]?' Recall through the next planning window. Fog in window 6.':''
+ const risk=(guns.includes(k)||k==='strike')?' Guard stays west of the fork. No friendly units inside the sector.':''
+ return {why,detail:(card?.[1]||'')+flight+risk}
+}
+function step(prev,A,D){
+ const s=JSON.parse(JSON.stringify(prev)),orders={a:A,d:D}
+ for(const side of ['a','d']){
+  const {k,z,approve}=orders[side],{why}=quote(s,side,k,z,approve)
+  if(why)throw Error(why)
+ }
+ s.t++
+ const say=(message,who='both')=>s.log.push({t:s.t,message,who})
+ s.history.push(orders)
+ const fog=s.t===6
+ for(const r of Object.values(s.roads)){if(r.blocked)r.blocked--;if(r.smoke)r.smoke--}
+ if(s.reload)s.reload--
+ for(const side of ['a','d']){
+  const {k,z}=orders[side],f=s.flight[side]
+  if(k==='abort'){
+   s.fuel[side]+=flightCost[f.k]-1;f.phase='Returning';say('Flight recalled. One return fuel charged.',side)
+  }else if(flightCost[k]){
+   s.fuel[side]-=flightCost[k]
+   s.flight[side]={k,z,phase:'Assigned',left:k==='patrol'?2:1,at:s.t}
+   say(cards[side][k][0]+' assigned to '+z+'.',side)
+   if(k==='strike')say('Strike warning on '+z+'. Move, take cover or escort next window.','d')
+   if(k==='rescue')say('Rescue inbound on '+z+'.','a')
+  }else if(f?.phase==='Returning')f.phase='Rearming'
+  else if(f?.phase==='Rearming')s.flight[side]=null
+ }
+ if(guns.includes(A.k)){
+  s.ammo--;s.reload=1;s.fire={z:A.z,k:A.k}
+  say('Incoming fire on '+A.z+' next window.')
+ }else s.fire=null
+ if(D.k==='divert'){
+  s.distance=Math.max(0,s.distance-1);s.z=D.z;say('Diverted to '+s.z+'.','d')
+ }else if(!s.distance&&['move','escort'].includes(D.k))s.z=D.z
+ const escort=D.k==='escort',attempt=escort||D.k==='move',decoy=D.k==='decoy'
+ if(escort)s.escort--
+ if(decoy)s.decoy--
+ if(D.k==='abandon'){s.heavy=false;s.stranded=false;say('Crew continues on foot.','d')}
+ const road=s.roads[s.z]
+ let stop=false
+ if(prev.fire){
+  const {k,z}=prev.fire,r=s.roads[z]
+  if(k==='damage'){r.blocked=2;r.open=true;say('Canopy broken on '+z+'. Debris closes both lanes.')}
+  if(k==='smoke'){r.smoke=2;say('Smoke obscures '+z+'.')}
+  if(k==='suppress'){stop=s.z===z&&!escort;say('Suppression on '+z+'.')}
+ }
+ const hidden=(D.k==='wait'&&!road.open)||road.smoke>0
+ const report=(z,falseAlarm=false)=>{s.contact={z,at:s.t,falseAlarm};say('Withdrawal reported on '+z+'.','a')}
+ if(decoy)report(s.z==='north'?'south':'north',true)
+ else if(!hidden&&attempt)report(s.z)
+ else if(hidden&&s.contact?.z===s.z)s.contact=null
+ const patrol=s.flight.a,pickup=s.flight.d
+ let intercepted=false
+ if(patrol&&!['Returning','Rearming'].includes(patrol.phase)){
+  const {z,k}=patrol
+  if(k==='patrol'&&patrol.phase==='Assigned'){
+   if(sight(s,z)&&s.contact.at>=patrol.at-1){
+    patrol.phase='Arriving';patrol.falseAlarm=s.contact.falseAlarm
+    say('Report confirmed. Patrol due next window on '+z+'.')
+   }else if(s.t-patrol.at>=3){patrol.phase='Returning';say('No withdrawal report. Patrol recalled.','a')}
+  }else if(patrol.at<s.t){
+   patrol.phase='On station'
+   if(fog){say('Fog closed the air approach. Flight returning.');patrol.left=0}
+   else if(k==='recon'){
+    if(!hidden&&s.z===z&&!decoy)report(z)
+    else if(!decoy){if(s.contact?.z===z)s.contact=null;say('Search incomplete. No visible contact on '+z+'.','a')}
+   }else if(k==='strike'){
+    if(hidden||s.z!==z||!sight(s,z))say('Strike cancelled. Lost contact.')
+    else if(escort)say('Escort screened the convoy. Strike missed.')
+    else{s.stranded=true;stop=true;say('Convoy disabled. Rescue available.')}
+   }else if(patrol.falseAlarm){say('False alarm. Decoy located.');patrol.left=0;if(s.contact?.falseAlarm)s.contact=null}
+   else if(s.z!==z){say('Missed contact. Exit changed.');patrol.left=0}
+   else{intercepted=!escort;say(escort?'Escort kept the exit open.':'Patrol contests '+z+'.')}
+   if(--patrol.left<=0)patrol.phase='Returning'
+  }
+ }
+ if(D.k==='truck'){
+  s.truck--
+  if(intercepted||road.blocked||road.smoke||stop)say('Recovery truck turned back.','d')
+  else{s.stranded=false;say('Road rescue complete. Equipment saved.')}
+ }
+ if(pickup?.phase==='Assigned'&&pickup.at<s.t){
+  if(fog||intercepted||road.smoke||!s.stranded)say('Pickup aborted. No clear landing zone or no survivors waiting.')
+  else{s.stranded=false;s.safe=true;s.heavy=false;say('Air rescue complete. Personnel safe. Equipment left behind.')}
+  pickup.phase='Returning'
+ }
+ if(attempt){
+  if(stop||s.stranded||road.blocked||road.smoke&&!escort||intercepted)say('Convoy held on '+s.z+'.','d')
+  else{s.distance++;s.safe=s.distance>=lengthOf(s.z);say('Convoy advanced on '+s.z+'.','d')}
+ }
+ if(s.safe&&patrol?.phase==='Arriving'){patrol.phase='Returning';say('Missed contact. Convoy clear before arrival.')}
+ if(done(s))say((s.safe?'Evacuated':'Delayed through window 10')+' / '+(s.heavy?'equipment retained':'equipment abandoned')+'.')
+ return s
+}
+function replay(history){return history.reduce((s,p)=>step(s,p.a,p.d),fresh())}
+function auto(s,side){
+ const z=side==='a'?(s.contact?.z||'north'):s.z
+ const tryKeys=side==='a'?['patrol','suppress','wait']:s.stranded?['rescue','abandon','wait']:(s.flight.a?.phase==='Arriving'||s.flight.a?.k==='strike'&&s.flight.a.phase==='Assigned')?['escort','move']:['move']
+ return {k:tryKeys.find(k=>!quote(s,side,k,z).why),z}
+}
+</script>
+<script>
+const el=id=>document.getElementById(id),key='iron-laredo-support-v1'
+let state=fresh(),side='a',sealed=null
+try{
+ const record=JSON.parse(localStorage.getItem(key))
+ if(record){state=replay(record.history);el('mode').value=record.mode}
+}catch{}
+function save(){
+ try{localStorage.setItem(key,JSON.stringify({history:state.history,mode:el('mode').value}))}
+ catch{el('note').textContent='Storage unavailable. Keep this window open.'}
+}
+function draw(){
+ const s=state,z=el('zone').value,k=el('order').value,flight=s.flight[side],a=side==='a'
+ const seen=s.contact&&s.t-s.contact.at<=2
+ const phase=flight?cards[side][flight.k][0]+' / '+flight.phase+' / '+flight.z:'Ready'
+ const sighting=seen?'Report W'+s.contact.at+' / '+s.contact.z+' / '+['recent, high confidence','aging, medium confidence','stale, low confidence'][s.t-s.contact.at]:'No current report'
+ el('side').textContent=a?'Interception':'Evacuation'
+ el('task').textContent=a?'Delay the convoy':'Bring the convoy home'
+ el('clock').textContent=done(s)?'Exercise complete':'Window '+(s.t+1)+' of 10'
+ el('weather').textContent=s.t===5?'Fog / flights grounded':'Clear / fog due W6'
+ el('status').textContent=phase+' · '+s.fuel[side]+' fuel · '+(a?s.ammo+' shells · '+sighting:
+  s.escort+' escort · '+s.decoy+' decoy · '+s.truck+' truck · '+(s.stranded?'Stranded':s.distance+'/'+lengthOf(s.z)+' moves'))
+ el('routes').innerHTML=zones.map((name,i)=>{
+  const y=i?252:62,r=s.roads[name],open=r.blocked?'Debris '+r.blocked:r.smoke?'Smoke '+r.smoke:r.open?'Cleared canopy':'Open'
+  const active=s.flight.a,warning=active?.k==='patrol'&&active.z===name&&['Arriving','On station'].includes(active.phase)
+  const x=335+s.distance*310/lengthOf(name)
+  const marker=a?(seen&&s.contact.z===name?'<circle cx="475" cy="'+y+'" r="17" fill="#993f2d"/><text x="470" y="'+(y+5)+'">?</text>':''):
+   (name===s.z?'<rect x="'+(x-11)+'" y="'+(s.distance?y-9:150)+'" width="22" height="18" fill="#fbd58a"/>':'')
+  return '<g tabindex="0" role="button" aria-label="Select '+name+' sector" data-zone="'+name+'">'+
+   '<rect x="405" y="'+(y-46)+'" width="292" height="92" rx="10" fill="'+(name===z?'#41847555':'#17332e44')+'" stroke="'+(name===z?'#ffc965':'#628977')+'"/>'+
+   '<text x="425" y="'+(y-17)+'">'+name.toUpperCase()+' / '+open+'</text>'+marker+
+   '<text x="425" y="'+(y+34)+'">'+(warning?'Patrol '+active.phase.toLowerCase():s.fire?.z===name?'Incoming fire':lengthOf(name)+' moves to safety')+'</text></g>'
+ }).join('')
+ el('approval').hidden=k!=='strike'
+ const q=quote(s,side,k,z,el('confirm').checked)
+ el('forecast').textContent=(q.why?q.why+'. ':'')+q.detail
+ el('forecast').dataset.error=q.why?'yes':'no'
+ el('go').disabled=!!q.why
+ el('go').textContent=done(s)?'Exercise complete':el('mode').value==='both'&&a?'Seal order':'Resolve window'
+ el('note').textContent=done(s)?s.log.at(-1).message:'Choose an exit above. A patrol can contest only one road.'
+ el('log').replaceChildren(...s.log.filter(e=>e.who==='both'||e.who===side).slice().reverse().map(e=>{
+  const p=document.createElement('p');p.textContent='W'+e.t+' / '+e.message;return p
+ }))
+ if(!el('log').childElementCount)el('log').textContent='No completed windows.'
+}
+function setup(next){
+ side=next
+ el('zone').value=side==='a'?state.contact?.z||'north':state.z
+ el('order').replaceChildren(...Object.entries(cards[side]).map(([k,[title]])=>new Option(title,k)))
+ el('order').value=side==='a'?'wait':state.stranded?'wait':'move'
+ el('confirm').checked=false
+ draw()
+}
+const start=()=>setup(el('mode').value==='d'?'d':'a')
+function pass(next){
+ el('curtain').hidden=false
+ el('handover').textContent=next==='a'?'Pass to interception':'Pass to evacuation'
+ document.querySelector('main').inert=true;document.querySelector('nav').inert=true
+ el('take').focus()
+ el('take').onclick=()=>{setup(next);el('curtain').hidden=true;document.querySelector('main').inert=false;document.querySelector('nav').inert=false;el('order').focus()}
+}
+el('go').onclick=()=>{
+ const order={k:el('order').value,z:el('zone').value,approve:el('confirm').checked}
+ const both=el('mode').value==='both'
+ if(both&&side==='a'){sealed=order;pass('d');return}
+ state=step(state,side==='a'?order:sealed||auto(state,'a'),side==='d'?order:auto(state,'d'))
+ sealed=null;save()
+ if(both&&!done(state))pass('a')
+ else if(both)setup('d')
+ else start()
+}
+el('zone').onchange=el('order').onchange=()=>{el('confirm').checked=false;draw()}
+el('confirm').onchange=draw
+el('routes').onclick=e=>{const zone=e.target.closest('[data-zone]');if(zone){el('zone').value=zone.dataset.zone;el('zone').onchange()}}
+el('routes').onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();el('routes').onclick(e)}}
+el('reset').onclick=el('mode').onchange=()=>{state=fresh();sealed=null;save();start()}
+start()
+</script></html>

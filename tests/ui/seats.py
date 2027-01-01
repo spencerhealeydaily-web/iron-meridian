@@ -29,7 +29,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
             ui.residence.act('operations');
         }''',nation)
         page.click('[data-sector="'+str(js('__im.ui.me.cap'))+'"]')
-        page.wait_for_function('document.querySelector(".survey")?.naturalWidth===1536')
+        page.wait_for_function('document.querySelector(".survey")?.width>300')
         assert 'Capital district' in page.locator('.townbar strong').inner_text()
         page.wait_for_selector('.fromAir .survey')
         assert not page.locator('.nationalCampus, .lotStructure').count()

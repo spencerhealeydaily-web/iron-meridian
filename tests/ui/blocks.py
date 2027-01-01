@@ -46,10 +46,10 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     page.wait_for_selector('.threeCity')
     page.wait_for_timeout(1200)
     assert js('''() => [...document.querySelectorAll('.townscene button:not(.gate)')].every(b=>b.ariaLabel)''')
-    page.wait_for_function('document.querySelector(".fromAir .survey")?.naturalWidth===1536')
+    page.wait_for_function('document.querySelector(".fromAir .survey")?.width>300')
     page.mouse.move(5,5)
     page.wait_for_selector("#toast div", state="detached")
-    js("document.querySelector('.survey').decode()")
+    page.wait_for_timeout(520)
     # Compare the exact building pixels and the complete survey transform.
     # The outer edge of the ground also includes the blurred backdrop.
     plot=page.locator('[data-plot="1"]')

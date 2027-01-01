@@ -1,7 +1,8 @@
 import {mountBorough} from './boroughView.js';
 import {captureSummary,holdHours} from './territory.js';
-import {terrainType,distributeScenes,surveyURL} from './aerialPlans.js';
-import {mirrorScene} from './regionArt.js';
+import {distributeScenes} from './aerialPlans.js';
+import {districtModel,renderDistrict} from './miniature.js';
+
 import {sectors} from './strongpoints.js';
 // Province camera. All coordinates, work orders and fronts belong to the
 // campaign. This view keeps only its own camera and transient hit boxes.
@@ -50,10 +51,7 @@ export function openLocalCity(ui,p,onReturn) {
   let rendered='';
   const mini=Math.min(300/(r-l),196/(b-t)), mx=(l+r)/2,my=(t+b)/2;
   $('.lc-follow input').onchange=e=>{ui.followBattles=e.target.checked;};
-  const photo=new Image();
   distributeScenes(W.provinces);
-  photo.onload=schedule;
-  photo.src=surveyURL(terrainType(q));
   const screen=([x,y])=>[width/2+(x-cx)*k,midY+(y-cy)*k];
   function schedule() {
     if(!frame && root.isConnected) frame=requestAnimationFrame(draw);
@@ -103,11 +101,9 @@ export function openLocalCity(ui,p,onReturn) {
     c.save(); c.translate(width/2,midY); c.scale(k,k); c.translate(-cx,-cy);
     c.fillStyle=plan.dry?'#ad985d':'#728353';
     c.fillRect(bounds[0],bounds[1],width/k,height/k);
-    if(photo.naturalWidth){
-      if(mirrorScene(q))c.scale(-1,1);
-      c.drawImage(photo,l,t,r-l,b-t);
-      c.fillStyle='#08191666';c.fillRect(l,t,r-l,b-t);
-    }
+    const model=districtModel(q);
+    c.translate(l,t);c.scale((r-l)/1536,(b-t)/1024);
+    renderDistrict(c,q,model.plan,model.lanes,[0,0,1536,1024]);
     c.restore();
     hits=[];
     const items=pts.map((pt,i)=>{

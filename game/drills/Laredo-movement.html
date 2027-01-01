@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crossing orders | Iron Meridian</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{background:#101d1b;color:#e4eee8;font:15px/1.45 system-ui;margin:0 auto;max-width:1480px;padding:16px 3%}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}nav,.panel{background:#192f2a;border:1px solid #415b52;padding:12px;border-radius:7px}a{color:#f5d68c}header{padding-bottom:10px}h1{font:normal 30px Georgia;margin:0}small,strong{color:#e2c380;font-weight:700}small{letter-spacing:.12em}button,select{padding:9px;background:#243e37;border:1px solid #587368;font:inherit;color:inherit;border-radius:4px;cursor:pointer;max-width:100%}button:hover,select:hover{border-color:#ffd785}button:focus-visible,select:focus-visible{outline:3px solid #f2ffff}button:disabled{opacity:.45;cursor:default}main{display:grid;grid-template-columns:minmax(0,1fr) 345px;gap:13px;margin:12px 0}svg{width:100%;display:block;background:#525e3c;border-radius:7px;touch-action:none;user-select:none}svg text{fill:#fff6dd;stroke:#10261f;stroke-width:4;paint-order:stroke;pointer-events:none;font-weight:bold}svg [data-node],svg [data-unit]{cursor:pointer}article{margin:8px 0;padding:10px;border-left:3px solid #90bdb2;background:#10231f}aside label{display:block;margin:7px 0}aside select{width:100%}#next{background:#efcc82;color:#222d23;min-width:160px;font-weight:bold}p{margin:7px 0}#record{max-height:148px;overflow:auto}span{color:#b6cec1}details{margin-top:10px}summary{cursor:pointer;color:#e6c582}hr{border:0;border-top:1px solid #4a6054}.wide{flex:1}
+@media(max-width:950px){main{grid-template-columns:100%}body{padding:10px}button,select{font-size:14px}h1{font-size:24px}}@media(max-width:520px){svg text{font-size:19px}}
+</style>
+<header><div><small>IRON MERIDIAN / LAREDO</small><h1>Crossing orders</h1></div><div class="row"><a href="Laredo.html">Tabletop</a><a href="Laredo-support.html">Support</a></div></header>
+<nav><select id="mode" aria-label="Exercise"><option value="convoy">01 · Meeting convoys</option><option value="orchard">02 · Orchard approach</option></select>
+<label><input type="checkbox" id="grid"> Show hexes</label><button id="reset">Reset</button>
+<strong id="time"></strong><button id="next">Resolve 12 seconds</button></nav>
+<main><section><svg id="board" viewBox="0 0 870 560" aria-label="Laredo road graph. Choose a formation and waypoint on the map or use the controls."></svg>
+<p><strong>Solid</strong> current orders &nbsp; <strong>Dashed</strong> draft &nbsp; <strong>Stripes</strong> blocked &nbsp; <strong>▲</strong> facing</p>
+<article id="status" role="status"></article></section>
+<aside class="panel"><small>FORMATION ORDERS</small>
+<label>Command<select id="unit"></select></label>
+<div id="at"></div>
+<label>Pin next waypoint<select id="node"></select></label>
+<label>Route preference<select id="preference"><option value="fast">Earliest arrival</option><option value="cover">Least exposure</option><option value="supply">Best road supply</option></select></label>
+<div class="row"><button class="wide" id="add">Add waypoint</button><button id="halt">Halt</button></div>
+<label>Face on arrival<select id="face"></select></label>
+<label id="condition"><input type="checkbox" id="wait" checked> Move when track opens</label>
+<div id="forecast" aria-live="polite"></div>
+<div class="row"><button id="apply" class="wide">Confirm orders</button><button id="cancel">Cancel</button></div>
+<hr><small>WINDOW PRIORITY</small>
+<label id="traffic">Reserve first slot<select id="priority"></select></label>
+<div class="row"><button id="crew">Send engineers</button><button id="closure">Close bridge</button></div>
+<details><summary>Field manual</summary>
+<p>Pick a formation, then drag or tap successive junctions. Keyboard players can pin the same waypoints with the dropdown. Confirm replaces the route. Cancel discards the draft. Resolve advances every committed formation together. Both sides are shown in this two-sided rules drill.</p>
+<p>The bridge takes one convoy per window. Wide roads take two. Columns wait on the shoulders, with the longest wait served first. Priority breaks a tie. The deck at I5 crosses over the road without a turn. Use the ramp at K5.</p>
+<p>In the orchard, place armor at D5 and infantry at E4 to approach the guard from two directions. Engineers take two windows to open the track. To respond, bring the reserve from F3 to E4. A guard can also pivot by changing facing and confirming. Turning costs a window. A covered side restores cohesion.</p></details>
+</aside></main>
+<section class="panel"><small>WINDOW REPORTS</small><div id="record"></div></section>
+<p><span>Fictional movement exercise. Local orders stay in this browser and do not change campaign ownership.</span></p>
+<script id="movement">
+const letters='ABCDEFGHIJKL',directions=['East','Southeast','Southwest','West','Northwest','Northeast'];
+const point=n=>[45+letters.indexOf(n[0])*68+(+n[1]%2?0:34),44+(+n[1]-1)*59];
+const angle=(from,to)=>{const [x,y]=point(from),[a,b]=point(to);return (Math.round(Math.atan2(b-y,a-x)*3/Math.PI)+6)%6};
+const links=[];
+function road(type,...path){
+ for(let i=1;i<path.length;i++)links.push({u:path[i-1],v:path[i],type,capacity:['bridge','track','trail'].includes(type)?1:2});
+}
+road('road','A5','B5','C5','D5','E5','F5');
+road('bridge','F5','G5');
+road('road','G5','H5','I5','J5','K5','L5');
+road('deck','I3','I4','I5↑','I6','I7');
+road('road','I3','J3','K3','K4','K5');
+road('road','B5','B4','C3','D3');
+road('track','D3','E3');
+road('trail','E3','E4');
+road('trail','F3','E4');
+road('road','B5','B6','C7','D7','D6','E5');
+const nodes=[...new Set(links.flatMap(e=>[e.u,e.v]))].sort();
+const other=(e,n)=>e.u===n?e.v:e.v===n?e.u:null;
+const edge=(u,v)=>links.find(e=>other(e,u)===v);
+const blocked=(s,e)=>e.type==='bridge'&&s.closed?'Bridge closed. Reopen it or halt.':e.type==='track'&&s.work<2?'Orchard track blocked. '+(s.crew?(2-s.work)+' work windows left.':'Send engineers.'):'';
+const restricted=(u,e)=>u.kind==='Convoy'&&['track','trail'].includes(e.type)||u.kind==='Armor'&&e.type==='trail';
+const exposure=n=>['B4','C3','D3','E3','E4','C7','D7'].includes(n)?0:1;
+const unit=(id,name,kind,at,face,route=[])=>({id,name,kind,at,face,route,wait:true,delay:0,final:null});
+function create(mode){
+ const units=mode==='convoy'?[
+  unit('A','Eastbound supply','Convoy','F5',0,['G5','H5','I5','J5','K5']),
+  unit('B','Westbound evacuation','Convoy','G5',3,['F5','E5','D5','C5','B5']),
+  unit('C','Relief convoy','Convoy','E5',0,['F5','G5','H5','I5','J5'])
+ ]:[unit('A','Armor','Armor','B5',0),unit('I','Infantry','Foot','B4',5),unit('G','Bridge guard','Guard','E5',3),unit('R','Orchard reserve','Foot','F3',2)];
+ return {mode,units,window:0,priority:units[0].id,closed:false,work:0,crew:false,flanked:false,cohesion:100,log:[]};
+}
+// The deck and the road occupy different graph nodes at the same coordinate.
+function plan(s,u,start,dest,pref='fast',wait=true){
+ if(start===dest)return {path:[]};
+ if(u.kind==='Guard')return {reason:'Guard stays at E5. Change its facing instead.'};
+ const q=[{n:start,path:[],cost:0}],seen=new Set();
+ while(q.length){
+  q.sort((a,b)=>a.cost-b.cost);
+  const {n,path,cost}=q.shift();
+  if(seen.has(n))continue;
+  if(n===dest)return {path};
+  seen.add(n);
+  for(const e of links){
+   const v=other(e,n);
+   if(!v||seen.has(v)||restricted(u,e))continue;
+   if(s.mode==='orchard'&&((v==='E5'&&u.id!=='G')||(u.id==='R'&&!['E4','F3'].includes(v))))continue;
+   if(blocked(s,e)&&!(wait&&e.type==='track'))continue;
+   const penalty=pref==='cover'?exposure(v)*4:pref==='supply'&&['trail','track'].includes(e.type)?6:0;
+   q.push({n:v,path:path.concat(v),cost:cost+1+penalty+(e.type==='track'?Math.max(0,2-s.work):0)});
+  }
+ }
+ return {reason:s.closed?'No open route. Check bridge access and weight limits.':'No legal approach. Check weight, opposing guard and track access.'};
+}
+function order(s,id,path,face=null,wait=true){
+ const u=s.units.find(x=>x.id===id);
+ let from=u.at;
+ for(const to of path){
+  const e=edge(from,to);
+  if(!e||restricted(u,e)||!plan(s,u,from,to,'fast',wait).path||blocked(s,e)&&!(wait&&e.type==='track'))throw Error('Route changed. Review the next crossing.');
+  from=to;
+ }
+ if(face!==null&&(!Number.isInteger(face)||face<0||face>=6))throw Error('Invalid facing');
+ if(u.route[0]!==path[0])u.delay=0;
+ u.route=path.slice();u.final=face;u.wait=wait;
+}
+function pressure(s){
+ const guard=s.units.find(u=>u.id==='G');
+ if(!guard)return false;
+ const positions=s.units.filter(u=>['A','I'].includes(u.id)&&!s.units.some(v=>v.id==='R'&&v.at===u.at)).map(u=>u.at);
+ const angles=new Set(positions.filter(n=>{
+  const [x,y]=point(n),[a,b]=point(guard.at);
+  return Math.hypot(x-a,y-b)<70&&(n!=='E4'||s.work===2);
+ }).map(n=>angle(guard.at,n)));
+ return angles.has(guard.face)&&[...angles].some(t=>Math.min(Math.abs(t-guard.face),6-Math.abs(t-guard.face))>=2);
+}
+function advance(prev){
+ const s=JSON.parse(JSON.stringify(prev)),moves=new Map(),notes=[];
+ s.window++;
+ if(s.crew&&s.work<2){s.work++;if(s.work===2){s.crew=false;notes.push('Engineers opened the track.');}}
+ for(const u of s.units){
+  if(!u.route.length){
+   if(u.final!==null){u.face=u.final;u.final=null;notes.push(u.id+' facing '+directions[u.face]+'.');}
+   continue;
+  }
+  const e=edge(u.at,u.route[0]);
+  const why=blocked(s,e);
+  if(why){notes.push(u.id+' held at '+u.at+'. '+why);continue;}
+  if(!moves.has(e))moves.set(e,[]);
+  moves.get(e).push(u);
+ }
+ // Resolve all reservations before evaluating pressure. Waiting age outranks priority.
+ for(const [e,list] of moves){
+  list.sort((a,b)=>b.delay-a.delay||Number(b.id===s.priority)-Number(a.id===s.priority)||a.id.localeCompare(b.id));
+  list.forEach((u,i)=>{
+   if(i>=e.capacity){u.delay++;notes.push(u.id+' queues at '+u.at+' behind '+list[0].id+'.');return;}
+   const to=u.route.shift();u.face=angle(u.at,to);u.at=to;u.delay=0;
+   notes.push(u.id+' → '+to+'.');
+  });
+ }
+ const flank=pressure(s);
+ if(flank)s.cohesion=Math.max(0,s.cohesion-15);
+ else s.cohesion=Math.min(100,s.cohesion+5);
+ if(flank)notes.push('Two approaches pin the guard. Cohesion −15.');
+ else if(s.flanked)notes.push('Side pressure ended. Guard turned or reserve screened the approach.');
+ s.flanked=flank;
+ s.log.unshift({turn:s.window,notes:notes.join(' ')||'Positions held.'});s.log=s.log.slice(0,12);
+ return s;
+}
+function forecast(s,id){
+ const get=()=>s.units.find(x=>x.id===id);
+ let delay=0;
+ const gaps=get().route.map((v,i)=>edge(get().route[i-1]||get().at,v));
+ const reason=gaps.map(e=>blocked(s,e)).find(Boolean);
+ for(let i=0;i<80;i++){
+  if(!get().route.length&&get().final===null)return {windows:i,delay,reason};
+  const before=get().at;
+  s=advance(s);
+  if(before===get().at&&get().route.length){
+   delay++;
+   if(delay>3&&reason)return {delay,reason};
+  }
+ }
+ return {delay,reason:reason||'Long route. Pin a closer junction.'};
+}
+</script>
+<script>
+const $=id=>document.getElementById(id),key='im.laredo.movement.1';
+let s=create('convoy'),selected='A',draft=null,error='',drag=null;
+try{const saved=JSON.parse(localStorage.getItem(key));if(saved?.units)s=saved}catch{}
+const current=()=>s.units.find(u=>u.id===selected);
+const opts=list=>list.map(([k,n])=>'<option value="'+k+'">'+n+'</option>').join('');
+const line=(p,color,width,dash='')=>'<polyline points="'+p.join(' ')+'" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="'+dash+'" fill="none"/>';
+const label=(x,y,t)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle">'+t+'</text>';
+function terrain(){
+ let seed=321,rand=()=>((seed=seed*16807%2147483647)/2147483647);
+ let h='<rect width="870" height="560" fill="#817e50"/>';
+ for(let i=0;i<410;i++){
+  const x=rand()*870,y=rand()*560;
+  h+='<ellipse cx="'+x+'" cy="'+y+'" rx="'+(10+rand()*70)+'" ry="'+(5+rand()*28)+'" fill="'+(i%2?'#d8c57c':'#354b28')+'" opacity=".13"/>';
+ }
+ for(let i=0;i<180;i++){
+  const x=119+rand()*240,y=67+rand()*144,r=3+rand()*11;
+  h+='<circle cx="'+(x+4)+'" cy="'+(y+7)+'" r="'+r+'" fill="#243d21"/><circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+(i%2?'#49612b':'#526933')+'"/>';
+ }
+ for(const [color,w] of [['#47633b',72],['#cbb274',48],['#264c4c',39],['#407369',33]])h+='<path d="M460 -10 Q373 85 418 206 Q435 307 398 389 Q354 467 423 590" fill="none" stroke="'+color+'" stroke-width="'+w+'"/>';
+ return h;
+}
+const background=terrain();
+function draw(){
+ let h=background;
+ if($('grid').checked)for(const col of letters)for(let r=1;r<=9;r++){
+  const [x,y]=point(col+r);
+  h+=line(Array.from({length:7},(_,i)=>[x+39.25*Math.sin(i*Math.PI/3),y+39.25*Math.cos(i*Math.PI/3)]),'#efe7bd66',1);
+ }
+ for(const e of [...links].sort((a,b)=>(a.type==='deck')-(b.type==='deck'))){
+  const p=[point(e.u),point(e.v)],w=e.type==='trail'?6:e.type==='deck'?21:15;
+  h+=line(p,'#352e23',w+5)+line(p,e.type==='deck'?'#8b8d81':'#c8b484',w)+line(p,'#f5e6bf',1.5,'6 7');
+  if(blocked(s,e))h+=line(p,'#53251f',13)+line(p,'#e99756',13,'5 7');
+ }
+ h+=label(240,45,'ORCHARD')+label(439,221,'BRIDGE')+label(655,129,'OVERPASS')+label(739,326,'RAMP')+label(393,508,'RIO GRANDE');
+ for(const u of s.units){
+  if(u.route.length)h+=line([u.at,...u.route].map(point),['G','B','R'].includes(u.id)?'#d96845':'#265e85',5);
+ }
+ if(draft?.length)h+=line([current().at,...draft].map(point),'#ffed75',5,'8 7');
+ for(const n of nodes){
+  const [a,b]=point(n),x=n==='I5↑'?a+24:a,y=n==='I5↑'?b-28:b;
+  h+='<g data-node="'+n+'"><circle cx="'+x+'" cy="'+y+'" r="22" fill="transparent"/><circle cx="'+x+'" cy="'+y+'" r="6" stroke="#efe6c6" fill="#1e3029"/>'+label(x,n==='I5↑'?y-15:y+25,n)+'</g>';
+ }
+ for(const u of s.units){
+  const [a,b]=point(u.at),others=s.units.filter(x=>x.at===u.at),x=a+(others.indexOf(u)-(others.length-1)/2)*34;
+  const y=b-(u.at==='I5↑'?28:3);
+  h+='<g data-unit="'+u.id+'" transform="translate('+x+','+y+')"><rect x="-16" y="-16" width="32" height="32" rx="6" stroke="'+(u.id===selected?'#ffec8b':'#ece3c9')+'" stroke-width="'+(u.id===selected?4:1)+'" fill="'+(['G','B','R'].includes(u.id)?'#913d28':'#254d72')+'"/><path d="M20 -6 L31 0 L20 6Z" fill="#fff6d8" transform="rotate('+u.face*60+')"/>'+label(0,5,u.id)+'</g>';
+ }
+ $('board').innerHTML=h;
+}
+function render(){
+ const u=current(),units=s.units.map(x=>[x.id,x.id+' · '+x.name]);
+ $('mode').value=s.mode;
+ $('unit').innerHTML=$('priority').innerHTML=opts(units);
+ $('unit').value=u.id;$('priority').value=s.priority;
+ $('at').textContent=u.at+' · '+directions[u.face]+' · '+(u.route.length?'Ordered to '+u.route.at(-1):'Holding');
+ $('time').textContent='Window '+s.window+' / '+s.window*12+'s';
+ $('closure').textContent=s.closed?'Reopen bridge':'Close bridge';
+ $('crew').textContent=s.work===2?'Track open':s.crew?'Recall crew':'Send engineers';
+ $('crew').disabled=s.work===2;
+ $('condition').hidden=u.kind!=='Foot';
+ $('status').textContent=s.mode==='convoy'?'F5 ↔ G5 takes one convoy per window. Send supplies first or let evacuation through.':'Pin the west guard from D5 and E4. '+(s.flanked?'Side pressure active. ':'Guard covered. ')+'Cohesion '+s.cohesion+'% · Track '+s.work+'/2';
+ $('next').disabled=draft!==null;
+ $('apply').disabled=draft===null||!!error;
+ const clone=JSON.parse(JSON.stringify(s));
+ let message=error;
+ if(!message)try{
+  if(draft!==null)order(clone,u.id,draft,$('face').value===''?null:+$('face').value,$('wait').checked);
+  const f=forecast(clone,u.id),path=draft??u.route;
+  message=[u.at,...path].join(' → ')+'. '+(f.windows!=null?f.windows*12+'s · '+f.delay+' waiting · '+path.filter(exposure).length+' exposed legs. ':'')+(f.reason||'');
+  const arrivals=clone.units.filter(v=>v.route.length&&edge(v.at,v.route[0]).type==='bridge');
+  if(arrivals.length>1&&arrivals.some(v=>v.id===selected))message+=(new Set(arrivals.map(v=>v.at)).size>1?' Opposing':' Queued')+' traffic at F5–G5. Yield at the approach.';
+ }catch(e){message=e.message;$('apply').disabled=true;}
+ $('forecast').textContent=(draft!==null?'Draft · ':'')+message;
+ $('record').replaceChildren(...(s.log.length?s.log:[{turn:0,notes:'Ready. Plan both sides before advancing.'}]).map(r=>{const p=document.createElement('p');p.textContent=r.turn+' / '+r.notes;return p}));
+ draw();
+ try{localStorage.setItem(key,JSON.stringify(s))}catch{}
+}
+function select(id){
+ selected=id;draft=null;error='';$('wait').checked=current().wait;$('face').value=current().final??'';render();
+}
+function waypoint(n){
+ const from=draft?.at(-1)||current().at;
+ if(from===n)return;
+ const route=plan(s,current(),from,n,$('preference').value,$('wait').checked);
+ error=route.reason||'';
+ if(!error)draft=(draft||[]).concat(route.path);
+ render();
+}
+$('node').innerHTML=opts(nodes.map(n=>[n,n+(n==='I5'?' · Lower road':n==='I5↑'?' · Upper deck':'')]));
+$('face').innerHTML=opts([['','Along route'],...directions.map((n,i)=>[i,n])]);
+$('node').value='D5';
+$('board').onpointerdown=e=>{
+ const id=e.target.closest('[data-unit]')?.dataset.unit;
+ const n=e.target.closest('[data-node]')?.dataset.node;
+ if(id)select(id);
+ else if(n)waypoint(n);
+ else return;
+ drag=e.pointerId;$('board').setPointerCapture(drag);
+};
+$('board').onpointermove=e=>{
+ if(drag!==e.pointerId)return;
+ const xy=new DOMPoint(e.clientX,e.clientY).matrixTransform($('board').getScreenCTM().inverse());
+ const n=nodes.find(k=>{const [x,y]=point(k);return Math.hypot(x+(k==='I5↑'?24:0)-xy.x,y-(k==='I5↑'?28:0)-xy.y)<15});
+ if(n)waypoint(n);
+};
+$('board').onlostpointercapture=()=>drag=null;
+$('add').onclick=()=>waypoint($('node').value);
+$('unit').onchange=()=>select($('unit').value);
+$('cancel').onclick=()=>select(selected);
+$('halt').onclick=()=>{draft=[];error='';$('face').value='';render()};
+$('face').onchange=$('wait').onchange=()=>{draft??=current().route.slice();error='';render()};
+$('apply').onclick=()=>{order(s,selected,draft,$('face').value===''?null:+$('face').value,$('wait').checked);select(selected)};
+$('next').onclick=()=>{s=advance(s);select(selected)};
+$('priority').onchange=()=>{s.priority=$('priority').value;render()};
+$('crew').onclick=()=>{s.crew=!s.crew;render()};
+$('closure').onclick=()=>{s.closed=!s.closed;render()};
+$('grid').onchange=draw;
+$('mode').onchange=$('reset').onclick=()=>{s=create($('mode').value);select('A')};
+select(selected);
+</script></html>

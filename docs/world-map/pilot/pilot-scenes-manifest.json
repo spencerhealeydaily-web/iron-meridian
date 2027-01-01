@@ -1,0 +1,83 @@
+{
+"schemaVersion": 1,
+"crs": "EPSG:4326",
+"canvas": { "width": 1600, "height": 900, "projection": "equirectangular-bbox-linear" },
+"layerContract": {
+"realGeographyLayers": ["layer-ground", "layer-water", "layer-roads", "layer-settlements"],
+"fictionalScenarioLayer": { "id": "layer-fictional-scenario", "defaultVisible": false },
+"uiChromeLayer": { "id": "layer-ui-chrome", "defaultVisible": false }
+},
+"scenes": [
+{
+"id": "pilot-bavaria",
+"taskId": "CE-G4",
+"provinceId": 117,
+"provinceName": "Bayern",
+"country": "DEU",
+"previewDriveUrl": "https://drive.google.com/file/d/1LInGpMUyN_V0wsKBVrpkDAV_oGi9JxkA/view?usp=drivesdk",
+"bounds": { "south": 48.75, "west": 11.70, "north": 49.25, "east": 12.50 },
+"anchors": [
+{ "id": "regensburg-center", "kind": "settlement", "real": true, "lat": 49.0167, "lon": 12.0833, "px": 767, "py": 420 },
+{ "id": "danube-crossing-ref", "kind": "crossing-ref", "real": true, "grantsRoute": false, "lat": 49.0215, "lon": 12.0972, "px": 794, "py": 411 }
+],
+"pilotAssetIds": ["ter-farm-cult", "ter-forest-broadleaf", "msk-farm-forest-soft", "msk-farm-forest-broken", "det-veg-broadleaf", "det-field-hedgerow", "wat-river-surface", "wat-bank-veg", "trn-road-paved", "trn-bridge-generic", "set-village-cluster", "set-town-center"]
+},
+{
+"id": "pilot-bali",
+"taskId": "CE-G4",
+"provinceId": 2064,
+"provinceName": "Bali",
+"country": "IDN",
+"islandNoLandLinks": true,
+"previewDriveUrl": "https://drive.google.com/file/d/1RjZazsh8Im3jNyi1mi0JfSGdjPKQpsJn/view?usp=drivesdk",
+"bounds": { "south": -8.85, "west": 114.95, "north": -8.30, "east": 115.65 },
+"anchors": [
+{ "id": "denpasar-harbor", "kind": "settlement", "real": true, "lat": -8.6500, "lon": 115.2200, "px": 617, "py": 573 },
+{ "id": "ubud-terraces", "kind": "terrain-anchor", "real": true, "lat": -8.5069, "lon": 115.2625, "px": 714, "py": 339 }
+],
+"pilotAssetIds": ["ter-rice-paddy", "ter-canopy-trop", "msk-farm-trop-soft", "msk-farm-trop-broken", "det-veg-tropical", "wat-ocean-coastal", "wat-surf-foam", "trn-road-paved", "set-village-cluster", "set-port-dock"]
+},
+{
+"id": "pilot-east-kazakhstan",
+"taskId": "CE-G5",
+"provinceId": 92,
+"provinceName": "East Kazakhstan",
+"country": "KAZ",
+"previewDriveUrl": "https://drive.google.com/file/d/12cEKO9izoNCD8akwQ01BNPimAI7fflR0/view?usp=drivesdk",
+"bounds": { "south": 49.70, "west": 82.25, "north": 50.15, "east": 83.05 },
+"anchors": [
+{ "id": "oskemen-town", "kind": "settlement", "real": true, "lat": 49.9483, "lon": 82.6289, "px": 758, "py": 403 },
+{ "id": "irtysh-hpp-ref", "kind": "hydrography-anchor", "real": true, "lat": 49.9006, "lon": 82.7181, "px": 936, "py": 499 }
+],
+"pilotAssetIds": ["ter-grass-open", "ter-rock-bare", "msk-farm-grass-soft", "msk-farm-grass-broken", "det-rock-outcrop", "det-ground-wash", "wat-river-surface", "trn-road-paved", "trn-road-dirt", "trn-bridge-generic", "set-town-center"]
+},
+{
+"id": "pilot-greater-london",
+"taskId": "CE-G5",
+"provinceId": 2547,
+"provinceName": "Greater London",
+"country": "GBR",
+"previewDriveUrl": "https://drive.google.com/file/d/1KEzaSEAH9rCcn6AoSRVEyd2wYH1Mvi3U/view?usp=drivesdk",
+"bounds": { "south": 51.38, "west": -0.35, "north": 51.62, "east": 0.15 },
+"anchors": [
+{ "id": "westminster-bridge-ref", "kind": "crossing-ref", "real": true, "grantsRoute": false, "lat": 51.5005, "lon": -0.1243, "px": 722, "py": 448 },
+{ "id": "thames-docklands-bend", "kind": "hydrography-anchor", "real": true, "lat": 51.5055, "lon": -0.0200, "px": 1056, "py": 429 }
+],
+"pilotAssetIds": ["ter-urban-dense", "ter-farm-cult", "wat-river-surface", "trn-road-paved", "trn-junction-rural", "trn-bridge-generic", "set-town-center", "set-lowrise-block"]
+},
+{
+"id": "pilot-manaus-amazon",
+"taskId": "CE-G5",
+"provinceId": 1028,
+"provinceName": "Amazonas",
+"country": "BRA",
+"previewDriveUrl": "https://drive.google.com/file/d/1v__2DloEnFdc6ch6ABhJDzOAawjT5Nye/view?usp=drivesdk",
+"bounds": { "south": -3.35, "west": -60.35, "north": -2.90, "east": -59.65 },
+"anchors": [
+{ "id": "manaus-port", "kind": "settlement", "real": true, "lat": -3.1019, "lon": -60.0250, "px": 743, "py": 404 },
+{ "id": "meeting-of-waters", "kind": "hydrography-anchor", "real": true, "lat": -3.1350, "lon": -59.9050, "px": 1017, "py": 470 }
+],
+"pilotAssetIds": ["ter-canopy-trop", "det-veg-tropical", "wat-river-surface", "wat-bank-veg", "trn-road-dirt", "set-town-center", "set-port-dock"]
+}
+]
+}

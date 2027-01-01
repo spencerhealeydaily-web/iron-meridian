@@ -22,7 +22,7 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     page.wait_for_function('!!window.__im?.G?.S')
     page.wait_for_timeout(1200)
     js=page.evaluate
-    page.wait_for_function('!!__im.map.earth',timeout=90000)
+    page.wait_for_function('!!__im.map.relief',timeout=90000)
     js("""async () => {
       const {G,map,ui}=__im,{S,W}=G;
       S.paused=true;

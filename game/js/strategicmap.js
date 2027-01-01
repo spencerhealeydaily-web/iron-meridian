@@ -23,10 +23,6 @@ export function wallBase(map,c,x,y,k,w,h){
   // and contact symbols crisp even if the relief image fails to decode.
   if(map.wallLayers?.terrain!==false){
     c.save();
-    if(map.earth){
-      c.globalCompositeOperation='luminosity';
-      c.globalAlpha=.21;c.drawImage(map.earth,0,0,W.w,W.h);
-    }
     if(map.relief){
       c.globalCompositeOperation='overlay';
       c.globalAlpha=.82;c.drawImage(map.relief,0,0,W.w,W.h);
@@ -156,7 +152,7 @@ export function strategicLabels(map,c,placed=[]) {
     placed.push([x-8,y-8,x+8,y+8]);
   }
   if(map.wall&&(map.wallLayers?.cities===false||k<2.5)){c.restore();return;}
-  if(k>1) for(const [name,wx,wy,pop,cap,p] of W.towns||[]) {
+  if(k>1) for(const [name,wx,wy,pop,cap,p] of (map.displayTowns||W.towns||[])) {
     if(!cap && pop<(k>=10?100:k>=5?350:k>=3?1200:4000)) continue;
     const [x,y]=map.toScreen(wx,wy);
     if(y<0||y>map.vh||x<0||x>map.vw) continue;

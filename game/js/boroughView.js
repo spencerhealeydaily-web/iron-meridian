@@ -1,6 +1,6 @@
 import {getB} from './state.js';
 import {reliefPanel} from './reliefPanel.js';
-import {terrainType,surveyURL,distributeScenes} from './aerialPlans.js';
+import {distributeScenes} from './aerialPlans.js';
 import {deployment} from './deployment.js';
 import {observationModes} from './battleObservation.js';
 
@@ -40,10 +40,20 @@ export function mountBorough(root,ui,p,exit) {
     loading=true;
     ground.classList.add('surveyLoading');
     distributeScenes(W.provinces);
-    ground.style.setProperty('--terrain','url("'+surveyURL(terrainType(q))+'")');
     try{
       const {cityCamera}=await import('./cityCamera.js');
-      if(root.isConnected&&active)camera=cityCamera(panel,q,city,ops.project,ops.track,()=>S.fronts[p]);
+      if(root.isConnected&&active){
+        camera=cityCamera(panel,q,city,ops.project,ops.track,()=>S.fronts[p],exit);
+        const m=ui.map,anchor=m.anchors[p],box=m.cv.getBoundingClientRect(),rect=ground.getBoundingClientRect();
+        const [x,y]=m.toScreen(anchor.x,anchor.y);
+        if(x>=0&&x<=box.width&&y>=0&&y<=box.height&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+          const dx=x+box.left-rect.left-rect.width/2,dy=y+box.top-rect.top-rect.height/2;
+          const f=Math.max(.06,Math.min(2,m.cam.k*1024/(210*rect.height)));
+          root.animate([{opacity:0},{opacity:1}],{duration:280});
+          ground.animate([{transform:'translate('+dx+'px,'+dy+'px) scale('+f+')'},{transform:'none'}],
+            {duration:440,easing:'cubic-bezier(.17,.73,.24,1)'});
+        }
+      }
 
     }catch(err){console.warn('City terrain unavailable',err);}
     finally{loading=false;ground.classList.remove('surveyLoading');}

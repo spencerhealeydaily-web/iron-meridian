@@ -223,7 +223,7 @@ if (isMain) {
   }
   const world = JSON.parse(fs.readFileSync(opts.world, 'utf8'));
   const scenes = JSON.parse(fs.readFileSync(opts.scenes, 'utf8'));
-  const report = checkRegionalScenes(world, scenes);
+  const report = checkRegionalScenes(world, scenes?.scenes ?? scenes);
   console.log(JSON.stringify(report, null, 2));
   process.exit(report.ok ? 0 : 1);
 }

@@ -11,7 +11,7 @@ import {assignCommand,mandates} from './regions.js';
 import {optionsFor,fieldForecast} from './fieldOrders.js';
 import {inbox,meeting,incoming} from './briefingRoom.js';
 import {dayOf,morningMeeting,startMeeting,citation} from './morning.js';
-import {terrainType,distributeScenes,surveyURL} from './aerialPlans.js';
+import {distributeScenes} from './aerialPlans.js';
 import {sectors} from './strongpoints.js';
 import {ashore,battery,batteries,shields,guards} from './posture.js';
 import {conference} from './conference.js';
@@ -236,6 +236,11 @@ export class UI {
     $('#drawer').addEventListener('input', e => this.onDrawerInput(e));
     for (const id of ['#dispatch', '#bpanel']) { const el = $(id); if (el) el.onclick = e => this.playClick(e); }
     map.hoverOrder = h => this.moveMode && !this.attackMode && !this.missionMode && !(h.army && h.army.o === this.P) ? this.selected() : null;
+    map.enterDistrict=p=>{
+      if(this.moveMode||this.localCity||this.residence?.active||this.tab)return false;
+      this.openLocalCity(p);
+      return true;
+    };
     map.onClick = (hit, e) => this.onMapClick(hit, e); map.onRight = (hit, e) => this.onMapRight(hit, e);
     map.onDragMove = (a, p, add, site) => { const g = this.groupList(); if (g && g.includes(a)) this.command(g, { prov: p, site }, add); else { this.openArmy(a); this.command([a], { prov: p, site }, add); } };
     map.onLongPress = (hit, x, y) => this.ctxMenu(hit, x, y);
@@ -614,7 +619,6 @@ export class UI {
       `<label>Choose a land army<select id="district-army">${candidates.map(a=>`<option value="${a.id}">#${a.id} · ${esc(pn(G,a.loc))} · ${esc(this.sizeLabel(a.u))}${present.includes(a)?' · Here':''}</option>`).join('')}</select></label>`;
     this.modal(`<div class="district-order" data-tick="${S.t}" data-province="${p}" data-site="${i}" data-kind="${esc(s.kind)}">
       <header class="district-hero">
-        <img alt="" src="${surveyURL(terrainType(W.provinces[p]))}">
         <div class="kick">${esc(pn(G,p))} &nbsp; / &nbsp; Tier ${s.tier||1}</div>
         <h2 class="ttl">${esc(s.name)}</h2>
         <span class="${friendly?'friendly':'hostile'}">${s.contested?'Contested · ':''}Held by ${esc(nm(G,s.owner))}</span>
@@ -2455,7 +2459,7 @@ export class UI {
     const wings=mine.filter(a=>isAir(a)&&!a.path.length&&!a.mis&&runway(this.G,o,a.loc)&&a.u.some(u=>['fighter','drone','swarm'].includes(u.t))&&!a.u.some(u=>u.turnaround>S.t));
     const status=!this.G.hasT(o,'sat1')?'Recon satellites require research':S.spaceDown?.[o]>S.t?'Orbital service interrupted':'Next observation in '+(period-S.t%period)+' h';
     return '<div class="kick">Situation room</div><h2 class="ttl">Satellite terminal</h2>'+
-      '<p class="note">NASA GIBS · Landsat annual composite, 2000. Blue Marble provides the wider view. Terrain imagery is archival. Formation reports use campaign time.</p>'+
+      '<p class="note">Terrain is rendered locally. Formation reports use campaign time.</p>'+
       this.assaultDesk()+'<h3>'+status+'</h3><p>Choose a ready wing, then select a province or sea zone on the map.</p>'+
       (wings.length?wings.map(a=>'<button data-act="recon-target" data-id="'+a.id+'">Wing #'+a.id+' · '+esc(pn(this.G,a.loc))+' · '+airRange(a)+' km</button>').join(''):'<p>No ready fighters or drones at a secure runway.</p>')+
       this.reconReports(mine);
@@ -3266,7 +3270,7 @@ export class UI {
       ${S.scn?.pace === 'session' ? `<div class="row"><span>Session pace: a game day every 5 minutes, paused while you're away</span><span><button data-m="endsess">End session</button></span></div>` : ''}
       ${sound.on ? `<div class="slider"><label for="vol"><span>Volume</span><span id="volv">${Math.round(sound.vol * 100)}%</span></label><input type="range" id="vol" min="0" max="100" value="${Math.round(sound.vol * 100)}"><small>Press M any time to mute or unmute.</small></div>` : ''}
       <div class="row"><span>Map</span><button data-m="mapview" ${this.map.wall?"disabled":""} title="The globe, or a flat map centred on your country that wraps round east–west">${this.map.forceFlat ? 'Flat, centred on you' : 'Globe'}</button></div>
-      <div class="row"><span>Satellite terrain · NASA GIBS<br><small>Blue Marble / Landsat WELD · historical</small></span><button data-m="relief">${this.map.showRelief ? 'On' : 'Off'}</button></div>
+      <div class="row"><span>Terrain relief<br><small>Shaded landforms on the campaign map</small></span><button data-m="relief">${this.map.showRelief ? 'On' : 'Off'}</button></div>
       <div class="row"><span>Unit markers</span><button data-m="ustyle">${({ figures: 'Figures', token: 'Plates', nato: 'NATO symbols' })[unitStyle()]}</button></div>
       <div class="row"><span>World</span><span>${esc(scenarioLabel(S.scn))}</span></div>
       ${S.scn?.creative ? `<div class="row"><span>Creative: instant building and training</span><button data-m="instant">${S.cre?.instant === false ? 'Off' : 'On'}</button></div><p class="note">Creative world: your treasury, troops, steel, oil, uranium, research points and munitions never run out. Achievements are off.</p>` : ''}

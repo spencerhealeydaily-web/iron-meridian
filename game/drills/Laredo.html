@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Laredo Crossing · Iron Meridian</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#101f1d;color:#f3eee0;font:15px/1.45 system-ui;max-width:1420px;padding:20px 3%}button,select{font:inherit;color:inherit;background:#233b35;border:1px solid #577067;border-radius:6px;padding:9px;cursor:pointer}button:hover,select:hover{border-color:#efc475}button:focus-visible,select:focus-visible{outline:3px solid white}button:disabled{opacity:.48;cursor:default}header,nav,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{padding-bottom:14px;border-bottom:1px solid #46574b}h1,h2,p{margin:0}h1{font:normal clamp(30px,4vw,48px) Georgia}h2{font:normal 23px Georgia;margin:8px 0}small,.tag,summary{font:bold 12px/1.6 system-ui;letter-spacing:1.5px;color:#e1bb73;text-transform:uppercase}nav{padding:14px 0}main{display:grid;grid-template-columns:minmax(0,1fr) 325px;gap:18px}svg{display:block;width:100%;border-radius:8px;background:#dbbf85}aside,.panel,details{padding:15px;background:#192e29;border:1px solid #3e554b;border-radius:8px}aside{align-self:start}.card{display:block;width:100%;text-align:left;margin:7px 0;padding:8px 11px;font-weight:bold}.card span{display:block;font-weight:400;color:#c3d0c7;font-size:13px}.card[aria-pressed=true]{border-color:#f0c06b;background:#354638;box-shadow:inset 4px 0 #f0c06b}.gold{background:#ecc675;color:#142721;font-weight:700;width:100%;margin-top:7px}#preview{font-size:14px;padding:8px 0;min-height:60px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.stats div{background:#203830;padding:10px;border-radius:6px}.stats b{display:block}.note,footer{color:#b6c8bc;font-size:13px;margin:10px 0}.panel,details{margin:14px 0}summary{cursor:pointer}li{margin-bottom:6px}#result{border-left:4px solid #edc16e;padding:10px;background:#334539;margin-bottom:10px}#result:empty,.paper,[hidden]{display:none!important}.cover{text-align:center;padding:50px 12px}#history{max-height:255px;overflow:auto}svg text{font:700 15px system-ui;paint-order:stroke;stroke:#ecd7a5;stroke-width:4px;stroke-linejoin:round;fill:#23352b}svg .counter{stroke:none;fill:white;font-size:14px;text-anchor:middle}label{display:inline-flex;align-items:center;gap:6px}select{max-width:100%}
+@media(max-width:940px){main{display:block}aside{margin-top:10px}.stats div{padding:7px;font-size:13px}small{font-size:10px}body{padding:12px}nav{justify-content:start}svg text{font-size:18px}}
+@media print{@page{size:landscape;margin:10mm}body{background:white;color:black;padding:0}header button,nav,aside,footer,.note,.stats,.panel,details,#result{display:none!important}main{display:block}svg{width:75%;max-height:150mm;margin:auto}.paper{display:block!important;break-before:page}.paper article{display:inline-block;vertical-align:top;border:1px dashed #444;width:24%;padding:6px;margin:2px;font-size:12px}.paper p{margin:5px 0;font-size:13px}small,.tag{color:#614312}}
+</style>
+<header><div><small>Iron Meridian &nbsp; / &nbsp; Field exercise 01</small><h1>Laredo Crossing</h1></div><div class="row"><a style="color:#efc475" href="Laredo-movement.html">Movement drill</a><a style="color:#efc475" href="Laredo-support.html">Support drill</a><button id="rules">Field manual</button><button id="print">Print kit</button></div></header>
+<nav><label>Command <select id="side"><option value="a">Attacker</option><option value="d">Defender</option><option value="both">Pass & play</option></select></label>
+<label>Opening <select id="plan"><option value="0">Road rush</option><option value="1">Engineer flank</option><option value="2">Staged withdrawal</option></select></label>
+<label><input id="grid" type="checkbox" checked> Grid</label><button id="reset">Restart</button><button id="undo">Undo turn</button></nav>
+<div id="cover" hidden class="cover"><h2>Pass to the defender</h2><p>Attacker orders are sealed. Choose independently.</p><button id="pass">Take command</button></div>
+<main id="board"><section><div id="result" role="status"></div><svg id="map" viewBox="0 0 840 630" role="img" aria-label="Twelve by nine map. Attackers approach the central bridge from the west by road or orchard. The convoy flees east via a northern or southern exit."></svg>
+<div class="stats" id="stats"></div><p class="note">Blue A · armor &nbsp; / &nbsp; S · scouts &nbsp; / &nbsp; E · crew &nbsp; / &nbsp; Red D · guard &nbsp; / &nbsp; C · convoy. Dashed gold shows the selected route. Fictional terrain.</p></section>
+<aside><div class="row"><small id="clock"></small><small id="role"></small></div><h2 id="heading"></h2><div id="cards"></div><div id="preview" aria-live="polite"></div><button class="gold" id="go">Resolve turn</button><button class="gold" id="swap" hidden>Switch sides and replay</button></aside></main>
+<section id="bottom"><div class="panel"><div class="row"><h2>After-action log</h2><button id="export">Save report</button></div><div id="history" aria-live="polite"></div></div>
+<details id="manual"><summary>Field manual · orders and scoring</summary><div id="help"></div></details><footer>Standalone prototype · No campaign changes <span id="save"></span></footer></section>
+<section class="paper" id="paper"></section>
+<script id="engine">
+const cards={
+ a:{road:['Road push','Advance one space. At the bridge, apply pressure unless guarded.'],
+ scout:['Scout the orchard','Open sight through the trees and reveal the track.'],
+ build:['Clear the track','One crew, two work turns. Armor stages at E5 when clear.'],
+ flank:['Press the flank','Bypass the guard. An orchard screen stops this push.'],
+ strike:['Call a strike','Spend the flight on the scouted gate. Damages the bridge.'],
+ reserve:['Deploy helicopter','Spend the flight to cut off one convoy exit this turn.'],
+ repair:['Repair the crossing','Remove one turn of damage.']},
+ d:{guard:['Guard the bridge','Stop a road push or soften a strike. The convoy waits.'],
+ screen:['Screen the orchard','Delay the crew once or stop a flank. The convoy waits.'],
+ north:['Take the north road','Short route. Commit at the fork.'],
+ south:['Take the south road','Longer route with more cover.'],
+ escort:['Escort the convoy','Spend the escort to protect one move from the helicopter.'],
+ counter:['Counterattack','Recover one point unless the attackers apply pressure.']}}
+const fresh=()=>({turn:0,armor:0,scout:false,work:0,track:false,control:-1,damage:0,flight:true,escort:true,path:'',distance:0,log:[]})
+const safe=s=>!!s.path&&s.distance>=(s.path==='north'?3:4)
+function why(s,k){
+ if(s.turn>=8)return 'Exercise complete'
+ if(['north','south','escort'].includes(k)&&s.control===2&&!s.distance)return 'Depot cut off. Recover ground first'
+ if(k==='scout'&&s.scout)return 'Orchard surveyed'
+ if(k==='build'&&!s.scout)return 'Scout first'
+ if(k==='build'&&s.track)return 'Track complete'
+ if(k==='flank'&&!s.track)return 'Clear the track first'
+ if(['strike','reserve'].includes(k)&&!s.flight)return 'Flight already spent'
+ if(k==='strike'&&!s.scout)return 'Scout first'
+ if(k==='repair'&&!s.damage)return 'No damage'
+ if(['north','south','escort'].includes(k)&&safe(s))return 'Convoy safe'
+ if(['north','south'].includes(k)&&s.path&&s.path!==k)return 'Already past the fork'
+ if(k==='escort'&&(!s.escort||!s.path))return 'Commit to a road first. One escort only.'
+ return ''
+}
+function orders(s,plan,side){
+ const a=[['road','road','road','road','road','road','road','road'],['scout','build','build','flank','flank','flank','flank','flank'],['road','scout','road','strike','repair','road','road','road']]
+ const d=[['guard','guard','north','north','north','guard','guard','guard'],['counter','screen','guard','guard','screen','guard','guard','guard'],['south','escort','south','south','screen','screen','screen','screen']]
+ const k=(side==='a'?a:d)[plan][s.turn]
+ return why(s,k)?(side==='a'?(s.track?'flank':s.scout&&plan===1?'build':'road'):'guard'):k
+}
+function step(prev,a,d,exit='north'){
+ if(typeof a!=='string'||typeof d!=='string'||!Object.hasOwn(cards.a,a)||!Object.hasOwn(cards.d,d)||why(prev,a)||why(prev,d)||!['north','south'].includes(exit))throw Error('Unavailable order')
+ const s={...prev,turn:prev.turn+1},log=[]
+ let power=0
+ if(a==='scout'){s.scout=true;log.push('Trees surveyed. Debris still blocks the track.')}
+ if(a==='build'){
+ if(d==='screen'&&!s.delayed){s.delayed=true;log.push('Screen delayed the crew once.')}
+ else{ s.work++;s.track=s.work===2;if(s.track)s.armor=2;log.push(s.track?'Track open. Armor ready at E5.':'Crew halfway through debris.') }
+ }
+ if(a==='road'){
+ if(s.damage){log.push('Damage blocks the road this turn.')}
+ else if(s.armor<2){s.armor++;log.push('Armor advanced to '+['','C5','E5'][s.armor]+'.')}
+ else power=1
+ }
+ if(a==='flank'){power=d==='screen'?0:1;if(!power)log.push('Orchard screen stopped the flank.')}
+ if(a==='strike'){s.flight=false;s.damage=2;power=2;log.push('Strike hit. Two road turns lost.')}
+ else if(s.damage){s.damage=Math.max(0,s.damage-(a==='repair'?2:1));if(!s.damage)log.push('Bridge repaired.')}
+ if(a==='reserve'){s.flight=false;log.push('Helicopter committed '+exit+'.')}
+ if(['north','south','escort'].includes(d)){
+ if(!s.path)s.path=d
+ if(d==='escort')s.escort=false
+ if(a==='reserve'&&s.path===exit&&d!=='escort')log.push('Convoy intercepted. One move lost.')
+ else{s.distance++;log.push(safe(s)?'Convoy escaped '+s.path+'.':'Convoy moved '+s.path+(d==='escort'?' under escort.':'.'))}
+ }
+ if(power){
+ const net=Math.max(0,power-(d==='guard'&&a!=='flank'?1:0))
+ s.control=Math.min(2,s.control+net)
+ log.push(net?'Bridge pressure +'+net+'.':'Guard stopped the push.')
+ }else if(d==='counter'){s.control=Math.max(-2,s.control-1);log.push('Guard recovered ground.')}
+ if(!log.length)log.push('Positions held.')
+ s.log=[...prev.log,{a,d,exit,detail:log.join(' ')}]
+ return s
+}
+const owner=s=>s.control>0?'Attacker':s.control<0?'Defender':'Contested'
+function restore(log){
+ if(!Array.isArray(log)||log.length>8)throw Error('Invalid replay')
+ return log.reduce((s,r)=>step(s,r.a,r.d,r.exit),fresh())
+}
+</script>
+<script>
+const $=id=>document.getElementById(id)
+const key='im-laredo-b0-v1'
+let s=fresh(),actor='a',choice='',target='north',sealed=null
+const plan=()=>Number($('plan').value),side=()=>$('side').value
+const route={north:[[565,315],[630,225],[710,135],[807,105]],south:[[565,315],[620,390],[672,475],[732,515],[807,525]]}
+function draw(state,paper=false){
+ let seed=7381
+ function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+ let h='<defs><pattern id="net" width="70" height="70" patternUnits="userSpaceOnUse"><path d="M70 0H0V70" fill="none" stroke="#433717" opacity=".45"/></pattern></defs><rect width="840" height="630" fill="#d8bc82"/>'
+ function path(d,c,w,extra=''){h+='<path d="'+d+'" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" fill="none" '+extra+'/>'}
+ function label(x,y,t){h+='<text x="'+x+'" y="'+y+'">'+t+'</text>'}
+ for(let i=0;i<90;i++){
+ let x=rand()*840,y=rand()*630
+ h+='<ellipse cx="'+x+'" cy="'+y+'" rx="'+(15+rand()*95)+'" ry="'+(8+rand()*40)+'" fill="'+(rand()>.5?'#a48f4f':'#f7dba3')+'" opacity=".19"/>'}
+ for(let i=0;i<18;i++)path('M-20 '+(i*9+450)+' Q120 '+(390+i*8)+' 260 '+(505+i*8),'#9d854c',2,'opacity=".38"')
+ for(let i=0;i<1400;i++){
+ let x=rand()*840,y=rand()*630,r=1+rand()*4
+ h+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+(i%3?'#837b3d':'#846338')+'" opacity=".42"/>'}
+ let river='M505 -30 C500 108 340 95 431 218 S379 400 484 494 S394 595 430 680'
+ for(let [c,w] of [['#868442',87],['#bbaf74',68],['#366660',50],['#629793',43],['#8fb9ad',3]])path(river,c,w)
+ for(let i=0;i<120;i++){
+ let x=150+rand()*191,y=80+rand()*125
+ h+='<circle cx="'+x+'" cy="'+(y+4)+'" r="10" fill="#4a5537"/><circle cx="'+x+'" cy="'+y+'" r="9" fill="'+(i%2?'#818e4a':'#667738')+'"/>'}
+ let road='M0 315H565',north='M565 315 L630 225 710 135 807 105H860',south='M565 315 L620 390 672 475 732 515 807 525H860',flank='M315 315L265 175H340L385 315'
+ for(let d of [road,north,south]){path(d,'#855e39',22);path(d,'#f4dba8',15);path(d,'#a98b57',2,'stroke-dasharray="10 7"')}
+ if(state.scout||paper)path(flank,state.track?'#f4dba8':'#745436',state.track?14:5,state.track?'':'stroke-dasharray="7 7"')
+ if((state.scout||paper)&&!state.track)label(285,225,'Debris')
+ for(let i=0;i<25;i++){
+ let x=690+rand()*120,y=255+rand()*102
+ h+='<rect x="'+x+'" y="'+y+'" width="17" height="14" fill="#785538"/><rect x="'+(x-2)+'" y="'+(y-5)+'" width="17" height="14" fill="'+(i%2?'#ae6b47':'#f6dfb2')+'"/>'}
+ path('M384 315H493','#584c3e',35);path('M384 315H493',state.damage?'#a84629':'#dfba82',24)
+ for(let i=390;i<493;i+=10)path('M'+i+' 305v20','#886444',2)
+ if($('grid').checked||paper){
+ h+='<rect width="840" height="630" fill="url(#net)"/>'
+ for(let i=0;i<12;i++)label(31+i*70,22,String.fromCharCode(65+i))
+ for(let i=0;i<9;i++)label(8,40+i*70,i+1)}
+ if(!paper&&state.turn<8){
+ let d=({road:'M'+[35,175,315][state.armor]+' 315H440',scout:'M105 315L225 145',build:flank,flank:'M315 315L265 175H340L385 315H440',strike:'M180 45L440 315',reserve:'M360 50L'+route[target].at(-1).join(' '),north,south,escort:state.path==='north'?north:south})[choice]
+ if(d&&!(choice==='road'&&state.damage)){path(d,'#523c25',8,'stroke-dasharray="12 10"');path(d,'#ffd358',5,'stroke-dasharray="12 10"')}}
+ label(158,59,'ORCHARD');label(380,274,'BRIDGE');label(720,226,'DEPOT');label(700,73,'NORTH EXIT');label(706,569,'SOUTH EXIT');label(54,365,'WEST ROAD');label(219,565,'RÍO GRANDE')
+ function token(x,y,t,blue=false){h+='<rect x="'+(x-19)+'" y="'+(y-16)+'" width="38" height="32" rx="5" fill="'+(blue?'#254d72':'#913d28')+'" stroke="white" stroke-width="3"/><text class="counter" x="'+x+'" y="'+(y+5)+'">'+t+'</text>'}
+ token([35,175,315][state.armor],315,'A',true)
+ token(state.scout?225:105,state.scout?145:315,'S',true);token(state.work?265:105,state.work?175:400,'E',true)
+ token(state.control>0?535:488,315,'D')
+ if(!safe(state))token(...route[state.path||'north'][state.distance],'C')
+ $('map').innerHTML=h
+}
+const instructions=[
+'Play eight simultaneous turns. The attacker wants the bridge. The defender wants both the crossing and the convoy. Use the opening to suggest orders or choose your own. In solo play the opponent follows the opening script, without seeing your choices. In pass & play, share one device and conceal the first choice.',
+'Start control at −1 on a scale from −2 to +2. Positive means attacker control, negative means defender, zero is contested. The convoy starts at the depot. Score control, convoy survival and remaining repairs separately. An unfinished convoy is still exposed at the deadline.',
+'Reveal orders together. Advance armor A5 → C5 → E5. Later pushes add 1 pressure. Scout first, then clear debris twice. A screen delays construction once. Completion stages armor at E5 with a choice of approaches. A flank adds 1 pressure unless screened. Guard stops road pushes and subtracts 1 from strikes. Counter recovers 1 only on a turn without incoming pressure.',
+'A strike costs the single flight, requires scouting and adds 2 pressure. It closes the road for the next two turns. Repair spends a turn to reopen it early. An open track stays usable. Alternately, spend that flight to intercept one exit this turn. A wrong guess spends the flight.',
+'At +2, the depot is cut off until control falls. Convoys already moving can continue. The first convoy move commits to north (3 moves) or south (4). Move one step per matching order. One escort after departure protects a step from interception. Guards and screens stay behind when the convoy moves. Control and convoy progress are independent.',
+'For the paper version cut out cards, choose one per side face down and reuse them each turn. Write the chosen exit for a helicopter order. Track armor, work, screen delay, flight and escort on the sheet. Swap roles and compare all three openings. Explain which order changed the result.'
+]
+$('help').innerHTML=instructions.map(t=>'<p class="note">'+t+'</p>').join('')
+$('paper').innerHTML='<h2>Laredo Crossing · Cut-out orders</h2>'+Object.entries(cards).map(([k,list])=>Object.values(list).map(([name,desc])=>'<article><b>'+k.toUpperCase()+' · '+name+'</b><br>'+desc+'</article>').join('')).join('')+'<p>Cut counters &nbsp; [ A ] &nbsp; [ S ] &nbsp; [ E ] &nbsp; [ D ] &nbsp; [ C ] &nbsp; • &nbsp; Armor / Scouts / Engineers / Guard / Convoy</p>'+instructions.map(t=>'<p>'+t+'</p>').join('')+'<section class="paper"><h2>Turn sheet · Suggested openings</h2><p><b>Road rush</b> — Push on the road each turn. Guard twice, move north three times, then guard.</p><p><b>Engineer flank</b> — Scout, build until open, then flank. Counter, screen, guard twice, screen, then guard.</p><p><b>Staged withdrawal</b> — Road, scout, road, strike, repair, then road. South, escort, south twice, then screen.</p>'+Array.from({length:8},(_,i)=>'<p style="line-height:4">'+(i+1)+' &nbsp; Attacker _________ Defender _________ Control ___ Convoy ___ Road ___ Work ___ Flight ___ Escort ___</p>').join('')+'<p>Bridge owner ___________ Convoy ___________ Repair turns ___ What changed the outcome? __________________</p></section>'
+
+function save(){
+ try{localStorage.setItem(key,JSON.stringify({log:s.log,plan:plan(),side:side()}));$('save').textContent='Saved locally after each turn'}
+ catch{$('save').textContent='Storage unavailable · save a report before leaving'}
+}
+function render(){
+ const done=s.turn===8
+ $('cover').hidden=true;$('board').hidden=$('bottom').hidden=false
+ $('role').textContent=actor==='a'?'Attacker':'Defender'
+ $('clock').textContent=done?'Complete':'Turn '+(s.turn+1)+' / 8'
+ $('heading').textContent=done?'Exercise complete':actor==='a'?'Take the bridge':'Protect the convoy'
+ $('result').textContent=done?owner(s)+' · '+(safe(s)?'Convoy escaped '+s.path:'Convoy exposed')+' · '+s.damage+' repair turns left. Swap sides and compare your decisions.':''
+ $('stats').innerHTML=[['Bridge',owner(s)+' ('+s.control+')'],['Convoy',safe(s)?'Safe':s.path?s.path+' '+s.distance+'/'+(s.path==='north'?3:4):'At depot'],['Road',s.damage?'Closed · '+s.damage:'Open'],['Track',s.track?'Open':s.scout?s.work+'/2 work':'Unscouted'],['Flight',s.flight?'Available':'Spent'],['Escort',s.escort?'Available':'Spent']].map(([l,v])=>'<div><small>'+l+'</small><b>'+v+'</b></div>').join('')
+ $('cards').innerHTML='';$('go').hidden=done;$('swap').hidden=!done;$('undo').disabled=!s.turn||!!sealed
+ $('go').textContent=side()==='both'&&actor==='a'?'Seal and pass':'Resolve turn'
+ if(!done){
+ choice=orders(s,plan(),actor)
+ for(let [k,[t,desc]] of Object.entries(cards[actor])){
+ let b=document.createElement('button');b.className='card';b.dataset.k=k;b.disabled=!!why(s,k)
+ b.innerHTML=t+'<span>'+(why(s,k)||desc)+'</span>'
+ b.onclick=()=>{choice=k;preview()};$('cards').append(b)
+ }}
+ $('history').innerHTML=s.log.map((l,i)=>'<p><b>'+(i+1)+' · '+cards.a[l.a][0]+(l.a==='reserve'?' '+l.exit:'')+' / '+cards.d[l.d][0]+'</b> — '+l.detail+'</p>').reverse().join('')||'Select an order or play the suggested opening. Both sides act together.'
+ preview()
+}
+function preview(){
+ for(const b of $('cards').children)b.setAttribute('aria-pressed',b.dataset.k===choice)
+ $('preview').textContent=s.turn===8?'Compare your results in the log below.':cards[actor][choice][1]
+ if(s.turn<8&&choice==='road'&&s.damage)$('preview').textContent='Road blocked. A push loses this turn. Repair it or choose another order.'
+ if(s.turn<8&&choice==='reserve'){
+ $('preview').innerHTML+=' <select id="exit" aria-label="Intercept exit"><option value="north">North exit</option><option value="south">South exit</option></select>'
+ $('exit').value=target;$('exit').onchange=()=>{target=$('exit').value;draw(s)}
+ }
+ draw(s)
+}
+function start(){sealed=null;target='north';actor=side()==='d'?'d':'a';save();render()}
+$('go').onclick=()=>{
+ if(side()==='both'&&actor==='a'){
+ sealed={a:choice,target};$('board').hidden=$('bottom').hidden=true;$('cover').hidden=false;$('undo').disabled=true;$('pass').focus();return}
+ s=step(s,sealed?.a||(actor==='a'?choice:orders(s,plan(),'a')),actor==='d'?choice:orders(s,plan(),'d'),sealed?.target||target)
+ start()
+}
+$('pass').onclick=()=>{actor='d';target='north';render()}
+$('grid').onchange=()=>draw(s)
+$('undo').onclick=()=>{s=restore(s.log.slice(0,-1));start()}
+let initial=[side(),plan()]
+function reset(){
+ if((s.turn&&s.turn<8||sealed)&&!confirm('Restart this exercise and clear its turns?')){ $('side').value=initial[0];$('plan').value=initial[1];return}
+ initial=[side(),plan()];s=fresh();start()
+}
+$('side').onchange=$('plan').onchange=$('reset').onclick=reset
+$('swap').onclick=()=>{$('side').value=side()==='both'?'both':side()==='a'?'d':'a';reset()}
+$('rules').onclick=()=>{if(!sealed||actor==='d'){$('manual').open=true;$('manual').scrollIntoView()}}
+window.onbeforeprint=()=>draw(fresh(),true);window.onafterprint=()=>draw(s)
+$('print').onclick=()=>window.print()
+$('export').onclick=()=>{
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({opening:$('plan').selectedOptions[0].text,side:side(),bridge:owner(s),escaped:safe(s),...s},null,2)],{type:'application/json'}))
+ a.download='laredo-turn-'+s.turn+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+try{
+ const data=JSON.parse(localStorage.getItem(key))
+ if(data&&['a','d','both'].includes(data.side)&&[0,1,2].includes(data.plan)){
+ s=restore(data.log);$('side').value=data.side;$('plan').value=data.plan;initial=[side(),plan()]}
+}catch{}
+start()
+</script></html>

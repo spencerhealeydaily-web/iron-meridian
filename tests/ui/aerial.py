@@ -28,29 +28,29 @@ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright()
     # country owns a particular scene. The Node test covers every route.
     samples=js("""async()=>{
       const {S,W}=__im.G;
-      const {terrainType,surveyURL,distributeScenes}=await import('./js/aerialPlans.js');
+      const {terrainType,distributeScenes}=await import('./js/aerialPlans.js');
       distributeScenes(W.provinces);
       const byScene=new Map();
       for(const q of W.provinces.slice(0,W.P)){
         if(S.prov.o[q.id]===S.player)continue;
         const scene=terrainType(q);
-        if(!byScene.has(scene))byScene.set(scene,[q.id,scene,surveyURL(scene)]);
+        if(!byScene.has(scene))byScene.set(scene,[q.id,scene]);
       }
       return [...byScene.values()];
     }""")
-    assert {Path(src).suffix for _,_,src in samples}=={'.webp','.png'}
     assert len(samples)==29
-    for dest,scene,src in samples:
+    for dest,scene in samples:
         js("""id=>{
           const {G,ui}=__im,{S}=G;
           window.dest=id;
           window.saved=JSON.stringify(S.boroughs?.[dest]);
           ui.openLocalCity(dest);
         }""",dest)
-        page.wait_for_function("""src=>{
-          const img=document.querySelector('.survey');
-          return img?.src===new URL(src,document.baseURI).href && img.naturalWidth===1536 && img.naturalHeight===1024;
-        }""",arg=src)
+        page.wait_for_function("""()=>{
+          const canvas=document.querySelector('.fromAir canvas.survey');
+          return canvas?.width>300 && canvas.getContext('2d').getImageData(123,123,1,1).data[3]===255;
+        }""")
+        page.wait_for_timeout(500)
         assert not page.is_visible('.borough [data-action=defend]')
         assert not page.locator('.borough [data-build-plot]').count()
         assert page.locator('.townscene [data-plot]:visible').count()==13

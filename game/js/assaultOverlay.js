@@ -55,9 +55,11 @@ export function drawAssaultOverlay(map,c){
       }
       for(const route of r.routes){
         c.beginPath();c.strokeStyle=route.reinforcement?'#83f9ff':'#ffd17b';c.lineWidth=2.8;c.setLineDash(route.reinforcement?[3,4]:[9,5]);let old=null;
-        for(const p of route.points){const v=at(p);if(v[0]<-50000){old=null;continue;}if(!old||Math.abs(v[0]-old[0])>map.vw*1.5)c.moveTo(...v);else c.lineTo(...v);old=v;}
+        const army=G.S.armies.find(a=>a.id===route.id);
+        const line=army && map.remainingRoute ? [map.armyPos(army),...map.remainingRoute(army,army.path)].map(p=>map.toScreen(...p)):route.points.map(at);
+        for(const v of line){if(v[0]<-50000){old=null;continue;}if(!old||Math.abs(v[0]-old[0])>map.vw*1.5)c.moveTo(...v);else c.lineTo(...v);old=v;}
         c.stroke();c.setLineDash([]);
-        const a=at(route.points.at(-2)),b=at(route.points.at(-1));
+        const a=line.at(-2),b=line.at(-1);
         if(visible(b)&&a[0]>-50000&&Math.abs(a[0]-b[0])<map.vw*1.5){
           const ang=Math.atan2(b[1]-a[1],b[0]-a[0]);
           const px=b[0]-Math.cos(ang)*18,py=b[1]-Math.sin(ang)*18;

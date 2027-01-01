@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="iron-meridian-b5-pilot-14" viewBox="0 0 896 256" width="896" height="256"
+data-roadmap-id="B5" data-count="14" data-attribution="Original B5 pilot combat visuals for Iron Meridian (Cedar/Gemini, 2026-12-30)">
+<defs>
+<pattern id="pat-hazard-stripe" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+<rect width="4" height="8" fill="#e2b344"/>
+<rect x="4" width="4" height="8" fill="#1e241f"/>
+</pattern>
+<pattern id="pat-fire-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+<line x1="0" y1="0" x2="0" y2="6" stroke="#f0a830" stroke-width="2"/>
+</pattern>
+</defs>
+<!-- ROW 1: VEGETATION DAMAGE (1-3), ENGINEERING (4-6), FIRE & SMOKE (7-8) -->
+<!-- 01: Broken canopy -->
+<g id="b5-veg-canopy-broken" transform="translate(0,0)">
+<rect x="4" y="4" width="120" height="120" rx="8" fill="#3b4a2b" fill-opacity="0.35" stroke="#6d7c4f" stroke-dasharray="6 4"/>
+<circle cx="42" cy="46" r="18" fill="#4f6336"/><circle cx="86" cy="82" r="16" fill="#4f6336"/>
+<polygon points="50,52 78,44 74,76 46,72" fill="#7a6244" stroke="#3c2f1f" stroke-width="2"/>
+</g>
+<!-- 02: Fallen debris / vehicle block -->
+<g id="b5-veg-debris" transform="translate(128,0)">
+<rect x="4" y="4" width="120" height="120" rx="8" fill="#5e4b34" fill-opacity="0.4"/>
+<line x1="22" y1="92" x2="104" y2="34" stroke="#4a3723" stroke-width="9" stroke-linecap="round"/>
+<line x1="28" y1="38" x2="98" y2="88" stroke="#634b30" stroke-width="7" stroke-linecap="round"/>
+<rect x="30" y="96" width="68" height="18" rx="3" fill="#1b221d" stroke="#e2b344"/>
+<text x="64" y="109" fill="#f4efe4" font-family="monospace" font-size="10" text-anchor="middle">BLOCKED</text>
+</g>
+<!-- 03: Scarred ground -->
+<g id="b5-veg-scarred" transform="translate(256,0)">
+<ellipse cx="64" cy="64" rx="46" ry="34" fill="#3a332b" fill-opacity="0.72" stroke="#6b5d4e" stroke-width="2"/>
+<circle cx="48" cy="58" r="10" fill="#241f1a"/><circle cx="78" cy="70" r="8" fill="#241f1a"/>
+</g>
+<!-- 04: Engineer work site -->
+<g id="b5-eng-worksite" transform="translate(384,0)">
+<rect x="14" y="18" width="100" height="72" rx="4" fill="none" stroke="url(#pat-hazard-stripe)" stroke-width="6"/>
+<rect x="28" y="34" width="72" height="40" fill="#253028" fill-opacity="0.85"/>
+<text x="64" y="58" fill="#e2b344" font-family="monospace" font-size="12" font-weight="bold" text-anchor="middle">WORK</text>
+</g>
+<!-- 05: Cleared roadbed -->
+<g id="b5-eng-cleared-bed" transform="translate(512,0)">
+<path d="M 16 96 L 112 32" stroke="#8a795d" stroke-width="26" stroke-linecap="round"/>
+<path d="M 16 96 L 112 32" stroke="#d8ccb4" stroke-width="4" stroke-dasharray="10 6"/>
+</g>
+<!-- 06: Temporary engineer track -->
+<g id="b5-eng-temp-track" transform="translate(640,0)">
+<path d="M 16 96 L 112 32" stroke="#474239" stroke-width="24" stroke-linecap="butt"/>
+<path d="M 16 96 L 112 32" stroke="#e2b344" stroke-width="18" stroke-dasharray="5 7"/>
+<rect x="30" y="96" width="68" height="18" rx="3" fill="#1b221d" stroke="#e2b344"/>
+<text x="64" y="109" fill="#e2b344" font-family="monospace" font-size="10" text-anchor="middle">TRACK 3/3</text>
+</g>
+<!-- 07: Active fire front (distinct hatched yellow-amber triangle + label, not solid enemy orange) -->
+<g id="b5-fire-active-front" transform="translate(768,0)">
+<polygon points="64,14 112,96 16,96" fill="url(#pat-fire-hatch)" stroke="#f5c542" stroke-width="4"/>
+<path d="M 64 36 C 76 54 78 70 64 84 C 50 70 52 54 64 36 Z" fill="#f5c542"/>
+<rect x="34" y="100" width="60" height="18" rx="3" fill="#1b221d" stroke="#f5c542"/>
+<text x="64" y="113" fill="#f5c542" font-family="monospace" font-size="10" text-anchor="middle">FIRE</text>
+</g>
+<!-- ROW 2: SMOKE (8), SUPPORT & RECOVERY (9-10), ORDER & TRAFFIC SYMBOLS (11-14) -->
+<!-- 08: Smoke plume -->
+<g id="b5-fire-smoke-plume" transform="translate(0,128)">
+<circle cx="48" cy="72" r="24" fill="#c7ccc4" fill-opacity="0.62"/>
+<circle cx="72" cy="56" r="28" fill="#d8ddd5" fill-opacity="0.58"/>
+<circle cx="88" cy="40" r="20" fill="#e8ece6" fill-opacity="0.48"/>
+<rect x="34" y="98" width="60" height="18" rx="3" fill="#1b221d" stroke="#c7ccc4"/>
+<text x="64" y="111" fill="#f4efe4" font-family="monospace" font-size="10" text-anchor="middle">SMOKE</text>
+</g>
+<!-- 09: Recon search area -->
+<g id="b5-sup-recon-area" transform="translate(128,128)">
+<circle cx="64" cy="58" r="40" fill="#4aa3a1" fill-opacity="0.16" stroke="#7dd4d2" stroke-width="2.5" stroke-dasharray="7 5"/>
+<line x1="64" y1="12" x2="64" y2="104" stroke="#7dd4d2" stroke-width="1.5"/>
+<line x1="18" y1="58" x2="110" y2="58" stroke="#7dd4d2" stroke-width="1.5"/>
+<text x="64" y="116" fill="#7dd4d2" font-family="monospace" font-size="10" text-anchor="middle">RECON</text>
+</g>
+<!-- 10: Incoming air / artillery pass -->
+<g id="b5-sup-incoming-pass" transform="translate(256,128)">
+<rect x="20" y="24" width="88" height="60" rx="6" fill="#e2b344" fill-opacity="0.16" stroke="#e2b344" stroke-width="2.5" stroke-dasharray="6 4"/>
+<polygon points="64,34 80,68 64,60 48,68" fill="#f4efe4" stroke="#1b221d" stroke-width="2"/>
+<text x="64" y="106" fill="#e2b344" font-family="monospace" font-size="10" text-anchor="middle">INCOMING</text>
+</g>
+<!-- 11: Facing & earned flank wedge -->
+<g id="b5-ord-facing-flank" transform="translate(384,128)">
+<path d="M 64 64 L 28 24 A 52 52 0 0 1 100 24 Z" fill="#e2b344" fill-opacity="0.32" stroke="#e2b344" stroke-width="2"/>
+<circle cx="64" cy="64" r="10" fill="#f4efe4" stroke="#1b221d" stroke-width="2"/>
+<text x="64" y="106" fill="#f4efe4" font-family="monospace" font-size="10" text-anchor="middle">FLANK</text>
+</g>
+<!-- 12: Wait / road capacity queue -->
+<g id="b5-ord-wait-queue" transform="translate(512,128)">
+<circle cx="64" cy="56" r="32" fill="#1b221d" stroke="#e2b344" stroke-width="3"/>
+<rect x="52" y="42" width="8" height="28" fill="#e2b344"/>
+<rect x="68" y="42" width="8" height="28" fill="#e2b344"/>
+<text x="64" y="108" fill="#e2b344" font-family="monospace" font-size="10" text-anchor="middle">WAIT / Q</text>
+</g>
+<!-- 13: Rally & exit marker -->
+<g id="b5-ord-rally-exit" transform="translate(640,128)">
+<line x1="42" y1="22" x2="42" y2="94" stroke="#f4efe4" stroke-width="4"/>
+<polygon points="44,24 94,40 44,56" fill="#78a284" stroke="#f4efe4" stroke-width="2"/>
+<text x="64" y="112" fill="#78a284" font-family="monospace" font-size="10" text-anchor="middle">RALLY/EXIT</text>
+</g>
+<!-- 14: Broken supply / route link -->
+<g id="b5-ord-broken-link" transform="translate(768,128)">
+<line x1="18" y1="56" x2="50" y2="56" stroke="#f4efe4" stroke-width="5" stroke-dasharray="6 4"/>
+<line x1="78" y1="56" x2="110" y2="56" stroke="#f4efe4" stroke-width="5" stroke-dasharray="6 4"/>
+<line x1="52" y1="40" x2="76" y2="72" stroke="#e2b344" stroke-width="4"/>
+<line x1="76" y1="40" x2="52" y2="72" stroke="#e2b344" stroke-width="4"/>
+<text x="64" y="108" fill="#e2b344" font-family="monospace" font-size="10" text-anchor="middle">LINK CUT</text>
+</g>
+</svg>
