@@ -9,7 +9,8 @@ for(const name of ['map','cityCamera','boroughView','localcity','strategicmap'])
 assert.ok(!existsSync('game/data/earth.webp'));
 const W=buildWorld(JSON.parse(readFileSync('game/data/world.json')));
 const towns=alignBanks(W);
-assert.equal(W.towns.find(row=>row[0]==='Laredo')[5],996);
+assert.deepEqual(W.towns.find(row=>row[0]==='Laredo').slice(1,3),[934,685.5]);
+assert.equal(W.towns.find(row=>row[0]==='Laredo')[5],994);
 assert.equal(towns.find(t=>t[0]==='Laredo')[5],994);
 assert.equal(towns.find(t=>t[0]==='Nuevo Laredo')[5],996);
 const map={G:{W},routePoint:(_,i)=>[W.provinces[i].x,W.provinces[i].y]};

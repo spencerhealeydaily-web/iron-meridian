@@ -10,7 +10,8 @@ The world projection uses Natural Earth 1 at 4000 × 2080. Both the simplified p
 |---|---|---|---|
 | San Antonio | 950.5, 659.5 | 994 Texas | South Texas selection |
 | Corpus Christi | 957, 682.5 | 994 Texas | Check shoreline and harbor at scene scale |
-| Laredo | 934, 685.5 | 996 Tamaulipas, MEX | Block this anchor pending Atlas correction |
+| Laredo | 934, 685.5 | 994 Texas, USA | Corrected for the US bank. Display offset in corridor.js |
+| Nuevo Laredo | 933.5, 685.5 | 996 Tamaulipas, MEX | Preserve Mexican bank and legacy site progress |
 
 For Laredo, compare source coordinates on both banks, distinguish Nuevo Laredo and retain the source record ID. Check containment before and after projection and rounding. Store any display offset separately with its reason. Regression must place the US city in Texas and preserve the Mexican bank. Require projected bounds and a coastline overlay for each pilot before approving art. Keep invented roads and units in separate layers.
 
@@ -50,3 +51,9 @@ Baseline counts are 2,959 towns, 5,104 extra settlements, 1,596 river lines and 
 * crossings.json SHA-256 `9a6e5824909002878f02593903aeddc9cacd38731197fc4bcfc297633b3eee26`
 
 Before a rebuild, freeze each source URL, release, download date, license snapshot and checksum alongside pinned build dependencies. Rebuild in isolation and review differences in IDs, town assignments, crossing pairs and coastline alignment before replacing game data.
+
+## January 1, 2027 follow-up
+
+The earlier checksums identify the baseline. The corrected world has SHA-256 `00c5e2dda137905d8f02190f6890eefb6ad0dc974d63163dba08313d8908806e`. The Laredo display adjustment now handles both data versions without mutating the town coordinates. Formosa in Argentina and Presidente Hayes in Paraguay had single-use inland boundaries that the builder treated as ocean. Removing both flags and their 11 reciprocal sea links leaves 1,204 coastal provinces. The builder now excludes these two country/name pairs. No land adjacency changed.
+
+Run `node tests/world-projection.test.mjs` to check forward and inverse projection, shore flags and two-way zone access. The largest forward difference for 2,788 rounded records was 0.144 map units or less. This measures internal consistency. The exact historical archives still need independent source records.

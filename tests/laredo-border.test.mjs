@@ -39,3 +39,12 @@ delete S.fronts[p];
 const peace=await reload(S);
 assert.deepEqual(sites(peace,p).map(s=>s.kind),expected);
 console.log('Border attribution, old district order, occupation and two reloads passed');
+const {alignBanks,bridge}=await import('../game/js/corridor.js');
+for(const pid of [994,996]){
+ const towns=[['Laredo',0,0,0,0,pid],['Nuevo Laredo',0,0,0,0,996]];
+ const result=alignBanks({...W,towns});
+ assert.deepEqual(result[0].slice(1,3),bridge[0]);
+ assert.deepEqual(result[1].slice(1,3),bridge.at(-1));
+ assert.equal(towns[0][1],0);
+ assert.equal(towns[0][5],pid);
+}

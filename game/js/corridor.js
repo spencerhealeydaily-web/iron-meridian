@@ -8,7 +8,8 @@ export function alignBanks(W){
   const towns=W.towns||[];
   if(W.provinces[994]?.n!=='Texas'||W.provinces[996]?.n!=='Tamaulipas')return towns;
   return towns.map(t=>{
-    if(t[5]!==996||!['Laredo','Nuevo Laredo'].includes(t[0]))return t;
+    const known=t[0]==='Laredo' ? [994,996].includes(t[5]) : t[0]==='Nuevo Laredo' && t[5]===996;
+    if(!known)return t;
     const row=t.slice(),us=t[0]==='Laredo';
     [row[1],row[2]]=us?bridge[0]:bridge.at(-1);
     if(us)row[5]=994;

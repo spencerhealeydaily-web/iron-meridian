@@ -79,6 +79,8 @@ const provinces = keep.map((i, k) => {
   let best = f.geometry; if (best.type === 'MultiPolygon') { let ba = -1; for (const poly of best.coordinates) { const a = d3.geoArea({ type: 'Polygon', coordinates: poly }); if (a > ba) { ba = a; best = { type: 'Polygon', coordinates: poly }; } } }
   const c = d3.geoCentroid(best); const pc = proj(c);
   let coast = false; walk(g, a => { if (arcUse.get(a).size === 1) coast = true; });
+  // Single-use river boundary arcs can look like an ocean shoreline.
+  if (["ARG:Formosa", "PRY:Presidente Hayes"].includes(props.adm0_a3 + ":" + props.pname)) coast = false;
   const cl = (cities.get(i) || []).sort((a, b) => b.pop - a.pop);
   return {
     id: k, n: props.pname, c: owner(props.adm0_a3), a0: props.adm0_a3,
