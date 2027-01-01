@@ -49,3 +49,16 @@ The four-front harness simulated 24 hours in 688 ms and the following week in 4.
 Each region has four frames at camera scales 3, 12, 48 and 150. In reading order the groups show East Kazakhstan, Bavaria, Texas, Amazonas, Bali and Greater London. The desktop sheet has one region per row and the mobile sheet has two. The captures use the campaign anchors. The Texas frame centers on the state anchor. The separate crossing run follows the Laredo convoy.
 
 All 48 frames passed the automated checks for a visible center, pixel variation and unchanged ownership and orders. The close views repeat a similar central building and dense town footprint, particularly in East Kazakhstan and Bavaria. On the narrow view, Texas formation badges cover part of the center. Keep these issues open for the illustrated scenes and recheck at the same scales. No human ratings have been assigned.
+
+## Final run
+
+All 76 test files passed across the initial run and reruns. The first run stopped at the old Laredo ownership assertion. The corrected test checks the unchanged raw coordinates and Texas jurisdiction. The remaining tests ran from that file onward. The 60-day simulation completed with finite GDP, national and unit values. The tabletop browser run passed nine games at each width. Movement and support passed at 1366, 1920 and 390 pixels. The baseline and candidate each completed 60 recorded zoom steps with district entry, return and a bridge state change.
+
+The warm camera benchmark ran without the other checks competing for CPU. Each viewport used 60 animation frames after warmup, reduced motion and the loopback server. Ready time includes selecting the US and starting the campaign. Transfer is the browser resource timing sum. Heap counts sampled JavaScript memory only.
+
+| Viewport | Ready | Transfer | Peak heap | Median frame | 95th percentile | Base redraws |
+|---|---:|---:|---:|---:|---:|---:|
+| 1366 × 768 | 11.74 s | 6.57 MB | 157.9 MB | 16.7 ms | 33.3 ms | 0 |
+| 390 × 844, touch emulated | 6.96 s | 6.48 MB | 123.7 MB | 16.7 ms | 33.4 ms | 0 |
+
+During concurrent testing, median intervals increased to 66.7 and 49.9 ms respectively. Repeat under load on the target devices before setting performance budgets. The comparison video uses fixed playback cadence and is unsuitable for measuring frame rate.
