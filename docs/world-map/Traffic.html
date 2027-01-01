@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iron Meridian · The crossing</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:2.5vw;max-width:1440px;background:#101e1d;color:#f7eedb;font:15px/1.5 system-ui}
+header,nav,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:space-between}h1,h2,p{margin:0}h1{font:normal clamp(32px,4vw,54px) Georgia}h2{font:normal 24px Georgia}p{color:#cad5ca;margin:9px 0}small,summary{color:#ebc483;text-transform:uppercase;letter-spacing:1.6px;font-weight:bold}
+button,select{border:1px solid #5b7062;border-radius:6px;padding:10px 12px;background:#213a34;color:inherit;font:inherit;cursor:pointer}button:hover,button:focus-visible,select:focus-visible{outline:2px solid #f4ca83}button[aria-pressed=true],.go{color:#182923;background:#ebc47b;font-weight:700}button:disabled{opacity:.5;cursor:default}
+nav{padding:14px 0}main{display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:16px}aside,details,.panel{padding:16px;border:1px solid #475f55;background:#192e29;border-radius:10px}svg{width:100%;display:block;background:#ddc38a;border-radius:10px}#roster{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:10px 0}#roster button{text-align:left;font-size:14px}aside label{display:block;margin:9px 0}aside select,.go{display:block;width:100%}#forecast{padding:10px;background:#112421;border-radius:5px}#notice{color:#ffd18b}details,.panel{margin:13px 0}summary{cursor:pointer}#history{max-height:240px;overflow:auto}.line{border-top:1px solid #466254;padding:8px 0}svg text{font:bold 16px system-ui;text-anchor:middle;fill:#24352a;paint-order:stroke;stroke:#f4da9f;stroke-width:4px;stroke-linejoin:round}svg .unit{fill:white;stroke:none;font-size:14px}svg [data-id]{cursor:pointer}svg [data-id]:focus{outline:3px solid #fff}
+@media(max-width:900px){main{display:block}aside{margin-top:10px}body{padding:12px}button,select{padding:9px}#roster{grid-template-columns:repeat(3,1fr)}#roster button{padding:6px;font-size:13px}}
+</style>
+<header><div><small>Iron Meridian / Movement study B1</small><h1>The crossing</h1></div><div class="row"><button id="undo">Undo</button><button id="reset">Restart</button></div></header>
+<nav><label>Bridge <select id="bridge"><option value="1">Narrow · 1 slot</option><option value="2">Wide · 2 slots</option><option value="0">Closed · 0 slots</option></select></label><label>Reserve next slot <select id="reserve"><option value="">By wait time</option><option value="S">Supply</option><option value="R">Retreat</option></select></label><label><input type="checkbox" id="grid"> Hex grid</label></nav>
+<main><section><svg id="field" viewBox="0 0 840 515" role="group" aria-label="Two opposing convoys approach the central bridge. The northern bypass and separate elevated line cross without connecting."></svg>
+<p>Dashed gold shows your proposed path. The elevated line has no exit to the road below. Select any counter or use the roster.</p>
+<div class="panel"><small>Next window · all formations</small><div id="forecast" aria-live="polite"></div><p id="notice" role="status"></p><button id="step" class="go">Commit orders · advance 12 seconds</button></div></section>
+<aside><small id="clock"></small><h2>Orders</h2><div id="roster"></div><strong id="name"></strong><p id="current"></p>
+<label>Next move<select id="order"></select></label><label>Face after movement<select id="face"><option value="-1">Follow road</option></select></label>
+<p id="eta"></p><button id="cancel">Discard proposals</button></aside></main>
+<details><summary>Exercise rules</summary>
+<p>Manually step the clock. Each formation advances one connected segment per window. All units decide from the same starting positions. A narrow bridge admits one unit. A wide bridge admits two moving the same way. Oldest wait wins, then counter ID. One reserved crossing takes priority once. After three missed windows a waiting unit outranks reservations.</p>
+<p>At a bridge approach, compare a direct push with the three-segment bypass. Wait for opening holds position until the bridge reopens. Divert if closed takes the bypass when the direct link is blocked. Once on a branch you can halt or resume but cannot jump back. A completed move stays committed until you undo the whole window.</p>
+<p>Arrows show six possible facing directions. This isolated movement study has no damage or campaign effects. Its geometry and timing are fictional. Reload restores the last committed window on this device when storage is available.</p></details>
+<section class="panel"><h2>Movement record</h2><div id="history"></div></section>
+<script id="traffic">
+const nodes={W:[84,302],A:[276,302],B:[564,302],E:[756,302],C:[372,135.723],D:[468,135.723],U:[228,52.585],V:[420,385.138]};
+const links=[['W','A'],['A','B'],['B','E'],['A','C'],['C','D'],['D','B'],['U','V']];
+const connected=(a,b)=>links.some(([x,y])=>x===a&&y===b||x===b&&y===a);
+const bearing=(a,b)=>((Math.round(Math.atan2(nodes[b][1]-nodes[a][1],nodes[b][0]-nodes[a][0])*3/Math.PI)%6)+6)%6;
+const directions=['East','South-east','South-west','West','North-west','North-east'];
+const fresh=()=>({tick:0,slots:1,reserve:'',units:[
+ ['A','Armor','A','E'],['S','Supply','A','E'],['R','Retreat','B','W'],
+ ['B','Armor','B','W'],['F','Scouts','W','E'],['T','Transit','U','V']
+].map(([id,name,at,end])=>({id,name,at,end,wait:0,order:'direct',face:-1,heading:end==='W'?3:end==='V'?1:0}))});
+function route(u,slots){
+ if(u.at===u.end||u.order==='hold')return [];
+ if(u.at==='U')return ['V'];
+ const east=u.end==='E',road=east?['W','A','B','E']:['E','B','A','W'];
+ const detour=east?['W','A','C','D','B','E']:['E','B','D','C','A','W'];
+ const alt=['C','D'].includes(u.at)||u.order==='bypass'||u.order==='divert'&&!slots;
+ const path=alt?detour:road;
+ if(!path.includes(u.at))throw Error('No route from this position');
+ return path.slice(path.indexOf(u.at)+1);
+}
+function resolve(s){
+ const moves=s.units.map(u=>{
+   const path=route(u,s.slots),to=path[0];
+   if(to&&!connected(u.at,to))throw Error('Disconnected road');
+   const bridge=to&&[u.at,to].sort().join('')==='AB';
+   return {u,to,bridge,path,reason:!to?(u.at===u.end?'Arrived':'Holding'):''};
+ });
+ const queue=moves.filter(m=>m.bridge);
+ const rank=u=>u.wait>=3?2:u.id===s.reserve?1:0;
+ queue.sort((a,b)=>rank(b.u)-rank(a.u)||b.u.wait-a.u.wait||a.u.id.localeCompare(b.u.id));
+ let left=s.slots, reserve=s.reserve;
+ for(const m of queue){
+   if(!s.slots)m.reason=m.u.order==='wait'?'Waiting for reopening':'Closed · divert or wait';
+   else if(m.to!==queue[0].to)m.reason='Opposing traffic';
+   else if(!left)m.reason='Capacity reached';
+   else {left--;if(m.u.id===reserve)reserve=''}
+ }
+ const units=moves.map(({u,to,reason,bridge})=>{
+   const moving=to&&!reason;
+   const heading=u.face>=0?u.face:moving?bearing(u.at,to):u.heading;
+   return {...u,at:moving?to:u.at,heading,order:moving&&['C','D','E','W','V'].includes(to)||moving&&bridge?'direct':u.order,wait:bridge&&reason?u.wait+1:0};
+ });
+ return {state:{...s,units,tick:s.tick+1,reserve},moves};
+}
+</script>
+<script>
+const $=id=>document.getElementById(id),key='im-traffic-study-1';
+let base=fresh(),turns=[],selected='A',draft;
+try{
+ const saved=JSON.parse(localStorage.getItem(key));
+ if(saved?.units?.length===6 && Number.isInteger(saved.tick) &&
+    [0,1,2].includes(saved.slots) && saved.units.every((u,i)=>
+      u.id===base.units[i].id && u.end===base.units[i].end &&
+      Object.hasOwn(nodes,u.at) && Number.isInteger(u.heading) && Number.isInteger(u.face) &&
+      Number.isInteger(u.wait) && typeof u.order==='string')){
+   resolve(saved);base=saved;
+ }
+}catch{}
+draft=structuredClone(base);
+const unit=()=>draft.units.find(u=>u.id===selected);
+const choices={direct:'Follow main road',bypass:'Take northern bypass',wait:'Wait for bridge opening',divert:'Divert if closed',hold:'Halt here'};
+directions.forEach((d,i)=>$('face').add(new Option(d,i)));
+function choose(id){selected=id;render()}
+function draw(){
+ let h='<defs><pattern id="hex" width="96" height="166.2769" patternUnits="userSpaceOnUse" x="36" y="246.574"><path d="M0 27.713L48 0L96 27.713V83.139L48 110.852L0 83.139Z M48 110.852V166.277" fill="none" stroke="#352f20" opacity=".36" stroke-width="1.5"/></pattern></defs>';
+ function stroke(d,c,w,more=''){h+='<path d="'+d+'" stroke="'+c+'" stroke-width="'+w+'" stroke-linejoin="round" fill="none" '+more+'/>'}
+ function label(x,y,t){h+='<text x="'+x+'" y="'+y+'">'+t+'</text>'}
+ let seed=302;function rand(){return (seed=seed*16807%2147483647)/2147483647}
+ for(let i=0;i<300;i++){
+  const x=rand()*840,y=rand()*515;
+  h+='<ellipse cx="'+x+'" cy="'+y+'" rx="'+rand()*25+'" ry="'+rand()*12+'" fill="'+(i%3?'#a07c43':'#70814c')+'" opacity=".23"/>';
+ }
+ for(let i=0;i<13;i++)stroke('M20 '+(364+i*10)+'l175 31','#aa914c',5)
+ const river='M526 -20C470 108 342 230 420 302S516 491 463 540';
+ for(const [c,w] of [['#787f47',67],['#387475',46],['#6ea49d',38],['#b9d5bc',2]])stroke(river,c,w);
+ const over='M'+nodes.U+' L'+nodes.V;
+ if($('grid').checked)h+='<rect width="840" height="515" fill="url(#hex)"/>';
+ for(const [a,b] of links.slice(0,-1)){
+   const d='M'+nodes[a]+' L'+nodes[b];
+   stroke(d,'#766444',22);stroke(d,'#f2ddad',15);stroke(d,'#a18b67',2,'stroke-dasharray="6 5"')
+ }
+ for(const y of [302,nodes.C[1]]){
+   const x=420;
+   stroke('M'+(x-35)+' '+y+'h70','#62513a',28);
+   stroke('M'+(x-35)+' '+y+'h70',y===302&&!draft.slots?'#ae4d36':'#c89e5c',20);
+ }
+ stroke(over,'#463b30',24);stroke(over,'#9c8c76',16);stroke(over,'#f2e1b3',3,'stroke-dasharray="6 5"');
+ const u=unit(),path=[u.at,...route(u,draft.slots)];
+ if(path.length>1){
+   const line='M'+path.map(x=>nodes[x]).join(' L');
+   stroke(line,'#3e392e',7,'stroke-dasharray="13 7"');stroke(line,'#ffdc5f',4,'stroke-dasharray="13 7"');
+ }
+ label(420,76,'NORTH BYPASS');label(439,268,draft.slots?'BRIDGE':'CLOSED');
+ label(505,429,'OVERPASS');label(95,244,'WEST');label(735,244,'EAST');
+ for(const [node,[x,y]] of Object.entries(nodes)){
+   h+='<circle cx="'+x+'" cy="'+y+'" r="6" fill="#483b25"/>';
+   const stack=draft.units.filter(v=>v.at===node);
+   stack.forEach((v,i)=>{
+    const offset=46*(i-(stack.length-1)/2),active=v.id===selected;
+    h+='<g transform="translate('+(x+offset)+' '+y+')" data-id="'+v.id+'"><circle r="20" stroke="'+(active?'#ffdd68':'white')+'" stroke-width="'+(active?5:2)+'" fill="'+(v.end==='E'?'#244a64':v.end==='W'?'#923e2c':'#3b5143')+'"/><path transform="rotate('+(v.heading*60)+')" d="M20 -7L31 0L20 7Z" fill="#15261f" stroke="#ffe8a7"/><text y="5" class="unit">'+v.id+'</text></g>';
+   })
+ }
+ $('field').innerHTML=h;
+}
+function render(){
+ const u=unit(),{moves,state}=resolve(draft);
+ $('clock').textContent='Window '+(draft.tick+1)+' · '+draft.tick*12+' s';
+ $('bridge').value=draft.slots;$('reserve').value=draft.reserve;
+ $('name').textContent=u.id+' · '+u.name+' → '+({E:'East',W:'West',V:'Overpass exit'})[u.end];
+ $('current').textContent='Facing '+directions[u.heading]+' · Waited '+u.wait+' windows';
+ $('roster').replaceChildren();
+ for(const v of draft.units){
+  const b=document.createElement('button');b.setAttribute('aria-pressed',v.id===selected);
+  b.textContent=v.id+' · '+v.name;b.onclick=()=>choose(v.id);$('roster').append(b);
+ }
+ $('order').replaceChildren();
+ const fork=(u.end==='E'&&['W','A'].includes(u.at))||(u.end==='W'&&['E','B'].includes(u.at));
+ for(const [k,v] of Object.entries(choices))if(fork||['hold','direct'].includes(k)||k===u.order)$('order').add(new Option(!fork&&k!=='hold'?'Continue route':v,k));
+ $('order').value=u.order;$('order').disabled=u.at===u.end;
+ $('face').value=u.face;
+ const chosen=moves.find(m=>m.u.id===selected);
+ $('eta').textContent=chosen.reason||'At least '+chosen.path.length*12+' s to exit · next heading '+directions[state.units.find(v=>v.id===selected).heading];
+ $('forecast').textContent=moves.map(m=>m.u.id+' · '+(m.reason||'Move '+directions[bearing(m.u.at,m.to)])).join('   /   ');
+ $('undo').disabled=!turns.length;
+ $('history').replaceChildren();
+ for(const item of turns.slice(-12).reverse()){
+   const el=document.createElement('div');el.className='line';el.textContent=item.text;$('history').append(el);
+ }
+ if(!turns.length)$('history').textContent='Commit one window to record the outcome.';
+ draw();
+}
+function resetDraft(){
+ draft=structuredClone(base);
+ $('notice').textContent='';
+ render();
+}
+function save(){
+ try{localStorage.setItem(key,JSON.stringify(base))}catch{$('notice').textContent='Storage unavailable. Stay on this page to retain the exercise.'}
+}
+$('step').onclick=()=>{
+ turns.push({base,text:(draft.tick+1)+' · '+$('forecast').textContent});
+ base=resolve(draft).state;
+ resetDraft();save()
+};
+$('bridge').onchange=e=>{draft.slots=+e.target.value;render()};
+$('reserve').onchange=e=>{draft.reserve=e.target.value;render()};
+$('face').onchange=e=>{unit().face=+e.target.value;render()};
+$('order').onchange=e=>{unit().order=e.target.value;render()};
+$('field').onclick=e=>{const id=e.target.closest('[data-id]')?.dataset.id;if(id)choose(id)};
+$('grid').onchange=draw;
+$('reset').onclick=()=>{base=fresh();turns=[];resetDraft();save()};
+$('undo').onclick=()=>{if(turns.length){base=turns.pop().base;resetDraft();save()}};
+$('cancel').onclick=resetDraft;
+render();
+</script></html>
